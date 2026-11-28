@@ -21,6 +21,8 @@ import (
 	"github.com/skip2/go-qrcode"
 
 	"ovpn/internal/backup"
+	"ovpn/internal/defaults"
+	"ovpn/internal/doctor"
 	"ovpn/internal/ha"
 	"ovpn/internal/haproxy"
 	"ovpn/internal/logx"
@@ -154,7 +156,11 @@ func (d *deskControl) Prepare(ctx context.Context, request operations.Request) (
 	}
 	for _, server := range snap.Servers {
 		if request.Action != "user.reconcile" && ((global && (server.Enabled || request.Action == disableSubscription && hasSubscriptionUser(snap.Users, server.ID, request.Values["username"]))) || (!global && name == server.Name)) {
-			targets = append(targets, operations.Target{ID: fmt.Sprintf("node-%d", server.ID), Name: server.Name})
+			target := operations.Target{ID: fmt.Sprintf("node-%d", server.ID), Name: server.Name}
+			if request.Action == "deploy" && !server.IsProxy() {
+				target.XrayImage = logx.Sanitize(defaults.DefaultXrayImage(normalizeXrayVersionTag(server.XrayVersion)))
+			}
+			targets = append(targets, target)
 		}
 	}
 
@@ -425,6 +431,33 @@ func (b *boundedOutput) Write(p []byte) (int, error) {
 	return n, nil
 }
 
+// Redact values before encoding so a secret at the end of a JSON
+// string cannot consume the closing quote or otherwise damage the report.
+func sanitizeDeskDoctorJSON(text string) string {
+	var report doctor.Report
+	if err := json.Unmarshal([]byte(text), &report); err != nil {
+		return logx.Sanitize(text)
+	}
+	report.Server = logx.Sanitize(report.Server)
+	for i := range report.Checks {
+		check := &report.Checks[i]
+		check.Name = logx.Sanitize(check.Name)
+		check.Message = logx.Sanitize(check.Message)
+		check.Hint = logx.Sanitize(check.Hint)
+		for j := range check.Details {
+			check.Details[j] = logx.Sanitize(check.Details[j])
+		}
+	}
+	for service, lines := range report.Logs {
+		report.Logs[service] = logx.Sanitize(lines)
+	}
+	raw, err := report.JSON()
+	if err != nil {
+		return logx.Sanitize(text)
+	}
+	return string(raw)
+}
+
 func (d *deskControl) Apply(ctx context.Context, p operations.Plan, target operations.Target, recovering bool) (operations.Result, error) {
 	a, err := d.instance(ctx, target, p.Action)
 	if err != nil {
@@ -489,6 +522,9 @@ func (d *deskControl) Apply(ctx context.Context, p operations.Plan, target opera
 	err = cmd.RunE(cmd, request.Arguments)
 	text := strings.TrimSpace(output.String())
 	result := operations.Result{Text: logx.Sanitize(text), Data: a.sharedData}
+	if request.Action == "doctor" && request.Values["json"] == "true" {
+		result.Text = sanitizeDeskDoctorJSON(text)
+	}
 	if request.Action == "user.invite" || request.Action == "user.link" || request.Action == "subscription.invite" || request.Action == "user.subscription.publish" || request.Action == createSubscription || request.Action == "user.subscription.issue" {
 		metadata := strings.TrimSpace(strings.ReplaceAll(text, a.sharedContent, ""))
 		result = operations.Result{Text: logx.Sanitize(metadata), Content: a.sharedContent, Data: a.sharedData, MediaType: "text/plain"}

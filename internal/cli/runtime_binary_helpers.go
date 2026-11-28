@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"ovpn/internal/operations"
 	"ovpn/internal/runtimeassets"
 	"ovpn/internal/version"
 )
@@ -58,7 +59,7 @@ func (a *App) ensureRuntimeBinary(spec runtimeBinarySpec) (string, error) {
 	if isRepoRoot(a.repoRoot) {
 		return a.buildRuntimeBinaryFromSource(spec, goarch)
 	}
-	return "", fmt.Errorf("resolve %s runtime binary for linux/%s: no embedded asset is available and no source checkout is available; use an ovpn release built with runtime assets, set %s=/absolute/path/to/%s, or run from the ovpn checkout with Go installed (OVPN_REPO_ROOT=/absolute/path/to/ovpn)", spec.Name, goarch, spec.Override, spec.Name)
+	return "", fmt.Errorf("resolve %s runtime binary for linux/%s: no embedded asset is available and no source checkout is available; use an ovpn release built with runtime assets, set %s=/absolute/path/to/%s, or run from the ovpn checkout with Go installed (OVPN_REPO_ROOT=/absolute/path/to/ovpn): %w", spec.Name, goarch, spec.Override, spec.Name, operations.ErrRuntimeAssetUnavailable)
 }
 
 func (a *App) validateRuntimeBinaryOverride(spec runtimeBinarySpec, p string) (string, error) {
