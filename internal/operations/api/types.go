@@ -36,8 +36,9 @@ type Request struct {
 }
 
 type Target struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	XrayImage string `json:"xrayImage,omitempty"`
 }
 
 type Plan struct {

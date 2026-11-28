@@ -12,6 +12,7 @@ var ErrBusy = errors.New("WORKSPACE_BUSY")
 var ErrStale = errors.New("STALE_PLAN")
 var ErrInvalid = errors.New("INVALID_PARAMS")
 var ErrUnavailable = errors.New("OPERATION_UNAVAILABLE")
+var ErrRuntimeAssetUnavailable = errors.New("RUNTIME_ASSET_UNAVAILABLE")
 
 type Field = api.Field
 type Action = api.Action
