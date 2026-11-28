@@ -21,6 +21,7 @@ import (
 	"github.com/skip2/go-qrcode"
 
 	"ovpn/internal/backup"
+	"ovpn/internal/defaults"
 	"ovpn/internal/doctor"
 	"ovpn/internal/ha"
 	"ovpn/internal/haproxy"
@@ -155,7 +156,11 @@ func (d *deskControl) Prepare(ctx context.Context, request operations.Request) (
 	}
 	for _, server := range snap.Servers {
 		if request.Action != "user.reconcile" && ((global && (server.Enabled || request.Action == disableSubscription && hasSubscriptionUser(snap.Users, server.ID, request.Values["username"]))) || (!global && name == server.Name)) {
-			targets = append(targets, operations.Target{ID: fmt.Sprintf("node-%d", server.ID), Name: server.Name})
+			target := operations.Target{ID: fmt.Sprintf("node-%d", server.ID), Name: server.Name}
+			if request.Action == "deploy" && !server.IsProxy() {
+				target.XrayImage = logx.Sanitize(defaults.DefaultXrayImage(normalizeXrayVersionTag(server.XrayVersion)))
+			}
+			targets = append(targets, target)
 		}
 	}
 

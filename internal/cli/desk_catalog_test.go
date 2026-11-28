@@ -73,6 +73,27 @@ func TestDeskProfileControlsIncludeEverySupportedTransport(t *testing.T) {
 	}
 }
 
+func TestDeskDeployPlanUsesXrayVersionFromWorkspaceSnapshot(t *testing.T) {
+	a := newTestAppWithLinkedUser(t)
+	nodes, err := a.store.ListServers(a.ctx)
+	if err != nil || len(nodes) != 1 {
+		t.Fatalf("load fixture server: %v, %d servers", err, len(nodes))
+	}
+	node := nodes[0]
+	node.XrayVersion = "v26.7.28"
+	if err := a.store.UpdateServer(a.ctx, &node); err != nil {
+		t.Fatal(err)
+	}
+	d := deskControl{dataDir: filepath.Join(a.dataDir, "data"), template: a}
+	p, err := d.Prepare(a.ctx, operations.Request{Action: "deploy", Arguments: []string{node.Name}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(p.Targets) != 1 || p.Targets[0].XrayImage != "ghcr.io/xtls/xray-core:26.7.28" {
+		t.Fatalf("unexpected deployment targets: %+v", p.Targets)
+	}
+}
+
 func TestDeskDoctorJSONPreservesStructureAfterRedaction(t *testing.T) {
 	encoded := `{"server":"fixture","timestamp":"2026-01-01T00:00:00Z","overall_status":"fail","checks":[{"name":"Agent health","status":"fail","message":"Failed vless://synthetic-profile","details":["token=fixture-value"],"hint":"Check the agent"}]}`
 	redacted := sanitizeDeskDoctorJSON(encoded)
