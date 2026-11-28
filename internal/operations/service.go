@@ -173,6 +173,9 @@ func (s *Service) launch(r record, recovering bool) error {
 		owner()
 		return ErrUnavailable
 	}
+	if recovering && preservesFailedDiagnostic(r.Plan) {
+		delete(s.results, r.Plan.ID)
+	}
 	if r.Job != nil {
 		copy := *r.Job
 		copy.Steps = append([]Step(nil), r.Job.Steps...)
@@ -261,17 +264,20 @@ func (s *Service) execute(ctx context.Context, journal *journal, r record, recov
 					return err
 				}
 				result, err := s.backend.Apply(stepCtx, r.Plan, step.Target, recovering)
+				s.mu.Lock()
 				if err != nil {
 					step.State, step.Code = "recovery_required", safeCode(err)
-					s.mu.Lock()
 					s.failures[r.Plan.ID] = err
-					s.mu.Unlock()
+					// The backend sanitizes Text. Never retain delivery content or
+					// arbitrary data from an unsuccessful diagnostic.
+					if preservesFailedDiagnostic(r.Plan) && result.Text != "" {
+						s.results[r.Plan.ID] = Result{Text: result.Text}
+					}
 				} else {
 					step.State = "succeeded"
-					s.mu.Lock()
 					s.results[r.Plan.ID] = result
-					s.mu.Unlock()
 				}
+				s.mu.Unlock()
 				if err := persist(); err != nil {
 					return err
 				}
@@ -327,6 +333,10 @@ func (s *Service) execute(ctx context.Context, journal *journal, r record, recov
 	now := time.Now().UTC()
 	r.Job.FinishedAt = &now
 	_ = journal.save(r)
+}
+
+func preservesFailedDiagnostic(plan Plan) bool {
+	return !plan.Mutation && (plan.Action == "doctor" || plan.Action == "user.probe")
 }
 
 func safeCode(err error) string {

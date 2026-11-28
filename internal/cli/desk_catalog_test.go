@@ -72,3 +72,20 @@ func TestDeskProfileControlsIncludeEverySupportedTransport(t *testing.T) {
 		}
 	}
 }
+
+func TestDeskDoctorJSONPreservesStructureAfterRedaction(t *testing.T) {
+	encoded := `{"server":"fixture","timestamp":"2026-01-01T00:00:00Z","overall_status":"fail","checks":[{"name":"Agent health","status":"fail","message":"Failed vless://synthetic-profile","details":["token=fixture-value"],"hint":"Check the agent"}]}`
+	redacted := sanitizeDeskDoctorJSON(encoded)
+	if strings.Contains(redacted, "synthetic-profile") || strings.Contains(redacted, "fixture-value") {
+		t.Fatal("diagnostic result retained a secret-like value")
+	}
+	var report struct {
+		Checks []struct{ Name, Status, Message, Hint string }
+	}
+	if err := json.Unmarshal([]byte(redacted), &report); err != nil {
+		t.Fatal("redacted diagnostic result is not usable JSON", err)
+	}
+	if len(report.Checks) != 1 || report.Checks[0].Status != "fail" || report.Checks[0].Hint != "Check the agent" {
+		t.Fatal("redaction changed the diagnostic evidence")
+	}
+}

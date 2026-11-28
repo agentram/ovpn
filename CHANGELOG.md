@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog and this repository uses plain semantic versions without a `v` prefix.
 
+## 1.13.3
+
+- Keep sanitized output from failed server diagnostics and VPN connection checks available in the current Desk session.
+
 ## 1.13.2
 
 - Release OVPN Core source under Apache License 2.0. This release contains source archives. Earlier releases retain their existing terms.
