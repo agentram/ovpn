@@ -347,7 +347,7 @@ func safeCode(err error) string {
 		return err.Error()
 	}
 
-	for _, e := range []error{ErrBusy, ErrStale, ErrInvalid} {
+	for _, e := range []error{ErrBusy, ErrStale, ErrInvalid, ErrRuntimeAssetUnavailable} {
 		if errors.Is(err, e) {
 			return e.Error()
 		}

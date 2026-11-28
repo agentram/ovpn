@@ -7,6 +7,7 @@ The format is based on Keep a Changelog and this repository uses plain semantic 
 ## 1.13.3
 
 - Keep sanitized output from failed server diagnostics and VPN connection checks available in the current Desk session.
+- Expose configured connection methods as structured Desk results and report unavailable deployment runtime assets.
 
 ## 1.13.2
 

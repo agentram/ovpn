@@ -7,6 +7,29 @@ import (
 	"ovpn/internal/model"
 )
 
+type serverProfileRow struct {
+	Name        string `json:"name"`
+	Status      string `json:"status"`
+	Port        int    `json:"port"`
+	Enabled     bool   `json:"enabled"`
+	Primary     bool   `json:"primary"`
+	Description string `json:"description"`
+}
+
+func serverProfileRows(srv model.Server, enabled map[string]bool) []serverProfileRow {
+	profiles := model.SupportedTransportProfiles()
+	rows := make([]serverProfileRow, 0, len(profiles))
+	primary := srv.NormalizedPrimaryProfile()
+	for _, profile := range profiles {
+		rows = append(rows, serverProfileRow{
+			Name: profile.Name, Status: profile.Status, Port: profile.Port,
+			Enabled: enabled[profile.Name], Primary: primary == profile.Name,
+			Description: profile.Description,
+		})
+	}
+	return rows
+}
+
 func renderServerProfileTable(srv model.Server, enabled map[string]bool) string {
 	tw := table.NewWriter()
 	tw.SetStyle(table.StyleRounded)
@@ -14,14 +37,13 @@ func renderServerProfileTable(srv model.Server, enabled map[string]bool) string 
 		{Name: "Description", WidthMax: 58, WidthMaxEnforcer: text.WrapSoft},
 	})
 	tw.AppendHeader(table.Row{"Profile", "Status", "Port", "Enabled", "Primary", "Description"})
-	primary := srv.NormalizedPrimaryProfile()
-	for _, p := range model.SupportedTransportProfiles() {
+	for _, p := range serverProfileRows(srv, enabled) {
 		tw.AppendRow(table.Row{
 			p.Name,
 			p.Status,
 			p.Port,
-			yesDash(enabled[p.Name]),
-			yesDash(primary == p.Name),
+			yesDash(p.Enabled),
+			yesDash(p.Primary),
 			p.Description,
 		})
 	}
