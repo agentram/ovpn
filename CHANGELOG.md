@@ -8,6 +8,7 @@ The format is based on Keep a Changelog and this repository uses plain semantic 
 
 - Keep sanitized output from failed server diagnostics and VPN connection checks available in the current Desk session.
 - Expose configured connection methods as structured Desk results and report unavailable deployment runtime assets.
+- Include the resolved Xray image in deployment plans for Desk review.
 
 ## 1.13.2
 
