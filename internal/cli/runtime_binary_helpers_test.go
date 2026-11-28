@@ -1,10 +1,13 @@
 package cli
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"ovpn/internal/operations"
 )
 
 func TestEnsureRuntimeBinaryUsesOverride(t *testing.T) {
@@ -63,8 +66,8 @@ func TestEnsureRuntimeBinaryExplainsMissingEmbeddedAndSource(t *testing.T) {
 	t.Setenv("OVPN_AGENT_GOARCH", "ppc64")
 
 	_, err := (&App{repoRoot: t.TempDir()}).ensureAgentBinary()
-	if err == nil {
-		t.Fatal("expected missing runtime binary error")
+	if !errors.Is(err, operations.ErrRuntimeAssetUnavailable) {
+		t.Fatal("expected missing runtime binary error", err)
 	}
 	for _, want := range []string{"no embedded asset", "OVPN_AGENT_BINARY", "OVPN_REPO_ROOT"} {
 		if !strings.Contains(err.Error(), want) {

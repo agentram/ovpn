@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 
@@ -36,6 +37,15 @@ func (a *App) newServerProfileListCmd() *cobra.Command {
 			enabled := map[string]bool{}
 			for _, p := range srv.NormalizedEnabledProfiles() {
 				enabled[p] = true
+			}
+			if a.internal {
+				payload := struct {
+					Profiles []serverProfileRow `json:"profiles"`
+				}{Profiles: serverProfileRows(*srv, enabled)}
+				a.sharedData, err = json.Marshal(payload)
+				if err != nil {
+					return err
+				}
 			}
 			fmt.Fprintln(a.output(), renderServerProfileTable(*srv, enabled))
 			return nil

@@ -355,3 +355,88 @@ func TestJournalMigrationPreservesAnInterruptedEncryptedJob(t *testing.T) {
 		t.Fatal("legacy file remained after a committed migration", err)
 	}
 }
+
+type diagnosticResultBackend struct {
+	testBackend
+	mutation bool
+	result   Result
+}
+
+func (b *diagnosticResultBackend) Prepare(_ context.Context, r Request) (Plan, error) {
+	return Plan{Action: r.Action, Mutation: b.mutation, Targets: []Target{{ID: "one", Name: "First"}}}, nil
+}
+
+func (b *diagnosticResultBackend) Apply(context.Context, Plan, Target, bool) (Result, error) {
+	return b.result, errors.New("diagnostic detected a failure")
+}
+
+func TestFailedReadOnlyDiagnosticsRetainOnlyText(t *testing.T) {
+	for _, tc := range []struct {
+		action   string
+		mutation bool
+		retain   bool
+	}{
+		{action: "doctor", retain: true},
+		{action: "user.probe", retain: true},
+		{action: "doctor", mutation: true},
+		{action: "server.logs"},
+	} {
+		t.Run(fmt.Sprintf("%s/write=%t", tc.action, tc.mutation), func(t *testing.T) {
+			backend := &diagnosticResultBackend{
+				mutation: tc.mutation,
+				result: Result{
+					Text:      "sanitized diagnostic fixture",
+					Data:      json.RawMessage(`{"value":"fixture data"}`),
+					Content:   "fixture content",
+					QRData:    "fixture image",
+					MediaType: "text/plain",
+				},
+			}
+			workspace := t.TempDir()
+			s := New(context.Background(), workspace, backend)
+			defer s.Close()
+			plan, err := s.Plan(context.Background(), Request{Action: tc.action})
+			if err != nil {
+				t.Fatal(err)
+			}
+			job, err := s.Start(context.Background(), Start{PlanID: plan.ID, Digest: plan.Digest, Key: token(), Confirmed: true})
+			if err != nil {
+				t.Fatal(err)
+			}
+			end := finished(t, s, job.ID)
+			if end.State != "failed" || end.Code != "APPLY_UNVERIFIED" ||
+				end.Steps[0].State != "recovery_required" || s.Failure(job.ID) == nil {
+				t.Fatalf("diagnostic changed failure handling: %+v", end)
+			}
+			out, err := s.Result(job.ID)
+			if !tc.retain {
+				if !errors.Is(err, ErrUnavailable) {
+					t.Fatal("unexpected result from failed operation", err)
+				}
+				return
+			}
+			if err != nil || out.Text != backend.result.Text || len(out.Data) != 0 ||
+				out.Content != "" || out.QRData != "" || out.MediaType != "" {
+				t.Fatal("expected only sanitized diagnostic text in the result", err)
+			}
+			reopened := New(context.Background(), workspace, backend)
+			defer reopened.Close()
+			if _, err := reopened.Job(job.ID); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := reopened.Result(job.ID); !errors.Is(err, ErrUnavailable) {
+				t.Fatal("diagnostic result survived the worker session", err)
+			}
+			backend.result = Result{}
+			if _, err := s.Resume(job.ID); err != nil {
+				t.Fatal(err)
+			}
+			if end := finished(t, s, job.ID); end.State != "failed" {
+				t.Fatalf("unexpected retry state: %+v", end)
+			}
+			if _, err := s.Result(job.ID); !errors.Is(err, ErrUnavailable) {
+				t.Fatal("retry retained output from the previous attempt", err)
+			}
+		})
+	}
+}
