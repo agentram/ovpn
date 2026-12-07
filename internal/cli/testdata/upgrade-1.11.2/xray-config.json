@@ -1,0 +1,221 @@
+{
+  "api": {
+    "services": [
+      "StatsService",
+      "HandlerService"
+    ],
+    "tag": "api"
+  },
+  "dns": {
+    "queryStrategy": "UseIPv4",
+    "servers": [
+      "9.9.9.9",
+      "149.112.112.112"
+    ]
+  },
+  "inbounds": [
+    {
+      "listen": "0.0.0.0",
+      "port": 10085,
+      "protocol": "dokodemo-door",
+      "settings": {
+        "address": "127.0.0.1"
+      },
+      "tag": "api"
+    },
+    {
+      "listen": "0.0.0.0",
+      "port": 13179,
+      "protocol": "vless",
+      "settings": {
+        "clients": [
+          {
+            "email": "alice@example.test",
+            "id": "11111111-1111-4111-8111-111111111111"
+          },
+          {
+            "email": "bob@example.test",
+            "id": "22222222-2222-4222-8222-222222222222"
+          }
+        ],
+        "decryption": "none"
+      },
+      "sniffing": {
+        "destOverride": [
+          "http",
+          "tls",
+          "quic"
+        ],
+        "enabled": true,
+        "routeOnly": true
+      },
+      "streamSettings": {
+        "network": "xhttp",
+        "security": "none",
+        "xhttpSettings": {
+          "mode": "auto",
+          "path": "/"
+        }
+      },
+      "tag": "vless-xhttp-plain"
+    },
+    {
+      "listen": "0.0.0.0",
+      "port": 443,
+      "protocol": "vless",
+      "settings": {
+        "clients": [
+          {
+            "email": "alice@example.test",
+            "flow": "xtls-rprx-vision",
+            "id": "11111111-1111-4111-8111-111111111111"
+          },
+          {
+            "email": "bob@example.test",
+            "flow": "xtls-rprx-vision",
+            "id": "22222222-2222-4222-8222-222222222222"
+          }
+        ],
+        "decryption": "none",
+        "fallbacks": [
+          {
+            "dest": "ovpn-web:8080"
+          }
+        ]
+      },
+      "sniffing": {
+        "destOverride": [
+          "http",
+          "tls",
+          "quic"
+        ],
+        "enabled": true,
+        "routeOnly": true
+      },
+      "streamSettings": {
+        "network": "tcp",
+        "security": "tls",
+        "tlsSettings": {
+          "alpn": [
+            "http/1.1"
+          ],
+          "certificates": [
+            {
+              "certificateFile": "/etc/xray/certs/fullchain.pem",
+              "keyFile": "/etc/xray/certs/privkey.pem"
+            }
+          ]
+        }
+      },
+      "tag": "vless-tcp-tls-selfsni-web"
+    },
+    {
+      "listen": "0.0.0.0",
+      "port": 13180,
+      "protocol": "vless",
+      "settings": {
+        "clients": [
+          {
+            "email": "alice@example.test",
+            "flow": "xtls-rprx-vision",
+            "id": "11111111-1111-4111-8111-111111111111"
+          },
+          {
+            "email": "bob@example.test",
+            "flow": "xtls-rprx-vision",
+            "id": "22222222-2222-4222-8222-222222222222"
+          }
+        ],
+        "decryption": "mlkem768x25519plus.native.600s.Fs0TDcIoNuPYUcnqF-GYHwqJ2T0ZgMfvX5ZD_j4Aj7Vp-F29YtXFfy-Jp8oV8TGZOJH3avJFnfYgNVycdMjCbA"
+      },
+      "sniffing": {
+        "destOverride": [
+          "http",
+          "tls",
+          "quic"
+        ],
+        "enabled": true,
+        "routeOnly": true
+      },
+      "streamSettings": {
+        "network": "xhttp",
+        "security": "none",
+        "xhttpSettings": {
+          "mode": "auto",
+          "path": "/"
+        }
+      },
+      "tag": "vless-xhttp-vlessenc"
+    }
+  ],
+  "log": {
+    "access": "/var/log/ovpn/xray-access.log",
+    "loglevel": "warning"
+  },
+  "outbounds": [
+    {
+      "protocol": "freedom",
+      "settings": {
+        "domainStrategy": "UseIPv4"
+      },
+      "tag": "direct"
+    },
+    {
+      "protocol": "blackhole",
+      "tag": "block"
+    },
+    {
+      "protocol": "freedom",
+      "settings": {
+        "domainStrategy": "UseIPv4"
+      },
+      "tag": "api"
+    }
+  ],
+  "policy": {
+    "levels": {
+      "0": {
+        "statsUserDownlink": true,
+        "statsUserUplink": true
+      }
+    },
+    "system": {
+      "statsOutboundDownlink": true,
+      "statsOutboundUplink": true
+    }
+  },
+  "routing": {
+    "domainStrategy": "AsIs",
+    "rules": [
+      {
+        "inboundTag": [
+          "api"
+        ],
+        "outboundTag": "api",
+        "type": "field"
+      },
+      {
+        "ip": [
+          "::/0"
+        ],
+        "outboundTag": "block",
+        "type": "field"
+      },
+      {
+        "outboundTag": "block",
+        "protocol": [
+          "bittorrent"
+        ],
+        "type": "field"
+      },
+      {
+        "domain": [
+          "geosite:category-public-tracker"
+        ],
+        "outboundTag": "block",
+        "type": "field"
+      }
+    ]
+  },
+  "stats": {}
+}
