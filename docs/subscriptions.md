@@ -8,7 +8,7 @@ In Desk, open **Users → Create subscription** to create a VPN user and issue e
 
 1. Choose where subscriptions are served. On a server with the self-SNI TLS profile and a domain, run `ovpn server delivery <server> --enable` and deploy it: the server then answers `/sub/`, `/activate` and `/device/` on its own HTTPS origin. Otherwise run the delivery service with access to the workspace's `delivery/bundles` and `delivery/invites` directories behind HTTPS.
 2. Opt in each public entrypoint with `ovpn server subscription <server>`, then deploy it. Pass `--publish=false` to remove a server from managed subscriptions. For HA, opt in to the proxy and any backends you intend to offer as separate direct connections.
-3. Create a subscription with `ovpn user subscription create --username <user>`. With a delivery server the base URL defaults to its domain; otherwise add `--base-url https://subscriptions.example.net`. Add `--format link` for a reusable HTTPS link.
+3. Create a subscription with `ovpn user subscription create --username <user>`. With a delivery server the base URL defaults to its domain; otherwise add `--base-url https://subscriptions.example.net`. Add `--format link` for a reusable HTTPS link. The command prints a QR code to scan in O Tunnel; when copying text instead, copy the whole line including `OT1:`.
 
 With a delivery server, OVPN copies changed bundles and new setup codes to it over SSH after each change and before its deploy. App activations are recorded on the server and copied back to the workspace on every sync, so activated devices keep working when delivery moves to another server. A failed copy is reported and retried by the next `ovpn subscription sync` (Desk runs it every five minutes).
 
