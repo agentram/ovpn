@@ -38,9 +38,10 @@ func TestClientCoreCompatibility(t *testing.T) {
 		t.Skip("set OVPN_TEST_CLIENT_COMPAT=1 to test client cores with Docker")
 	}
 	images := map[string]string{
-		"xray":     defaults.DefaultXrayImage(""),
-		"sing-box": "ghcr.io/sagernet/sing-box:v1.14.3",
-		"mihomo":   "metacubex/mihomo:v1.19.32",
+		"xray":      defaults.DefaultXrayImage(""),
+		"xray-link": defaults.DefaultXrayImage(""),
+		"sing-box":  "ghcr.io/sagernet/sing-box:v1.14.3",
+		"mihomo":    "metacubex/mihomo:v1.19.32",
 	}
 	for _, image := range []string{images["xray"], images["sing-box"], images["mihomo"], defaults.DefaultWebImage} {
 		if _, err := compatibilityDocker("image", "inspect", image); err != nil {
@@ -150,7 +151,9 @@ func TestClientCoreCompatibility(t *testing.T) {
 		writeCompatibilityFile(t, configPath, raw)
 	}
 	renderServer("default", true)
-	startCompatibilityContainer(t, serverContainer, network, []string{"--network-alias", srv.Domain, "--user", "0:0", "-p", "127.0.0.1::443", "-v", configPath + ":/etc/xray/config.json:ro", "-v", certDir + ":/etc/xray/certs:ro", images["xray"], "run", "-config", "/etc/xray/config.json"})
+	startCompatibilityContainer(t, serverContainer, network, []string{"--network-alias", srv.Domain, "--user", "0:0", "-p", "127.0.0.1::443", "-p", "127.0.0.1::13179", "-p", "127.0.0.1::13180", "-v", configPath + ":/etc/xray/config.json:ro", "-v", certDir + ":/etc/xray/certs:ro", images["xray"], "run", "-config", "/etc/xray/config.json"})
+	// linkProfile selects a non-primary transport profile for the generated link.
+	linkProfile := ""
 	check := func(t *testing.T, core, fingerprint string, wantPass bool) {
 		t.Helper()
 		if strings.TrimSpace(mustCompatibilityDocker(t, "inspect", "--format", "{{.State.Running}}", serverContainer)) != "true" {
@@ -165,7 +168,11 @@ func TestClientCoreCompatibility(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		link, err := buildUserProfileLink(*current, user, current.NormalizedPrimaryProfile(), userLinkOptions{fingerprint: fingerprint})
+		profile := current.NormalizedPrimaryProfile()
+		if linkProfile != "" {
+			profile = linkProfile
+		}
+		link, err := buildUserProfileLink(*current, user, profile, userLinkOptions{fingerprint: fingerprint})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -177,7 +184,11 @@ func TestClientCoreCompatibility(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			parsed.Host = strings.TrimSpace(mustCompatibilityDocker(t, "port", serverContainer, "443"))
+			linkPort := parsed.Port()
+			if linkPort == "" {
+				linkPort = "443"
+			}
+			parsed.Host = strings.TrimSpace(mustCompatibilityDocker(t, "port", serverContainer, linkPort))
 			cfg, err := clientcfg.FromLink(parsed.String())
 			if err != nil {
 				t.Fatal(err)
@@ -303,6 +314,37 @@ func TestClientCoreCompatibility(t *testing.T) {
 		}
 	}
 	t.Run("tls-self-sni/subscription", func(t *testing.T) { check(t, "native-subscription", "firefox", true) })
+
+	// XHTTP profiles listen on their own ports next to the primary profile.
+	enableCmd := app.serverCmd()
+	enableCmd.SetArgs([]string{"profile", "enable", "main", model.TransportProfilePlainXHTTP})
+	if _, _, err := captureStdoutStderr(t, enableCmd.Execute); err != nil {
+		t.Fatal(err)
+	}
+	clientEncryption, serverDecryption, err := parseVLESSEncryptionOutput([]byte(mustCompatibilityDocker(t, "run", "--rm", images["xray"], "vlessenc")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	current, err := app.store.GetServerByName(app.ctx, "main")
+	if err != nil {
+		t.Fatal(err)
+	}
+	current.VLESSClientEncryption = clientEncryption
+	current.VLESSServerDecryption = serverDecryption
+	current.EnabledProfiles = current.EnabledProfiles + "," + model.TransportProfileVLESSEncXHTTP
+	if err := app.store.UpdateServer(app.ctx, current); err != nil {
+		t.Fatal(err)
+	}
+	renderServer("default", true)
+	mustCompatibilityDocker(t, "restart", serverContainer)
+	for _, profile := range []string{model.TransportProfilePlainXHTTP, model.TransportProfileVLESSEncXHTTP} {
+		linkProfile = profile
+		t.Run(profile+"/xray", func(t *testing.T) { check(t, "xray-link", "", true) })
+	}
+	linkProfile = model.TransportProfileVLESSEncXHTTP
+	renderServer("default", false)
+	mustCompatibilityDocker(t, "restart", serverContainer)
+	t.Run(model.TransportProfileVLESSEncXHTTP+"/disabled-user-refused", func(t *testing.T) { check(t, "xray-link", "", false) })
 }
 
 // Only fixture setup uses this direct request; all client assertions still cross the VPN.
@@ -418,6 +460,18 @@ func compatibilityClientConfig(t *testing.T, core, link string) ([]byte, []strin
 	var config any
 	var command []string
 	switch core {
+	case "xray-link":
+		// Use the generic link translator so XHTTP and VLESS Encryption links are tested as published.
+		cfg, err := clientcfg.FromLink(link)
+		if err != nil {
+			t.Fatal(err)
+		}
+		config = map[string]any{
+			"log":       map[string]any{"loglevel": "warning"},
+			"inbounds":  []any{map[string]any{"listen": "0.0.0.0", "port": 1080, "protocol": "socks", "settings": map[string]any{"auth": "noauth"}}},
+			"outbounds": cfg.Outbounds,
+		}
+		command = []string{"run", "-config", "/config.json"}
 	case "xray":
 		config = map[string]any{
 			"log":      map[string]any{"loglevel": "warning"},
