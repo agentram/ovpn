@@ -9,6 +9,7 @@ The format is based on Keep a Changelog and this repository uses plain semantic 
 - Add an upgrade regression test: state created by 1.11.2 must render the same Xray server config (except the intended `statsUserOnline` policy), for previews and for deploys of an already deployed server, and the same client links for the XHTTP, self-SNI TLS and VLESS Encryption profiles.
 - Record the Core version, source commit, uncommitted-changes flag and connection diagnostics mode in each deploy revision, and warn when a deploy disables the Xray access log. Builds without VCS information, such as builds from a source archive, record `commit=unknown`.
 - Cover `vless-xhttp-plain` and `vless-xhttp-vlessenc` links in the Docker client compatibility test, including refusal of a disabled user.
+- Update `github.com/pion/dtls/v3` to 3.1.14 to resolve four HIGH advisories reported by the dependency scan.
 
 ## 1.13.3
 
