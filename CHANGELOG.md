@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog and this repository uses plain semantic versions without a `v` prefix.
 
+## 1.14.1
+
+- Print a terminal QR code and a short usage hint with codes and links from `user subscription issue|create`. `--qr=false` prints text only; `--qr-file` saves a PNG. Copying a highlighted `https://` part of a setup code drops its `OT1:` prefix, which O Tunnel rejects.
+
 ## 1.14.0
 
 - Add `server set-host` to move a server to a new address after verifying the reviewed SSH host key. Keys, profiles, domain, users and client links stay unchanged; a domain equal to the old address moves only with `--move-domain`, and `--ssh-port` sets a different SSH port. Desk checks for an empty host before `server init` after a move.

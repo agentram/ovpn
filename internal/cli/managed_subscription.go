@@ -268,6 +268,7 @@ func (a *App) newServerSubscriptionCmd() *cobra.Command {
 
 func (a *App) newManagedSubscriptionCmd(create bool) *cobra.Command {
 	var username, origin, format, expiry, uuid string
+	var share subscriptionShareOptions
 	var quota int64
 	name, title := "issue", "Issue subscription access to an existing VPN user"
 	if create {
@@ -281,12 +282,17 @@ func (a *App) newManagedSubscriptionCmd(create bool) *cobra.Command {
 			if a.operationTarget != 0 || !a.internal {
 				return errors.New("managed subscriptions require the operation coordinator")
 			}
-			return a.issueManagedSubscription(strings.TrimSpace(username), uuid, origin, format, create)
+			if err := a.issueManagedSubscription(strings.TrimSpace(username), uuid, origin, format, create); err != nil {
+				return err
+			}
+			return a.printSubscriptionAccess(format, share)
 		},
 	}
 	cmd.Flags().StringVar(&username, "username", "", "Username")
 	cmd.Flags().StringVar(&origin, "base-url", "", "HTTPS address of the subscription service (default: the delivery server)")
 	cmd.Flags().StringVar(&format, "format", "code", "Delivery method: code or link")
+	cmd.Flags().BoolVar(&share.qr, "qr", true, "Print a terminal QR code; use --qr=false for text only")
+	cmd.Flags().StringVar(&share.qrFile, "qr-file", "", "Save a PNG QR code to this path")
 	_ = cmd.MarkFlagRequired("username")
 	if create {
 		cmd.Flags().StringVar(&uuid, "uuid", "", "Operation identity")
@@ -438,7 +444,7 @@ func (a *App) issueManagedSubscription(username, uuid, origin, format string, cr
 		}
 	}
 	a.sharedData, _ = json.Marshal(map[string]string{"subscriptionId": id})
-	fmt.Fprintf(a.output(), "subscription id: %s\nprofiles: %d\n%s\n", id, len(entries), a.sharedContent)
+	fmt.Fprintf(a.output(), "subscription id: %s\nprofiles: %d\n", id, len(entries))
 	return nil
 }
 
