@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog and this repository uses plain semantic versions without a `v` prefix.
 
+## 1.13.4
+
+- Add an upgrade regression test: state created by 1.11.2 must render the same Xray server config (except the intended `statsUserOnline` policy), for previews and for deploys of an already deployed server, and the same client links for the XHTTP, self-SNI TLS and VLESS Encryption profiles.
+- Record the Core version, source commit, uncommitted-changes flag and connection diagnostics mode in each deploy revision, and warn when a deploy disables the Xray access log. Builds without VCS information, such as builds from a source archive, record `commit=unknown`.
+- Cover `vless-xhttp-plain` and `vless-xhttp-vlessenc` links in the Docker client compatibility test, including refusal of a disabled user.
+
 ## 1.13.3
 
 - Keep sanitized output from failed server diagnostics and VPN connection checks available in the current Desk session.
