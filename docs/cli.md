@@ -48,6 +48,8 @@ Use `--debug` only for operator-side CLI troubleshooting; targeted per-user debu
 | Verify and update SSH settings | `./ovpn server set-ssh <server> --ssh-user <user> --ssh-identity <path>` |
 | Restore runtime | `./ovpn server restore <server> --remote-path /opt/ovpn-backups/<archive>.tgz` |
 | Cleanup runtime | `./ovpn server cleanup <server> --confirm CLEANUP` |
+| Move a server to a new address | `./ovpn server set-host <server> --host <new-address> --trust-fingerprint <SHA256:...>` |
+| Remove a server from local state | `./ovpn server remove <server> --confirm <server>` |
 
 ## Server lifecycle
 
@@ -120,7 +122,33 @@ Cleanup defaults are conservative:
 - removes ovpn Docker volumes
 - includes monitoring cleanup if present
 - disables local server metadata
-- does not remove local metadata unless `--remove-local` is set
+- does not remove local metadata; `--remove-local` still works but is deprecated in favour of `server remove`
+
+### Move a server to a new address
+
+`set-host` keeps the server's keys, profiles, domain and users. Client links use the domain, so they stay the same; point the domain's DNS record at the new address.
+
+```bash
+./ovpn server inspect --host <new-address>
+./ovpn --dry-run server set-host <server> --host <new-address>
+./ovpn server set-host <server> --host <new-address> --trust-fingerprint <SHA256:...>
+./ovpn server init <server>
+```
+
+`server init` installs the runtime on the new host with the stored keys and users. Add `--ssh-port` to `set-host` when the new host uses another SSH port.
+
+If the domain is the old address itself, `--move-domain` is required and every user must refresh the subscription.
+
+### Remove a server from local state
+
+`remove` never contacts the server, so it works when the host is gone. It shows affected users, subscriptions and HA attachments, creates a local backup and removes the record.
+
+```bash
+./ovpn --dry-run server remove <server>
+./ovpn server remove <server> --confirm <server>
+```
+
+Users whose name and UUID exist only on the removed server are deleted with it. To keep them, add and deploy the replacement server first: deploy copies every user with the same credentials. Run `server cleanup` before `remove` while the old host is still reachable.
 
 ## User lifecycle
 

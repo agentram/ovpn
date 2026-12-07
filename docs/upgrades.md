@@ -187,8 +187,8 @@ Optional destructive cleanup:
 ```bash
 ./ovpn server cleanup <server> \
   --remove-backups \
-  --remove-local \
   --confirm CLEANUP
+./ovpn server remove <server> --confirm <server>
 ```
 
 Safety boundary:

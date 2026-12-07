@@ -47,6 +47,8 @@ func sqliteDSN(path string) string {
 	u := util.FileURL(path)
 	q := u.Query()
 	q.Add("_pragma", "busy_timeout("+strconv.Itoa(sqliteBusyTimeoutMS)+")")
+	// Every new connection needs this; a pragma run once during migration is lost on reconnect.
+	q.Add("_pragma", "foreign_keys(1)")
 	u.RawQuery = q.Encode()
 	return u.String()
 }

@@ -10,6 +10,7 @@ func (a *App) serverCmd() *cobra.Command {
 		a.newServerInspectCmd(),
 		a.newServerTestCmd(),
 		a.newServerSetSSHCmd(),
+		a.newServerSetHostCmd(),
 		a.newServerBackendCmd(),
 		a.newServerHAApplyCmd(),
 		a.newServerProfileCmd(),
@@ -25,6 +26,7 @@ func (a *App) serverCmd() *cobra.Command {
 		a.newServerLogsCmd(),
 		a.newServerMonitorCmd(),
 		a.newServerCleanupCmd(),
+		a.newServerRemoveCmd(),
 	)
 	return cmd
 }
