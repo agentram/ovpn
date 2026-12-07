@@ -64,6 +64,10 @@ func commandCatalog(root *cobra.Command) []operations.Action {
 				if flag.Name == "help" || flag.Hidden {
 					return
 				}
+				// Desk shows its own QR code for issued subscription access.
+				if (flag.Name == "qr" || flag.Name == "qr-file") && (id == createSubscription || id == "user.subscription.issue") {
+					return
+				}
 				required := len(flag.Annotations[cobra.BashCompOneRequiredFlag]) > 0
 				secret := secretField(flag.Name)
 				value := flag.DefValue
