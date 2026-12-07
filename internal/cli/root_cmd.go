@@ -36,6 +36,7 @@ type App struct {
 	verbose         bool
 	remoteHTTPHook  func(model.Server, string, string, any) ([]byte, error)
 	remoteExecHook  func(ssh.Config, time.Duration, string) (ssh.Result, error)
+	remoteCopyHook  func(cfg ssh.Config, localPath, remotePath string) error
 	sleepHook       func(time.Duration)
 }
 

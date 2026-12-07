@@ -104,6 +104,11 @@ func (s *Store) migrate(ctx context.Context) error {
 			UNIQUE(server_id, email, window_type, window_start),
 			FOREIGN KEY(server_id) REFERENCES servers(id) ON DELETE CASCADE
 		);`,
+		`CREATE TABLE IF NOT EXISTS delivery_hosts (
+			server_id INTEGER PRIMARY KEY,
+			created_at TEXT NOT NULL,
+			FOREIGN KEY(server_id) REFERENCES servers(id) ON DELETE CASCADE
+		);`,
 		`CREATE TABLE IF NOT EXISTS proxy_backends (
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
 			proxy_server_id INTEGER NOT NULL,
