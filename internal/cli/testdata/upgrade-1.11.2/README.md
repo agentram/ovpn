@@ -24,6 +24,8 @@ server as deployed.
 - `ovpn-state.sql` — `sqlite3 ovpn.db .dump` of that state.
 - `xray-config.json` — config rendered by the 1.11.2 deploy path from that state.
 - `links.txt` — `ovpn user link --profile <profile> --username <user> --qr=false` output of 1.11.2.
+- `docker-compose.yml`, `nginx.conf` — runtime files rendered by the 1.13.4 deploy path from
+  that state, before optional subscription delivery existed.
 
 All keys here are synthetic test values. Do not regenerate these files with a newer
 release: the test compares current behaviour against 1.11.2 output.

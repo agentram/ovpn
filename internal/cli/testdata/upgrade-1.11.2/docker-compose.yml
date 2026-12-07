@@ -1,0 +1,79 @@
+services:
+  xray:
+    image: ${XRAY_IMAGE}
+    container_name: ovpn-xray
+    restart: unless-stopped
+    command: ["run", "-config", "/etc/xray/config.json"]
+    ports:
+      - "443:443/tcp"
+      - "13179:13179/tcp"
+      - "13180:13180/tcp"
+      # OVPN_XRAY_PROFILE_PORTS
+    expose:
+      - "10085"
+    volumes:
+      - ./xray/config.json:/etc/xray/config.json:ro
+      - ./logs:/var/log/ovpn
+      - ${OVPN_TLS_SELFSNI_CERT_DIR:-/opt/ovpn/certs}:/etc/xray/certs:ro
+      # OVPN_XRAY_TLS_SELFSNI_VOLUMES
+    depends_on:
+      - ovpn-web
+    # OVPN_XRAY_TLS_SELFSNI_DEPENDS_ON
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    networks:
+      - ovpn-net
+
+  ovpn-web:
+    image: ${OVPN_WEB_IMAGE}
+    container_name: ovpn-web
+    restart: unless-stopped
+    expose:
+      - "8080"
+    volumes:
+      - ${OVPN_CAMOUFLAGE_SITE_DIR:-/opt/ovpn/camouflage-site}:/usr/share/nginx/html:ro
+      - ./web/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "3"
+    networks:
+      - ovpn-net
+
+  # OVPN_CAMOUFLAGE_WEB_SERVICE
+
+  ovpn-agent:
+    image: ${OVPN_AGENT_IMAGE}
+    container_name: ovpn-agent
+    restart: unless-stopped
+    command: ["/usr/local/bin/ovpn-agent", "--listen", ":9090", "--xray-api", "xray:10085", "--db-path", "/var/lib/ovpn-agent", "--poll-interval", "30s", "--log-level", "${OVPN_AGENT_LOG_LEVEL:-info}", "--cert-file", "${OVPN_AGENT_CERT_FILE:-}", "--connection-diagnostics", "${OVPN_CONNECTION_DIAGNOSTICS:-basic}", "--xray-access-log", "${OVPN_XRAY_ACCESS_LOG:-/var/log/ovpn/xray-access.log}", "--access-log-max-bytes", "${OVPN_XRAY_ACCESS_LOG_MAX_BYTES:-31457280}"]
+    environment:
+      - OVPN_USER_ONLINE_STATS=true
+      - OVPN_AGENT_TOKEN=${OVPN_AGENT_TOKEN:-}
+    ports:
+      - "127.0.0.1:${OVPN_AGENT_HOST_PORT:-19000}:9090"
+    volumes:
+      - ./agent/ovpn-agent:/usr/local/bin/ovpn-agent:ro
+      - ovpn-agent-data:/var/lib/ovpn-agent
+      - ${OVPN_CERT_FULLCHAIN_PATH:-/dev/null}:${OVPN_AGENT_CERT_FILE:-/tmp/ovpn-agent-cert.pem}:ro
+      - ./logs:/var/log/ovpn
+    depends_on:
+      - xray
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    networks:
+      - ovpn-net
+
+volumes:
+  ovpn-agent-data:
+
+networks:
+  ovpn-net:
+    driver: bridge

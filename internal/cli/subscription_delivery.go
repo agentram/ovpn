@@ -1,0 +1,364 @@
+package cli
+
+import (
+	"archive/tar"
+	"compress/gzip"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"time"
+
+	"github.com/spf13/cobra"
+
+	"ovpn/internal/deploy"
+	"ovpn/internal/model"
+	"ovpn/internal/ssh"
+)
+
+// Delivery hosts receive only published bundles, invitations and device claims.
+// Lock directories, operation records and temporary files stay in the local workspace.
+var (
+	deliveryBundleName = regexp.MustCompile(`^[0-9a-f]{32}\.json$`)
+	deliveryInviteName = regexp.MustCompile(`^[0-9a-f]{64}\.(invite|claim)$`)
+	deliveryClaimName  = regexp.MustCompile(`^[0-9a-f]{64}\.claim$`)
+	deliveryClaimValue = regexp.MustCompile(`^[0-9a-f]{64}$`)
+)
+
+const (
+	deliveryPushTimeout = 2 * time.Minute
+	// deliveryPendingName marks local delivery state that has not reached every delivery host yet.
+	deliveryPendingName = "push-pending"
+)
+
+func (a *App) newServerDeliveryCmd() *cobra.Command {
+	var enable, disable, offline bool
+	cmd := &cobra.Command{Use: "delivery <server>", Short: "Serve subscriptions from this server's web origin", Args: cobra.ExactArgs(1),
+		RunE: func(_ *cobra.Command, args []string) error {
+			if enable == disable {
+				return errors.New("choose --enable or --disable")
+			}
+			if a.dryRun {
+				return errors.New("server delivery does not support --dry-run")
+			}
+			srv, err := a.store.GetServerByName(a.ctx, args[0])
+			if err != nil {
+				return err
+			}
+			if disable {
+				return a.disableDelivery(*srv, offline)
+			}
+			if err := validateDeliveryHost(*srv); err != nil {
+				return err
+			}
+			others, err := a.store.SubscriptionDeliveryServers(a.ctx)
+			if err != nil {
+				return err
+			}
+			for _, other := range others {
+				if other.ID != srv.ID {
+					return fmt.Errorf("subscription delivery is already enabled on %s; disable it there first", other.Name)
+				}
+			}
+			if err := a.store.SetSubscriptionDelivery(a.ctx, srv.ID, true); err != nil {
+				return err
+			}
+			fmt.Fprintf(a.output(), "subscription delivery enabled for %s at https://%s\nnext: ovpn deploy %s\n", srv.Name, srv.Domain, srv.Name)
+			return nil
+		},
+	}
+	cmd.Flags().BoolVar(&enable, "enable", false, "Serve subscriptions after the next deploy")
+	cmd.Flags().BoolVar(&disable, "disable", false, "Stop serving subscriptions now and remove them from the server")
+	cmd.Flags().BoolVar(&offline, "offline", false, "With --disable: only update local state when the server is unreachable")
+	return cmd
+}
+
+// disableDelivery saves device activations from the host, then removes delivery data there so
+// it stops serving at once. The service itself goes away with the next deploy.
+func (a *App) disableDelivery(srv model.Server, offline bool) error {
+	if !offline {
+		if err := a.pullDeliveryClaims(srv); err != nil {
+			return fmt.Errorf("save activations from %s (use --offline if the server is gone): %w", srv.Name, err)
+		}
+		if _, err := a.execRemote(a.newRunner("subscription.delivery"), sshFromServer(srv), deliveryPushTimeout, deliveryWipeScript()); err != nil {
+			return fmt.Errorf("remove subscriptions from %s (use --offline if the server is gone): %w", srv.Name, err)
+		}
+	}
+	if err := a.store.SetSubscriptionDelivery(a.ctx, srv.ID, false); err != nil {
+		return err
+	}
+	fmt.Fprintf(a.output(), "subscription delivery disabled for %s\nnext: ovpn deploy %s\n", srv.Name, srv.Name)
+	if offline {
+		fmt.Fprintf(a.output(), "activations recorded on %s since the last sync are lost; remove %s there if it comes back\n", srv.Name, deploy.RemoteDeliveryDir)
+	}
+	return nil
+}
+
+// validateDeliveryHost requires a server that terminates TLS for its own domain.
+func validateDeliveryHost(srv model.Server) error {
+	if srv.IsProxy() {
+		return errors.New("subscription delivery needs a backend server, not an HA proxy")
+	}
+	if !usesSelfSNIProfile(srv) {
+		return errors.New("subscription delivery needs the self-SNI TLS profile enabled on this server")
+	}
+	domain := strings.TrimSpace(srv.Domain)
+	if domain == "" || net.ParseIP(domain) != nil {
+		return errors.New("subscription delivery needs a server domain with a TLS certificate")
+	}
+	return nil
+}
+
+func usesSelfSNIProfile(srv model.Server) bool {
+	for _, profile := range srv.NormalizedEnabledProfiles() {
+		if model.NormalizeTransportProfile(profile) == model.TransportProfileTLSSelfSNIWeb {
+			return true
+		}
+	}
+	return false
+}
+
+// deliveryOrigin returns the explicit origin or the origin of the delivery host.
+func (a *App) deliveryOrigin(origin string) (string, error) {
+	if origin = strings.TrimSpace(origin); origin != "" {
+		return origin, nil
+	}
+	hosts, err := a.store.SubscriptionDeliveryServers(a.ctx)
+	if err != nil {
+		return "", err
+	}
+	switch len(hosts) {
+	case 0:
+		return "", errors.New("--base-url is required when no server delivers subscriptions")
+	case 1:
+		return "https://" + strings.TrimSpace(hosts[0].Domain), nil
+	default:
+		return "", errors.New("more than one server delivers subscriptions; disable all but one or pass --base-url")
+	}
+}
+
+func (a *App) deliveryPendingPath() string {
+	return filepath.Join(a.dataDir, "delivery", deliveryPendingName)
+}
+
+func markDeliveryPending(path string) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return err
+	}
+	return os.WriteFile(path, nil, 0o600)
+}
+
+func (a *App) deliveryPending() bool {
+	_, err := os.Stat(a.deliveryPendingPath())
+	return err == nil
+}
+
+// pushSubscriptionDelivery copies the local delivery state to every delivery host.
+// It first saves device activations recorded on the hosts. Bundles mirror the workspace;
+// invitations and claims are only added. Until every host is updated, a marker makes the
+// next sync retry.
+func (a *App) pushSubscriptionDelivery() error {
+	if a.dryRun {
+		return nil
+	}
+	hosts, err := a.store.SubscriptionDeliveryServers(a.ctx)
+	if err != nil {
+		return err
+	}
+	if len(hosts) == 0 {
+		_ = os.Remove(a.deliveryPendingPath())
+		return nil
+	}
+	if info, err := os.Stat(a.managedBundleDir()); err != nil || !info.IsDir() {
+		return fmt.Errorf("local subscription bundles are missing in %s; refusing to replace the delivery server's copy", a.managedBundleDir())
+	}
+	if err := markDeliveryPending(a.deliveryPendingPath()); err != nil {
+		return err
+	}
+	var failures error
+	var reachable []model.Server
+	for _, srv := range hosts {
+		if err := a.pullDeliveryClaims(srv); err != nil {
+			failures = errors.Join(failures, fmt.Errorf("read activations from %s: %w", srv.Name, err))
+			continue
+		}
+		reachable = append(reachable, srv)
+	}
+	tmp, err := os.MkdirTemp("", "ovpn-delivery-")
+	if err != nil {
+		return errors.Join(failures, err)
+	}
+	defer os.RemoveAll(tmp)
+	archive := filepath.Join(tmp, "delivery.tar.gz")
+	if err := writeDeliveryArchive(archive, a.managedBundleDir(), a.managedInviteDir()); err != nil {
+		return errors.Join(failures, err)
+	}
+	for _, srv := range reachable {
+		if err := a.pushDeliveryArchive(srv, archive); err != nil {
+			failures = errors.Join(failures, fmt.Errorf("copy subscriptions to %s: %w", srv.Name, err))
+		}
+	}
+	if failures != nil {
+		a.log().Warn("subscription delivery update is pending", "code", "DELIVERY_PUSH_FAILED")
+		return failures
+	}
+	return os.Remove(a.deliveryPendingPath())
+}
+
+// pullDeliveryClaims copies device claims recorded on a delivery host into the workspace,
+// so activated devices keep working when delivery moves to another host.
+func (a *App) pullDeliveryClaims(srv model.Server) error {
+	res, err := a.execRemote(a.newRunner("subscription.delivery"), sshFromServer(srv), deliveryPushTimeout, deliveryClaimsScript())
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(a.managedInviteDir(), 0o700); err != nil {
+		return err
+	}
+	for _, line := range strings.Split(res.Stdout, "\n") {
+		name, value, ok := strings.Cut(strings.TrimSpace(line), " ")
+		if !ok || !deliveryClaimName.MatchString(name) || !deliveryClaimValue.MatchString(value) {
+			continue
+		}
+		f, err := os.OpenFile(filepath.Join(a.managedInviteDir(), name), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+		if errors.Is(err, os.ErrExist) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		_, werr := f.WriteString(value)
+		if err := errors.Join(werr, f.Close()); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (a *App) pushDeliveryArchive(srv model.Server, archive string) error {
+	cfg := sshFromServer(srv)
+	remote := fmt.Sprintf("/tmp/ovpn-delivery-%d.tar.gz", time.Now().UnixNano())
+	if a.remoteCopyHook != nil {
+		if err := a.remoteCopyHook(cfg, archive, remote); err != nil {
+			return err
+		}
+	} else {
+		ctx, cancel := ssh.TimeoutCtx(a.ctx, deliveryPushTimeout)
+		err := a.newRunner("subscription.delivery").CopyFile(ctx, cfg, archive, remote)
+		cancel()
+		if err != nil {
+			return err
+		}
+	}
+	runner := a.newRunner("subscription.delivery")
+	if _, err := a.execRemote(runner, cfg, deliveryPushTimeout, deliveryApplyScript(remote)); err != nil {
+		// The archive holds client links: do not leave it behind when the update did not run.
+		_, _ = a.execRemote(runner, cfg, 30*time.Second, "rm -f "+shellQuote(remote))
+		return err
+	}
+	return nil
+}
+
+// deliveryClaimsScript prints "<name> <value>" for each claim recorded on the host.
+func deliveryClaimsScript() string {
+	return fmt.Sprintf(`set -e
+d=%s/invites
+sudo test -d "$d" || exit 0
+sudo find "$d" -mindepth 1 -maxdepth 1 -type f -name '*.claim' -size -513c -exec sh -c 'for f; do printf "%%s %%s\n" "$(basename "$f")" "$(head -c 128 "$f")"; done' sh {} +`, deploy.RemoteDeliveryDir)
+}
+
+// deliveryWipeScript removes served files but keeps the directories the service holds open.
+func deliveryWipeScript() string {
+	return fmt.Sprintf(`set -e
+d=%s
+sudo test -d "$d" || exit 0
+sudo find "$d/bundles" "$d/invites" -mindepth 1 -maxdepth 1 -type f -delete 2>/dev/null || true
+sudo find "$d/bundles" "$d/invites" -mindepth 1 -maxdepth 1 -type f | grep -q . && exit 1
+exit 0`, deploy.RemoteDeliveryDir)
+}
+
+// deliveryApplyScript updates files inside the existing directories: the delivery service keeps
+// handles to them, so the directories themselves are never replaced.
+func deliveryApplyScript(remoteArchive string) string {
+	return fmt.Sprintf(`set -e
+a=%[1]s
+d=%[2]s
+w=$(mktemp -d)
+trap 'rm -rf "$w"; rm -f "$a"' EXIT
+tar --no-same-owner -xzf "$a" -C "$w"
+sudo install -d -m 700 "$d/bundles" "$d/invites"
+for f in "$w"/bundles/*.json; do
+  [ -f "$f" ] || continue
+  n=$(basename "$f")
+  sudo install -m 600 "$f" "$d/bundles/.push-$n"
+  sudo mv -f "$d/bundles/.push-$n" "$d/bundles/$n"
+done
+for f in $(sudo find "$d/bundles" -mindepth 1 -maxdepth 1 -type f -name '*.json'); do
+  [ -f "$w/bundles/$(basename "$f")" ] || sudo rm -f "$f"
+done
+for f in "$w"/invites/*.invite "$w"/invites/*.claim; do
+  [ -f "$f" ] || continue
+  n=$(basename "$f")
+  sudo test -e "$d/invites/$n" && continue
+  sudo install -m 600 "$f" "$d/invites/.push-$n"
+  sudo ln "$d/invites/.push-$n" "$d/invites/$n" 2>/dev/null || sudo test -e "$d/invites/$n"
+  sudo rm -f "$d/invites/.push-$n"
+done`, shellQuote(remoteArchive), deploy.RemoteDeliveryDir)
+}
+
+func writeDeliveryArchive(path, bundleDir, inviteDir string) error {
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	if err != nil {
+		return err
+	}
+	gz := gzip.NewWriter(f)
+	tw := tar.NewWriter(gz)
+	err = errors.Join(
+		addDeliveryFiles(tw, bundleDir, "bundles", deliveryBundleName),
+		addDeliveryFiles(tw, inviteDir, "invites", deliveryInviteName),
+	)
+	return errors.Join(err, tw.Close(), gz.Close(), f.Close())
+}
+
+func addDeliveryFiles(tw *tar.Writer, dir, prefix string, names *regexp.Regexp) error {
+	if err := tw.WriteHeader(&tar.Header{Typeflag: tar.TypeDir, Name: prefix + "/", Mode: 0o700}); err != nil {
+		return err
+	}
+	entries, err := os.ReadDir(dir)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	for _, entry := range entries {
+		if !entry.Type().IsRegular() || !names.MatchString(entry.Name()) {
+			continue
+		}
+		if err := addDeliveryFile(tw, filepath.Join(dir, entry.Name()), prefix+"/"+entry.Name()); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func addDeliveryFile(tw *tar.Writer, path, name string) error {
+	f, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	info, err := f.Stat()
+	if err != nil {
+		return err
+	}
+	if err := tw.WriteHeader(&tar.Header{Typeflag: tar.TypeReg, Name: name, Mode: 0o600, Size: info.Size(), ModTime: info.ModTime()}); err != nil {
+		return err
+	}
+	_, err = io.Copy(tw, f)
+	return err
+}

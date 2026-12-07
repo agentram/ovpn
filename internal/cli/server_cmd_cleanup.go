@@ -86,6 +86,7 @@ func (a *App) newServerCleanupCmd() *cobra.Command {
 			}
 
 			if cleanup.removeLocal {
+				fmt.Fprintf(a.output(), "note: --remove-local is deprecated; use `ovpn server remove %s` for local removal\n", srv.Name)
 				if a.dryRun {
 					fmt.Fprintf(a.output(), "dry-run: local metadata would be removed for server %s\n", srv.Name)
 				} else {
@@ -121,7 +122,7 @@ func (a *App) newServerCleanupCmd() *cobra.Command {
 	cmd.Flags().BoolVar(&cleanup.keepBackups, "keep-backups", true, "Keep remote backups on server")
 	cmd.Flags().BoolVar(&cleanup.removeBackups, "remove-backups", false, "Remove remote backups on server")
 	cmd.Flags().BoolVar(&cleanup.removeVolumes, "remove-volumes", true, "Remove ovpn-related Docker volumes")
-	cmd.Flags().BoolVar(&cleanup.removeLocal, "remove-local", false, "Remove local metadata for this server")
+	cmd.Flags().BoolVar(&cleanup.removeLocal, "remove-local", false, "Remove local metadata for this server (deprecated: use server remove)")
 	cmd.Flags().BoolVar(&cleanup.includeMonitoring, "include-monitoring", true, "Cleanup monitoring stack if present")
 	cmd.Flags().BoolVar(&cleanup.skipBackupCheck, "skip-backup-check", false, "Skip recent-backup safety check")
 	cmd.Flags().StringVar(&cleanup.confirm, "confirm", "", "Confirmation token required for destructive cleanup (must be CLEANUP)")
