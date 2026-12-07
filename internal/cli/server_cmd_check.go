@@ -74,8 +74,12 @@ func (a *App) newServerInspectCmd() *cobra.Command {
 	_ = cmd.MarkFlagRequired("host")
 	return cmd
 }
+
+// scanHostKeysFn is replaced in tests that cannot reach a real SSH server.
+var scanHostKeysFn = scanHostKeys
+
 func (a *App) trustServerHost(cmd *cobra.Command, host string, port int, expected string) (string, error) {
-	keys, err := scanHostKeys(cmd, host, port)
+	keys, err := scanHostKeysFn(cmd, host, port)
 	if err != nil {
 		return "", err
 	}

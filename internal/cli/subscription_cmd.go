@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 	"time"
 
@@ -59,6 +60,13 @@ func (a *App) subscriptionRevokeCmd() *cobra.Command {
 				return err
 			}
 			fmt.Fprintln(cmd.OutOrStdout(), "subscription revoked; imported VPN credentials are unchanged")
+			if abs, err := filepath.Abs(dir); err == nil && abs == a.managedBundleDir() {
+				// The next sync copies the revocation to a delivery server.
+				if err := markDeliveryPending(a.deliveryPendingPath()); err != nil {
+					return err
+				}
+				fmt.Fprintln(cmd.OutOrStdout(), "the delivery server is updated by the next `ovpn subscription sync`")
+			}
 			return nil
 		},
 	}

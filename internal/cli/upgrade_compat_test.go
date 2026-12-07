@@ -300,3 +300,78 @@ func jsonDiffPaths(prefix string, a, b any) []string {
 	}
 	return []string{prefix}
 }
+
+// renderFixtureFile renders the deploy bundle and returns one of its files.
+func renderFixtureFile(t *testing.T, app *App, srv model.Server, name string) string {
+	t.Helper()
+	bundle, _, err := app.renderDeployBundle(srv, "", "")
+	if err != nil {
+		t.Fatalf("render deploy bundle: %v", err)
+	}
+	defer deploy.CleanupBundle(bundle)
+	raw, err := os.ReadFile(filepath.Join(bundle.Dir, name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(raw)
+}
+
+func readFixture(t *testing.T, name string) string {
+	t.Helper()
+	raw, err := os.ReadFile(filepath.Join(upgradeFixtureDir, name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(raw)
+}
+
+// cutLines removes the lines from the first line equal to from up to, but not including,
+// the next line equal to to.
+func cutLines(t *testing.T, text, from, to string) string {
+	t.Helper()
+	lines := strings.Split(text, "\n")
+	start := -1
+	for i, line := range lines {
+		if start < 0 && line == from {
+			start = i
+			continue
+		}
+		if start >= 0 && line == to {
+			return strings.Join(append(lines[:start:start], lines[i:]...), "\n")
+		}
+	}
+	t.Fatalf("section %q..%q not found", from, to)
+	return ""
+}
+
+func TestUpgradeKeepsRuntimeFilesWithoutDelivery(t *testing.T) {
+	clearRenderEnv(t)
+	app, srv := openUpgradeFixture(t)
+	if got := renderFixtureFile(t, app, srv, "docker-compose.yml"); got != readFixture(t, "docker-compose.yml") {
+		t.Error("docker-compose.yml changed for a server without subscription delivery")
+	}
+	if got := renderFixtureFile(t, app, srv, "web/nginx.conf"); got != readFixture(t, "nginx.conf") {
+		t.Error("nginx.conf changed for a server without subscription delivery")
+	}
+}
+
+func TestUpgradeWithDeliveryAddsOnlyDelivery(t *testing.T) {
+	clearRenderEnv(t)
+	app, srv := openUpgradeFixture(t)
+	if err := app.store.SetSubscriptionDelivery(app.ctx, srv.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	compose := renderFixtureFile(t, app, srv, "docker-compose.yml")
+	if got := cutLines(t, compose, "  ovpn-delivery:", "  # OVPN_CAMOUFLAGE_WEB_SERVICE"); got != readFixture(t, "docker-compose.yml") {
+		t.Error("enabling delivery changed docker-compose.yml outside the delivery service")
+	}
+	nginx := renderFixtureFile(t, app, srv, "web/nginx.conf")
+	if got := cutLines(t, nginx, "  location = /health {", "  location / {"); got != readFixture(t, "nginx.conf") {
+		t.Error("enabling delivery changed nginx.conf outside the delivery routes")
+	}
+	got := renderFixtureConfig(t, app, srv)
+	dropStatsUserOnline(t, got)
+	if want := golden1112Config(t); !reflect.DeepEqual(got, want) {
+		t.Fatalf("enabling delivery changed the Xray config:\n%s", strings.Join(jsonDiffPaths("", want, got), "\n"))
+	}
+}

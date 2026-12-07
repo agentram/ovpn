@@ -341,6 +341,7 @@ func (d *deskControl) instance(ctx context.Context, target operations.Target, ac
 	if d.template != nil {
 		a.remoteHTTPHook = d.template.remoteHTTPHook
 		a.remoteExecHook = d.template.remoteExecHook
+		a.remoteCopyHook = d.template.remoteCopyHook
 		a.sleepHook = d.template.sleepHook
 	}
 	if strings.HasPrefix(target.ID, "node-") {
@@ -381,8 +382,9 @@ func (d *deskControl) Backup(ctx context.Context, p operations.Plan, target oper
 	if err != nil {
 		return err
 	}
-	// A registered, uninitialised node has no remote runtime to back up.
-	if server.LastDeployAt == nil && (p.Action == "server.init" || p.Action == "server.ha-apply") {
+	// A registered, uninitialised node has no remote runtime to back up. After `server set-host`
+	// the record looks deployed while the new host is still empty, so init always checks.
+	if p.Action == "server.init" || (server.LastDeployAt == nil && p.Action == "server.ha-apply") {
 		state, e := a.newRunner("server.detect").Exec(ctx, sshFromServer(*server), "if sudo -n test -d /opt/ovpn; then printf present; else printf absent; fi")
 		if e != nil {
 			return e
@@ -567,6 +569,9 @@ func (d *deskControl) Apply(ctx context.Context, p operations.Plan, target opera
 		if err := a.store.ClearAppliedSubscriptionNode(ctx, a.operationTarget); err != nil {
 			return result, err
 		}
+		a.refreshManagedAfterOperation()
+	case "server.remove":
+		// The node is gone from local state; managed subscriptions drop it on refresh.
 		a.refreshManagedAfterOperation()
 	case "user.disable", "user.enable", "user.rm", "user.expiry-set", "user.expiry-clear", "user.quota-set", "user.quota-reset":
 		a.refreshManagedAfterOperation()
