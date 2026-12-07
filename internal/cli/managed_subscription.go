@@ -164,7 +164,29 @@ func (a *App) managedEntries(bundle subscription.Bundle, nodes []subscriptionNod
 	return entries, nil
 }
 
-func (a *App) syncManagedSubscriptions() error {
+func (a *App) syncManagedSubscriptions() error { return a.syncManagedSubscriptionsAndPush(false) }
+
+// refreshDelivery copies local state to delivery hosts when it changed or an earlier copy
+// failed; otherwise it only saves new device activations from the hosts.
+func (a *App) refreshDelivery(changed bool) error {
+	if changed || a.deliveryPending() {
+		return a.pushSubscriptionDelivery()
+	}
+	hosts, err := a.store.SubscriptionDeliveryServers(a.ctx)
+	if err != nil {
+		return err
+	}
+	var failures error
+	for _, srv := range hosts {
+		failures = errors.Join(failures, a.pullDeliveryClaims(srv))
+	}
+	return failures
+}
+
+// syncManagedSubscriptionsAndPush refreshes managed bundles and copies them to delivery hosts
+// when a bundle changed, or always when force is set.
+func (a *App) syncManagedSubscriptionsAndPush(force bool) error {
+	changed := false
 	store, err := subscription.Open(a.managedBundleDir())
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
@@ -174,8 +196,11 @@ func (a *App) syncManagedSubscriptions() error {
 	}
 	defer store.Close()
 	bundles, err := store.Managed()
-	if err != nil || len(bundles) == 0 {
+	if err != nil {
 		return err
+	}
+	if len(bundles) == 0 {
+		return a.refreshDelivery(force)
 	}
 	labels, err := a.readSubscriptionLabels()
 	if err != nil {
@@ -193,9 +218,11 @@ func (a *App) syncManagedSubscriptions() error {
 		entries, err := a.managedEntries(bundle, nodes, labels)
 		if err == nil && !reflect.DeepEqual(entries, bundle.Entries) {
 			_, _, err = store.PublishManaged(bundle.ID, bundle.Owner, bundle.ManagedKey, entries, false, false)
+			changed = changed || err == nil
 		}
 		failures = errors.Join(failures, err)
 	}
+	failures = errors.Join(failures, a.refreshDelivery(changed || force))
 	for _, node := range nodes {
 		if !node.known {
 			failures = errors.Join(failures, errors.New("SUBSCRIPTION_NODE_UNAVAILABLE"))
@@ -210,7 +237,7 @@ func (a *App) newSubscriptionSyncCmd() *cobra.Command {
 			if a.dryRun {
 				return errors.New("subscription sync does not support --dry-run")
 			}
-			return a.syncManagedSubscriptions()
+			return a.syncManagedSubscriptionsAndPush(true)
 		},
 	}
 }
@@ -258,10 +285,9 @@ func (a *App) newManagedSubscriptionCmd(create bool) *cobra.Command {
 		},
 	}
 	cmd.Flags().StringVar(&username, "username", "", "Username")
-	cmd.Flags().StringVar(&origin, "base-url", "", "HTTPS address of the subscription service")
+	cmd.Flags().StringVar(&origin, "base-url", "", "HTTPS address of the subscription service (default: the delivery server)")
 	cmd.Flags().StringVar(&format, "format", "code", "Delivery method: code or link")
 	_ = cmd.MarkFlagRequired("username")
-	_ = cmd.MarkFlagRequired("base-url")
 	if create {
 		cmd.Flags().StringVar(&uuid, "uuid", "", "Operation identity")
 		_ = cmd.Flags().MarkHidden("uuid")
@@ -283,7 +309,11 @@ func (d *deskControl) BeforeApply(ctx context.Context, plan operations.Plan) err
 	if _, err := a.readSubscriptionLabels(); err != nil {
 		return err
 	}
-	if err := verifyManagedDelivery(ctx, plan.Request.Values["base-url"], plan.Request.Values["format"]); err != nil {
+	origin, err := a.deliveryOrigin(plan.Request.Values["base-url"])
+	if err != nil {
+		return err
+	}
+	if err := verifyManagedDelivery(ctx, origin, plan.Request.Values["format"]); err != nil {
 		return err
 	}
 	nodes, err := a.loadSubscriptionNodes()
@@ -312,6 +342,9 @@ func verifyManagedDelivery(ctx context.Context, origin, format string) error {
 func (a *App) issueManagedSubscription(username, uuid, origin, format string, create bool) error {
 	labels, err := a.readSubscriptionLabels()
 	if err != nil {
+		return err
+	}
+	if origin, err = a.deliveryOrigin(origin); err != nil {
 		return err
 	}
 	if err := verifyManagedDelivery(a.ctx, origin, format); err != nil {
@@ -367,14 +400,19 @@ func (a *App) issueManagedSubscription(username, uuid, origin, format string, cr
 		if err != nil {
 			return err
 		}
-		if err = subscription.VerifyDelivery(a.ctx, origin, link, encoded); err != nil {
+		err = a.pushSubscriptionDelivery()
+		if err == nil {
+			err = subscription.VerifyDelivery(a.ctx, origin, link, encoded)
+		}
+		if err != nil {
 			if bundle.ID == "" {
-				return errors.Join(err, store.Revoke(id))
-			}
-			if rollback := store.RestoreManagedRotation(bundle, token); rollback != nil {
+				err = errors.Join(err, store.Revoke(id))
+			} else if rollback := store.RestoreManagedRotation(bundle, token); rollback != nil {
 				return errors.Join(err, rollback)
 			}
-			return err
+			// Keep delivery hosts in step with the restored local state; a failed copy is retried
+			// by the next `ovpn subscription sync`.
+			return errors.Join(err, a.pushSubscriptionDelivery())
 		}
 		if format == "link" {
 			a.sharedContent = link
@@ -392,6 +430,10 @@ func (a *App) issueManagedSubscription(username, uuid, origin, format string, cr
 		defer invites.Close()
 		a.sharedContent, err = invites.Issue(published, origin, time.Now(), 30*time.Minute)
 		if err != nil {
+			return err
+		}
+		if err := a.pushSubscriptionDelivery(); err != nil {
+			a.sharedContent = ""
 			return err
 		}
 	}
@@ -447,6 +489,9 @@ func (a *App) newManagedSubscriptionDisableCmd() *cobra.Command {
 						return err
 					}
 				}
+			}
+			if err := a.pushSubscriptionDelivery(); err != nil {
+				return fmt.Errorf("subscription disabled locally; delivery server still serves it until `ovpn subscription sync` succeeds: %w", err)
 			}
 			return nil
 		},

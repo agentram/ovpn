@@ -113,3 +113,30 @@ func TestServerDependentsAndDelete(t *testing.T) {
 		t.Fatalf("users on other server = %d, want 1", len(users))
 	}
 }
+
+func TestSubscriptionDeliveryHosts(t *testing.T) {
+	ctx := context.Background()
+	s, err := Open(ctx, filepath.Join(t.TempDir(), "data"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	edge := addTestServer(t, s, "edge", "192.0.2.2")
+	addTestServer(t, s, "spare", "192.0.2.3")
+	for i := 0; i < 2; i++ {
+		if err := s.SetSubscriptionDelivery(ctx, edge.ID, true); err != nil {
+			t.Fatal(err)
+		}
+	}
+	hosts, err := s.SubscriptionDeliveryServers(ctx)
+	if err != nil || len(hosts) != 1 || hosts[0].Name != "edge" {
+		t.Fatalf("delivery hosts = %v, %v", hosts, err)
+	}
+	if err := s.DeleteServerByName(ctx, "edge"); err != nil {
+		t.Fatal(err)
+	}
+	var n int
+	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM delivery_hosts`).Scan(&n); err != nil || n != 0 {
+		t.Fatalf("delivery host rows after removal = %d, %v", n, err)
+	}
+}

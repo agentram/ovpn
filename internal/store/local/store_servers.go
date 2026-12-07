@@ -228,6 +228,7 @@ func (s *Store) DeleteServerByName(ctx context.Context, name string) error {
 		`DELETE FROM deploy_revisions WHERE server_id=?`,
 		`DELETE FROM stats_cache WHERE server_id=?`,
 		`DELETE FROM proxy_backends WHERE proxy_server_id=?1 OR backend_server_id=?1`,
+		`DELETE FROM delivery_hosts WHERE server_id=?`,
 		`DELETE FROM backup_records WHERE server_id=?`,
 		`DELETE FROM servers WHERE id=?`,
 	} {

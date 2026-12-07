@@ -139,6 +139,15 @@ Cleanup defaults are conservative:
 
 If the domain is the old address itself, `--move-domain` is required and every user must refresh the subscription.
 
+### Serve subscriptions from a server
+
+```bash
+./ovpn server delivery <server> --enable
+./ovpn deploy <server>
+```
+
+The server needs the self-SNI TLS profile and a domain. See [client subscriptions](subscriptions.md).
+
 ### Remove a server from local state
 
 `remove` never contacts the server, so it works when the host is gone. It shows affected users, subscriptions and HA attachments, creates a local backup and removes the record.

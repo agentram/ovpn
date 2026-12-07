@@ -10,6 +10,7 @@ The format is based on Keep a Changelog and this repository uses plain semantic 
 - Add `server remove` to remove a server from local state without contacting it, with a preview of affected users, subscriptions and HA attachments and a local backup first. Removing the only backend of an HA proxy needs `--detach-ha`.
 - Deprecate `server cleanup --remove-local` in favour of `server remove`.
 - Keep SQLite foreign keys enabled on every connection and remove dependent rows of a deleted server explicitly.
+- Add `server delivery` to serve managed subscriptions from a server's own HTTPS origin. The deploy adds a delivery service behind the self-SNI web origin; changed bundles and new setup codes are copied to the server over SSH, app activations are copied back on each sync, and `user subscription issue|create` default `--base-url` to that server's domain. Servers without delivery render the same runtime files as 1.13.4; a deploy with an earlier release removes the delivery service.
 
 ## 1.13.4
 

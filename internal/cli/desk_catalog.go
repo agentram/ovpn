@@ -19,7 +19,7 @@ var deskRead = map[string]bool{
 	"stats": true, "stats.user": true, "config.render": true, "config.validate": true, "doctor": true, "observe.status": true, "version": true, "subscription.serve": true, "observe.run": true,
 }
 var deskTitles = map[string]string{
-	"server.subscription": "Publish server in subscriptions", "subscription.sync": "Refresh subscriptions",
+	"server.subscription": "Publish server in subscriptions", "server.delivery": "Serve subscriptions from server", "subscription.sync": "Refresh subscriptions",
 	"user.subscription.create": "Create subscription", "user.subscription.disable": "Disable VPN and subscription",
 	"user.subscription.issue": "Issue subscription access", "subscription.list": "Subscription status",
 

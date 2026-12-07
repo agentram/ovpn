@@ -341,6 +341,7 @@ func (d *deskControl) instance(ctx context.Context, target operations.Target, ac
 	if d.template != nil {
 		a.remoteHTTPHook = d.template.remoteHTTPHook
 		a.remoteExecHook = d.template.remoteExecHook
+		a.remoteCopyHook = d.template.remoteCopyHook
 		a.sleepHook = d.template.sleepHook
 	}
 	if strings.HasPrefix(target.ID, "node-") {

@@ -6,9 +6,13 @@ A subscription groups a user's active server profiles behind one URL. Publish a 
 
 In Desk, open **Users → Create subscription** to create a VPN user and issue either a one-time setup code or a personal HTTPS link. The user imports it from **Add subscription** in O Tunnel. The same link works in clients that accept a Base64 list of VLESS links. Subscriptions use the existing per-server traffic quotas.
 
-1. Run the delivery service with access to the workspace's `delivery/bundles` and `delivery/invites` directories behind HTTPS.
+1. Choose where subscriptions are served. On a server with the self-SNI TLS profile and a domain, run `ovpn server delivery <server> --enable` and deploy it: the server then answers `/sub/`, `/activate` and `/device/` on its own HTTPS origin. Otherwise run the delivery service with access to the workspace's `delivery/bundles` and `delivery/invites` directories behind HTTPS.
 2. Opt in each public entrypoint with `ovpn server subscription <server>`, then deploy it. Pass `--publish=false` to remove a server from managed subscriptions. For HA, opt in to the proxy and any backends you intend to offer as separate direct connections.
-3. Create a subscription with `ovpn user subscription create --username <user> --base-url https://subscriptions.example.net`. Add `--format link` for a reusable HTTPS link.
+3. Create a subscription with `ovpn user subscription create --username <user>`. With a delivery server the base URL defaults to its domain; otherwise add `--base-url https://subscriptions.example.net`. Add `--format link` for a reusable HTTPS link.
+
+With a delivery server, OVPN copies changed bundles and new setup codes to it over SSH after each change and before its deploy. App activations are recorded on the server and copied back to the workspace on every sync, so activated devices keep working when delivery moves to another server. A failed copy is reported and retried by the next `ovpn subscription sync` (Desk runs it every five minutes).
+
+`ovpn server delivery <server> --disable` saves the server's activations, removes subscription files from it at once and stops the service with the next deploy. Use `--offline` only when the server is gone. Enable delivery on one server at a time. A delivery server answers subscription and activation paths with OVPN version headers, so active probing of its web origin can identify it as an OVPN delivery server.
 
 OVPN publishes profiles from the most recent verified deploy. A new or changed provider endpoint is published after deployment, and O Tunnel refreshes when it opens and the saved list is stale. Its background schedule is subject to the operating system. Desk retries transient failures and reconciles quota state every five minutes while open. To keep reconciliation running on a headless control host, schedule `ovpn subscription sync` every five minutes in that workspace. The HTTP delivery service can continue serving existing files while the publisher is offline.
 
