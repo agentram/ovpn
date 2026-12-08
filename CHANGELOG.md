@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog and this repository uses plain semantic versions without a `v` prefix.
 
+## 1.15.1
+
+- `server set-host --move-domain`, `server profile disable` and `server profile switch` warn in the preview and in the result when the change moves or stops subscription delivery hosted on the server, and name the delivery URL affected. A move to a new domain changes the URL of issued subscriptions; removing the self-SNI profile or moving the domain to an IP address stops delivery until it is disabled.
+- Rendering a bundle with subscription delivery for a server without the self-SNI origin now fails instead of leaving delivery out.
+
 ## 1.15.0
 
 - `doctor` checks node-hosted subscription delivery when it is enabled for the server: on the server it requests `/health` and an unknown `/sub/` path over HTTPS through the web origin and reports FAIL with a redeploy hint when delivery does not answer, for example after the web container restarted on its own. The check is not run when delivery is disabled.

@@ -55,6 +55,15 @@ func (a *App) newServerSetHostCmd() *cobra.Command {
 		if err != nil {
 			return err
 		}
+		candidate := *srv
+		candidate.Host = host
+		if domainIsHost {
+			candidate.Domain = host
+		}
+		deliveryWarning, err := a.deliveryWarning(*srv, candidate)
+		if err != nil {
+			return err
+		}
 
 		out := a.output()
 		fmt.Fprintf(out, "address change for server %s\n", srv.Name)
@@ -65,6 +74,9 @@ func (a *App) newServerSetHostCmd() *cobra.Command {
 			fmt.Fprintf(out, "- client links: unchanged (domain %s); point its DNS record at %s\n", srv.Domain, host)
 		}
 		fmt.Fprintf(out, "- kept: REALITY keys, VLESS encryption, profiles, %d users\n", deps.Users)
+		if deliveryWarning != "" {
+			fmt.Fprintf(out, "- warning: %s\n", deliveryWarning)
+		}
 		printSetHostNextSteps(out, *srv, deps, domainIsHost)
 		if a.dryRun {
 			fmt.Fprintln(out, "dry-run: server address unchanged")
@@ -74,11 +86,6 @@ func (a *App) newServerSetHostCmd() *cobra.Command {
 			return fmt.Errorf("--trust-fingerprint is required; get it with `ovpn server inspect --host %s`", host)
 		}
 
-		candidate := *srv
-		candidate.Host = host
-		if domainIsHost {
-			candidate.Domain = host
-		}
 		if cmd.Flags().Changed("ssh-port") {
 			if port < 1 || port > 65535 {
 				return fmt.Errorf("invalid SSH port")
@@ -102,6 +109,9 @@ func (a *App) newServerSetHostCmd() *cobra.Command {
 			return err
 		}
 		fmt.Fprintf(out, "server %s now uses %s; SSH access verified\n", srv.Name, host)
+		if deliveryWarning != "" {
+			fmt.Fprintf(out, "warning: %s\n", deliveryWarning)
+		}
 		return nil
 	}
 	cmd.Flags().StringVar(&host, "host", "", "New server address")

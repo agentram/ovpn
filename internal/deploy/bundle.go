@@ -208,6 +208,11 @@ type Bundle struct {
 // RenderBundle renders the full deployable bundle (config, compose files, env, monitoring assets) into a temp directory.
 func RenderBundle(in Input) (*Bundle, error) {
 	in.applyDefaults()
+	// Delivery is served by the self-SNI web origin. Refuse rather than drop it from the
+	// bundle: pushes and subscription URLs would keep pointing at this server.
+	if in.SubscriptionDelivery && (in.Server.IsProxy() || !usesTLSSelfSNIProfile(in.Server.NormalizedEnabledProfiles())) {
+		return nil, fmt.Errorf("subscription delivery on %s needs the self-SNI TLS profile on a backend server", in.Server.Name)
+	}
 
 	spec := xraycfg.Spec{
 		Role:                    in.Server.NormalizedRole(),
