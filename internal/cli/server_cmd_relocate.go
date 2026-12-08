@@ -60,7 +60,7 @@ func (a *App) newServerSetHostCmd() *cobra.Command {
 		if domainIsHost {
 			candidate.Domain = host
 		}
-		deliveryWarning, err := a.deliveryWarning(*srv, candidate)
+		deliveryWarning, deliveryStops, err := a.deliveryWarning(*srv, candidate)
 		if err != nil {
 			return err
 		}
@@ -77,7 +77,7 @@ func (a *App) newServerSetHostCmd() *cobra.Command {
 		if deliveryWarning != "" {
 			fmt.Fprintf(out, "- warning: %s\n", deliveryWarning)
 		}
-		printSetHostNextSteps(out, *srv, deps, domainIsHost)
+		printSetHostNextSteps(out, *srv, deps, domainIsHost, deliveryStops)
 		if a.dryRun {
 			fmt.Fprintln(out, "dry-run: server address unchanged")
 			return nil
@@ -122,8 +122,11 @@ func (a *App) newServerSetHostCmd() *cobra.Command {
 	return cmd
 }
 
-func printSetHostNextSteps(out io.Writer, srv model.Server, deps local.ServerDependents, linksChange bool) {
+func printSetHostNextSteps(out io.Writer, srv model.Server, deps local.ServerDependents, linksChange, deliveryStops bool) {
 	fmt.Fprintln(out, "next steps:")
+	if deliveryStops {
+		fmt.Fprintf(out, "- the install is refused while delivery is enabled; disable it first: `ovpn server delivery %s --disable`\n", srv.Name)
+	}
 	fmt.Fprintf(out, "- install the runtime on the new address with the stored keys and users: `ovpn server init %s`\n", srv.Name)
 	for _, proxy := range deps.Proxies {
 		fmt.Fprintf(out, "- HA proxy %s still points at the old address: `ovpn server ha-apply %s`\n", proxy, proxy)

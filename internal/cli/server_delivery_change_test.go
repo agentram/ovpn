@@ -67,6 +67,51 @@ func TestServerSetHostWarnsWhenDeliveryChanges(t *testing.T) {
 			if on, err := env.app.store.SubscriptionDelivery(env.app.ctx, srv.ID); err != nil || !on {
 				t.Fatalf("delivery = %v, %v; the warning must not change delivery state", on, err)
 			}
+			disableFirst := strings.Contains(preview, "disable it first: `ovpn server delivery edge --disable`")
+			if stops := strings.Contains(tc.want, " stops: "); disableFirst != stops {
+				t.Fatalf("next steps ask to disable delivery = %v, want %v:\n%s", disableFirst, stops, preview)
+			}
+		})
+	}
+}
+
+func TestServerSetHostIgnoresDeliveryOnAnotherServer(t *testing.T) {
+	env := newRelocateEnv(t)
+	env.addServer(t, "edge", "edge.example.test", "edge.example.test", "alice")
+	enableTestDelivery(t, env, env.addServer(t, "hub", "192.0.2.30", "hub.example.test"))
+	if err := env.run(env.app.newServerSetHostCmd(), "edge", "--host", "198.51.100.20", "--trust-fingerprint", relocateFingerprint, "--move-domain"); err != nil {
+		t.Fatalf("set-host: %v\n%s", err, env.out)
+	}
+	if strings.Contains(env.out.String(), "subscription delivery") {
+		t.Fatalf("warning about delivery hosted on another server:\n%s", env.out)
+	}
+}
+
+func TestDeliveryChange(t *testing.T) {
+	base := model.Server{Name: "edge", Domain: "vpn.example.test", PrimaryProfile: model.TransportProfileTLSSelfSNIWeb, EnabledProfiles: model.TransportProfileTLSSelfSNIWeb}
+	for _, tc := range []struct {
+		name   string
+		edit   func(*model.Server)
+		want   string
+		stops  bool
+		silent bool
+	}{
+		{"unchanged", func(*model.Server) {}, "", false, true},
+		{"case and spaces only", func(s *model.Server) { s.Domain = " VPN.Example.test " }, "", false, true},
+		{"new domain", func(s *model.Server) { s.Domain = "vpn2.example.test" }, "moves from https://vpn.example.test to https://vpn2.example.test", false, false},
+		{"IP domain", func(s *model.Server) { s.Domain = "198.51.100.20" }, "stops", true, false},
+		{"HA proxy", func(s *model.Server) { s.Role = model.ServerRoleProxy }, "stops", true, false},
+		{"no self-SNI", func(s *model.Server) {
+			s.PrimaryProfile, s.EnabledProfiles = model.TransportProfilePlainXHTTP, model.TransportProfilePlainXHTTP
+		}, "stops", true, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			after := base
+			tc.edit(&after)
+			got, stops := deliveryChange(base, after)
+			if stops != tc.stops || (got == "") != tc.silent || !strings.Contains(got, tc.want) {
+				t.Fatalf("deliveryChange = %q, %v", got, stops)
+			}
 		})
 	}
 }

@@ -124,7 +124,7 @@ func (a *App) newServerProfileDisableCmd() *cobra.Command {
 			}
 			before := *srv
 			srv.EnabledProfiles = model.EnabledProfilesCSV(primary, strings.Join(next, ","))
-			warning, err := a.deliveryWarning(before, *srv)
+			warning, _, err := a.deliveryWarning(before, *srv)
 			if err != nil {
 				return err
 			}
@@ -167,7 +167,7 @@ func (a *App) newServerProfileSwitchCmd() *cobra.Command {
 			before := *srv
 			srv.PrimaryProfile = profile
 			srv.EnabledProfiles = enabled
-			warning, err := a.deliveryWarning(before, *srv)
+			warning, _, err := a.deliveryWarning(before, *srv)
 			if err != nil {
 				return err
 			}

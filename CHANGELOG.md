@@ -6,7 +6,7 @@ The format is based on Keep a Changelog and this repository uses plain semantic 
 
 ## 1.15.1
 
-- `server set-host --move-domain`, `server profile disable` and `server profile switch` warn in the preview and in the result when the change moves or stops subscription delivery hosted on the server, and name the delivery URL affected. A move to a new domain changes the URL of issued subscriptions; removing the self-SNI profile or moving the domain to an IP address stops delivery until it is disabled.
+- Warn when a server change affects subscription delivery hosted on the server, naming the delivery URL. `server set-host --move-domain` warns in the preview and in the result; `server profile disable` and `server profile switch` warn in the result. A move to a new domain changes the URL of issued subscriptions after the next deploy. Removing the self-SNI profile or moving the domain to an IP address makes the next deploy fail until the profile and domain are restored or delivery is disabled.
 - Rendering a bundle with subscription delivery for a server without the self-SNI origin now fails instead of leaving delivery out.
 
 ## 1.15.0

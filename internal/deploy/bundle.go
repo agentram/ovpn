@@ -289,7 +289,7 @@ func RenderBundle(in Input) (*Bundle, error) {
 	}
 	composeTpl = injectXrayProfilePorts(composeTpl, in.Server.NormalizedEnabledProfiles())
 	composeTpl = injectTLSSelfSNIWeb(composeTpl, in.Server.NormalizedEnabledProfiles())
-	delivery := in.SubscriptionDelivery && usesTLSSelfSNIProfile(in.Server.NormalizedEnabledProfiles()) && !in.Server.IsProxy()
+	delivery := in.SubscriptionDelivery
 	if delivery {
 		composeTpl = injectSubscriptionDelivery(composeTpl)
 	}
