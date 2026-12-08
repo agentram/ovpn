@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog and this repository uses plain semantic versions without a `v` prefix.
 
+## 1.16.0
+
+- `vless-xhttp-vlessenc` (XHTTP with VLESS Encryption) is a supported fallback instead of an experimental profile.
+- Subscriptions and exported links list profiles in client order: REALITY, self-SNI TLS, encrypted XHTTP, then plain XHTTP as the last fallback. Server configs and stored profile lists keep their order, so a deploy does not change the Xray config.
+- Subscription entries without a `profile-labels.json` override are named `REALITY`, `TLS`, `Encrypted XHTTP` and `Plain XHTTP` instead of profile IDs. Endpoints do not change, so clients keep the selected profile.
+- `ovpn server profile enable <server> vless-xhttp-plain` prints a short note that the profile adds no transport encryption.
+
 ## 1.15.0
 
 - `doctor` checks node-hosted subscription delivery when it is enabled for the server: on the server it requests `/health` and an unknown `/sub/` path over HTTPS through the web origin and reports FAIL with a redeploy hint when delivery does not answer, for example after the web container restarted on its own. The check is not run when delivery is disabled.

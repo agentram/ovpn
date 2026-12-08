@@ -81,6 +81,9 @@ func (a *App) newServerProfileEnableCmd() *cobra.Command {
 				return err
 			}
 			fmt.Fprintf(a.output(), "enabled profile %s on %s\n", profile, srv.Name)
+			if profile == model.TransportProfilePlainXHTTP {
+				fmt.Fprintln(a.output(), model.PlainXHTTPOperatorNote)
+			}
 			fmt.Fprintln(a.output(), "redeploy the server before using generated links for newly enabled profiles")
 			return nil
 		},

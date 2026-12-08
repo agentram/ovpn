@@ -137,7 +137,7 @@ Users need new links only when they switch to this profile.
 
 ## Optional VLESS Encryption + XHTTP
 
-`vless-xhttp-vlessenc` is an experimental XHTTP profile on `13180/tcp`. It uses Xray's VLESS Encryption key agreement and replay protection, but it is not a replacement for testing the transport against the client networks that matter to you.
+`vless-xhttp-vlessenc` is the encrypted XHTTP fallback on `13180/tcp`. It uses Xray's VLESS Encryption key agreement and replay protection, but it is not a replacement for testing the transport against the client networks that matter to you.
 
 Before enabling it, allow `13180/tcp` through the host firewall using the same Ansible inventory used for the host baseline:
 
@@ -158,7 +158,7 @@ cd ..
 ./ovpn doctor <server>
 ```
 
-The generated client link contains an `encryption` value. The matching server `decryption` value is kept encrypted in local ovpn state and must never be sent to users, logged, or pasted into a client. The current confirmed client is Mihomo; treat other clients as unconfirmed until they have passed an import and traffic test. Do not combine this VLESS Encryption setting with the self-SNI profile because its TLS fallback path requires a normal VLESS inbound without `decryption`.
+The generated client link contains an `encryption` value. The matching server `decryption` value is kept encrypted in local ovpn state and must never be sent to users, logged, or pasted into a client. The confirmed clients are O Tunnel and Mihomo; treat other clients as unconfirmed until they have passed an import and traffic test. Do not combine this VLESS Encryption setting with the self-SNI profile because its TLS fallback path requires a normal VLESS inbound without `decryption`.
 
 ## SSH and host hardening defaults
 

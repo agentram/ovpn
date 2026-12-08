@@ -215,3 +215,16 @@ func TestServerProfileSwitchToTLSSelfSNIPreservesNonConflictingProfiles(t *testi
 		t.Fatalf("expected only conflicting 443/tcp reality profile to be removed, enabled=%v", updated.NormalizedEnabledProfiles())
 	}
 }
+
+func TestServerProfileEnablePlainXHTTPPrintsOperatorNote(t *testing.T) {
+	app := newTestAppWithServer(t, false)
+	cmd := app.newServerProfileEnableCmd()
+	cmd.SetArgs([]string{"main", model.TransportProfilePlainXHTTP})
+	stdout, _, err := captureStdoutStderr(t, cmd.Execute)
+	if err != nil {
+		t.Fatalf("profile enable: %v", err)
+	}
+	if !strings.Contains(stdout, model.PlainXHTTPOperatorNote) {
+		t.Fatalf("expected plain XHTTP note, got %q", stdout)
+	}
+}

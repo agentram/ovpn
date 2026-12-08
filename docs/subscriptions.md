@@ -39,7 +39,8 @@ for profile names:
 
 Issuing access or running `ovpn --data-dir <data-dir> subscription sync` applies
 the names to the VLESS labels after checking the node. Missing overrides use
-the original names. If the file is invalid, the last published list is kept.
+the default names `REALITY`, `TLS`, `Encrypted XHTTP` and `Plain XHTTP`.
+Subscriptions list profiles in that order, so plain XHTTP is the last fallback. If the file is invalid, the last published list is kept.
 Changing a label does not change the endpoint or profile identity. Clients
 still filter the list according to their transport support.
 

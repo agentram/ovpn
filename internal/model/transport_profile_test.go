@@ -42,6 +42,36 @@ func TestNormalizeEnabledProfilesDropsRemovedNamesAndKeepsKnownOrder(t *testing.
 	}
 }
 
+func TestClientOrderedProfilesPutPlainXHTTPLast(t *testing.T) {
+	t.Parallel()
+
+	enabled := NormalizeEnabledProfiles(TransportProfileTLSSelfSNIWeb, "plain-xhttp,vlessenc")
+	got := ClientOrderedProfiles(append(enabled, "unknown"))
+	want := []string{TransportProfileTLSSelfSNIWeb, TransportProfileVLESSEncXHTTP, TransportProfilePlainXHTTP, "unknown"}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("ClientOrderedProfiles = %q, want %q", got, want)
+	}
+	if !reflect.DeepEqual(enabled, []string{TransportProfilePlainXHTTP, TransportProfileTLSSelfSNIWeb, TransportProfileVLESSEncXHTTP}) {
+		t.Fatalf("server order changed: %q", enabled)
+	}
+	labels := map[string]string{}
+	for _, profile := range SupportedTransportProfiles() {
+		labels[profile.Name] = profile.Label
+	}
+	wantLabels := map[string]string{
+		TransportProfileRealityTCPVision: "REALITY",
+		TransportProfileTLSSelfSNIWeb:    "TLS",
+		TransportProfileVLESSEncXHTTP:    "Encrypted XHTTP",
+		TransportProfilePlainXHTTP:       "Plain XHTTP",
+	}
+	if !reflect.DeepEqual(labels, wantLabels) {
+		t.Fatalf("labels = %q, want %q", labels, wantLabels)
+	}
+	if profile, _ := LookupTransportProfile(TransportProfileVLESSEncXHTTP); profile.Status != TransportProfileStatusFallback {
+		t.Fatalf("encrypted XHTTP status = %q, want %q", profile.Status, TransportProfileStatusFallback)
+	}
+}
+
 func TestRemovedTransportProfilesAreNotSupported(t *testing.T) {
 	t.Parallel()
 
