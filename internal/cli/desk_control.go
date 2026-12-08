@@ -555,28 +555,38 @@ func (d *deskControl) Apply(ctx context.Context, p operations.Plan, target opera
 			return result, err
 		}
 	}
-	switch request.Action {
+	return result, a.updateSubscriptionsAfter(request.Action)
+}
+
+// updateSubscriptionsAfter records what a verified operation changed for managed subscriptions
+// and refreshes them.
+func (a *App) updateSubscriptionsAfter(action string) error {
+	switch action {
 	case "server.ha-apply", "server.init", "deploy":
-		srv, err := a.store.GetServerByID(ctx, a.operationTarget)
+		srv, err := a.store.GetServerByID(a.ctx, a.operationTarget)
 		if err != nil {
-			return result, err
+			return err
 		}
-		if err := a.store.SaveAppliedSubscriptionNode(ctx, *srv); err != nil {
-			return result, err
+		if err := a.store.SaveAppliedSubscriptionNode(a.ctx, *srv); err != nil {
+			return err
 		}
-		a.refreshManagedAfterOperation()
-	case "server.restore", "server.cleanup":
-		if err := a.store.ClearAppliedSubscriptionNode(ctx, a.operationTarget); err != nil {
-			return result, err
+	case "server.cleanup":
+		// The runtime is gone; publish the node again only after a new verified deploy.
+		if err := a.store.ClearAppliedSubscriptionNode(a.ctx, a.operationTarget); err != nil {
+			return err
 		}
-		a.refreshManagedAfterOperation()
+	case "server.restore":
+		// A restore is a rollback of a running node. Keep the last verified profiles published:
+		// withdrawing them would empty subscriptions that rely on this node until the next deploy.
+		// The refresh still requires each user's identity in the restored runtime.
 	case "server.remove":
 		// The node is gone from local state; managed subscriptions drop it on refresh.
-		a.refreshManagedAfterOperation()
 	case "user.disable", "user.enable", "user.rm", "user.expiry-set", "user.expiry-clear", "user.quota-set", "user.quota-reset":
-		a.refreshManagedAfterOperation()
+	default:
+		return nil
 	}
-	return result, nil
+	a.refreshManagedAfterOperation()
+	return nil
 }
 
 func (a *App) recoverUserOperation(p operations.Plan, _ operations.Target) (operations.Result, bool, error) {

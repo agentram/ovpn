@@ -176,6 +176,9 @@ func (a *App) newServerRemoveCmd() *cobra.Command {
 			fmt.Fprintf(out, "- HA proxy for backends: %s (the backends are kept)\n", strings.Join(deps.Backends, ", "))
 		}
 		fmt.Fprintf(out, "- local history removed: %d deploy revisions, %d backup records (backup files stay on disk)\n", deps.DeployRevisions, deps.BackupRecords)
+		if err := a.deliveryHostGuard(*srv, "removal"); err != nil {
+			return err
+		}
 		if len(deps.OnlyBackendOf) > 0 && !detachHA {
 			return fmt.Errorf("server %s is the only backend of HA proxy %s; attach another backend first or pass --detach-ha", srv.Name, strings.Join(deps.OnlyBackendOf, ", "))
 		}

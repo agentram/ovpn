@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/spf13/cobra"
+
 	"ovpn/internal/model"
 )
 
@@ -170,5 +172,68 @@ func TestServerProfileChangeKeepingSelfSNIDoesNotWarn(t *testing.T) {
 	}
 	if strings.Contains(env.out.String(), "subscription delivery") {
 		t.Fatalf("delivery warning without a delivery change:\n%s", env.out)
+	}
+}
+
+func TestServerRemoveAndCleanupRefuseTheDeliveryHost(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		args []string
+		cmd  func(*App) *cobra.Command
+	}{
+		{"remove", []string{"edge", "--confirm", "edge"}, (*App).newServerRemoveCmd},
+		{"cleanup", []string{"edge", "--confirm", "CLEANUP", "--skip-backup-check"}, (*App).newServerCleanupCmd},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			env := newRelocateEnv(t)
+			srv := env.addServer(t, "edge", "192.0.2.10", "edge.example.test", "alice")
+			env.addServer(t, "spare", "198.51.100.20", "spare.example.test", "alice")
+			enableTestDelivery(t, env, srv)
+
+			for _, dryRun := range []bool{true, false} {
+				env.app.dryRun = dryRun
+				env.sshTo = nil
+				err := env.run(tc.cmd(env.app), tc.args...)
+				if err == nil || !strings.Contains(err.Error(), "`ovpn server delivery edge --disable`") {
+					t.Fatalf("dry-run=%v: %s of the delivery host was not refused: %v", dryRun, tc.name, err)
+				}
+				if !strings.Contains(env.out.String(), "- subscription delivery: https://edge.example.test") {
+					t.Fatalf("plan does not show delivery:\n%s", env.out)
+				}
+				if len(env.sshTo) != 0 {
+					t.Fatalf("refused %s contacted the server", tc.name)
+				}
+				if _, err := env.app.store.GetServerByName(env.app.ctx, "edge"); err != nil {
+					t.Fatal("refused removal changed local state")
+				}
+				if on, err := env.app.store.SubscriptionDelivery(env.app.ctx, srv.ID); err != nil || !on {
+					t.Fatal("refused removal changed delivery state")
+				}
+			}
+
+			// Once delivery is disabled the server is handled as before.
+			if err := env.app.store.SetSubscriptionDelivery(env.app.ctx, srv.ID, false); err != nil {
+				t.Fatal(err)
+			}
+			env.app.dryRun = true
+			if err := env.run(tc.cmd(env.app), tc.args...); err != nil {
+				t.Fatalf("%s preview without delivery: %v\n%s", tc.name, err, env.out)
+			}
+			if strings.Contains(env.out.String(), "subscription delivery") {
+				t.Fatalf("plan mentions delivery after it was disabled:\n%s", env.out)
+			}
+		})
+	}
+}
+
+func TestServerRemoveIgnoresDeliveryOnAnotherServer(t *testing.T) {
+	env := newRelocateEnv(t)
+	env.addServer(t, "edge", "192.0.2.10", "edge.example.test", "alice")
+	enableTestDelivery(t, env, env.addServer(t, "hub", "192.0.2.30", "hub.example.test", "alice"))
+	if err := env.run(env.app.newServerRemoveCmd(), "edge", "--confirm", "edge"); err != nil {
+		t.Fatalf("remove: %v\n%s", err, env.out)
+	}
+	if strings.Contains(env.out.String(), "subscription delivery") {
+		t.Fatalf("removal plan mentions delivery hosted on another server:\n%s", env.out)
 	}
 }

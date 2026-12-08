@@ -60,6 +60,9 @@ func (a *App) newServerCleanupCmd() *cobra.Command {
 			fmt.Fprintf(a.output(), "- remove remote backups (%s): %v\n", deploy.RemoteBackupDir, removeBackupsEffective)
 			fmt.Fprintf(a.output(), "- remove local metadata: %v\n", cleanup.removeLocal)
 			fmt.Fprintf(a.output(), "- dry-run mode: %v\n", a.dryRun)
+			if err := a.deliveryHostGuard(*srv, "cleanup"); err != nil {
+				return err
+			}
 
 			if cleanup.skipBackupCheck {
 				fmt.Fprintln(a.output(), "backup check: skipped (--skip-backup-check)")
