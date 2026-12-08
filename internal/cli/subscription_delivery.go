@@ -113,6 +113,9 @@ func validateDeliveryHost(srv model.Server) error {
 	return nil
 }
 
+// errDeliveryHostActive is the stable code for a removal or cleanup of the delivery host.
+var errDeliveryHostActive = errors.New("DELIVERY_HOST_ACTIVE")
+
 // deliveryHostGuard refuses to remove or clean up the server that delivers subscriptions.
 // Doing so would drop device activations recorded there since the last sync and leave
 // issued links and setup codes pointing at a server that no longer serves them.
@@ -122,7 +125,11 @@ func (a *App) deliveryHostGuard(srv model.Server, action string) error {
 		return err
 	}
 	fmt.Fprintf(a.output(), "- subscription delivery: https://%s (links and setup codes issued for it stop working)\n", strings.TrimSpace(srv.Domain))
-	return fmt.Errorf("server %s delivers subscriptions; before %s, save its device activations and stop delivery with `ovpn server delivery %s --disable` (add --offline if the server is gone)", srv.Name, action, srv.Name)
+	return deliveryHostError(srv.Name, action)
+}
+
+func deliveryHostError(server, action string) error {
+	return fmt.Errorf("%w: server %s delivers subscriptions; before %s, save its device activations and stop delivery with `ovpn server delivery %s --disable` (add --offline if the server is gone)", errDeliveryHostActive, server, action, server)
 }
 
 // deliveryWarning describes what a change of the server record does to the subscription

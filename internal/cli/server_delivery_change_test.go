@@ -1,12 +1,14 @@
 package cli
 
 import (
+	"errors"
 	"strings"
 	"testing"
 
 	"github.com/spf13/cobra"
 
 	"ovpn/internal/model"
+	"ovpn/internal/operations"
 )
 
 func enableTestDelivery(t *testing.T, env *relocateEnv, srv *model.Server) {
@@ -235,5 +237,33 @@ func TestServerRemoveIgnoresDeliveryOnAnotherServer(t *testing.T) {
 	}
 	if strings.Contains(env.out.String(), "subscription delivery") {
 		t.Fatalf("removal plan mentions delivery hosted on another server:\n%s", env.out)
+	}
+}
+
+func TestCoordinatorRefusesDeliveryHostBeforeBackup(t *testing.T) {
+	env := newRelocateEnv(t)
+	srv := env.addServer(t, "edge", "192.0.2.10", "edge.example.test", "alice")
+	env.addServer(t, "spare", "198.51.100.20", "spare.example.test", "alice")
+	enableTestDelivery(t, env, srv)
+	control := &deskControl{dataDir: env.app.dataDir, template: env.app}
+	for _, request := range []operations.Request{
+		{Action: "server.remove", Arguments: []string{"edge"}, Values: map[string]string{"confirm": "edge"}},
+		{Action: "server.cleanup", Arguments: []string{"edge"}, Values: map[string]string{"confirm": "CLEANUP"}},
+	} {
+		env.sshTo = nil
+		_, err := control.Prepare(env.app.ctx, request)
+		if !errors.Is(err, errDeliveryHostActive) {
+			t.Fatalf("%s of the delivery host was planned: %v", request.Action, err)
+		}
+		if len(env.sshTo) != 0 || localBackups(t, env.app.dataDir) != 0 {
+			t.Fatalf("%s contacted the server or took a backup before refusing", request.Action)
+		}
+		if err.Error() != "DELIVERY_HOST_ACTIVE" {
+			t.Fatalf("plan error %q is not the stable code", err)
+		}
+	}
+	// Other servers are planned as before.
+	if _, err := control.Prepare(env.app.ctx, operations.Request{Action: "server.remove", Arguments: []string{"spare"}, Values: map[string]string{"confirm": "spare"}}); err != nil {
+		t.Fatalf("removal of another server was refused: %v", err)
 	}
 }

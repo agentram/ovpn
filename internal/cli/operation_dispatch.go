@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -44,6 +45,13 @@ func attachOperationHandlers(root *cobra.Command, a *App) {
 				service := operations.New(command.Context(), journalDir, &deskControl{dataDir: a.dataDir, template: a})
 				defer service.Close()
 				plan, err := service.Plan(command.Context(), request)
+				if errors.Is(err, errDeliveryHostActive) && len(args) > 0 {
+					action := "cleanup"
+					if id == "server.remove" {
+						action = "removal"
+					}
+					return deliveryHostError(args[0], action)
+				}
 				if err != nil {
 					return err
 				}

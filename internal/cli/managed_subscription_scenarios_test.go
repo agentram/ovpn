@@ -27,6 +27,9 @@ type subscriptionLab struct {
 	unreachable map[string]bool
 	// emptyRuntime lists nodes whose runtime reports no user identities.
 	emptyRuntime map[string]bool
+	// staleRuntime lists nodes whose runtime reports every stored user as active, like a
+	// runtime restored from an archive taken before a revocation.
+	staleRuntime map[string]bool
 }
 
 const (
@@ -39,7 +42,7 @@ const (
 func newSubscriptionLab(t *testing.T) *subscriptionLab {
 	t.Helper()
 	app := newTestAppWithLinkedUser(t)
-	lab := &subscriptionLab{t: t, app: app, unreachable: map[string]bool{}, emptyRuntime: map[string]bool{}}
+	lab := &subscriptionLab{t: t, app: app, unreachable: map[string]bool{}, emptyRuntime: map[string]bool{}, staleRuntime: map[string]bool{}}
 	// Every reachable node reports the users stored for it as active runtime identities.
 	app.remoteHTTPHook = func(srv model.Server, _, _ string, _ any) ([]byte, error) {
 		if lab.unreachable[srv.Name] {
@@ -56,7 +59,7 @@ func newSubscriptionLab(t *testing.T) *subscriptionLab {
 		for _, user := range users {
 			report.Users = append(report.Users, model.UserAccessStatus{
 				Username: user.Username, UUID: user.UUID,
-				EffectiveEnabled: effectiveUserEnabled(user), HasRuntimeIdentity: true,
+				EffectiveEnabled: lab.staleRuntime[srv.Name] || effectiveUserEnabled(user), HasRuntimeIdentity: true,
 			})
 		}
 		return json.Marshal(report)
@@ -558,4 +561,40 @@ func TestManagedSubscriptionHAProxyEntrypoint(t *testing.T) {
 		t.Fatal("direct backend link does not use the backend domain")
 	}
 	lab.expectStableRoutes(before)
+}
+
+func TestManagedSubscriptionRestoreNeverRepublishesLocalRevocations(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		revoke func(*model.User)
+	}{
+		{"disabled", func(u *model.User) { u.Enabled = false }},
+		{"quota blocked", func(u *model.User) { u.QuotaBlocked = true }},
+		{"expired", func(u *model.User) { past := time.Now().Add(-time.Hour).UTC(); u.ExpiryDate = &past }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			lab := newSubscriptionLab(t)
+			lab.configure("main", reality, plain)
+			lab.addServer("second", selfSNI)
+			for _, name := range []string{"main", "second"} {
+				lab.publish(name)
+				lab.deploy(name)
+			}
+			lab.issue()
+			user, err := lab.app.store.GetUser(lab.app.ctx, lab.server("main").ID, "alice")
+			if err != nil {
+				t.Fatal(err)
+			}
+			tc.revoke(user)
+			if err := lab.app.store.UpdateUser(lab.app.ctx, user); err != nil {
+				t.Fatal(err)
+			}
+			lab.sync()
+			lab.expectNames("second · TLS")
+			// The restored runtime still has the user active; local state keeps it withdrawn.
+			lab.staleRuntime["main"] = true
+			lab.operate("server.restore", "main")
+			lab.expectNames("second · TLS")
+		})
+	}
 }

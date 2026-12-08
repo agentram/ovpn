@@ -164,6 +164,21 @@ func (d *deskControl) Prepare(ctx context.Context, request operations.Request) (
 		}
 	}
 
+	if request.Action == "server.remove" || request.Action == "server.cleanup" {
+		// Refuse before the plan takes a backup; the command explains the disable step.
+		st, e := local.OpenReadOnly(ctx, d.dataDir)
+		if e != nil {
+			return operations.Plan{}, operations.ErrUnavailable
+		}
+		defer st.Close()
+		if srv, e := st.GetServerByName(ctx, name); e == nil {
+			if on, e := st.SubscriptionDelivery(ctx, srv.ID); e != nil {
+				return operations.Plan{}, operations.ErrUnavailable
+			} else if on {
+				return operations.Plan{}, errDeliveryHostActive
+			}
+		}
+	}
 	if request.Action == "server.ha-apply" {
 		st, e := local.OpenReadOnly(ctx, d.dataDir)
 		if e != nil {
