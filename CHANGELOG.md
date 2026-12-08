@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog and this repository uses plain semantic versions without a `v` prefix.
 
+## 1.14.2
+
+- `--dry-run deploy` no longer records a deploy revision or updates the last deploy time; it prints `dry-run complete; no deploy revision recorded`.
+- Make the probe body-timeout and operation-retry tests reliable on loaded runners.
+
 ## 1.14.1
 
 - Print a terminal QR code and a short usage hint with codes and links from `user subscription issue|create`. `--qr=false` prints text only; `--qr-file` saves a PNG. Copying a highlighted `https://` part of a setup code drops its `OT1:` prefix, which O Tunnel rejects.
