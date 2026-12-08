@@ -146,7 +146,7 @@ If the domain is the old address itself, `--move-domain` is required and every u
 ./ovpn deploy <server>
 ```
 
-The server needs the self-SNI TLS profile and a domain. See [client subscriptions](subscriptions.md).
+The server needs the self-SNI TLS profile and a domain. `./ovpn doctor <server>` then also checks that delivery answers over HTTPS. See [client subscriptions](subscriptions.md).
 
 ### Remove a server from local state
 
