@@ -67,6 +67,8 @@ func (labels subscriptionLabels) fragment(node, profile string) string {
 	label := labels[node]
 	if name := label.Profiles[profile]; name != "" {
 		profile = name
+	} else if meta, ok := model.LookupTransportProfile(profile); ok && meta.Label != "" {
+		profile = meta.Label
 	}
 	if label.Name != "" {
 		node = label.Name

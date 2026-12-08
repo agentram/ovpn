@@ -1,6 +1,9 @@
 package model
 
-import "strings"
+import (
+	"sort"
+	"strings"
+)
 
 const (
 	// VLESSEncryptionClientPrefix identifies the ML-KEM native 0-RTT value
@@ -35,11 +38,17 @@ const (
 	TransportProfileStatusFallback     = "fallback"
 	TransportProfileStatusCamouflage   = "camouflage"
 	TransportProfileStatusExperimental = "experimental"
+
+	// PlainXHTTPOperatorNote is shown to operators when they enable plain XHTTP.
+	PlainXHTTPOperatorNote = "note: vless-xhttp-plain adds no transport encryption: HTTPS sites stay encrypted, but the user ID and plain HTTP traffic are visible on the network path. Keep it as the last fallback."
 )
 
+// transportProfiles keeps the persistence and server rendering order. Changing
+// it changes rendered Xray configs; use clientProfileOrder for client lists.
 var transportProfiles = []TransportProfile{
 	{
 		Name:        TransportProfileRealityTCPVision,
+		Label:       "REALITY",
 		Kind:        "reality",
 		Status:      TransportProfileStatusDefault,
 		Port:        443,
@@ -48,14 +57,16 @@ var transportProfiles = []TransportProfile{
 	},
 	{
 		Name:        TransportProfilePlainXHTTP,
+		Label:       "Plain XHTTP",
 		Kind:        "plain-xhttp",
 		Status:      TransportProfileStatusFallback,
 		Port:        13179,
 		InboundTag:  "vless-xhttp-plain",
-		Description: "VLESS over XHTTP without stream security on a high port; operator-controlled fallback for degraded REALITY paths.",
+		Description: "VLESS over XHTTP without transport encryption on a high port; last operator-controlled fallback.",
 	},
 	{
 		Name:        TransportProfileTLSSelfSNIWeb,
+		Label:       "TLS",
 		Kind:        "tls-selfsni-web",
 		Status:      TransportProfileStatusCamouflage,
 		Port:        443,
@@ -64,12 +75,41 @@ var transportProfiles = []TransportProfile{
 	},
 	{
 		Name:        TransportProfileVLESSEncXHTTP,
+		Label:       "Encrypted XHTTP",
 		Kind:        "vless-encryption-xhttp",
-		Status:      TransportProfileStatusExperimental,
+		Status:      TransportProfileStatusFallback,
 		Port:        13180,
 		InboundTag:  "vless-xhttp-vlessenc",
-		Description: "Experimental VLESS Encryption over XHTTP with ML-KEM-768/X25519 and ticket-based 0-RTT.",
+		Description: "VLESS Encryption over XHTTP with ML-KEM-768/X25519 and ticket-based 0-RTT; encrypted fallback for degraded REALITY and TLS paths.",
 	},
+}
+
+// clientProfileOrder is the order in which clients receive profiles: the main
+// profile first, encrypted XHTTP next and plain XHTTP as the last fallback.
+var clientProfileOrder = []string{
+	TransportProfileRealityTCPVision,
+	TransportProfileTLSSelfSNIWeb,
+	TransportProfileVLESSEncXHTTP,
+	TransportProfilePlainXHTTP,
+}
+
+// ClientOrderedProfiles returns profiles in the order clients should see them.
+// Unknown names keep their relative order after the known ones.
+func ClientOrderedProfiles(in []string) []string {
+	rank := make(map[string]int, len(clientProfileOrder))
+	for i, name := range clientProfileOrder {
+		rank[name] = i
+	}
+	out := append([]string(nil), in...)
+	sort.SliceStable(out, func(i, j int) bool {
+		ri, iok := rank[out[i]]
+		rj, jok := rank[out[j]]
+		if !iok || !jok {
+			return iok && !jok
+		}
+		return ri < rj
+	})
+	return out
 }
 
 // SupportedTransportProfiles returns all known profiles in stable display order.

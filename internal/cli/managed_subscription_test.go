@@ -158,8 +158,8 @@ func TestManagedSubscriptionLabelsPublishAndRefreshWithoutChangingRoutes(t *test
 		t.Fatal(err)
 	}
 	defaultNames := fragments(defaults)
-	if len(defaultNames) != 3 {
-		t.Fatalf("expected three fixture routes, got %d", len(defaultNames))
+	if want := []string{"main · REALITY", "main · TLS", "main · Plain XHTTP"}; !reflect.DeepEqual(defaultNames, want) {
+		t.Fatalf("default names = %q, want %q", defaultNames, want)
 	}
 
 	write(`{"main":{"name":"VPN","profiles":{
@@ -187,9 +187,9 @@ func TestManagedSubscriptionLabelsPublishAndRefreshWithoutChangingRoutes(t *test
 	}
 	first := read()
 	byDefault := map[string]string{
-		"main · " + model.TransportProfileRealityTCPVision: "VPN · Основной",
-		"main · " + model.TransportProfileTLSSelfSNIWeb:    "VPN · Резервный",
-		"main · " + model.TransportProfilePlainXHTTP:       "VPN · Резервный 2",
+		"main · REALITY":     "VPN · Основной",
+		"main · TLS":         "VPN · Резервный",
+		"main · Plain XHTTP": "VPN · Резервный 2",
 	}
 	assertPublication := func(bundle subscription.Bundle, names []string) {
 		t.Helper()
@@ -219,7 +219,7 @@ func TestManagedSubscriptionLabelsPublishAndRefreshWithoutChangingRoutes(t *test
 	}
 	wanted = nil
 	for _, name := range defaultNames {
-		if strings.HasSuffix(name, model.TransportProfileTLSSelfSNIWeb) {
+		if name == "main · TLS" {
 			wanted = append(wanted, "VPN · Второй")
 		} else {
 			wanted = append(wanted, strings.Replace(name, "main · ", "VPN · ", 1))
