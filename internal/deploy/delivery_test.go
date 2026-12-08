@@ -63,22 +63,38 @@ func TestRenderBundleSubscriptionDelivery(t *testing.T) {
 }
 
 func TestRenderBundleWithoutSubscriptionDelivery(t *testing.T) {
+	compose, nginx, dir := renderDeliveryBundle(t, model.TransportProfileTLSSelfSNIWeb, false)
+	if strings.Contains(compose, "ovpn-delivery") || strings.Contains(nginx, "/activate") {
+		t.Fatal("delivery rendered without being enabled")
+	}
+	if _, err := os.Stat(filepath.Join(dir, "delivery")); !os.IsNotExist(err) {
+		t.Fatal("delivery directories rendered without delivery")
+	}
+}
+
+// Without the self-SNI origin there is nothing to serve delivery from. Dropping it from the
+// bundle would leave pushes and subscription URLs pointing at a server that no longer answers.
+func TestRenderBundleRefusesDeliveryWithoutSelfSNIOrigin(t *testing.T) {
 	for _, tc := range []struct {
-		name     string
-		profiles string
-		delivery bool
+		name string
+		srv  model.Server
 	}{
-		{"disabled", model.TransportProfileTLSSelfSNIWeb, false},
-		// Without the self-SNI profile there is no TLS origin to serve delivery from.
-		{"no self-SNI origin", model.TransportProfileRealityTCPVision, true},
+		{"no self-SNI profile", model.Server{
+			Name: "vpn-a", XrayVersion: "26.3.27", Domain: "vpn-a.example.net",
+			PrimaryProfile: model.TransportProfileRealityTCPVision, EnabledProfiles: model.TransportProfileRealityTCPVision,
+			RealityPrivateKey: "priv", RealityPublicKey: "pub", RealityShortIDs: "abcd",
+			RealityServerName: "www.example.net", RealityTarget: "www.example.net:443",
+		}},
+		{"HA proxy", model.Server{Name: "edge", Role: model.ServerRoleProxy, Domain: "edge.example.net"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			compose, nginx, dir := renderDeliveryBundle(t, tc.profiles, tc.delivery)
-			if strings.Contains(compose, "ovpn-delivery") || strings.Contains(nginx, "/activate") {
-				t.Fatal("delivery rendered without being enabled on a self-SNI node")
+			bundle, err := RenderBundle(Input{Server: tc.srv, SubscriptionDelivery: true})
+			if err == nil {
+				CleanupBundle(bundle)
+				t.Fatal("delivery was dropped from the bundle without an error")
 			}
-			if _, err := os.Stat(filepath.Join(dir, "delivery")); !os.IsNotExist(err) {
-				t.Fatal("delivery directories rendered without delivery")
+			if !strings.Contains(err.Error(), "subscription delivery on "+tc.srv.Name) {
+				t.Fatalf("error does not name the delivery problem: %v", err)
 			}
 		})
 	}
