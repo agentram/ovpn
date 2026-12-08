@@ -122,12 +122,20 @@ func (a *App) newServerProfileDisableCmd() *cobra.Command {
 			if err := a.validateAttachedBackendProfiles(*srv, next); err != nil {
 				return err
 			}
+			before := *srv
 			srv.EnabledProfiles = model.EnabledProfilesCSV(primary, strings.Join(next, ","))
+			warning, _, err := a.deliveryWarning(before, *srv)
+			if err != nil {
+				return err
+			}
 			if err := a.store.UpdateServer(a.ctx, srv); err != nil {
 				return err
 			}
 			fmt.Fprintf(a.output(), "disabled profile %s on %s\n", profile, srv.Name)
 			fmt.Fprintln(a.output(), "redeploy the server before assuming old links for this profile have stopped working")
+			if warning != "" {
+				fmt.Fprintf(a.output(), "warning: %s\n", warning)
+			}
 			return nil
 		},
 	}
@@ -156,13 +164,21 @@ func (a *App) newServerProfileSwitchCmd() *cobra.Command {
 			if err := a.validateAttachedBackendProfiles(*srv, strings.Split(enabled, ",")); err != nil {
 				return err
 			}
+			before := *srv
 			srv.PrimaryProfile = profile
 			srv.EnabledProfiles = enabled
+			warning, _, err := a.deliveryWarning(before, *srv)
+			if err != nil {
+				return err
+			}
 			if err := a.store.UpdateServer(a.ctx, srv); err != nil {
 				return err
 			}
 			fmt.Fprintf(a.output(), "primary profile for %s: %s\n", srv.Name, profile)
 			fmt.Fprintln(a.output(), "redeploy the server before using generated links if the profile was not already live")
+			if warning != "" {
+				fmt.Fprintf(a.output(), "warning: %s\n", warning)
+			}
 			return nil
 		},
 	}

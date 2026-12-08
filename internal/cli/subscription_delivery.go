@@ -113,6 +113,31 @@ func validateDeliveryHost(srv model.Server) error {
 	return nil
 }
 
+// deliveryWarning describes what a change of the server record does to the subscription
+// delivery the server hosts. It is empty when the server does not host delivery or the
+// delivery URL stays the same.
+// The second result reports that delivery can no longer be served after the change.
+func (a *App) deliveryWarning(before, after model.Server) (string, bool, error) {
+	on, err := a.store.SubscriptionDelivery(a.ctx, before.ID)
+	if err != nil || !on {
+		return "", false, err
+	}
+	warning, stops := deliveryChange(before, after)
+	return warning, stops, nil
+}
+
+func deliveryChange(before, after model.Server) (string, bool) {
+	current := "https://" + strings.TrimSpace(before.Domain)
+	if err := validateDeliveryHost(after); err != nil {
+		return fmt.Sprintf("subscription delivery at %s stops: %v; the next deploy of %s is refused until the self-SNI profile and a domain are restored, or delivery is disabled with `ovpn server delivery %s --disable`", current, err, after.Name, after.Name), true
+	}
+	next := "https://" + strings.TrimSpace(after.Domain)
+	if strings.EqualFold(current, next) {
+		return "", false
+	}
+	return fmt.Sprintf("subscription delivery moves from %s to %s after the next deploy; subscription URLs and setup codes issued for %s stop working, so users must import new ones (`ovpn user invite`)", current, next, current), false
+}
+
 func usesSelfSNIProfile(srv model.Server) bool {
 	for _, profile := range srv.NormalizedEnabledProfiles() {
 		if model.NormalizeTransportProfile(profile) == model.TransportProfileTLSSelfSNIWeb {
