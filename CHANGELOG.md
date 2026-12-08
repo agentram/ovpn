@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog and this repository uses plain semantic versions without a `v` prefix.
 
+## 1.14.3
+
+- Make the probe body-timeout test deterministic: the test server keeps the body open until the test ends.
+
 ## 1.14.2
 
 - `--dry-run deploy` no longer records a deploy revision or updates the last deploy time; it prints `dry-run complete; no deploy revision recorded`.

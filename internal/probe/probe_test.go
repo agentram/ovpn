@@ -89,16 +89,19 @@ func TestProbeNeverFallsBackToDirectOrEnvironmentProxy(t *testing.T) {
 }
 
 func TestProbeTimeoutIncludesResponseBody(t *testing.T) {
+	// Keep the body open until the test ends. Waiting on the request context would let
+	// the server finish the body when the client cancels, racing the client's own timeout.
+	release := make(chan struct{})
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 		w.(http.Flusher).Flush()
-		<-r.Context().Done()
+		<-release
 	}))
 	defer srv.Close()
+	defer close(release)
 	roots := x509.NewCertPool()
 	roots.AddCert(srv.Certificate())
-	// The timeout also covers the TLS handshake and headers, so leave room for a loaded
-	// runner; the handler keeps the body open, so the timeout still comes from the body read.
+	// The timeout also covers the TLS handshake and headers, so leave room for a loaded runner.
 	result, err := Check(context.Background(), Options{URL: srv.URL, ExpectedStatus: 200, Timeout: time.Second, MaxBodyBytes: 100, RootCAs: roots}, (&net.Dialer{}).DialContext)
 	if err == nil || result.Success || result.StatusCode != 200 || result.ErrorCode != "timeout" {
 		t.Fatalf("body read did not respect timeout: %+v, %v", result, err)
