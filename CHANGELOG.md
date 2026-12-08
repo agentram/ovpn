@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog and this repository uses plain semantic versions without a `v` prefix.
 
+## 1.15.0
+
+- `doctor` checks node-hosted subscription delivery when it is enabled for the server: on the server it requests `/health` and an unknown `/sub/` path over HTTPS through the web origin and reports FAIL with a redeploy hint when delivery does not answer, for example after the web container restarted on its own. The check is not run when delivery is disabled.
+
 ## 1.14.3
 
 - Make the probe body-timeout test deterministic: the test server keeps the body open until the test ends.

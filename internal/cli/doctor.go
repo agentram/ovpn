@@ -79,6 +79,7 @@ func (a *App) runDoctor(serverName string, opts doctorOptions) (doctor.Report, e
 
 	report.Add(checkLocalConfig(*srv))
 	report.Add(a.checkProxyTopology(*srv))
+	delivery, deliveryErr := a.store.SubscriptionDelivery(a.ctx, srv.ID)
 	cfg := sshFromServer(*srv)
 	runner := a.newRunner("doctor")
 
@@ -87,6 +88,9 @@ func (a *App) runDoctor(serverName string, opts doctorOptions) (doctor.Report, e
 	if !sshOK {
 		// Stop remote checks early when SSH is broken; keep report readable with explicit skips.
 		addRemoteSkips(&report, false)
+		if delivery {
+			report.Add(doctor.Check{Name: deliveryCheckName, Status: doctor.StatusSkip, Message: "skipped due previous failure"})
+		}
 		report.Finalize()
 		return report, nil
 	}
@@ -112,6 +116,17 @@ func (a *App) runDoctor(serverName string, opts doctorOptions) (doctor.Report, e
 	}
 	report.Add(a.checkXrayConfig(runner, cfg))
 	report.Add(a.checkAgentHealth(runner, cfg, *srv))
+	switch {
+	case deliveryErr != nil:
+		report.Add(doctor.Check{
+			Name:    deliveryCheckName,
+			Status:  doctor.StatusFail,
+			Message: "subscription delivery state could not be read from local state",
+			Details: []string{deliveryErr.Error()},
+		})
+	case delivery:
+		report.Add(a.checkSubscriptionDelivery(runner, cfg, *srv))
+	}
 	report.Add(a.checkDisk(runner, cfg))
 
 	if opts.includeLogs {
