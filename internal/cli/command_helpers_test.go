@@ -26,10 +26,16 @@ func TestInitOrDeployServerDryRunCompletesWorkflow(t *testing.T) {
 	if err != nil {
 		t.Fatalf("get server: %v", err)
 	}
-	now := time.Now().UTC()
-	srv.LastDeployAt = &now
-	if err := app.store.UpdateServer(app.ctx, srv); err != nil {
+	if err := app.store.SetServerLastDeploy(app.ctx, srv.ID); err != nil {
 		t.Fatalf("mark server deployed: %v", err)
+	}
+	if srv, err = app.store.GetServerByName(app.ctx, "main"); err != nil || srv.LastDeployAt == nil {
+		t.Fatalf("read deployed server: %v", err)
+	}
+	now := *srv.LastDeployAt
+	before, err := app.store.ServerDependents(app.ctx, srv.ID)
+	if err != nil {
+		t.Fatalf("count dependents: %v", err)
 	}
 	if err := app.store.AddUser(app.ctx, &model.User{
 		ServerID:     srv.ID,
@@ -49,8 +55,16 @@ func TestInitOrDeployServerDryRunCompletesWorkflow(t *testing.T) {
 	if err != nil {
 		t.Fatalf("get updated server: %v", err)
 	}
-	if updated.LastDeployAt == nil {
-		t.Fatalf("expected last deploy timestamp")
+	// A dry run must leave local deploy state untouched (#71).
+	if updated.LastDeployAt == nil || !updated.LastDeployAt.Equal(now) {
+		t.Fatalf("dry run changed last deploy time: %v, want %v", updated.LastDeployAt, now)
+	}
+	after, err := app.store.ServerDependents(app.ctx, srv.ID)
+	if err != nil {
+		t.Fatalf("count dependents: %v", err)
+	}
+	if after.DeployRevisions != before.DeployRevisions {
+		t.Fatalf("dry run recorded a deploy revision: %d -> %d", before.DeployRevisions, after.DeployRevisions)
 	}
 }
 

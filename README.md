@@ -10,13 +10,13 @@ The CLI keeps server and user state in `~/.ovpn`, renders Docker Compose runtime
 
 Manage your own servers locally with the CLI. OVPN generates standard VLESS profiles for compatible clients.
 
-[Core 1.13.4 source release](https://github.com/agentram/ovpn/releases/tag/1.13.4) · [Project site](https://agentram.github.io/ovpn/) · [Client setup](docs/clients.md)
+[Core 1.14.2 source release](https://github.com/agentram/ovpn/releases/tag/1.14.2) · [Project site](https://agentram.github.io/ovpn/) · [Client setup](docs/clients.md)
 
 ## Quick start
 
 ### 1. Download the CLI
 
-Core 1.13.4 is a source-only release. For an existing prebuilt CLI, open [release 1.13.1](https://github.com/agentram/ovpn/releases/tag/1.13.1) and choose the archive for your workstation:
+Core 1.14.2 is a source-only release. For an existing prebuilt CLI, open [release 1.13.1](https://github.com/agentram/ovpn/releases/tag/1.13.1) and choose the archive for your workstation:
 
 | Workstation | Archive suffix |
 | --- | --- |
@@ -183,7 +183,7 @@ flowchart LR
 
 ## Versioning
 
-- Current pinned version: `1.13.4`
+- Current pinned version: `1.14.2`
 - Check locally: `./ovpn version`
 - Release source of truth:
   - `VERSION`
@@ -474,7 +474,7 @@ Then run cleanup with explicit confirmation:
 ./ovpn server cleanup <server> --confirm CLEANUP
 ```
 
-By default, cleanup removes remote runtime files and disables local server metadata. Add `--remove-local` only when you also want to remove local metadata.
+By default, cleanup removes remote runtime files and disables local server metadata. To remove the server from local state afterwards, or when the host is no longer reachable, use `./ovpn server remove <server> --confirm <server>`.
 
 ## Minimal operational commands
 
@@ -555,4 +555,4 @@ This repository includes an optional sponsor button and public donation page:
 
 ## License
 
-OVPN Core is licensed under the [Apache License 2.0](LICENSE), which permits commercial use under its terms. Third-party components retain their own licenses. Core 1.13.4 ships as source only. Releases before 1.13.2 retain their original licensing terms.
+OVPN Core is licensed under the [Apache License 2.0](LICENSE), which permits commercial use under its terms. Third-party components retain their own licenses. Core 1.14.2 ships as source only. Releases before 1.13.2 retain their original licensing terms.

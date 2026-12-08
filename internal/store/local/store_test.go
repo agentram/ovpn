@@ -21,7 +21,7 @@ func TestSQLiteDSNUsesBusyTimeout(t *testing.T) {
 		t.Fatalf("parse dsn: %v", err)
 	}
 	pragmas := parsed.Query()["_pragma"]
-	if len(pragmas) != 1 || pragmas[0] != "busy_timeout(5000)" {
+	if len(pragmas) != 2 || pragmas[0] != "busy_timeout(5000)" || pragmas[1] != "foreign_keys(1)" {
 		t.Fatalf("unexpected sqlite pragmas: %q", pragmas)
 	}
 }

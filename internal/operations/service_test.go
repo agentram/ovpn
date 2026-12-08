@@ -83,7 +83,13 @@ func finished(t *testing.T, s *Service, id string) Job {
 		}
 		for _, r := range rows {
 			if r.ID == id && r.State != "queued" && r.State != "running" {
-				return r
+				// The journal turns terminal before the worker leaves the running set.
+				s.mu.Lock()
+				_, live := s.running[id]
+				s.mu.Unlock()
+				if !live {
+					return r
+				}
 			}
 		}
 		time.Sleep(time.Millisecond)

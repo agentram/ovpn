@@ -70,6 +70,13 @@ func (a *App) initOrDeployServer(srv model.Server, bootstrap bool) (err error) {
 		a.log().Warn("connection diagnostics are off for this deploy; the Xray access log will be disabled", "server", srv.Name)
 		fmt.Fprintf(a.output(), "connection diagnostics: off (Xray access log disabled on %s)\n", srv.Name)
 	}
+	if deployInput.SubscriptionDelivery {
+		// Copy subscriptions before the delivery routes go live. A failed copy is retried by the
+		// next subscription sync and does not block the runtime deploy.
+		if err := a.pushSubscriptionDelivery(); err != nil {
+			fmt.Fprintln(a.output(), "warning: subscriptions were not copied to the server; run `ovpn subscription sync` after the deploy")
+		}
+	}
 	a.log().Info("uploading rendered bundle", "server", srv.Name, "host", srv.Host)
 	if err := deploy.UploadBundle(a.ctx, runner, sshCfg, bundle.Dir); err != nil {
 		return fmt.Errorf("upload bundle to %s for server %s: %w", srv.Host, srv.Name, err)
@@ -83,6 +90,11 @@ func (a *App) initOrDeployServer(srv model.Server, bootstrap bool) (err error) {
 	}
 	if err := a.syncQuotaPolicy(srv); err != nil {
 		return fmt.Errorf("sync quota policy on %s for server %s: %w", srv.Host, srv.Name, err)
+	}
+	if a.dryRun {
+		// A preview changes nothing remotely, so it must not record a deploy either.
+		fmt.Fprintln(a.output(), "dry-run complete; no deploy revision recorded")
+		return nil
 	}
 	if err := a.store.SetServerLastDeploy(a.ctx, srv.ID); err != nil {
 		return err
@@ -195,8 +207,18 @@ func (a *App) buildDeployInput(
 	if err != nil {
 		return deploy.Input{}, err
 	}
+	delivery, err := a.store.SubscriptionDelivery(a.ctx, srv.ID)
+	if err != nil {
+		return deploy.Input{}, err
+	}
+	if delivery {
+		if err := validateDeliveryHost(srv); err != nil {
+			return deploy.Input{}, fmt.Errorf("subscription delivery on %s: %w (or run `ovpn server delivery %s --disable`)", srv.Name, err, srv.Name)
+		}
+	}
 	input := deploy.Input{
 		Server:                       srv,
+		SubscriptionDelivery:         delivery,
 		Users:                        users,
 		SecurityProfile:              securityProfile,
 		ThreatDNSServers:             threatDNSServers,
