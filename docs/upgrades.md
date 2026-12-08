@@ -169,6 +169,11 @@ If still unhealthy, restore from backup:
 ./ovpn doctor <server>
 ```
 
+Managed subscriptions keep the profiles of the last verified deploy. If the archive is older
+than that deploy, those profiles and access changes made since the archive apply again only
+after the next deploy. Users disabled, expired or blocked locally stay out of subscriptions.
+A server removed with `server cleanup` returns to subscriptions only after a deploy.
+
 ## Decommission runbook
 
 1. Backup old server.
