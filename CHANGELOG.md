@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog and this repository uses plain semantic versions without a `v` prefix.
 
+## 1.16.1
+
+- `server remove` and `server cleanup` refuse the server that delivers subscriptions before any backup is taken, including with `--dry-run`, and show its delivery URL in the plan. Desk receives the code `DELIVERY_HOST_ACTIVE`. Run `ovpn server delivery <server> --disable` first (add `--offline` if the server is gone) so device activations are saved and issued links stop pointing at it.
+- `server restore` keeps the server's last verified profiles in managed subscriptions instead of withdrawing them until the next deploy, which emptied subscriptions served by a single server. Users without an identity in the restored runtime, and users disabled, expired or quota-blocked locally, are still withdrawn. `server cleanup` withdraws the server as before.
+- Add scenario tests for managed subscriptions: profile sets and order per server, several servers, profile, address and domain changes, removal, unreachable nodes, labels and an HA entry server.
+
 ## 1.16.0
 
 - `vless-xhttp-vlessenc` (XHTTP with VLESS Encryption) is a supported fallback instead of an experimental profile.
