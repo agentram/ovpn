@@ -7,7 +7,7 @@ The format is based on Keep a Changelog and this repository uses plain semantic 
 ## 1.14.2
 
 - `--dry-run deploy` no longer records a deploy revision or updates the last deploy time; it prints `dry-run complete; no deploy revision recorded`.
-- Make the probe body-timeout test reliable on loaded runners.
+- Make the probe body-timeout and operation-retry tests reliable on loaded runners.
 
 ## 1.14.1
 
