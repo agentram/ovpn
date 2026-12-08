@@ -55,6 +55,15 @@ func (a *App) newServerSetHostCmd() *cobra.Command {
 		if err != nil {
 			return err
 		}
+		candidate := *srv
+		candidate.Host = host
+		if domainIsHost {
+			candidate.Domain = host
+		}
+		deliveryWarning, deliveryStops, err := a.deliveryWarning(*srv, candidate)
+		if err != nil {
+			return err
+		}
 
 		out := a.output()
 		fmt.Fprintf(out, "address change for server %s\n", srv.Name)
@@ -65,7 +74,10 @@ func (a *App) newServerSetHostCmd() *cobra.Command {
 			fmt.Fprintf(out, "- client links: unchanged (domain %s); point its DNS record at %s\n", srv.Domain, host)
 		}
 		fmt.Fprintf(out, "- kept: REALITY keys, VLESS encryption, profiles, %d users\n", deps.Users)
-		printSetHostNextSteps(out, *srv, deps, domainIsHost)
+		if deliveryWarning != "" {
+			fmt.Fprintf(out, "- warning: %s\n", deliveryWarning)
+		}
+		printSetHostNextSteps(out, *srv, deps, domainIsHost, deliveryStops)
 		if a.dryRun {
 			fmt.Fprintln(out, "dry-run: server address unchanged")
 			return nil
@@ -74,11 +86,6 @@ func (a *App) newServerSetHostCmd() *cobra.Command {
 			return fmt.Errorf("--trust-fingerprint is required; get it with `ovpn server inspect --host %s`", host)
 		}
 
-		candidate := *srv
-		candidate.Host = host
-		if domainIsHost {
-			candidate.Domain = host
-		}
 		if cmd.Flags().Changed("ssh-port") {
 			if port < 1 || port > 65535 {
 				return fmt.Errorf("invalid SSH port")
@@ -102,6 +109,9 @@ func (a *App) newServerSetHostCmd() *cobra.Command {
 			return err
 		}
 		fmt.Fprintf(out, "server %s now uses %s; SSH access verified\n", srv.Name, host)
+		if deliveryWarning != "" {
+			fmt.Fprintf(out, "warning: %s\n", deliveryWarning)
+		}
 		return nil
 	}
 	cmd.Flags().StringVar(&host, "host", "", "New server address")
@@ -112,8 +122,11 @@ func (a *App) newServerSetHostCmd() *cobra.Command {
 	return cmd
 }
 
-func printSetHostNextSteps(out io.Writer, srv model.Server, deps local.ServerDependents, linksChange bool) {
+func printSetHostNextSteps(out io.Writer, srv model.Server, deps local.ServerDependents, linksChange, deliveryStops bool) {
 	fmt.Fprintln(out, "next steps:")
+	if deliveryStops {
+		fmt.Fprintf(out, "- the install is refused while delivery is enabled; disable it first: `ovpn server delivery %s --disable`\n", srv.Name)
+	}
 	fmt.Fprintf(out, "- install the runtime on the new address with the stored keys and users: `ovpn server init %s`\n", srv.Name)
 	for _, proxy := range deps.Proxies {
 		fmt.Fprintf(out, "- HA proxy %s still points at the old address: `ovpn server ha-apply %s`\n", proxy, proxy)

@@ -11,6 +11,11 @@ The format is based on Keep a Changelog and this repository uses plain semantic 
 - Subscription entries without a `profile-labels.json` override are named `REALITY`, `TLS`, `Encrypted XHTTP` and `Plain XHTTP` instead of profile IDs. Endpoints and subscription URLs do not change, and O Tunnel keeps the selected profile. Clients that remember the selection by name may fall back to the first entry; to keep the old names, set each profile name to its profile ID in `profile-labels.json`.
 - `ovpn server profile enable <server> vless-xhttp-plain` prints a short note that the profile adds no transport encryption.
 
+## 1.15.1
+
+- Warn when a server change affects subscription delivery hosted on the server, naming the delivery URL. `server set-host --move-domain` warns in the preview and in the result; `server profile disable` and `server profile switch` warn in the result. A move to a new domain changes the URL of issued subscriptions after the next deploy. Removing the self-SNI profile or moving the domain to an IP address makes the next deploy fail until the profile and domain are restored or delivery is disabled.
+- Rendering a bundle with subscription delivery for a server without the self-SNI origin now fails instead of leaving delivery out.
+
 ## 1.15.0
 
 - `doctor` checks node-hosted subscription delivery when it is enabled for the server: on the server it requests `/health` and an unknown `/sub/` path over HTTPS through the web origin and reports FAIL with a redeploy hint when delivery does not answer, for example after the web container restarted on its own. The check is not run when delivery is disabled.
