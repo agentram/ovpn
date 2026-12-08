@@ -91,6 +91,11 @@ func (a *App) initOrDeployServer(srv model.Server, bootstrap bool) (err error) {
 	if err := a.syncQuotaPolicy(srv); err != nil {
 		return fmt.Errorf("sync quota policy on %s for server %s: %w", srv.Host, srv.Name, err)
 	}
+	if a.dryRun {
+		// A preview changes nothing remotely, so it must not record a deploy either.
+		fmt.Fprintln(a.output(), "dry-run complete; no deploy revision recorded")
+		return nil
+	}
 	if err := a.store.SetServerLastDeploy(a.ctx, srv.ID); err != nil {
 		return err
 	}
