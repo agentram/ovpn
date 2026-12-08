@@ -7,8 +7,8 @@ The format is based on Keep a Changelog and this repository uses plain semantic 
 ## 1.16.0
 
 - `vless-xhttp-vlessenc` (XHTTP with VLESS Encryption) is a supported fallback instead of an experimental profile.
-- Subscriptions and exported links list profiles in client order: REALITY, self-SNI TLS, encrypted XHTTP, then plain XHTTP as the last fallback. Server configs and stored profile lists keep their order, so a deploy does not change the Xray config.
-- Subscription entries without a `profile-labels.json` override are named `REALITY`, `TLS`, `Encrypted XHTTP` and `Plain XHTTP` instead of profile IDs. Endpoints do not change, so clients keep the selected profile.
+- Subscriptions and exported links list profiles in client order: REALITY, self-SNI TLS, encrypted XHTTP, then plain XHTTP as the last fallback, regardless of the server primary profile. Server configs and stored profile lists keep their order, so a deploy does not change the Xray config.
+- Subscription entries without a `profile-labels.json` override are named `REALITY`, `TLS`, `Encrypted XHTTP` and `Plain XHTTP` instead of profile IDs. Endpoints and subscription URLs do not change, and O Tunnel keeps the selected profile. Clients that remember the selection by name may fall back to the first entry; to keep the old names, set each profile name to its profile ID in `profile-labels.json`.
 - `ovpn server profile enable <server> vless-xhttp-plain` prints a short note that the profile adds no transport encryption.
 
 ## 1.15.0
