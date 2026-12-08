@@ -15,9 +15,9 @@ Transport profiles make that explicit: keep the default compatibility profile li
 | Profile | Status | Port | Use case |
 | --- | --- | ---: | --- |
 | `vless-reality-tcp-vision` | default | `443/tcp` | Original VLESS + REALITY profile. Best compatibility baseline and kept for existing links. |
-| `vless-xhttp-plain` | fallback | `13179/tcp` | Plain XHTTP shape for affected networks; no transport security unless fronted by TLS separately. |
 | `vless-tcp-tls-selfsni-web` | camouflage | `443/tcp` | TCP/TLS profile with a real certificate and fallback to an internal static web service. Conflicts with `vless-reality-tcp-vision` because both own `443/tcp`. |
-| `vless-xhttp-vlessenc` | experimental | `13180/tcp` | XHTTP with VLESS Encryption. It adds PFS, replay protection, and a ticket-based client handshake, but is not a standalone DPI defence. |
+| `vless-xhttp-vlessenc` | fallback | `13180/tcp` | XHTTP with VLESS Encryption. Same XHTTP shape as plain XHTTP with PFS, replay protection, and a ticket-based client handshake; not a standalone DPI defence. |
+| `vless-xhttp-plain` | fallback | `13179/tcp` | Plain XHTTP shape for affected networks; no transport security unless fronted by TLS separately. Last fallback. |
 
 The former `vless-reality-xhttp` and `vless-ws-tls-web` profiles are removed from the supported profile set. When an old local database contains one of those names, `ovpn` drops it while normalizing the server record; it is not listed, rendered, or available for new links. No manual cleanup command is required.
 
@@ -44,7 +44,7 @@ Enable an extra profile:
 ./ovpn doctor <server>
 ```
 
-Enable experimental VLESS Encryption + XHTTP only after opening its port through the host baseline:
+Enable VLESS Encryption + XHTTP only after opening its port through the host baseline:
 
 ```yaml
 # ansible/inventories/production/host_vars/<server-hostname>.yml
@@ -62,7 +62,7 @@ cd ..
 ./ovpn doctor <server>
 ```
 
-This profile is currently confirmed only with Mihomo. Treat Streisand, Happ, and Hiddify as unconfirmed until they import the link and pass real traffic tests with the installed client version.
+This profile is confirmed with O Tunnel and Mihomo. Treat Streisand, Happ, and Hiddify as unconfirmed until they import the link and pass real traffic tests with the installed client version.
 
 Self-SNI owns `443/tcp`, so switch to it instead of enabling it next to TCP/REALITY. The Ansible security role prepares the certificate, firewall and fallback site; the profile change happens in local ovpn state and is applied by deploy.
 
@@ -260,7 +260,7 @@ Client support differs by transport and version:
 - TCP + REALITY + vision is the compatibility baseline.
 - XHTTP is newer. Test the exact client and version before sending it broadly.
 - Plain XHTTP may import in clients that fail REALITY/XHTTP, but it does not provide the same stream-security layer unless you put it behind a separate TLS front.
-- VLESS Encryption + XHTTP requires a client implementation that supports the generated `encryption` parameter. Test it first with Mihomo; other clients are not yet confirmed.
+- VLESS Encryption + XHTTP requires a client implementation that supports the generated `encryption` parameter. O Tunnel and Mihomo are confirmed; other clients are not yet confirmed.
 - TCP/TLS self-SNI needs a real certificate and a client that supports VLESS TCP TLS with vision flow. It is useful when you want the domain to answer like an ordinary HTTPS endpoint.
 - WS/TLS with a real web front is a separate implementation step, not just another link parameter.
 

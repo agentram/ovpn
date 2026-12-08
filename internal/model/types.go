@@ -216,6 +216,7 @@ type LinkOptions struct {
 
 type TransportProfile struct {
 	Name        string `json:"name"`
+	Label       string `json:"label"`
 	Kind        string `json:"kind"`
 	Status      string `json:"status"`
 	Port        int    `json:"port"`

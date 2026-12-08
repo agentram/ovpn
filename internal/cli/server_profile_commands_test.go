@@ -215,3 +215,31 @@ func TestServerProfileSwitchToTLSSelfSNIPreservesNonConflictingProfiles(t *testi
 		t.Fatalf("expected only conflicting 443/tcp reality profile to be removed, enabled=%v", updated.NormalizedEnabledProfiles())
 	}
 }
+
+func TestServerProfileEnablePlainXHTTPPrintsOperatorNote(t *testing.T) {
+	app := newTestAppWithServer(t, false)
+	cmd := app.newServerProfileEnableCmd()
+	cmd.SetArgs([]string{"main", model.TransportProfilePlainXHTTP})
+	stdout, _, err := captureStdoutStderr(t, cmd.Execute)
+	if err != nil {
+		t.Fatalf("profile enable: %v", err)
+	}
+	if !strings.Contains(stdout, model.PlainXHTTPOperatorNote) {
+		t.Fatalf("expected plain XHTTP note, got %q", stdout)
+	}
+}
+
+func TestDeployableEnabledProfilesUseClientOrder(t *testing.T) {
+	srv := model.Server{
+		PrimaryProfile:  model.TransportProfilePlainXHTTP,
+		EnabledProfiles: "vless-xhttp-plain,vless-xhttp-vlessenc,vless-tcp-tls-selfsni-web",
+	}
+	got := deployableEnabledProfiles(srv)
+	want := []string{model.TransportProfileTLSSelfSNIWeb, model.TransportProfileVLESSEncXHTTP, model.TransportProfilePlainXHTTP}
+	if strings.Join(got, ",") != strings.Join(want, ",") {
+		t.Fatalf("deployableEnabledProfiles = %q, want %q", got, want)
+	}
+	if stored := srv.NormalizedEnabledProfiles(); stored[0] != model.TransportProfilePlainXHTTP {
+		t.Fatalf("stored order changed: %q", stored)
+	}
+}

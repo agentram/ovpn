@@ -548,7 +548,7 @@ func normalizeRequestedProfileForExport(srv model.Server, profile string) (strin
 }
 
 func deployableEnabledProfiles(srv model.Server) []string {
-	profiles := srv.NormalizedEnabledProfiles()
+	profiles := model.ClientOrderedProfiles(srv.NormalizedEnabledProfiles())
 	out := make([]string, 0, len(profiles))
 	for _, profile := range profiles {
 		_, ok := model.LookupTransportProfile(profile)
