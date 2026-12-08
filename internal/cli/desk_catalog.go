@@ -19,7 +19,7 @@ var deskRead = map[string]bool{
 	"stats": true, "stats.user": true, "config.render": true, "config.validate": true, "doctor": true, "observe.status": true, "version": true, "subscription.serve": true, "observe.run": true,
 }
 var deskTitles = map[string]string{
-	"server.subscription": "Publish server in subscriptions", "subscription.sync": "Refresh subscriptions",
+	"server.subscription": "Publish server in subscriptions", "server.delivery": "Serve subscriptions from server", "subscription.sync": "Refresh subscriptions",
 	"user.subscription.create": "Create subscription", "user.subscription.disable": "Disable VPN and subscription",
 	"user.subscription.issue": "Issue subscription access", "subscription.list": "Subscription status",
 
@@ -28,7 +28,7 @@ var deskTitles = map[string]string{
 	"user.debug.start": "Start detailed recording", "user.debug.stop": "Stop detailed recording", "user.debug.list": "Active recordings", "user.debug.show": "Connection recording",
 	"user.subscription.export": "Export profile list", "user.subscription.publish": "Publish profile list", "subscription.invite": "Create setup code", "subscription.revoke": "Revoke profile updates", "subscription.serve": "Start profile delivery",
 	"server.ha-apply": "Apply HA configuration", "server.inspect": "Check server address", "server.test": "Check SSH access", "server.add": "Add server", "server.init": "Install OVPN", "server.list": "Servers", "server.status": "Check services", "server.backup": "Create backup", "server.restore": "Restore backup", "server.cleanup": "Remove OVPN from server", "server.logs": "View logs",
-	"server.set-ssh": "Update SSH access", "server.set-xray-version": "Change Xray version", "server.set-reality-target": "Change connection destination", "server.set-reality-min-client-version": "Set client compatibility",
+	"server.set-ssh": "Update SSH access", "server.set-host": "Change server address", "server.remove": "Remove server from OVPN", "server.set-xray-version": "Change Xray version", "server.set-reality-target": "Change connection destination", "server.set-reality-min-client-version": "Set client compatibility",
 	"server.profile.list": "Connection methods", "server.profile.enable": "Enable connection method", "server.profile.disable": "Disable connection method", "server.profile.switch": "Choose default connection method",
 	"server.backend.attach": "Add backend", "server.backend.detach": "Remove backend", "server.backend.list": "Backend pool",
 	"server.monitor.up": "Enable server monitoring", "server.monitor.down": "Stop server monitoring", "server.monitor.status": "Monitoring status", "server.monitor.telegram-setup": "Set up Telegram alerts",
@@ -59,9 +59,13 @@ func commandCatalog(root *cobra.Command) []operations.Action {
 			if title == "" {
 				title = cmd.Short
 			}
-			a := operations.Action{ID: id, Title: title, Area: deskAreas[strings.Split(id, ".")[0]], Description: cmd.Short, Mutation: !deskRead[id], Destructive: id == "server.backend.detach" || id == "user.reconcile" || id == "user.rm" || id == "server.cleanup" || id == "server.restore" || id == "subscription.revoke" || id == disableSubscription, Fields: []operations.Field{}, Arguments: []operations.Field{}}
+			a := operations.Action{ID: id, Title: title, Area: deskAreas[strings.Split(id, ".")[0]], Description: cmd.Short, Mutation: !deskRead[id], Destructive: id == "server.backend.detach" || id == "user.reconcile" || id == "user.rm" || id == "server.cleanup" || id == "server.remove" || id == "server.restore" || id == "subscription.revoke" || id == disableSubscription, Fields: []operations.Field{}, Arguments: []operations.Field{}}
 			cmd.Flags().VisitAll(func(flag *pflag.Flag) {
 				if flag.Name == "help" || flag.Hidden {
+					return
+				}
+				// Desk shows its own QR code for issued subscription access.
+				if (flag.Name == "qr" || flag.Name == "qr-file") && (id == createSubscription || id == "user.subscription.issue") {
 					return
 				}
 				required := len(flag.Annotations[cobra.BashCompOneRequiredFlag]) > 0

@@ -4,6 +4,30 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog and this repository uses plain semantic versions without a `v` prefix.
 
+## 1.14.2
+
+- `--dry-run deploy` no longer records a deploy revision or updates the last deploy time; it prints `dry-run complete; no deploy revision recorded`.
+- Make the probe body-timeout and operation-retry tests reliable on loaded runners.
+
+## 1.14.1
+
+- Print a terminal QR code and a short usage hint with codes and links from `user subscription issue|create`. `--qr=false` prints text only; `--qr-file` saves a PNG. Copying a highlighted `https://` part of a setup code drops its `OT1:` prefix, which O Tunnel rejects.
+
+## 1.14.0
+
+- Add `server set-host` to move a server to a new address after verifying the reviewed SSH host key. Keys, profiles, domain, users and client links stay unchanged; a domain equal to the old address moves only with `--move-domain`, and `--ssh-port` sets a different SSH port. Desk checks for an empty host before `server init` after a move.
+- Add `server remove` to remove a server from local state without contacting it, with a preview of affected users, subscriptions and HA attachments and a local backup first. Removing the only backend of an HA proxy needs `--detach-ha`.
+- Deprecate `server cleanup --remove-local` in favour of `server remove`.
+- Keep SQLite foreign keys enabled on every connection and remove dependent rows of a deleted server explicitly.
+- Add `server delivery` to serve managed subscriptions from a server's own HTTPS origin. The deploy adds a delivery service behind the self-SNI web origin; changed bundles and new setup codes are copied to the server over SSH, app activations are copied back on each sync, and `user subscription issue|create` default `--base-url` to that server's domain. Servers without delivery render the same runtime files as 1.13.4; a deploy with an earlier release removes the delivery service.
+
+## 1.13.4
+
+- Add an upgrade regression test: state created by 1.11.2 must render the same Xray server config (except the intended `statsUserOnline` policy), for previews and for deploys of an already deployed server, and the same client links for the XHTTP, self-SNI TLS and VLESS Encryption profiles.
+- Record the Core version, source commit, uncommitted-changes flag and connection diagnostics mode in each deploy revision, and warn when a deploy disables the Xray access log. Builds without VCS information, such as builds from a source archive, record `commit=unknown`.
+- Cover `vless-xhttp-plain` and `vless-xhttp-vlessenc` links in the Docker client compatibility test, including refusal of a disabled user.
+- Update `github.com/pion/dtls/v3` to 3.1.14 to resolve four HIGH advisories reported by the dependency scan.
+
 ## 1.13.3
 
 - Keep sanitized output from failed server diagnostics and VPN connection checks available in the current Desk session.

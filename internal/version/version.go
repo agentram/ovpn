@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"runtime/debug"
 	"strings"
 )
 
@@ -77,4 +78,28 @@ func repoRoot() (string, error) {
 		return "", errors.New("runtime caller unavailable")
 	}
 	return filepath.Clean(filepath.Join(filepath.Dir(file), "..", "..")), nil
+}
+
+// BuildInfo describes the source revision embedded by the Go toolchain.
+type BuildInfo struct {
+	Revision string
+	Modified bool
+}
+
+// Build returns the VCS revision and dirty flag recorded in the running binary, when available.
+func Build() BuildInfo {
+	info, ok := debug.ReadBuildInfo()
+	if !ok {
+		return BuildInfo{}
+	}
+	var out BuildInfo
+	for _, s := range info.Settings {
+		switch s.Key {
+		case "vcs.revision":
+			out.Revision = s.Value
+		case "vcs.modified":
+			out.Modified = s.Value == "true"
+		}
+	}
+	return out
 }

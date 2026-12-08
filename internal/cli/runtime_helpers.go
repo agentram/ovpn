@@ -15,6 +15,7 @@ import (
 	"ovpn/internal/model"
 	"ovpn/internal/telegrambot"
 	"ovpn/internal/util"
+	"ovpn/internal/version"
 	"ovpn/internal/xraycfg"
 )
 
@@ -58,38 +59,24 @@ func (a *App) initOrDeployServer(srv model.Server, bootstrap bool) (err error) {
 			return fmt.Errorf("bootstrap remote host %s for server %s: %w", srv.Host, srv.Name, err)
 		}
 	}
-	if err := a.ensureRealityParity(); err != nil {
-		return err
-	}
-	if err := a.ensureVLESSEncryptionParity(); err != nil {
-		return err
-	}
-	if err := a.materializeCanonicalUsersOnServer(srv); err != nil {
-		return fmt.Errorf("materialize global users on %s: %w", srv.Name, err)
-	}
-	users, err := a.store.ListUsers(a.ctx, srv.ID)
+	bundle, deployInput, err := a.renderDeployBundle(srv, agentBinary, telegramBotBinary)
 	if err != nil {
 		return err
-	}
-	users, err = a.usersForRuntimeConfig(srv, users)
-	if err != nil {
-		return err
-	}
-	a.log().Debug("loaded users for deploy", "server", srv.Name, "users", len(users))
-	fallbackUpload, fallbackDownload, err := a.realityFallbackRateLimits()
-	if err != nil {
-		return err
-	}
-	deployInput, err := a.buildDeployInput(srv, users, agentBinary, telegramBotBinary, fallbackUpload, fallbackDownload)
-	if err != nil {
-		return err
-	}
-	bundle, err := deploy.RenderBundle(deployInput)
-	if err != nil {
-		return fmt.Errorf("render deploy bundle for server %s: %w", srv.Name, err)
 	}
 	defer deploy.CleanupBundle(bundle)
 	a.log().Debug("bundle rendered", "server", srv.Name, "bundle_dir", bundle.Dir, "config_bytes", len(bundle.ConfigRaw))
+	diagnostics := deployDiagnosticsMode(deployInput.ConnectionDiagnostics)
+	if diagnostics == "off" {
+		a.log().Warn("connection diagnostics are off for this deploy; the Xray access log will be disabled", "server", srv.Name)
+		fmt.Fprintf(a.output(), "connection diagnostics: off (Xray access log disabled on %s)\n", srv.Name)
+	}
+	if deployInput.SubscriptionDelivery {
+		// Copy subscriptions before the delivery routes go live. A failed copy is retried by the
+		// next subscription sync and does not block the runtime deploy.
+		if err := a.pushSubscriptionDelivery(); err != nil {
+			fmt.Fprintln(a.output(), "warning: subscriptions were not copied to the server; run `ovpn subscription sync` after the deploy")
+		}
+	}
 	a.log().Info("uploading rendered bundle", "server", srv.Name, "host", srv.Host)
 	if err := deploy.UploadBundle(a.ctx, runner, sshCfg, bundle.Dir); err != nil {
 		return fmt.Errorf("upload bundle to %s for server %s: %w", srv.Host, srv.Name, err)
@@ -104,23 +91,87 @@ func (a *App) initOrDeployServer(srv model.Server, bootstrap bool) (err error) {
 	if err := a.syncQuotaPolicy(srv); err != nil {
 		return fmt.Errorf("sync quota policy on %s for server %s: %w", srv.Host, srv.Name, err)
 	}
+	if a.dryRun {
+		// A preview changes nothing remotely, so it must not record a deploy either.
+		fmt.Fprintln(a.output(), "dry-run complete; no deploy revision recorded")
+		return nil
+	}
 	if err := a.store.SetServerLastDeploy(a.ctx, srv.ID); err != nil {
 		return err
 	}
 	rev := &model.DeployRevision{
-		ServerID:   srv.ID,
-		Revision:   time.Now().UTC().Format("20060102T150405"),
-		ConfigHash: util.SHA256Bytes(bundle.ConfigRaw),
-		AppliedBy:  os.Getenv("USER"),
-		AppliedAt:  time.Now().UTC(),
-		Status:     "ok",
+		ServerID:    srv.ID,
+		Revision:    time.Now().UTC().Format("20060102T150405"),
+		ConfigHash:  util.SHA256Bytes(bundle.ConfigRaw),
+		AppliedBy:   os.Getenv("USER"),
+		AppliedAt:   time.Now().UTC(),
+		Status:      "ok",
+		Description: deployRevisionDescription(version.Current(), version.Build(), diagnostics),
 	}
 	if err := a.store.AddDeployRevision(a.ctx, rev); err != nil {
 		return err
 	}
-	a.log().Info("deploy workflow completed", "server", srv.Name, "host", srv.Host, "config_hash", rev.ConfigHash)
+	a.log().Info("deploy workflow completed", "server", srv.Name, "host", srv.Host, "config_hash", rev.ConfigHash, "build", rev.Description)
 	fmt.Fprintln(a.output(), "deploy complete")
 	return nil
+}
+
+// renderDeployBundle prepares local state and renders the bundle that a deploy uploads.
+// It performs no remote writes, so tests and previews exercise the exact deploy render path.
+func (a *App) renderDeployBundle(srv model.Server, agentBinary, telegramBotBinary string) (*deploy.Bundle, deploy.Input, error) {
+	if err := a.ensureRealityParity(); err != nil {
+		return nil, deploy.Input{}, err
+	}
+	if err := a.ensureVLESSEncryptionParity(); err != nil {
+		return nil, deploy.Input{}, err
+	}
+	if err := a.materializeCanonicalUsersOnServer(srv); err != nil {
+		return nil, deploy.Input{}, fmt.Errorf("materialize global users on %s: %w", srv.Name, err)
+	}
+	users, err := a.store.ListUsers(a.ctx, srv.ID)
+	if err != nil {
+		return nil, deploy.Input{}, err
+	}
+	users, err = a.usersForRuntimeConfig(srv, users)
+	if err != nil {
+		return nil, deploy.Input{}, err
+	}
+	a.log().Debug("loaded users for deploy", "server", srv.Name, "users", len(users))
+	fallbackUpload, fallbackDownload, err := a.realityFallbackRateLimits()
+	if err != nil {
+		return nil, deploy.Input{}, err
+	}
+	deployInput, err := a.buildDeployInput(srv, users, agentBinary, telegramBotBinary, fallbackUpload, fallbackDownload)
+	if err != nil {
+		return nil, deploy.Input{}, err
+	}
+	bundle, err := deploy.RenderBundle(deployInput)
+	if err != nil {
+		return nil, deploy.Input{}, fmt.Errorf("render deploy bundle for server %s: %w", srv.Name, err)
+	}
+	return bundle, deployInput, nil
+}
+
+// deployDiagnosticsMode returns the effective connection diagnostics mode used by the deploy bundle.
+func deployDiagnosticsMode(mode string) string {
+	mode = strings.ToLower(strings.TrimSpace(mode))
+	if mode == "" {
+		return "basic"
+	}
+	return mode
+}
+
+// deployRevisionDescription records which Core build rendered a deploy and with which diagnostics mode,
+// so a deployed config hash can be traced back to a release or an unreleased build.
+func deployRevisionDescription(coreVersion string, build version.BuildInfo, diagnostics string) string {
+	commit := build.Revision
+	if len(commit) > 12 {
+		commit = commit[:12]
+	}
+	if commit == "" {
+		commit = "unknown"
+	}
+	return fmt.Sprintf("core=%s commit=%s modified=%t diagnostics=%s", strings.TrimSpace(coreVersion), commit, build.Modified, deployDiagnosticsMode(diagnostics))
 }
 
 // buildDeployInput assembles the deploy.Input for a server from local state and environment configuration.
@@ -156,8 +207,18 @@ func (a *App) buildDeployInput(
 	if err != nil {
 		return deploy.Input{}, err
 	}
+	delivery, err := a.store.SubscriptionDelivery(a.ctx, srv.ID)
+	if err != nil {
+		return deploy.Input{}, err
+	}
+	if delivery {
+		if err := validateDeliveryHost(srv); err != nil {
+			return deploy.Input{}, fmt.Errorf("subscription delivery on %s: %w (or run `ovpn server delivery %s --disable`)", srv.Name, err, srv.Name)
+		}
+	}
 	input := deploy.Input{
 		Server:                       srv,
+		SubscriptionDelivery:         delivery,
 		Users:                        users,
 		SecurityProfile:              securityProfile,
 		ThreatDNSServers:             threatDNSServers,

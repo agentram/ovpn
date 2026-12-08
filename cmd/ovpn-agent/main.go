@@ -24,6 +24,13 @@ import (
 
 // main wires dependencies, starts workers, and blocks until shutdown.
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "delivery" {
+		if err := runDelivery(os.Args[2:]); err != nil {
+			fmt.Fprintln(os.Stderr, "ovpn-agent delivery:", err)
+			os.Exit(1)
+		}
+		return
+	}
 	var listen string
 	var xrayAPI string
 	var dbPath string

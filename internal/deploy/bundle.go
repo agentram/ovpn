@@ -46,29 +46,31 @@ type Input struct {
 	XrayAccessLogMaxBytes        string
 	TLSSelfSNICertDir            string
 	TLSSelfSNISiteDir            string
-	PrometheusImage              string
-	AlertmanagerImage            string
-	GrafanaImage                 string
-	NodeExporterImage            string
-	CAdvisorImage                string
-	GrafanaAdminUser             string
-	GrafanaAdminPassword         string
-	GrafanaPort                  string
-	TelegramNotifyChatIDs        string
-	TelegramOwnerUserID          string
-	TelegramClientsPDFPath       string
-	TelegramClientsPDFSource     string
-	TelegramClientsRUPDFPath     string
-	TelegramClientsRUPDFSource   string
-	TelegramAPIFallbackIPs       string
-	TelegramAdminToken           string
-	TelegramLinkAddress          string
-	TelegramLinkServerName       string
-	TelegramLinkPublicKey        string
-	TelegramLinkShortID          string
-	ProxyGeoSitePath             string
-	ProxyGeoIPPath               string
-	RenderedOverride             []byte
+	// SubscriptionDelivery serves prepared subscription bundles through the self-SNI web origin.
+	SubscriptionDelivery       bool
+	PrometheusImage            string
+	AlertmanagerImage          string
+	GrafanaImage               string
+	NodeExporterImage          string
+	CAdvisorImage              string
+	GrafanaAdminUser           string
+	GrafanaAdminPassword       string
+	GrafanaPort                string
+	TelegramNotifyChatIDs      string
+	TelegramOwnerUserID        string
+	TelegramClientsPDFPath     string
+	TelegramClientsPDFSource   string
+	TelegramClientsRUPDFPath   string
+	TelegramClientsRUPDFSource string
+	TelegramAPIFallbackIPs     string
+	TelegramAdminToken         string
+	TelegramLinkAddress        string
+	TelegramLinkServerName     string
+	TelegramLinkPublicKey      string
+	TelegramLinkShortID        string
+	ProxyGeoSitePath           string
+	ProxyGeoIPPath             string
+	RenderedOverride           []byte
 }
 
 // applyDefaults fills unset Input fields with their default images, ports, and paths.
@@ -282,6 +284,10 @@ func RenderBundle(in Input) (*Bundle, error) {
 	}
 	composeTpl = injectXrayProfilePorts(composeTpl, in.Server.NormalizedEnabledProfiles())
 	composeTpl = injectTLSSelfSNIWeb(composeTpl, in.Server.NormalizedEnabledProfiles())
+	delivery := in.SubscriptionDelivery && usesTLSSelfSNIProfile(in.Server.NormalizedEnabledProfiles()) && !in.Server.IsProxy()
+	if delivery {
+		composeTpl = injectSubscriptionDelivery(composeTpl)
+	}
 	if err := os.WriteFile(filepath.Join(tmpDir, "docker-compose.yml"), composeTpl, 0o644); err != nil {
 		return nil, err
 	}
@@ -289,6 +295,14 @@ func RenderBundle(in Input) (*Bundle, error) {
 		nginxCfg, err := AssetFS.ReadFile("templates/web/nginx.conf")
 		if err != nil {
 			return nil, err
+		}
+		if delivery {
+			nginxCfg = withDeliveryLocations(nginxCfg)
+			for _, dir := range []string{"bundles", "invites"} {
+				if err := os.MkdirAll(filepath.Join(tmpDir, "delivery", dir), 0o700); err != nil {
+					return nil, err
+				}
+			}
 		}
 		if err := os.WriteFile(filepath.Join(tmpDir, "web", "nginx.conf"), nginxCfg, 0o644); err != nil {
 			return nil, err

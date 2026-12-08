@@ -203,6 +203,7 @@ func (s *Store) SetVLESSEncryptionForServers(ctx context.Context, serverIDs []in
 }
 
 // DeleteServerByName removes a server record and its dependent rows.
+// Dependents are removed explicitly so the result does not depend on the foreign_keys pragma.
 func (s *Store) DeleteServerByName(ctx context.Context, name string) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -220,11 +221,82 @@ func (s *Store) DeleteServerByName(ctx context.Context, name string) error {
 		return err
 	}
 
-	if _, err := tx.ExecContext(ctx, `DELETE FROM backup_records WHERE server_id=?`, serverID); err != nil {
-		return err
-	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM servers WHERE id=?`, serverID); err != nil {
-		return err
+	for _, stmt := range []string{
+		`DELETE FROM user_tags WHERE user_id IN (SELECT id FROM users WHERE server_id=?)`,
+		`DELETE FROM users WHERE server_id=?`,
+		`DELETE FROM subscription_nodes WHERE server_id=?`,
+		`DELETE FROM deploy_revisions WHERE server_id=?`,
+		`DELETE FROM stats_cache WHERE server_id=?`,
+		`DELETE FROM proxy_backends WHERE proxy_server_id=?1 OR backend_server_id=?1`,
+		`DELETE FROM delivery_hosts WHERE server_id=?`,
+		`DELETE FROM backup_records WHERE server_id=?`,
+		`DELETE FROM servers WHERE id=?`,
+	} {
+		if _, err := tx.ExecContext(ctx, stmt, serverID); err != nil {
+			return err
+		}
 	}
 	return tx.Commit()
+}
+
+// ServerDependents describes local rows that belong to a server.
+type ServerDependents struct {
+	Users            int
+	SubscriptionNode bool
+	DeployRevisions  int
+	BackupRecords    int
+	// Backends are servers this server proxies to; Proxies are servers that proxy to it.
+	Backends []string
+	Proxies  []string
+	// OnlyBackendOf lists enabled proxies for which this server is the only enabled backend.
+	OnlyBackendOf []string
+}
+
+// ServerDependents reports what DeleteServerByName would remove for the server.
+func (s *Store) ServerDependents(ctx context.Context, serverID int64) (ServerDependents, error) {
+	var d ServerDependents
+	var node int
+	for _, q := range []struct {
+		query string
+		dest  *int
+	}{
+		{`SELECT COUNT(*) FROM users WHERE server_id=?`, &d.Users},
+		{`SELECT COUNT(*) FROM subscription_nodes WHERE server_id=?`, &node},
+		{`SELECT COUNT(*) FROM deploy_revisions WHERE server_id=?`, &d.DeployRevisions},
+		{`SELECT COUNT(*) FROM backup_records WHERE server_id=?`, &d.BackupRecords},
+	} {
+		if err := s.db.QueryRowContext(ctx, q.query, serverID).Scan(q.dest); err != nil {
+			return d, err
+		}
+	}
+	d.SubscriptionNode = node > 0
+	var err error
+	if d.Backends, err = s.serverNames(ctx, `SELECT s.name FROM proxy_backends pb JOIN servers s ON s.id=pb.backend_server_id WHERE pb.proxy_server_id=? ORDER BY s.name`, serverID); err != nil {
+		return d, err
+	}
+	if d.Proxies, err = s.serverNames(ctx, `SELECT s.name FROM proxy_backends pb JOIN servers s ON s.id=pb.proxy_server_id WHERE pb.backend_server_id=? ORDER BY s.name`, serverID); err != nil {
+		return d, err
+	}
+	d.OnlyBackendOf, err = s.serverNames(ctx, `SELECT s.name FROM proxy_backends pb JOIN servers s ON s.id=pb.proxy_server_id
+		WHERE pb.backend_server_id=?1 AND pb.enabled=1 AND s.enabled=1
+		AND NOT EXISTS (SELECT 1 FROM proxy_backends o WHERE o.proxy_server_id=pb.proxy_server_id AND o.backend_server_id<>?1 AND o.enabled=1)
+		ORDER BY s.name`, serverID)
+	return d, err
+}
+
+func (s *Store) serverNames(ctx context.Context, query string, serverID int64) ([]string, error) {
+	rows, err := s.db.QueryContext(ctx, query, serverID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		out = append(out, name)
+	}
+	return out, rows.Err()
 }

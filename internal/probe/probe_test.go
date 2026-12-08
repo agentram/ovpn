@@ -97,7 +97,9 @@ func TestProbeTimeoutIncludesResponseBody(t *testing.T) {
 	defer srv.Close()
 	roots := x509.NewCertPool()
 	roots.AddCert(srv.Certificate())
-	result, err := Check(context.Background(), Options{URL: srv.URL, ExpectedStatus: 200, Timeout: 50 * time.Millisecond, MaxBodyBytes: 100, RootCAs: roots}, (&net.Dialer{}).DialContext)
+	// The timeout also covers the TLS handshake and headers, so leave room for a loaded
+	// runner; the handler keeps the body open, so the timeout still comes from the body read.
+	result, err := Check(context.Background(), Options{URL: srv.URL, ExpectedStatus: 200, Timeout: time.Second, MaxBodyBytes: 100, RootCAs: roots}, (&net.Dialer{}).DialContext)
 	if err == nil || result.Success || result.StatusCode != 200 || result.ErrorCode != "timeout" {
 		t.Fatalf("body read did not respect timeout: %+v, %v", result, err)
 	}
