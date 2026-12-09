@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog and this repository uses plain semantic versions without a `v` prefix.
 
+## 1.16.2
+
+- Desk automatic checks keep a result that is still within its 15-minute interval after the worker restarts or the window is paused, as long as the route has not changed. The next check runs one interval after that measurement, so reopening Desk no longer re-probes every route one by one.
+- A failed automatic check is repeated once after 30 seconds before it is reported. Until then the route keeps its previous fresh result or stays pending, so one lost probe no longer looks like an outage for 15 minutes.
+
 ## 1.16.1
 
 - `server remove` and `server cleanup` refuse the server that delivers subscriptions before any backup is taken, including with `--dry-run`, and show its delivery URL in the plan. Desk receives the code `DELIVERY_HOST_ACTIVE`. Run `ovpn server delivery <server> --disable` first (add `--offline` if the server is gone) so device activations are saved and issued links stop pointing at it.
