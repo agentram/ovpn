@@ -93,9 +93,14 @@ func (s ReadService) Servers(ctx context.Context, cursor string, limit int) (dto
 				backends = append(backends, dto.Backend{ServerID: "node-" + strconv.FormatInt(link.BackendServerID, 10), Enabled: link.Enabled, Priority: link.Priority})
 			}
 		}
+		state, e := st.ServerDeployState(ctx, srv.ID)
+		if e != nil {
+			return dto.ServerPage{}, &Error{Code: "WORKSPACE_UNAVAILABLE"}
+		}
 		result.Items = append(result.Items, dto.Server{Backends: backends, ProxyPreset: srv.ProxyPreset, ID: "node-" + strconv.FormatInt(srv.ID, 10), Name: srv.Name,
 			Role: srv.NormalizedRole(), Enabled: srv.Enabled, PrimaryProfile: srv.NormalizedPrimaryProfile(),
-			Profiles: srv.NormalizedEnabledProfiles(), XrayVersion: srv.XrayVersion, Runtime: "not_checked"})
+			Profiles: srv.NormalizedEnabledProfiles(), XrayVersion: srv.XrayVersion, Runtime: "not_checked",
+			HasDomain: state.HasDomain, Delivery: state.Delivery, Subscription: state.Subscription, Deploy: state.Deploy, LastDeployAt: state.LastDeployAt})
 	}
 	if more {
 		result.NextCursor = result.Items[len(result.Items)-1].ID

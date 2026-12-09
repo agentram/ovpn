@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog and this repository uses plain semantic versions without a `v` prefix.
 
+## 1.17.0
+
+- The Desk server inventory reports, per server, whether it has a domain name (without returning it), whether it delivers subscriptions, whether it is off, pending or published in managed subscriptions, the last deploy time and whether saved settings wait for a deploy (`never`, `unknown`, `current` or `pending`). Desk can then offer only the actions a server supports and show changes that are not applied yet.
+- A successful deploy records a fingerprint of the settings it applied: address, domain, Xray version, REALITY target and client version, connection methods, proxy preset and HA backends, subscription delivery and publication. User changes are applied at runtime and are not part of it. A server deployed by an earlier version reads `unknown` until its next deploy; `server restore` also resets it to `unknown`.
+- The local database gains a `deployed_settings` column on `servers`, added automatically. Older CLI versions ignore it. Read-only access to a workspace that an older version created reports the new state as `unknown` or off instead of failing.
+
 ## 1.16.2
 
 - Desk automatic checks keep a result that is still within its 15-minute interval after the worker restarts or the window is paused, as long as the route has not changed. The next check runs one interval after that measurement, so reopening Desk no longer re-probes every route one by one.

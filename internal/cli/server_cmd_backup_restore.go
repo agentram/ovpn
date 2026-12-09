@@ -99,6 +99,13 @@ func (a *App) newServerRestoreCmd() *cobra.Command {
 			if err := backup.RemoteRestore(a.ctx, runner, sshFromServer(*srv), *srv, remotePath); err != nil {
 				return fmt.Errorf("restore server %s on %s: %w", srv.Name, srv.Host, err)
 			}
+			if !a.dryRun {
+				// The restored runtime can predate the saved settings: report the deploy state
+				// as unknown until the next deploy records it again.
+				if err := a.store.RecordDeploySettings(a.ctx, srv.ID, ""); err != nil {
+					return err
+				}
+			}
 			fmt.Fprintln(a.output(), "restore complete")
 			return nil
 		},
