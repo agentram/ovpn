@@ -7,7 +7,8 @@ The format is based on Keep a Changelog and this repository uses plain semantic 
 ## 1.17.0
 
 - The Desk server inventory reports, per server, whether it has a domain name (without returning it), whether it delivers subscriptions, whether it is off, pending or published in managed subscriptions, the last deploy time and whether saved settings wait for a deploy (`never`, `unknown`, `current` or `pending`). Desk can then offer only the actions a server supports and show changes that are not applied yet.
-- A successful deploy records a fingerprint of the settings it applied: address, domain, Xray version, REALITY target and client version, connection methods, proxy preset and HA backends, subscription delivery and publication. User changes are applied at runtime and are not part of it. A server deployed by an earlier version reads `unknown` until its next deploy; `server restore` also resets it to `unknown`.
+- A successful deploy records a fingerprint of the settings it starts from: address, domain, Xray version, REALITY target, SNI and client version, connection methods, proxy preset, subscription delivery, and for HA the backends' addresses and REALITY client settings on the entry server and the entry servers and service identity on a backend. `current` means these saved settings were applied by the last deploy; it does not compare the running configuration with this Core build. User changes and subscription publication need no deploy and are not part of it.
+- The deploy state reads `unknown` after a deploy by an earlier version, after `server restore` and after `server cleanup`, until the next deploy records it again.
 - The local database gains a `deployed_settings` column on `servers`, added automatically. Older CLI versions ignore it. Read-only access to a workspace that an older version created reports the new state as `unknown` or off instead of failing.
 
 ## 1.16.2

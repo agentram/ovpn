@@ -4,34 +4,44 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"strings"
+	"time"
 
 	"ovpn/internal/model"
+	"ovpn/internal/util"
 )
 
 // DeploySettingsHash fingerprints the server settings that the next deploy applies.
 func (s *Store) DeploySettingsHash(ctx context.Context, srv model.Server) (string, error) {
-	var backends []model.ProxyBackend
-	if srv.IsProxy() {
-		var err error
-		if backends, err = s.ListProxyBackends(ctx, srv.ID); err != nil {
-			return "", err
-		}
-	}
-	delivery, err := s.optionalFlag(ctx, "delivery_hosts", `SELECT COUNT(*) FROM delivery_hosts WHERE server_id=?`, srv.ID)
+	relations, err := s.deployRelations(ctx, srv)
 	if err != nil {
 		return "", err
 	}
-	subscription, err := s.optionalFlag(ctx, "subscription_nodes", `SELECT COUNT(*) FROM subscription_nodes WHERE server_id=?`, srv.ID)
-	if err != nil {
-		return "", err
-	}
-	return srv.DeploySettingsHash(backends, delivery, subscription), nil
+	return srv.DeploySettingsHash(relations), nil
 }
 
-// RecordDeploySettings saves the fingerprint of the settings a successful deploy applied.
-func (s *Store) RecordDeploySettings(ctx context.Context, serverID int64, hash string) error {
-	_, err := s.db.ExecContext(ctx, `UPDATE servers SET deployed_settings=? WHERE id=?`, hash, serverID)
+// RecordDeploy stamps a successful deploy and the fingerprint of the settings
+// it applied. The stored value names the deploy time it belongs to, so a later
+// deploy by a version that does not record fingerprints reads as unknown.
+func (s *Store) RecordDeploy(ctx context.Context, serverID int64, hash string) error {
+	now := util.NowUTC().Format(time.RFC3339)
+	settings := ""
+	if hash != "" {
+		settings = deploySettingsValue(now, hash)
+	}
+	_, err := s.db.ExecContext(ctx, `UPDATE servers SET last_deploy_at=?, updated_at=?, deployed_settings=? WHERE id=?`, now, now, settings, serverID)
 	return err
+}
+
+// ClearDeploySettings makes the deploy state unknown, for example after a
+// restore or cleanup changed the server runtime outside a deploy.
+func (s *Store) ClearDeploySettings(ctx context.Context, serverID int64) error {
+	_, err := s.db.ExecContext(ctx, `UPDATE servers SET deployed_settings='' WHERE id=?`, serverID)
+	return err
+}
+
+func deploySettingsValue(deployedAt, hash string) string {
+	return model.DeploySettingsVersion + "|" + deployedAt + "|" + hash
 }
 
 // ServerDeployState reports domain, subscription and deploy state without
@@ -50,10 +60,10 @@ func (s *Store) ServerDeployState(ctx context.Context, serverID int64) (model.Se
 	var srv model.Server
 	var lastDeploy, deployed string
 	err = s.db.QueryRowContext(ctx, `SELECT id,role,host,domain,xray_version,reality_target,reality_server_name,
-		reality_min_client_version,primary_profile,enabled_profiles,proxy_preset,COALESCE(last_deploy_at,''),`+column+`
+		reality_min_client_version,primary_profile,enabled_profiles,proxy_preset,proxy_service_uuid,COALESCE(last_deploy_at,''),`+column+`
 		FROM servers WHERE id=?`, serverID).Scan(&srv.ID, &srv.Role, &srv.Host, &srv.Domain, &srv.XrayVersion,
 		&srv.RealityTarget, &srv.RealityServerName, &srv.RealityMinClientVersion, &srv.PrimaryProfile,
-		&srv.EnabledProfiles, &srv.ProxyPreset, &lastDeploy, &deployed)
+		&srv.EnabledProfiles, &srv.ProxyPreset, &srv.ProxyServiceUUID, &lastDeploy, &deployed)
 	if err != nil {
 		return state, err
 	}
@@ -74,10 +84,13 @@ func (s *Store) ServerDeployState(ctx context.Context, serverID int64) (model.Se
 		}
 	}
 	state.LastDeployAt = lastDeploy
+	prefix := deploySettingsValue(lastDeploy, "")
 	switch {
 	case lastDeploy == "":
 		state.Deploy = model.DeployNever
-	case deployed == "":
+	case !strings.HasPrefix(deployed, prefix) || len(deployed) == len(prefix):
+		// Not recorded, recorded by another fingerprint version, or recorded for an
+		// earlier deploy than the last one.
 		state.Deploy = model.DeployUnknown
 	default:
 		current, err := s.DeploySettingsHash(ctx, srv)
@@ -85,11 +98,54 @@ func (s *Store) ServerDeployState(ctx context.Context, serverID int64) (model.Se
 			return state, err
 		}
 		state.Deploy = model.DeployCurrent
-		if current != deployed {
+		if current != strings.TrimPrefix(deployed, prefix) {
 			state.Deploy = model.DeployPending
 		}
 	}
 	return state, nil
+}
+
+// deployRelations reads the HA pool and delivery settings that the server's deploy uses.
+func (s *Store) deployRelations(ctx context.Context, srv model.Server) (model.DeployRelations, error) {
+	var relations model.DeployRelations
+	var err error
+	if relations.Delivery, err = s.optionalFlag(ctx, "delivery_hosts", `SELECT COUNT(*) FROM delivery_hosts WHERE server_id=?`, srv.ID); err != nil {
+		return relations, err
+	}
+	if srv.IsProxy() {
+		rows, err := s.db.QueryContext(ctx, `SELECT pb.backend_server_id, pb.enabled, pb.priority, s.host, s.domain,
+			s.reality_server_name, s.reality_public_key, s.reality_short_ids, s.proxy_service_uuid, s.primary_profile, s.enabled_profiles
+			FROM proxy_backends pb JOIN servers s ON s.id = pb.backend_server_id WHERE pb.proxy_server_id=?`, srv.ID)
+		if err != nil {
+			return relations, err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var b model.DeployBackend
+			var enabled int
+			if err := rows.Scan(&b.ServerID, &enabled, &b.Priority, &b.Host, &b.Domain, &b.ServerName, &b.PublicKey,
+				&b.ShortIDs, &b.ServiceUUID, &b.PrimaryProfile, &b.Profiles); err != nil {
+				return relations, err
+			}
+			b.Enabled = enabled == 1
+			relations.Backends = append(relations.Backends, b)
+		}
+		return relations, rows.Err()
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT pb.proxy_server_id FROM proxy_backends pb
+		JOIN servers p ON p.id = pb.proxy_server_id WHERE pb.backend_server_id=? AND pb.enabled=1 AND p.enabled=1`, srv.ID)
+	if err != nil {
+		return relations, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return relations, err
+		}
+		relations.EntryServers = append(relations.EntryServers, id)
+	}
+	return relations, rows.Err()
 }
 
 // optionalFlag counts rows in a table that an older workspace may not have yet.

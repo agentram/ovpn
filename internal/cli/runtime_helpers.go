@@ -43,6 +43,13 @@ func (a *App) initOrDeployServer(srv model.Server, bootstrap bool) (err error) {
 		})
 	}()
 
+	// Fingerprint the settings this deploy starts from, before anything else can
+	// change them. A concurrent edit then reads as pending, never as applied.
+	settingsHash, hashErr := a.store.DeploySettingsHash(a.ctx, srv)
+	if hashErr != nil {
+		a.log().Warn("deploy state not recorded", "server", srv.Name, "error", hashErr)
+		settingsHash = ""
+	}
 	runner := a.newRunner("deploy")
 	sshCfg := sshFromServer(srv)
 	a.log().Info("starting deploy workflow", "server", srv.Name, "host", srv.Host, "bootstrap", bootstrap, "dry_run", a.dryRun)
@@ -64,14 +71,6 @@ func (a *App) initOrDeployServer(srv model.Server, bootstrap bool) (err error) {
 		return err
 	}
 	defer deploy.CleanupBundle(bundle)
-	// Fingerprint the settings this bundle was rendered from; it is saved only
-	// after the deploy succeeds, so Desk can tell when a change is not applied.
-	settingsHash := ""
-	if current, getErr := a.store.GetServerByID(a.ctx, srv.ID); getErr == nil {
-		if settingsHash, err = a.store.DeploySettingsHash(a.ctx, *current); err != nil {
-			return err
-		}
-	}
 	a.log().Debug("bundle rendered", "server", srv.Name, "bundle_dir", bundle.Dir, "config_bytes", len(bundle.ConfigRaw))
 	diagnostics := deployDiagnosticsMode(deployInput.ConnectionDiagnostics)
 	if diagnostics == "off" {
@@ -104,13 +103,8 @@ func (a *App) initOrDeployServer(srv model.Server, bootstrap bool) (err error) {
 		fmt.Fprintln(a.output(), "dry-run complete; no deploy revision recorded")
 		return nil
 	}
-	if err := a.store.SetServerLastDeploy(a.ctx, srv.ID); err != nil {
+	if err := a.store.RecordDeploy(a.ctx, srv.ID, settingsHash); err != nil {
 		return err
-	}
-	if settingsHash != "" {
-		if err := a.store.RecordDeploySettings(a.ctx, srv.ID, settingsHash); err != nil {
-			return err
-		}
 	}
 	rev := &model.DeployRevision{
 		ServerID:    srv.ID,

@@ -9,8 +9,38 @@ import (
 	"strings"
 )
 
+// DeploySettingsVersion prefixes stored fingerprints. A fingerprint from
+// another version reads as unknown instead of pending.
+const DeploySettingsVersion = "v1"
+
+// DeployBackend is a backend of an HA entry server, with the fields of the
+// backend that the entry server's configuration uses.
+type DeployBackend struct {
+	ServerID       int64  `json:"server_id"`
+	Enabled        bool   `json:"enabled"`
+	Priority       int    `json:"priority"`
+	Host           string `json:"host"`
+	Domain         string `json:"domain"`
+	ServerName     string `json:"server_name"`
+	PublicKey      string `json:"public_key"`
+	ShortIDs       string `json:"short_ids"`
+	ServiceUUID    string `json:"service_uuid"`
+	PrimaryProfile string `json:"primary_profile"`
+	Profiles       string `json:"profiles"`
+}
+
+// DeployRelations are the settings outside the server row that its deploy uses.
+type DeployRelations struct {
+	// Backends of an HA entry server.
+	Backends []DeployBackend
+	// EntryServers are the IDs of enabled HA entry servers this backend serves.
+	EntryServers []int64
+	// Delivery reports that the server serves managed subscriptions.
+	Delivery bool
+}
+
 // deploySettings lists the server settings that take effect only after a
-// deploy. User changes are applied at runtime and are not part of it.
+// deploy. User changes and subscription publication are applied without one.
 type deploySettings struct {
 	Role                    string          `json:"role"`
 	Host                    string          `json:"host"`
@@ -22,20 +52,16 @@ type deploySettings struct {
 	PrimaryProfile          string          `json:"primary_profile"`
 	Profiles                []string        `json:"profiles"`
 	ProxyPreset             string          `json:"proxy_preset"`
-	Backends                []deployBackend `json:"backends"`
+	ProxyServiceUUID        string          `json:"proxy_service_uuid"`
+	Backends                []DeployBackend `json:"backends"`
+	EntryServers            []int64         `json:"entry_servers"`
 	Delivery                bool            `json:"delivery"`
-	Subscription            bool            `json:"subscription"`
-}
-
-type deployBackend struct {
-	ServerID int64 `json:"server_id"`
-	Enabled  bool  `json:"enabled"`
-	Priority int   `json:"priority"`
 }
 
 // DeploySettingsHash fingerprints the settings that a deploy applies, so a
-// later change can be reported as waiting for a deploy.
-func (s Server) DeploySettingsHash(backends []ProxyBackend, delivery, subscription bool) string {
+// later change can be reported as waiting for a deploy. The hash stays in the
+// local workspace; Desk receives only the resulting state.
+func (s Server) DeploySettingsHash(relations DeployRelations) string {
 	settings := deploySettings{
 		Role:                    s.NormalizedRole(),
 		Host:                    strings.TrimSpace(s.Host),
@@ -46,15 +72,14 @@ func (s Server) DeploySettingsHash(backends []ProxyBackend, delivery, subscripti
 		RealityMinClientVersion: strings.TrimSpace(s.RealityMinClientVersion),
 		PrimaryProfile:          s.NormalizedPrimaryProfile(),
 		Profiles:                s.NormalizedEnabledProfiles(),
-		ProxyPreset:             strings.TrimSpace(s.ProxyPreset),
-		Backends:                []deployBackend{},
-		Delivery:                delivery,
-		Subscription:            subscription,
-	}
-	for _, backend := range backends {
-		settings.Backends = append(settings.Backends, deployBackend{ServerID: backend.BackendServerID, Enabled: backend.Enabled, Priority: backend.Priority})
+		ProxyPreset:             s.NormalizedProxyPreset(),
+		ProxyServiceUUID:        strings.TrimSpace(s.ProxyServiceUUID),
+		Backends:                append([]DeployBackend{}, relations.Backends...),
+		EntryServers:            append([]int64{}, relations.EntryServers...),
+		Delivery:                relations.Delivery,
 	}
 	sort.Slice(settings.Backends, func(i, j int) bool { return settings.Backends[i].ServerID < settings.Backends[j].ServerID })
+	sort.Slice(settings.EntryServers, func(i, j int) bool { return settings.EntryServers[i] < settings.EntryServers[j] })
 	raw, _ := json.Marshal(settings)
 	sum := sha256.Sum256(raw)
 	return hex.EncodeToString(sum[:])

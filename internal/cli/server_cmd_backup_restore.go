@@ -102,7 +102,7 @@ func (a *App) newServerRestoreCmd() *cobra.Command {
 			if !a.dryRun {
 				// The restored runtime can predate the saved settings: report the deploy state
 				// as unknown until the next deploy records it again.
-				if err := a.store.RecordDeploySettings(a.ctx, srv.ID, ""); err != nil {
+				if err := a.store.ClearDeploySettings(a.ctx, srv.ID); err != nil {
 					return err
 				}
 			}

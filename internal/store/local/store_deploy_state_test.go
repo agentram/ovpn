@@ -26,10 +26,7 @@ func markDeployed(t *testing.T, ctx context.Context, s *Store, id int64) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetServerLastDeploy(ctx, id); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.RecordDeploySettings(ctx, id, hash); err != nil {
+	if err := s.RecordDeploy(ctx, id, hash); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -69,7 +66,6 @@ func TestServerDeployStateFollowsSettingsThatNeedDeploy(t *testing.T) {
 		{"xray", func(v *model.Server) error { v.XrayVersion = "26.7.28"; return s.UpdateServer(ctx, v) }},
 		{"reality target", func(v *model.Server) error { v.RealityTarget = "www.example.org:443"; return s.UpdateServer(ctx, v) }},
 		{"delivery", func(v *model.Server) error { return s.SetSubscriptionDelivery(ctx, v.ID, true) }},
-		{"subscription", func(v *model.Server) error { return s.SetSubscriptionNode(ctx, v.ID, true) }},
 	}
 	for _, change := range changes {
 		current, err := s.GetServerByID(ctx, srv.ID)
@@ -87,7 +83,11 @@ func TestServerDeployStateFollowsSettingsThatNeedDeploy(t *testing.T) {
 			t.Fatalf("%s change still pending after deploy: %+v", change.name, state)
 		}
 	}
-	if !state.Delivery || state.Subscription != model.SubscriptionPending {
+	// Publication is synchronised without a deploy and is reported on its own.
+	if err := s.SetSubscriptionNode(ctx, srv.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	if state = deployState(t, ctx, s, srv.ID); !state.Delivery || state.Subscription != model.SubscriptionPending || state.Deploy != model.DeployCurrent {
 		t.Fatalf("delivery and opt-in not reported: %+v", state)
 	}
 	current, _ := s.GetServerByID(ctx, srv.ID)
@@ -105,6 +105,28 @@ func TestServerDeployStateFollowsSettingsThatNeedDeploy(t *testing.T) {
 	if state = deployState(t, ctx, s, srv.ID); state.Deploy != model.DeployCurrent {
 		t.Fatalf("user change reported as pending deploy: %+v", state)
 	}
+
+	// A later deploy by a version that records no fingerprint makes the state unknown.
+	if _, err := s.db.Exec(`UPDATE servers SET last_deploy_at='2030-01-01T00:00:00Z' WHERE id=?`, srv.ID); err != nil {
+		t.Fatal(err)
+	}
+	if state = deployState(t, ctx, s, srv.ID); state.Deploy != model.DeployUnknown {
+		t.Fatalf("deploy by an older version kept a recorded state: %+v", state)
+	}
+	markDeployed(t, ctx, s, srv.ID)
+	if _, err := s.db.Exec(`UPDATE servers SET deployed_settings='v0'||substr(deployed_settings, 3) WHERE id=?`, srv.ID); err != nil {
+		t.Fatal(err)
+	}
+	if state = deployState(t, ctx, s, srv.ID); state.Deploy != model.DeployUnknown {
+		t.Fatalf("other fingerprint version compared: %+v", state)
+	}
+	markDeployed(t, ctx, s, srv.ID)
+	if err := s.ClearDeploySettings(ctx, srv.ID); err != nil {
+		t.Fatal(err)
+	}
+	if state = deployState(t, ctx, s, srv.ID); state.Deploy != model.DeployUnknown {
+		t.Fatalf("cleared state: %+v", state)
+	}
 }
 
 func TestServerDeployStateTracksHABackends(t *testing.T) {
@@ -117,11 +139,46 @@ func TestServerDeployStateTracksHABackends(t *testing.T) {
 	proxy := mustAddStoreTestServer(t, ctx, s, storeCRUDServer("entry-a", model.ServerRoleProxy))
 	backend := mustAddStoreTestServer(t, ctx, s, storeCRUDServer("edge-a", model.ServerRoleVPN))
 	markDeployed(t, ctx, s, proxy.ID)
+	markDeployed(t, ctx, s, backend.ID)
 	if err := s.AddProxyBackend(ctx, &model.ProxyBackend{ProxyServerID: proxy.ID, BackendServerID: backend.ID, Enabled: true, Priority: 1}); err != nil {
 		t.Fatal(err)
 	}
 	if state := deployState(t, ctx, s, proxy.ID); state.Deploy != model.DeployPending {
-		t.Fatalf("attached backend not reported as pending: %+v", state)
+		t.Fatalf("attached backend not pending on the entry server: %+v", state)
+	}
+	// The backend serves the entry server only after its own deploy.
+	if state := deployState(t, ctx, s, backend.ID); state.Deploy != model.DeployPending {
+		t.Fatalf("attached backend not pending itself: %+v", state)
+	}
+	markDeployed(t, ctx, s, proxy.ID)
+	markDeployed(t, ctx, s, backend.ID)
+
+	// The entry server routes to the backend address: a new address needs its deploy.
+	current, err := s.GetServerByID(ctx, backend.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	current.Host = "edge-a-new.example.net"
+	if err := s.UpdateServer(ctx, current); err != nil {
+		t.Fatal(err)
+	}
+	if state := deployState(t, ctx, s, proxy.ID); state.Deploy != model.DeployPending {
+		t.Fatalf("backend address change not pending on the entry server: %+v", state)
+	}
+	current.ProxyServiceUUID = "00000000-0000-4000-8000-000000000002"
+	if err := s.UpdateServer(ctx, current); err != nil {
+		t.Fatal(err)
+	}
+	markDeployed(t, ctx, s, proxy.ID)
+	markDeployed(t, ctx, s, backend.ID)
+	current.ProxyServiceUUID = "00000000-0000-4000-8000-000000000003"
+	if err := s.UpdateServer(ctx, current); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []int64{proxy.ID, backend.ID} {
+		if state := deployState(t, ctx, s, id); state.Deploy != model.DeployPending {
+			t.Fatalf("service identity change not pending on server %d: %+v", id, state)
+		}
 	}
 }
 
