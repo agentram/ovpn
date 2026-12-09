@@ -16,6 +16,10 @@ const CheckInterval = 15 * time.Minute
 const ProbeTimeout = 12 * time.Second
 const PresenceQuietPeriod = 30 * time.Second
 
+// RetryDelay is the wait before a failed probe is repeated. Only a repeated
+// failure is published, so one lost packet does not look like an outage.
+const RetryDelay = 30 * time.Second
+
 type Target struct {
 	Target   dto.ObservationTarget
 	Engine   string
@@ -30,6 +34,8 @@ type route struct {
 	Target     Target
 	View       dto.RouteLive
 	DirtyUntil time.Time
+	// Retrying marks a route whose last probe failed and is waiting for a repeat.
+	Retrying bool
 }
 type Controller struct {
 	lifecycle     sync.Mutex
@@ -131,8 +137,7 @@ func (c *Controller) Pulse() {
 	gap := now.UTC().Sub(c.pulse.UTC())
 	if gap > 30*time.Second || gap < 0 {
 		for _, r := range c.routes {
-			r.View.State = "pending"
-			r.View.NextAt = now
+			c.resume(r, now)
 		}
 	}
 	c.pulse = now
@@ -249,9 +254,7 @@ func (c *Controller) refreshTargets(ctx context.Context) {
 				r.View = saved.View
 			}
 		}
-		// A restarted worker collects a new sample before presenting fresh evidence.
-		r.View.State = "pending"
-		r.View.NextAt = now
+		c.resume(r, now)
 		c.routes[key] = r
 	}
 	for key := range c.routes {
@@ -260,6 +263,24 @@ func (c *Controller) refreshTargets(ctx context.Context) {
 		}
 	}
 }
+
+// resume keeps a sample that is still fresh for the current route revision and
+// schedules its next check one interval after it was measured, so a restart or
+// a paused window does not re-probe every route at once. Anything else is
+// measured again before it is presented.
+func (c *Controller) resume(r *route, now time.Time) {
+	r.Retrying = false
+	sample := r.View.Sample
+	if sample != nil && sample.Revision == r.Target.Revision && (sample.Outcome == "passed" || sample.Outcome == "failed") && freshSample(sample, now, c.interval) {
+		measured, _ := time.Parse(time.RFC3339Nano, sample.MeasuredAt)
+		r.View.State = sample.Outcome
+		r.View.NextAt = measured.Add(c.interval)
+		return
+	}
+	r.View.State = "pending"
+	r.View.NextAt = now
+}
+
 func (c *Controller) collect(ctx context.Context, presenceOnly bool) {
 	wait, cancel := context.WithTimeout(ctx, 25*time.Second)
 	defer cancel()
@@ -340,6 +361,18 @@ func (c *Controller) measure(ctx context.Context, target Target) {
 	}
 	sample.FreshForSeconds = int(c.interval.Seconds())
 	sample.Fresh = true
+	if sample.Outcome == "failed" && !r.Retrying {
+		// Keep the previous evidence until the repeat confirms the failure.
+		r.Retrying = true
+		r.View.State = "pending"
+		if previous := r.View.Sample; previous != nil && previous.Revision == target.Revision && freshSample(previous, c.now(), c.interval) {
+			r.View.State = previous.Outcome
+		}
+		r.View.NextAt = c.now().Add(RetryDelay)
+		r.DirtyUntil = c.now().Add(PresenceQuietPeriod)
+		return
+	}
+	r.Retrying = false
 	r.View.Sample = &sample
 	r.View.State = sample.Outcome
 	r.View.NextAt = c.now().Add(c.interval)

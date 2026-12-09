@@ -19,6 +19,7 @@ type sourceFixture struct {
 	release chan struct{}
 	live    []dto.ServerLive
 	calls   int
+	outcome []string
 }
 
 func (s *sourceFixture) Targets(context.Context) ([]Target, error) {
@@ -34,6 +35,10 @@ func (s *sourceFixture) Telemetry(context.Context, bool) ([]dto.ServerLive, erro
 func (s *sourceFixture) Measure(ctx context.Context, t Target) dto.Observation {
 	s.mu.Lock()
 	s.calls++
+	outcome := "passed"
+	if len(s.outcome) > 0 {
+		outcome, s.outcome = s.outcome[0], s.outcome[1:]
+	}
 	s.mu.Unlock()
 	if s.entered != nil {
 		s.entered <- t
@@ -45,7 +50,7 @@ func (s *sourceFixture) Measure(ctx context.Context, t Target) dto.Observation {
 			return dto.Observation{Outcome: "failed", Code: "TIMEOUT"}
 		}
 	}
-	return dto.Observation{Outcome: "passed"}
+	return dto.Observation{Outcome: outcome}
 }
 func testController(t *testing.T, s *sourceFixture) (*Controller, *time.Time) {
 	t.Helper()
@@ -193,5 +198,117 @@ func TestLifecycleCanRestartAndBackwardClockInvalidatesEvidence(t *testing.T) {
 	sample := &dto.Observation{MeasuredAt: now.Format(time.RFC3339Nano)}
 	if freshSample(sample, now.Add(-time.Second), CheckInterval) || freshSample(sample, now.Add(CheckInterval), CheckInterval) {
 		t.Fatal("invalid clock or expired sample marked fresh")
+	}
+}
+
+func reopen(t *testing.T, c *Controller, s *sourceFixture, clock *time.Time) *Controller {
+	t.Helper()
+	workspace := c.workspace
+	c.Close()
+	next := New(context.Background(), workspace, s)
+	next.now = func() time.Time { return *clock }
+	next.pulse = *clock
+	next.enabled = true
+	var err error
+	next.store, err = observation.Open(workspace, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { next.Close() })
+	return next
+}
+
+func TestRestartKeepsFreshResultsAndRechecksStaleOnes(t *testing.T) {
+	s := &sourceFixture{targets: []Target{testTarget("node-1", "alice"), testTarget("node-2", "bob")}}
+	c, clock := testController(t, s)
+	var wg sync.WaitGroup
+	c.tick(context.Background(), &wg)
+	wg.Wait()
+	measured := *clock
+	if s.calls != 2 {
+		t.Fatalf("calls = %d, want 2", s.calls)
+	}
+
+	*clock = clock.Add(5 * time.Minute)
+	c = reopen(t, c, s, clock)
+	c.tick(context.Background(), &wg)
+	wg.Wait()
+	if s.calls != 2 {
+		t.Fatal("restart re-probed routes with fresh results")
+	}
+	for _, r := range c.Routes("", "") {
+		if r.State != "passed" || !r.NextAt.Equal(measured.Add(CheckInterval)) {
+			t.Fatalf("route not resumed from its sample: %+v", r)
+		}
+	}
+	c.cancel = func() {}
+	if got := c.Snapshot(); got.Checked != 2 {
+		t.Fatalf("checked = %d, want 2", got.Checked)
+	}
+	c.cancel = nil
+
+	*clock = measured.Add(CheckInterval + time.Minute)
+	c = reopen(t, c, s, clock)
+	if r := c.routesAfterRefresh(); r[0].State != "pending" {
+		t.Fatalf("stale result presented after restart: %+v", r[0])
+	}
+	c.tick(context.Background(), &wg)
+	wg.Wait()
+	if s.calls != 4 {
+		t.Fatalf("stale results were not measured again: calls = %d", s.calls)
+	}
+}
+
+func (c *Controller) routesAfterRefresh() []dto.RouteLive {
+	c.refreshTargets(context.Background())
+	return c.Routes("", "")
+}
+
+func TestPausedWindowKeepsFreshResults(t *testing.T) {
+	s := &sourceFixture{targets: []Target{testTarget("node-1", "alice")}}
+	c, clock := testController(t, s)
+	var wg sync.WaitGroup
+	c.tick(context.Background(), &wg)
+	wg.Wait()
+	c.cancel = func() {} // running, without a goroutine in this deterministic test
+	defer func() { c.cancel = nil }()
+	*clock = clock.Add(2 * time.Minute)
+	c.Pulse()
+	if r := c.Routes("", "")[0]; r.State != "passed" || !r.NextAt.After(*clock) {
+		t.Fatalf("pause discarded a fresh result: %+v", r)
+	}
+	*clock = clock.Add(-time.Hour)
+	c.Pulse()
+	if r := c.Routes("", "")[0]; r.State != "pending" {
+		t.Fatalf("backward clock kept evidence: %+v", r)
+	}
+}
+
+func TestSingleFailureIsRetriedBeforeItIsReported(t *testing.T) {
+	s := &sourceFixture{targets: []Target{testTarget("node-1", "alice")}, outcome: []string{"failed", "passed", "failed", "failed"}}
+	c, clock := testController(t, s)
+	var wg sync.WaitGroup
+	step := func(d time.Duration) dto.RouteLive {
+		*clock = clock.Add(d)
+		c.pulse = *clock
+		c.tick(context.Background(), &wg)
+		wg.Wait()
+		return c.Routes("", "")[0]
+	}
+	r := step(0)
+	if r.State != "pending" || r.Sample != nil || !r.NextAt.Equal(clock.Add(RetryDelay)) {
+		t.Fatalf("first failure published: %+v", r)
+	}
+	if r = step(RetryDelay); r.State != "passed" {
+		t.Fatalf("successful retry not published: %+v", r)
+	}
+	// A requested re-check that fails keeps the fresh pass until the retry confirms it.
+	c.InvalidateRoutes(map[string]bool{"node-1": true}, "")
+	if r = step(time.Minute); r.State != "passed" || s.calls != 3 {
+		t.Fatalf("single failure replaced fresh evidence: %+v calls=%d", r, s.calls)
+	}
+	r = step(RetryDelay)
+	if r.State != "failed" || r.Sample == nil || r.Sample.Outcome != "failed" || !r.NextAt.Equal(clock.Add(CheckInterval)) {
+		t.Fatalf("confirmed failure not published: %+v", r)
 	}
 }
