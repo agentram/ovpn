@@ -132,8 +132,8 @@ func (s *Store) deployRelations(ctx context.Context, srv model.Server) (model.De
 		}
 		return relations, rows.Err()
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT pb.proxy_server_id FROM proxy_backends pb
-		JOIN servers p ON p.id = pb.proxy_server_id WHERE pb.backend_server_id=? AND pb.enabled=1 AND p.enabled=1`, srv.ID)
+	// Same rule as BackendHasAttachedProxy: any enabled link adds the service user.
+	rows, err := s.db.QueryContext(ctx, `SELECT proxy_server_id FROM proxy_backends WHERE backend_server_id=? AND enabled=1`, srv.ID)
 	if err != nil {
 		return relations, err
 	}

@@ -33,7 +33,7 @@ type DeployBackend struct {
 type DeployRelations struct {
 	// Backends of an HA entry server.
 	Backends []DeployBackend
-	// EntryServers are the IDs of enabled HA entry servers this backend serves.
+	// EntryServers are the IDs of HA entry servers with an enabled link to this backend.
 	EntryServers []int64
 	// Delivery reports that the server serves managed subscriptions.
 	Delivery bool
