@@ -55,6 +55,9 @@ func TestInventoryIsPagedAndRedacted(t *testing.T) {
 		if srv.Runtime != "not_checked" {
 			t.Fatal("inventory asserted runtime health")
 		}
+		if !srv.HasDomain || srv.Delivery || srv.Subscription != model.SubscriptionOff || srv.Deploy != model.DeployNever || srv.LastDeployAt != "" {
+			t.Fatalf("deploy state of a new server: %+v", srv)
+		}
 	}
 	for _, bad := range []struct {
 		cursor string
