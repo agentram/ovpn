@@ -26,11 +26,19 @@ func TestInitOrDeployServerDryRunCompletesWorkflow(t *testing.T) {
 	if err != nil {
 		t.Fatalf("get server: %v", err)
 	}
-	if err := app.store.SetServerLastDeploy(app.ctx, srv.ID); err != nil {
+	hash, err := app.store.DeploySettingsHash(app.ctx, *srv)
+	if err != nil {
+		t.Fatalf("fingerprint: %v", err)
+	}
+	if err := app.store.RecordDeploy(app.ctx, srv.ID, hash); err != nil {
 		t.Fatalf("mark server deployed: %v", err)
 	}
 	if srv, err = app.store.GetServerByName(app.ctx, "main"); err != nil || srv.LastDeployAt == nil {
 		t.Fatalf("read deployed server: %v", err)
+	}
+	srv.XrayVersion = "26.7.28"
+	if err := app.store.UpdateServer(app.ctx, srv); err != nil {
+		t.Fatalf("change server: %v", err)
 	}
 	now := *srv.LastDeployAt
 	before, err := app.store.ServerDependents(app.ctx, srv.ID)
@@ -65,6 +73,16 @@ func TestInitOrDeployServerDryRunCompletesWorkflow(t *testing.T) {
 	}
 	if after.DeployRevisions != before.DeployRevisions {
 		t.Fatalf("dry run recorded a deploy revision: %d -> %d", before.DeployRevisions, after.DeployRevisions)
+	}
+	if state, err := app.store.ServerDeployState(app.ctx, srv.ID); err != nil || state.Deploy != model.DeployPending {
+		t.Fatalf("dry run recorded the changed settings as applied: %+v %v", state, err)
+	}
+	// Cleanup removes the runtime, so the recorded state no longer applies.
+	if err := app.finalizeCleanupLocalState(updated, false); err != nil {
+		t.Fatalf("finalize cleanup: %v", err)
+	}
+	if state, err := app.store.ServerDeployState(app.ctx, srv.ID); err != nil || state.Deploy != model.DeployUnknown {
+		t.Fatalf("cleanup kept the deploy state: %+v %v", state, err)
 	}
 }
 

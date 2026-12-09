@@ -140,5 +140,9 @@ func (a *App) finalizeCleanupLocalState(srv *model.Server, removeLocal bool) err
 		return a.store.DeleteServerByName(a.ctx, srv.Name)
 	}
 	srv.Enabled = false
-	return a.store.UpdateServer(a.ctx, srv)
+	if err := a.store.UpdateServer(a.ctx, srv); err != nil {
+		return err
+	}
+	// The runtime is gone; the next deploy records the state again.
+	return a.store.ClearDeploySettings(a.ctx, srv.ID)
 }

@@ -26,6 +26,15 @@ type Server struct {
 	Profiles       []string  `json:"profiles"`
 	XrayVersion    string    `json:"xrayVersion"`
 	Runtime        string    `json:"runtime"`
+	// HasDomain reports a domain name without returning it.
+	HasDomain bool `json:"hasDomain"`
+	// Delivery reports that the server serves managed subscriptions.
+	Delivery bool `json:"delivery"`
+	// Subscription is off, pending (opted in, not yet published by a verified deploy) or published.
+	Subscription string `json:"subscription"`
+	// Deploy is never, unknown (deployed before deploy state was recorded), current or pending.
+	Deploy       string `json:"deploy"`
+	LastDeployAt string `json:"lastDeployAt,omitempty"`
 }
 
 type ServerPage struct {
