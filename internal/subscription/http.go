@@ -79,11 +79,15 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		// IDs and revisions are for correlating a report with the publisher.
 		// Neither value grants access to any delivery endpoint.
 		w.Header().Set("OVPN-Subscription-ID", bundle.ID)
+		if info := Userinfo(bundle.Status); info != "" {
+			w.Header().Set("Subscription-Userinfo", info)
+		}
 	}
-	data, err := Encode(bundle.Entries, h.now(), "base64")
+	now := h.now()
+	data, err := Encode(bundle.Entries, now, "base64")
 	if err != nil {
 		if bundle.ManagedKey != "" {
-			w.Header().Set("OVPN-Subscription-State", "empty")
+			w.Header().Set("OVPN-Subscription-State", EmptyState(bundle.Status, now))
 			w.WriteHeader(http.StatusNoContent)
 			return
 		}
@@ -99,6 +103,37 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodHead {
 		_, _ = w.Write(data)
 	}
+}
+
+// Userinfo formats the de facto Subscription-Userinfo header value. Unknown parts are
+// omitted; usage is reported only together with a quota. It returns "" when nothing is known.
+func Userinfo(status *Status) string {
+	if status == nil {
+		return ""
+	}
+	var parts []string
+	if status.QuotaBytes != nil && *status.QuotaBytes > 0 && status.UsedBytes != nil && *status.UsedBytes >= 0 {
+		parts = append(parts, "upload=0", fmt.Sprintf("download=%d", *status.UsedBytes), fmt.Sprintf("total=%d", *status.QuotaBytes))
+	}
+	if status.ExpiresAt != nil && status.ExpiresAt.Unix() > 0 {
+		parts = append(parts, fmt.Sprintf("expire=%d", status.ExpiresAt.Unix()))
+	}
+	return strings.Join(parts, "; ")
+}
+
+// EmptyState explains an empty managed list: expired, quota or empty.
+func EmptyState(status *Status, now time.Time) string {
+	if status == nil {
+		return "empty"
+	}
+	if status.ExpiresAt != nil && !now.Before(*status.ExpiresAt) {
+		return StateExpired
+	}
+	switch status.State {
+	case StateExpired, StateQuota:
+		return status.State
+	}
+	return "empty"
 }
 
 func (h *Handler) lookup(path string) (Bundle, error) {

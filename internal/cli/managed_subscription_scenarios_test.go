@@ -30,6 +30,15 @@ type subscriptionLab struct {
 	// staleRuntime lists nodes whose runtime reports every stored user as active, like a
 	// runtime restored from an archive taken before a revocation.
 	staleRuntime map[string]bool
+	// quota sets the rolling quota report for alice per node.
+	quota map[string]labQuota
+	// reportTime is the runtime report time; empty means unknown.
+	reportTime string
+}
+
+type labQuota struct {
+	quota, used int64
+	blocked     bool
 }
 
 const (
@@ -42,7 +51,7 @@ const (
 func newSubscriptionLab(t *testing.T) *subscriptionLab {
 	t.Helper()
 	app := newTestAppWithLinkedUser(t)
-	lab := &subscriptionLab{t: t, app: app, unreachable: map[string]bool{}, emptyRuntime: map[string]bool{}, staleRuntime: map[string]bool{}}
+	lab := &subscriptionLab{t: t, app: app, unreachable: map[string]bool{}, emptyRuntime: map[string]bool{}, staleRuntime: map[string]bool{}, quota: map[string]labQuota{}}
 	// Every reachable node reports the users stored for it as active runtime identities.
 	app.remoteHTTPHook = func(srv model.Server, _, _ string, _ any) ([]byte, error) {
 		if lab.unreachable[srv.Name] {
@@ -53,14 +62,22 @@ func newSubscriptionLab(t *testing.T) *subscriptionLab {
 			return nil, err
 		}
 		report := model.UserStatusResponse{Time: "now", Users: []model.UserAccessStatus{}}
+		if lab.reportTime != "" {
+			report.Time = lab.reportTime
+		}
 		if lab.emptyRuntime[srv.Name] {
 			users = nil
 		}
 		for _, user := range users {
-			report.Users = append(report.Users, model.UserAccessStatus{
+			row := model.UserAccessStatus{
 				Username: user.Username, UUID: user.UUID,
 				EffectiveEnabled: lab.staleRuntime[srv.Name] || effectiveUserEnabled(user), HasRuntimeIdentity: true,
-			})
+			}
+			if q, ok := lab.quota[srv.Name]; ok && user.Username == "alice" {
+				row.QuotaPolicyKnown, row.QuotaEnabled = true, true
+				row.Window30DQuotaByte, row.Window30DUsageByte, row.BlockedByQuota = q.quota, q.used, q.blocked
+			}
+			report.Users = append(report.Users, row)
 		}
 		return json.Marshal(report)
 	}
@@ -143,7 +160,11 @@ func (l *subscriptionLab) issue() {
 	if err != nil {
 		l.t.Fatal(err)
 	}
-	l.id, l.token, err = l.store.PublishManaged("", owner.Owner, owner.ManagedKey, entries, false, false)
+	status, err := l.app.managedStatus(owner, nodes, entries, time.Now())
+	if err != nil {
+		l.t.Fatal(err)
+	}
+	l.id, l.token, err = l.store.PublishManaged("", owner.Owner, owner.ManagedKey, entries, status, false, false)
 	if err != nil {
 		l.t.Fatal(err)
 	}

@@ -87,7 +87,10 @@ func subscriptionIdentity(uuid string) string {
 type subscriptionNode struct {
 	server model.Server
 	users  map[string]bool
-	known  bool
+	// access holds each reported user's runtime expiry and quota state.
+	access     map[string]model.UserAccessStatus
+	reportedAt time.Time
+	known      bool
 }
 
 func (a *App) loadSubscriptionNodes() ([]subscriptionNode, error) {
@@ -107,9 +110,17 @@ func (a *App) loadSubscriptionNodes() ([]subscriptionNode, error) {
 		if err == nil && json.Unmarshal(raw, &report) == nil && (report.Time != "" || report.Users != nil) {
 			node.known = true
 			node.users = make(map[string]bool, len(report.Users))
+			node.access = make(map[string]model.UserAccessStatus, len(report.Users))
+			node.reportedAt = time.Now().UTC().Truncate(time.Second)
+			if at, err := time.Parse(time.RFC3339, report.Time); err == nil {
+				node.reportedAt = at.UTC()
+			}
 			for _, user := range report.Users {
-				if user.EffectiveEnabled && user.HasRuntimeIdentity {
-					node.users[user.Username+"\x00"+subscriptionIdentity(user.UUID)] = true
+				key := user.Username + "\x00" + subscriptionIdentity(user.UUID)
+				node.access[key] = user
+				// A quota-blocked identity is removed from the runtime until its usage drops.
+				if user.EffectiveEnabled && user.HasRuntimeIdentity && !user.BlockedByQuota {
+					node.users[key] = true
 				}
 			}
 		}
@@ -164,6 +175,137 @@ func (a *App) managedEntries(bundle subscription.Bundle, nodes []subscriptionNod
 	return entries, nil
 }
 
+// managedStatus reports the owner's expiry and, with several servers, the quota of the
+// one with the least remaining traffic. Usage is reported only for a quota. While a
+// server is unreachable the previously published usage is kept.
+func (a *App) managedStatus(bundle subscription.Bundle, nodes []subscriptionNode, entries []subscription.Entry, now time.Time) (*subscription.Status, error) {
+	var (
+		rows              int
+		expiry            *time.Time
+		noExpiry, blocked bool
+		partial           bool
+		best              *model.UserAccessStatus
+		bestAt            time.Time
+	)
+	key := bundle.Owner + "\x00" + bundle.ManagedKey
+	for _, node := range nodes {
+		user, err := a.store.GetUser(a.ctx, node.server.ID, bundle.Owner)
+		if isNotFoundErr(err) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		if subscriptionIdentity(user.UUID) != bundle.ManagedKey || !user.Enabled {
+			continue
+		}
+		rows++
+		if user.ExpiryDate == nil {
+			noExpiry = true
+		} else if expiry == nil || user.ExpiryDate.After(*expiry) {
+			at := user.ExpiryDate.UTC()
+			expiry = &at
+		}
+		if !node.known {
+			partial = true
+			blocked = blocked || user.QuotaBlocked
+			continue
+		}
+		row, ok := node.access[key]
+		if !ok {
+			continue
+		}
+		blocked = blocked || row.BlockedByQuota
+		if !row.QuotaPolicyKnown || !row.QuotaEnabled || row.Window30DQuotaByte <= 0 {
+			continue
+		}
+		if best == nil || quotaRemaining(row) < quotaRemaining(*best) {
+			best, bestAt = &row, node.reportedAt
+		}
+	}
+	if rows == 0 {
+		return nil, nil
+	}
+	status := &subscription.Status{}
+	if !noExpiry {
+		status.ExpiresAt = expiry
+	}
+	if best != nil {
+		quota, used := best.Window30DQuotaByte, max(best.Window30DUsageByte, 0)
+		status.QuotaBytes, status.UsedBytes, status.UsageAt = &quota, &used, &bestAt
+	}
+	if partial && bundle.Status != nil && bundle.Status.QuotaBytes != nil {
+		status.QuotaBytes, status.UsedBytes, status.UsageAt = bundle.Status.QuotaBytes, bundle.Status.UsedBytes, bundle.Status.UsageAt
+	}
+	switch {
+	case len(entries) > 0:
+		status.State = subscription.StateActive
+	case status.ExpiresAt != nil && model.IsExpiredAt(status.ExpiresAt, now):
+		status.State = subscription.StateExpired
+	case blocked:
+		status.State = subscription.StateQuota
+	}
+	return status, nil
+}
+
+func quotaRemaining(row model.UserAccessStatus) int64 {
+	return row.Window30DQuotaByte - row.Window30DUsageByte
+}
+
+// Usage-only changes are republished at most this often, for all bundles at once.
+const usageRepublishInterval = 30 * time.Minute
+
+type statusChange int
+
+const (
+	statusSame statusChange = iota
+	statusUsage
+	statusSignificant
+)
+
+// compareStatus tells whether a new status must be published at once: a changed
+// state, expiry or quota, or usage crossing 80 % or 100 % of the quota.
+func compareStatus(previous, next *subscription.Status) statusChange {
+	if previous == nil || next == nil {
+		if previous == next {
+			return statusSame
+		}
+		return statusSignificant
+	}
+	if previous.State != next.State || !sameTime(previous.ExpiresAt, next.ExpiresAt) ||
+		!sameInt(previous.QuotaBytes, next.QuotaBytes) || usageBand(previous) != usageBand(next) {
+		return statusSignificant
+	}
+	if !sameInt(previous.UsedBytes, next.UsedBytes) {
+		return statusUsage
+	}
+	return statusSame
+}
+
+func usageBand(status *subscription.Status) int {
+	if status.QuotaBytes == nil || status.UsedBytes == nil || *status.QuotaBytes <= 0 {
+		return -1
+	}
+	used, quota := *status.UsedBytes, *status.QuotaBytes
+	switch {
+	case used >= quota:
+		return 2
+	case used*5 >= quota*4:
+		return 1
+	}
+	return 0
+}
+
+func usageDue(previous *subscription.Status, now time.Time) bool {
+	return previous == nil || previous.UsageAt == nil || now.Sub(*previous.UsageAt) >= usageRepublishInterval
+}
+
+func sameTime(a, b *time.Time) bool {
+	return a == nil && b == nil || a != nil && b != nil && a.Equal(*b)
+}
+
+func sameInt(a, b *int64) bool { return a == nil && b == nil || a != nil && b != nil && *a == *b }
+
 func (a *App) syncManagedSubscriptions() error { return a.syncManagedSubscriptionsAndPush(false) }
 
 // refreshDelivery copies local state to delivery hosts when it changed or an earlier copy
@@ -211,15 +353,42 @@ func (a *App) syncManagedSubscriptionsAndPush(force bool) error {
 		return err
 	}
 	var failures error
+	type update struct {
+		bundle  subscription.Bundle
+		entries []subscription.Entry
+		status  *subscription.Status
+		change  statusChange
+		urgent  bool
+	}
+	now := time.Now().UTC()
+	var updates []update
+	refreshUsage := false
 	for _, bundle := range bundles {
 		if bundle.Disabled {
 			continue
 		}
 		entries, err := a.managedEntries(bundle, nodes, labels)
-		if err == nil && !reflect.DeepEqual(entries, bundle.Entries) {
-			_, _, err = store.PublishManaged(bundle.ID, bundle.Owner, bundle.ManagedKey, entries, false, false)
-			changed = changed || err == nil
+		var status *subscription.Status
+		if err == nil {
+			status, err = a.managedStatus(bundle, nodes, entries, now)
 		}
+		if err != nil {
+			failures = errors.Join(failures, err)
+			continue
+		}
+		u := update{bundle: bundle, entries: entries, status: status, change: compareStatus(bundle.Status, status)}
+		u.urgent = !reflect.DeepEqual(entries, bundle.Entries) || u.change == statusSignificant
+		// Any copy to the delivery hosts carries every bundle's usage, so usage-only
+		// copies happen at most once per interval.
+		refreshUsage = refreshUsage || u.urgent || u.change == statusUsage && usageDue(bundle.Status, now)
+		updates = append(updates, u)
+	}
+	for _, u := range updates {
+		if !u.urgent && (u.change != statusUsage || !refreshUsage) {
+			continue
+		}
+		_, _, err := store.PublishManaged(u.bundle.ID, u.bundle.Owner, u.bundle.ManagedKey, u.entries, u.status, false, false)
+		changed = changed || err == nil
 		failures = errors.Join(failures, err)
 	}
 	failures = errors.Join(failures, a.refreshDelivery(changed || force))
@@ -396,7 +565,11 @@ func (a *App) issueManagedSubscription(username, uuid, origin, format string, cr
 	if err != nil {
 		return errors.New("SUBSCRIPTION_NO_READY_PROFILES")
 	}
-	id, token, err := store.PublishManaged(bundle.ID, username, bundle.ManagedKey, entries, format == "link", false)
+	status, err := a.managedStatus(bundle, nodes, entries, time.Now().UTC())
+	if err != nil {
+		return err
+	}
+	id, token, err := store.PublishManaged(bundle.ID, username, bundle.ManagedKey, entries, status, format == "link", false)
 	if err != nil {
 		return err
 	}
@@ -491,7 +664,7 @@ func (a *App) newManagedSubscriptionDisableCmd() *cobra.Command {
 			}
 			for _, bundle := range bundles {
 				if bundle.Owner == username && !bundle.Disabled {
-					if _, _, err := store.PublishManaged(bundle.ID, bundle.Owner, bundle.ManagedKey, nil, false, true); err != nil {
+					if _, _, err := store.PublishManaged(bundle.ID, bundle.Owner, bundle.ManagedKey, nil, nil, false, true); err != nil {
 						return err
 					}
 				}
