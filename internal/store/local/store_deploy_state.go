@@ -1,0 +1,171 @@
+package local
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"strings"
+	"time"
+
+	"ovpn/internal/model"
+	"ovpn/internal/util"
+)
+
+// DeploySettingsHash fingerprints the server settings that the next deploy applies.
+func (s *Store) DeploySettingsHash(ctx context.Context, srv model.Server) (string, error) {
+	relations, err := s.deployRelations(ctx, srv)
+	if err != nil {
+		return "", err
+	}
+	return srv.DeploySettingsHash(relations), nil
+}
+
+// RecordDeploy stamps a successful deploy and the fingerprint of the settings
+// it applied. The stored value names the deploy time it belongs to, so a later
+// deploy by a version that does not record fingerprints reads as unknown.
+func (s *Store) RecordDeploy(ctx context.Context, serverID int64, hash string) error {
+	now := util.NowUTC().Format(time.RFC3339)
+	settings := ""
+	if hash != "" {
+		settings = deploySettingsValue(now, hash)
+	}
+	_, err := s.db.ExecContext(ctx, `UPDATE servers SET last_deploy_at=?, updated_at=?, deployed_settings=? WHERE id=?`, now, now, settings, serverID)
+	return err
+}
+
+// ClearDeploySettings makes the deploy state unknown, for example after a
+// restore or cleanup changed the server runtime outside a deploy.
+func (s *Store) ClearDeploySettings(ctx context.Context, serverID int64) error {
+	_, err := s.db.ExecContext(ctx, `UPDATE servers SET deployed_settings='' WHERE id=?`, serverID)
+	return err
+}
+
+func deploySettingsValue(deployedAt, hash string) string {
+	return model.DeploySettingsVersion + "|" + deployedAt + "|" + hash
+}
+
+// ServerDeployState reports domain, subscription and deploy state without
+// returning addresses or credentials. It works on a read-only workspace that an
+// older version created: missing tables or columns read as off or unknown.
+func (s *Store) ServerDeployState(ctx context.Context, serverID int64) (model.ServerDeployState, error) {
+	state := model.ServerDeployState{Subscription: model.SubscriptionOff, Deploy: model.DeployNever}
+	recorded, err := s.hasColumn(ctx, "servers", "deployed_settings")
+	if err != nil {
+		return state, err
+	}
+	column := "''"
+	if recorded {
+		column = "deployed_settings"
+	}
+	var srv model.Server
+	var lastDeploy, deployed string
+	err = s.db.QueryRowContext(ctx, `SELECT id,role,host,domain,xray_version,reality_target,reality_server_name,
+		reality_min_client_version,primary_profile,enabled_profiles,proxy_preset,proxy_service_uuid,COALESCE(last_deploy_at,''),`+column+`
+		FROM servers WHERE id=?`, serverID).Scan(&srv.ID, &srv.Role, &srv.Host, &srv.Domain, &srv.XrayVersion,
+		&srv.RealityTarget, &srv.RealityServerName, &srv.RealityMinClientVersion, &srv.PrimaryProfile,
+		&srv.EnabledProfiles, &srv.ProxyPreset, &srv.ProxyServiceUUID, &lastDeploy, &deployed)
+	if err != nil {
+		return state, err
+	}
+	state.HasDomain = srv.HasDomainName()
+	if state.Delivery, err = s.optionalFlag(ctx, "delivery_hosts", `SELECT COUNT(*) FROM delivery_hosts WHERE server_id=?`, serverID); err != nil {
+		return state, err
+	}
+	if optedIn, err := s.optionalFlag(ctx, "subscription_nodes", `SELECT COUNT(*) FROM subscription_nodes WHERE server_id=?`, serverID); err != nil {
+		return state, err
+	} else if optedIn {
+		state.Subscription = model.SubscriptionPending
+		published, err := s.optionalFlag(ctx, "subscription_nodes", `SELECT COUNT(*) FROM subscription_nodes WHERE server_id=? AND applied_config IS NOT NULL`, serverID)
+		if err != nil {
+			return state, err
+		}
+		if published {
+			state.Subscription = model.SubscriptionPublished
+		}
+	}
+	state.LastDeployAt = lastDeploy
+	prefix := deploySettingsValue(lastDeploy, "")
+	switch {
+	case lastDeploy == "":
+		state.Deploy = model.DeployNever
+	case !strings.HasPrefix(deployed, prefix) || len(deployed) == len(prefix):
+		// Not recorded, recorded by another fingerprint version, or recorded for an
+		// earlier deploy than the last one.
+		state.Deploy = model.DeployUnknown
+	default:
+		current, err := s.DeploySettingsHash(ctx, srv)
+		if err != nil {
+			return state, err
+		}
+		state.Deploy = model.DeployCurrent
+		if current != strings.TrimPrefix(deployed, prefix) {
+			state.Deploy = model.DeployPending
+		}
+	}
+	return state, nil
+}
+
+// deployRelations reads the HA pool and delivery settings that the server's deploy uses.
+func (s *Store) deployRelations(ctx context.Context, srv model.Server) (model.DeployRelations, error) {
+	var relations model.DeployRelations
+	var err error
+	if relations.Delivery, err = s.optionalFlag(ctx, "delivery_hosts", `SELECT COUNT(*) FROM delivery_hosts WHERE server_id=?`, srv.ID); err != nil {
+		return relations, err
+	}
+	if srv.IsProxy() {
+		rows, err := s.db.QueryContext(ctx, `SELECT pb.backend_server_id, pb.enabled, pb.priority, s.host, s.domain,
+			s.reality_server_name, s.reality_public_key, s.reality_short_ids, s.proxy_service_uuid, s.primary_profile, s.enabled_profiles
+			FROM proxy_backends pb JOIN servers s ON s.id = pb.backend_server_id WHERE pb.proxy_server_id=?`, srv.ID)
+		if err != nil {
+			return relations, err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var b model.DeployBackend
+			var enabled int
+			if err := rows.Scan(&b.ServerID, &enabled, &b.Priority, &b.Host, &b.Domain, &b.ServerName, &b.PublicKey,
+				&b.ShortIDs, &b.ServiceUUID, &b.PrimaryProfile, &b.Profiles); err != nil {
+				return relations, err
+			}
+			b.Enabled = enabled == 1
+			relations.Backends = append(relations.Backends, b)
+		}
+		return relations, rows.Err()
+	}
+	// Same rule as BackendHasAttachedProxy: any enabled link adds the service user.
+	rows, err := s.db.QueryContext(ctx, `SELECT proxy_server_id FROM proxy_backends WHERE backend_server_id=? AND enabled=1`, srv.ID)
+	if err != nil {
+		return relations, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return relations, err
+		}
+		relations.EntryServers = append(relations.EntryServers, id)
+	}
+	return relations, rows.Err()
+}
+
+// optionalFlag counts rows in a table that an older workspace may not have yet.
+func (s *Store) optionalFlag(ctx context.Context, table, query string, args ...any) (bool, error) {
+	var exists int
+	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name=?`, table).Scan(&exists); err != nil {
+		return false, err
+	}
+	if exists == 0 {
+		return false, nil
+	}
+	var n int
+	if err := s.db.QueryRowContext(ctx, query, args...).Scan(&n); err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return false, err
+	}
+	return n > 0, nil
+}
+
+func (s *Store) hasColumn(ctx context.Context, table, column string) (bool, error) {
+	var n int
+	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM pragma_table_info(?) WHERE name=?`, table, column).Scan(&n)
+	return n > 0, err
+}
