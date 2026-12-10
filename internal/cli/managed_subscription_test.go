@@ -173,7 +173,11 @@ func TestManagedSubscriptionLabelsPublishAndRefreshWithoutChangingRoutes(t *test
 	if err != nil {
 		t.Fatal(err)
 	}
-	id, _, err := store.PublishManaged("", owner.Owner, owner.ManagedKey, entries, false, false)
+	status, err := app.managedStatus(owner, nodes, entries, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	id, _, err := store.PublishManaged("", owner.Owner, owner.ManagedKey, entries, status, false, false)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -32,6 +32,25 @@ type Entry struct {
 	NodeID    int64      `json:"node_id,omitempty"`
 }
 
+// Access states recorded in Status.State.
+const (
+	StateActive  = "active"
+	StateExpired = "expired"
+	StateQuota   = "quota"
+)
+
+// Status describes the owner's access when a managed bundle was published.
+// Every field is optional; readers ignore unknown states.
+type Status struct {
+	State      string     `json:"state,omitempty"`
+	ExpiresAt  *time.Time `json:"expires_at,omitempty"`
+	QuotaBytes *int64     `json:"quota_bytes,omitempty"`
+	UsedBytes  *int64     `json:"used_bytes,omitempty"`
+	UsageAt    *time.Time `json:"usage_at,omitempty"`
+	// NodeID is the server the quota and usage belong to.
+	NodeID int64 `json:"node_id,omitempty"`
+}
+
 // Bundle contains only the credentials needed to deliver one user's subscription.
 // The delivery token itself is never persisted.
 type Bundle struct {
@@ -44,6 +63,7 @@ type Bundle struct {
 	ManagedKey string     `json:"managed_key,omitempty"`
 	Disabled   bool       `json:"disabled,omitempty"`
 	UpdatedAt  *time.Time `json:"updated_at,omitempty"`
+	Status     *Status    `json:"status,omitempty"`
 }
 
 type Store struct{ root *os.Root }
@@ -143,16 +163,17 @@ func (s *Store) lock(id string) (func(), error) {
 // Publish creates a subscription when id is empty, or replaces a published snapshot.
 // Existing URLs keep working unless rotate is true. Updates and revocation share a lock.
 func (s *Store) Publish(id, owner, title string, entries []Entry, rotate bool) (string, string, error) {
-	return s.publish(id, owner, title, entries, rotate, "", false)
+	return s.publish(id, owner, title, entries, nil, rotate, "", false)
 }
 
 // PublishManaged retains the delivery token on refresh and binds the bundle to
-// the original VPN identity, even if the name is reused later.
-func (s *Store) PublishManaged(id, owner, key string, entries []Entry, rotate, disabled bool) (string, string, error) {
+// the original VPN identity, even if the name is reused later. status replaces the
+// published access status; nil removes it.
+func (s *Store) PublishManaged(id, owner, key string, entries []Entry, status *Status, rotate, disabled bool) (string, string, error) {
 	if len(key) != sha256.Size*2 {
 		return "", "", fmt.Errorf("invalid managed subscription identity")
 	}
-	return s.publish(id, owner, "", entries, rotate, key, disabled)
+	return s.publish(id, owner, "", entries, status, rotate, key, disabled)
 }
 
 func (s *Store) Managed() ([]Bundle, error) {
@@ -179,7 +200,7 @@ func (s *Store) Managed() ([]Bundle, error) {
 	return bundles, nil
 }
 
-func (s *Store) publish(id, owner, title string, entries []Entry, rotate bool, key string, disabled bool) (string, string, error) {
+func (s *Store) publish(id, owner, title string, entries []Entry, status *Status, rotate bool, key string, disabled bool) (string, string, error) {
 	if !validText(owner) || title != "" && !validText(title) {
 		return "", "", fmt.Errorf("invalid subscription owner or title")
 	}
@@ -222,6 +243,7 @@ func (s *Store) publish(id, owner, title string, entries []Entry, rotate bool, k
 	if key != "" {
 		now := time.Now().UTC()
 		bundle.UpdatedAt = &now
+		bundle.Status = status
 	}
 	token := ""
 	if create || rotate {
@@ -286,7 +308,7 @@ func (s *Store) Revoke(id string) error {
 		return err
 	}
 	if bundle.ManagedKey != "" {
-		_, _, err := s.PublishManaged(id, bundle.Owner, bundle.ManagedKey, nil, false, true)
+		_, _, err := s.PublishManaged(id, bundle.Owner, bundle.ManagedKey, nil, nil, false, true)
 		return err
 	}
 	unlock, err := s.lock(id)
