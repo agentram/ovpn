@@ -1,4 +1,19 @@
-.PHONY: fmt-check vet test test-cover test-race lint gosec govulncheck docker-validate client-compatibility ansible-lint ansible-syntax repo-hygiene templates-validate actionlint docs-pdf ci-local
+.PHONY: build fmt-check vet test test-cover test-race lint gosec govulncheck docker-validate client-compatibility ansible-lint ansible-syntax repo-hygiene templates-validate actionlint docs-pdf ci-local
+
+# Build ./ovpn for this workstation with the Linux runtime assets embedded,
+# the same way as release binaries.
+BUILD_LDFLAGS = -s -w -X ovpn/internal/version.pinnedVersion=$$(cat VERSION)
+RUNTIME_ASSETS = internal/runtimeassets/assets
+
+build:
+	@set -e; for arch in amd64 arm64; do \
+		for name in ovpn-agent ovpn-telegram-bot; do \
+			echo "Building $$name for linux/$$arch"; \
+			GOOS=linux GOARCH=$$arch CGO_ENABLED=0 go build -trimpath -ldflags="$(BUILD_LDFLAGS)" \
+				-o "$(RUNTIME_ASSETS)/linux_$$arch/$$name" ./cmd/$$name; \
+		done; \
+	done
+	CGO_ENABLED=0 go build -tags runtimeassets -trimpath -ldflags="$(BUILD_LDFLAGS)" -o ovpn ./cmd/ovpn
 
 fmt-check:
 	@files="$$(gofmt -l $$(git ls-files '*.go'))"; \

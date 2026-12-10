@@ -620,7 +620,7 @@
               Deploy Xray servers, issue client access, check the runtime, and recover from backups with a local Go CLI. State stays local and deployments go over SSH. Licensed under Apache 2.0.
             </p>
             <div class="actions">
-              <a class="button primary" href="https://github.com/agentram/ovpn/releases/tag/1.13.1">Download CLI</a>
+              <a class="button primary" href="https://github.com/agentram/ovpn/releases">Get the source</a>
               <a class="button" href="#quick-start">First connection</a>
               <a class="button" href="https://github.com/agentram/ovpn">View repository</a>
             </div>
@@ -659,13 +659,13 @@
       <section class="wrap" id="quick-start">
         <h2>Your first connection</h2>
         <p class="section-lede">
-          Download the CLI, deploy a server, create a user, and import the link or QR code into a client.
+          Build the CLI, deploy a server, create a user, and import the link or QR code into a client.
         </p>
         <div class="split">
           <div>
-            <h3>1. Download the CLI</h3>
+            <h3>1. Build the CLI</h3>
             <p>
-              Core <a href="https://github.com/agentram/ovpn/releases/tag/1.14.0">1.14.0</a> is source-only. Choose a prebuilt archive from <a href="https://github.com/agentram/ovpn/releases/tag/1.13.1">1.13.1</a> for Linux or macOS, on Intel/AMD 64-bit or ARM64. Extract it and open a terminal in that directory. Release binaries include the Linux runtime assets; Go and Docker are not required on your workstation.
+              OVPN Core ships as <a href="https://github.com/agentram/ovpn/releases">source releases</a>. On a Linux or macOS workstation with Git, Make and Go 1.27.4 or later, clone the repository and run <code>make build</code>. It creates one <code>ovpn</code> executable with the Linux runtime assets included; Docker is not required on your workstation.
             </p>
             <h3>2. Prepare a server</h3>
             <p>
