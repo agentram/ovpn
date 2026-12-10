@@ -4,6 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -59,5 +63,74 @@ func TestTelemetryKeepsMissingUsageUnknownAndNeverProjectsPrivateIdentities(t *t
 	}
 	if rows[0].Users[0].UsedBytes != nil || rows[0].Users[0].Connected != nil {
 		t.Fatal("unavailable agent retained authoritative readings")
+	}
+}
+
+// Each SSH connection can take seconds, so one refresh of a server must use only one.
+func TestTelemetryReadsTheAgentOverOneSSHConnection(t *testing.T) {
+	a := newTestAppWithLinkedUser(t)
+	healthStatus := http.StatusOK
+	agent := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/health":
+			w.WriteHeader(healthStatus)
+			fmt.Fprintln(w, `{"xray_api_reachable":true,"last_collect_at":"2026-01-01T12:00:00Z"}`)
+		case "/users/status":
+			fmt.Fprintln(w, `{"time":"2026-01-01T12:00:00Z","users":[{"username":"alice","traffic_known":true,"window_30d_usage_byte":23}]}`)
+		case "/users/online":
+			fmt.Fprintln(w, `{"supported":true,"sampled_at":"2026-01-01T12:00:00Z","online":[]}`)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer agent.Close()
+	address, err := url.Parse(agent.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("OVPN_AGENT_HOST_PORT", address.Port())
+
+	// The fake ssh records the connection and runs the remote command locally.
+	bin := t.TempDir()
+	connections := filepath.Join(bin, "connections")
+	for name, script := range map[string]string{
+		"ssh":  "#!/bin/sh\necho >> '" + connections + "'\nfor command; do :; done\nexec sh -c \"$command\"\n",
+		"sudo": "#!/bin/sh\nexit 1\n",
+	} {
+		if err := os.WriteFile(filepath.Join(bin, name), []byte(script), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+
+	d := deskControl{dataDir: filepath.Join(a.dataDir, "data"), template: a}
+	refresh := func(presenceOnly bool) (state string, usage *int64, connected *bool) {
+		t.Helper()
+		if err := os.RemoveAll(connections); err != nil {
+			t.Fatal(err)
+		}
+		rows, err := d.Telemetry(context.Background(), presenceOnly)
+		if err != nil || len(rows) != 1 {
+			t.Fatalf("telemetry = %+v, %v", rows, err)
+		}
+		if raw, err := os.ReadFile(connections); err != nil || len(raw) != 1 {
+			t.Fatalf("SSH connections = %d, %v; want 1", len(raw), err)
+		}
+		return rows[0].State, rows[0].Users[0].UsedBytes, rows[0].Users[0].Connected
+	}
+	if state, usage, connected := refresh(false); state != "online" || usage == nil || *usage != 23 || connected == nil {
+		t.Fatalf("full refresh = %q, %v, %v", state, usage, connected)
+	}
+	if _, _, connected := refresh(true); connected == nil {
+		t.Fatal("presence refresh lost the online state")
+	}
+	// A failing endpoint must not hide the others.
+	healthStatus = http.StatusInternalServerError
+	if state, _, connected := refresh(false); state != "unknown" || connected == nil {
+		t.Fatalf("refresh without health = %q, %v", state, connected)
+	}
+	agent.Close()
+	if state, _, connected := refresh(false); state != "unreachable" || connected != nil {
+		t.Fatalf("refresh without agent = %q, %v", state, connected)
 	}
 }

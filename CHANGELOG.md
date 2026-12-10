@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog and this repository uses plain semantic versions without a `v` prefix.
 
+## 1.18.1
+
+- Desk reads a server's agent status over one SSH connection instead of two or three, and waits up to 12 seconds instead of 8. A healthy server behind a slow connection is no longer shown as "Agent status unavailable" without traffic data.
+
 ## 1.18.0
 
 - Managed subscriptions report the user's access status. Answers on `/sub/` and `/device/` send `Subscription-Userinfo` with the expiry date and, for a traffic quota, the quota and rolling 30-day usage. With quotas on several servers it describes the published server with the least remaining traffic. Unknown parts are omitted.
