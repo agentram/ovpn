@@ -342,7 +342,7 @@ func TestPublicListenerRequiresTLS(t *testing.T) {
 func TestManagedSubscriptionCanBeEmptiedAndDisabledWithoutExposingUnknownIDs(t *testing.T) {
 	_, store, handler := openFixture(t)
 	key := tokenHash("managed-identity")
-	id, token, err := store.PublishManaged("", "fixture", key, []Entry{{Link: fixtureLink}}, false, false)
+	id, token, err := store.PublishManaged("", "fixture", key, []Entry{{Link: fixtureLink}}, nil, false, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -352,14 +352,14 @@ func TestManagedSubscriptionCanBeEmptiedAndDisabledWithoutExposingUnknownIDs(t *
 		first.Header().Get("OVPN-Subscription-ID") != id {
 		t.Fatal("missing managed profile metadata")
 	}
-	if _, _, err = store.PublishManaged(id, "fixture", key, nil, false, false); err != nil {
+	if _, _, err = store.PublishManaged(id, "fixture", key, nil, nil, false, false); err != nil {
 		t.Fatal(err)
 	}
 	empty := request(handler, http.MethodGet, path)
 	if empty.Code != 204 || empty.Header().Get("OVPN-Subscription-State") != "empty" {
 		t.Fatal("client cannot recognize an authoritative empty list")
 	}
-	if _, _, err = store.PublishManaged(id, "fixture", key, nil, false, true); err != nil {
+	if _, _, err = store.PublishManaged(id, "fixture", key, nil, nil, false, true); err != nil {
 		t.Fatal(err)
 	}
 	stopped := request(handler, http.MethodGet, path)
@@ -367,7 +367,7 @@ func TestManagedSubscriptionCanBeEmptiedAndDisabledWithoutExposingUnknownIDs(t *
 	if stopped.Code != 410 || stopped.Header().Get("OVPN-Subscription-State") != "disabled" || unknown.Code != 404 {
 		t.Fatal("a disabled subscription must have an authenticated terminal state only")
 	}
-	if _, _, err := store.PublishManaged(id, "fixture", key, []Entry{{Link: fixtureLink}}, false, false); err == nil {
+	if _, _, err := store.PublishManaged(id, "fixture", key, []Entry{{Link: fixtureLink}}, nil, false, false); err == nil {
 		t.Fatal("periodic publication revived a disabled subscription")
 	}
 }

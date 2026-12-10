@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog and this repository uses plain semantic versions without a `v` prefix.
 
+## 1.18.0
+
+- Managed subscriptions report the user's access status. Answers on `/sub/` and `/device/` send `Subscription-Userinfo` with the expiry date and, for a traffic quota, the quota and rolling 30-day usage. With quotas on several servers it describes the published server with the least remaining traffic. Unknown parts are omitted.
+- An empty managed list explains itself with `OVPN-Subscription-Reason: expired` or `quota` when the user's access ended or the traffic quota is exhausted. The answer stays `204` with `OVPN-Subscription-State: empty`, so released clients handle it as before.
+- A server that blocks the user by quota is withdrawn from the user's managed subscription until the rolling window frees traffic, like a server where the user is expired or disabled. Earlier versions kept listing it although it refused the user.
+- Bundles gain an optional `status` block. Expiry, quota and state changes, and usage reaching 80 % or 100 %, are published at the next sync; other usage changes together at most every 30 minutes. The first sync after the upgrade copies the bundles to the delivery server once. Subscription links, codes and profiles do not change.
+- Deploy the delivery server with this version to send the status. Upgrade Desk and the CLI together when both sync one workspace: an earlier publisher removes the status and lists quota-blocked servers again.
+
 ## 1.17.0
 
 - The Desk server inventory reports, per server, whether it has a domain name (without returning it), whether it delivers subscriptions, whether it is off, pending or published in managed subscriptions, the last deploy time and whether saved settings wait for a deploy (`never`, `unknown`, `current` or `pending`). Desk can then offer only the actions a server supports and show changes that are not applied yet.

@@ -16,6 +16,17 @@ With a delivery server, OVPN copies changed bundles and new setup codes to it ov
 
 OVPN publishes profiles from the most recent verified deploy. `server restore` keeps them published; `server cleanup` withdraws the server until it is deployed again. A new or changed provider endpoint is published after deployment, and O Tunnel refreshes when it opens and the saved list is stale. Its background schedule is subject to the operating system. Desk retries transient failures and reconciles quota state every five minutes while open. To keep reconciliation running on a headless control host, schedule `ovpn subscription sync` every five minutes in that workspace. The HTTP delivery service can continue serving existing files while the publisher is offline.
 
+### Access status
+
+Managed answers on `/sub/` and `/device/` carry the user's access status:
+
+- `Subscription-Userinfo: upload=0; download=<used bytes>; total=<quota bytes>; expire=<unix seconds>`. Unknown parts are omitted: usage is sent only with a quota, `expire` only with an expiry date. With quotas on several servers it reports the published server with the least remaining traffic in its rolling 30-day window.
+- An empty list answers `204` with `OVPN-Subscription-State: empty`. `OVPN-Subscription-Reason` adds `expired` when the expiry date has passed or `quota` when a traffic quota blocks the user; it is absent otherwise. A disabled subscription answers `410` with `OVPN-Subscription-State: disabled`.
+
+Expiry, quota and state changes, and usage reaching 80 % or 100 % of the quota, are published at the next sync. Other usage changes, and a switch to the quota of another server, are published together, at most every 30 minutes. An unreachable server keeps its last published usage. Bundles published by earlier versions have no status and keep their answers until the next sync.
+
+A delivery server sends the status after it is deployed with 1.18.0 or later. Use the same Core version in Desk and in a scheduled `ovpn subscription sync` on one workspace: an earlier publisher removes the status and lists quota-blocked servers again.
+
 Use `ovpn subscription list --username <user>` to compare the support ID and profile revision in a problem report with the published list. Use `ovpn user subscription issue` to give another phone a code. With `--format link`, issuing a new link also stops updates for earlier device codes. Use `ovpn user subscription disable --username <user>` to stop both delivery and VPN access. Check the operation's per-node results and retry any failed step. Keep the bundles and invitation directory private and exclude them from backups that are shared publicly.
 
 ### Profile names
@@ -95,7 +106,7 @@ The default listener is `127.0.0.1:8088`, suitable for a local TLS reverse proxy
 
 Use a base URL matching the public HTTPS origin and port. Plain HTTP is permitted only on literal loopback addresses, including a base URL such as `http://127.0.0.1:8088` for local testing. The default service accepts `GET` and `HEAD`, exposes `/health`, and requires no local control database, inventory or SSH keys. Mount only the bundle directory read-only when isolating it in a container; publish or synchronize individual files in that directory. Requests are not logged by the service. Configure any reverse proxy to suppress `/sub/` URLs in access logs and tracing: the URL is a credential.
 
-Unexpired profiles are selected at request time. Other state changes require republishing or revocation; the service has no connection to the control database. Responses disable caching and advertise a six-hour refresh interval; client behavior can differ. No combined quota or traffic header is advertised because quotas are per server.
+Unexpired profiles are selected at request time. Other state changes require republishing or revocation; the service has no connection to the control database. Responses disable caching and advertise a six-hour refresh interval; client behavior can differ. Published subscriptions advertise no quota or traffic header; managed subscriptions report [access status](#access-status).
 
 ## Activate O Tunnel
 
