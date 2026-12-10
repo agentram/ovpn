@@ -4,9 +4,15 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog and this repository uses plain semantic versions without a `v` prefix.
 
-## 1.18.1
+## 1.18.2
 
 - Desk reads a server's agent status over one SSH connection instead of two or three, and waits up to 12 seconds instead of 8. A healthy server behind a slow connection is no longer shown as "Agent status unavailable" without traffic data.
+
+## 1.18.1
+
+- `make build` builds the CLI for this workstation with the Linux runtime assets embedded. README and the project site describe this build instead of linking to prebuilt archives.
+- Releases before 1.18.1 and their prebuilt archives are no longer published. Their changes stay listed below.
+- New source releases are marked as the latest release.
 
 ## 1.18.0
 

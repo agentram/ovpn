@@ -10,22 +10,22 @@ The CLI keeps server and user state in `~/.ovpn`, renders Docker Compose runtime
 
 Manage your own servers locally with the CLI. OVPN generates standard VLESS profiles for compatible clients.
 
-[Core 1.18.1 source release](https://github.com/agentram/ovpn/releases/tag/1.18.1) · [Project site](https://agentram.github.io/ovpn/) · [Client setup](docs/clients.md)
+[Core 1.18.2 source release](https://github.com/agentram/ovpn/releases/tag/1.18.2) · [Project site](https://agentram.github.io/ovpn/) · [Client setup](docs/clients.md)
 
 ## Quick start
 
-### 1. Download the CLI
+### 1. Build the CLI
 
-Core 1.18.1 is a source-only release. For an existing prebuilt CLI, open [release 1.13.1](https://github.com/agentram/ovpn/releases/tag/1.13.1) and choose the archive for your workstation:
+OVPN Core ships as source. You need Git, Make and Go `1.27.4+` on a Linux or macOS workstation:
 
-| Workstation | Archive suffix |
-| --- | --- |
-| Linux, Intel/AMD 64-bit | `linux_amd64.tar.gz` |
-| Linux, ARM64 | `linux_arm64.tar.gz` |
-| macOS, Apple Silicon | `darwin_arm64.tar.gz` |
-| macOS, Intel | `darwin_amd64.tar.gz` |
+```bash
+git clone --branch 1.18.2 --depth 1 https://github.com/agentram/ovpn.git
+cd ovpn
+make build
+./ovpn version
+```
 
-Extract the archive and open a terminal in that directory. It contains one executable, `ovpn`, with the Linux runtime assets embedded. Go and Docker are not required on the workstation for release binaries. For a source build, see [Development](DEVELOPMENT.md).
+`make build` creates one executable, `ovpn`, with the Linux runtime assets embedded. Docker is not required on the workstation. See [Development](DEVELOPMENT.md) for the project layout.
 
 ### 2. Prepare a server
 
@@ -133,7 +133,7 @@ flowchart LR
   state --> cli
   ansible -->|bootstrap| hostA
   ansible -->|bootstrap| hostN
-  ci -->|validated release binary| cli
+  ci -->|validated source release| cli
   cli -->|SSH/SCP deploy| hostA
   cli -->|SSH/SCP deploy| hostN
   hostA --> monitoring
@@ -183,7 +183,7 @@ flowchart LR
 
 ## Versioning
 
-- Current pinned version: `1.18.1`
+- Current pinned version: `1.18.2`
 - Check locally: `./ovpn version`
 - Release source of truth:
   - `VERSION`
@@ -204,7 +204,7 @@ flowchart LR
 
 ## Requirements
 
-- Release binary, or Go `1.27.4+` when building from source
+- Git, Make and Go `1.27.4+` to build the CLI
 - SSH key access to the target host
 - Target host running Debian `12+` or Ubuntu `22.04+`
 - Clean Linux host recommended
@@ -349,7 +349,7 @@ Use `deploy` after config or code changes:
 ./ovpn doctor <server>
 ```
 
-Official release binaries embed the Linux `ovpn-agent` and `ovpn-telegram-bot` runtime binaries used by deploys, so release archives contain only the `ovpn` executable. Normal installed usage does not require Go, a source checkout, or keeping sidecar binaries in the same directory. Use `OVPN_REPO_ROOT` only for development builds without embedded runtime assets, or when you intentionally deploy an unsupported runtime architecture through source fallback:
+`make build` embeds the Linux `ovpn-agent` and `ovpn-telegram-bot` runtime binaries used by deploys in the `ovpn` executable. After the build, `ovpn` does not need Go, the source checkout, or sidecar binaries in the same directory. Use `OVPN_REPO_ROOT` only for development builds without embedded runtime assets, or when you intentionally deploy an unsupported runtime architecture through source fallback:
 
 ```bash
 export OVPN_REPO_ROOT=/absolute/path/to/ovpn
@@ -555,4 +555,4 @@ This repository includes an optional sponsor button and public donation page:
 
 ## License
 
-OVPN Core is licensed under the [Apache License 2.0](LICENSE), which permits commercial use under its terms. Third-party components retain their own licenses. Core 1.18.1 ships as source only. Releases before 1.13.2 retain their original licensing terms.
+OVPN Core is licensed under the [Apache License 2.0](LICENSE), which permits commercial use under its terms. Third-party components retain their own licenses. Core ships as source only. Versions before 1.13.2 retain their original licensing terms.
