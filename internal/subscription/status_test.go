@@ -58,23 +58,24 @@ func TestManagedSubscriptionReportsAccessStatus(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
 		status *Status
-		state  string
+		reason string
 		header bool
 	}{
 		{"quota", &Status{State: StateQuota, QuotaBytes: int64p(100), UsedBytes: int64p(101)}, "quota", true},
 		{"expired", &Status{State: StateExpired, ExpiresAt: &past}, "expired", true},
 		{"expired since publication", &Status{State: StateActive, ExpiresAt: &past}, "expired", true},
-		{"unknown future state", &Status{State: "paused"}, "empty", false},
-		{"no reason", &Status{}, "empty", false},
-		{"published without status", nil, "empty", false},
+		{"unknown future state", &Status{State: "paused"}, "", false},
+		{"no reason", &Status{}, "", false},
+		{"published without status", nil, "", false},
 	} {
 		if _, _, err := store.PublishManaged(id, "fixture", key, nil, tc.status, false, false); err != nil {
 			t.Fatal(err)
 		}
 		got := request(handler, http.MethodGet, path)
-		if got.Code != 204 || got.Header().Get("OVPN-Subscription-State") != tc.state ||
+		if got.Code != 204 || got.Header().Get("OVPN-Subscription-State") != "empty" ||
+			got.Header().Get("OVPN-Subscription-Reason") != tc.reason ||
 			(got.Header().Get("Subscription-Userinfo") != "") != tc.header {
-			t.Fatalf("%s: answer = %d %q %q", tc.name, got.Code, got.Header().Get("OVPN-Subscription-State"),
+			t.Fatalf("%s: answer = %d %q %q", tc.name, got.Code, got.Header().Get("OVPN-Subscription-Reason"),
 				got.Header().Get("Subscription-Userinfo"))
 		}
 	}
@@ -85,8 +86,8 @@ func TestManagedSubscriptionReportsAccessStatus(t *testing.T) {
 		t.Fatal(err)
 	}
 	now = future
-	if got := request(handler, http.MethodGet, path); got.Code != 204 || got.Header().Get("OVPN-Subscription-State") != "expired" {
-		t.Fatalf("expiry at request time = %d %q", got.Code, got.Header().Get("OVPN-Subscription-State"))
+	if got := request(handler, http.MethodGet, path); got.Code != 204 || got.Header().Get("OVPN-Subscription-Reason") != "expired" {
+		t.Fatalf("expiry at request time = %d %q", got.Code, got.Header().Get("OVPN-Subscription-Reason"))
 	}
 
 	if _, _, err := store.PublishManaged(id, "fixture", key, nil, nil, false, true); err != nil {
@@ -97,36 +98,41 @@ func TestManagedSubscriptionReportsAccessStatus(t *testing.T) {
 	}
 }
 
-// Bundles written before the status block existed, and bundles with fields added by a
-// later version, keep today's answers.
+// Bundles written by 1.17.0, and bundles with fields added by a later version, keep
+// today's answers.
 func TestManagedBundleJSONCompatibility(t *testing.T) {
-	dir, store, handler := openFixture(t)
-	key := tokenHash("managed-identity")
-	id, token, err := store.PublishManaged("", "fixture", key, []Entry{{Link: fixtureLink}}, nil, false, false)
-	if err != nil {
-		t.Fatal(err)
+	dir, _, handler := openFixture(t)
+	id, token := strings.Repeat("ab", 16), newToken()
+	bundle := func(extra, entries string) string {
+		return `{
+  "version": 1,
+  "id": "` + id + `",
+  "owner": "fixture",
+  "title": "ovpn",
+  "token_hash": "` + tokenHash(token) + `",
+  "entries": ` + entries + `,
+  "managed_key": "` + tokenHash("managed-identity") + `",` + extra + `
+  "updated_at": "2026-12-09T05:00:00Z"
+}`
 	}
-	raw, err := os.ReadFile(filepath.Join(dir, id+".json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if strings.Contains(string(raw), `"status"`) {
-		t.Fatal("bundle without status writes a status block")
-	}
-	path := "/sub/" + id + "/" + token
-	if got := request(handler, http.MethodGet, path); got.Code != 200 || got.Header().Get("Subscription-Userinfo") != "" {
-		t.Fatal("old bundle changed its answer")
-	}
-	newer := strings.Replace(string(raw), `"managed_key"`, `"status": {"state": "paused", "region_hint": "x"},
-  "future_field": true,
-  "managed_key"`, 1)
-	newer = strings.Replace(newer, `"link"`, `"note": "x", "link"`, 1)
-	if err := os.WriteFile(filepath.Join(dir, id+".json"), []byte(newer), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	got := request(handler, http.MethodGet, path)
-	if got.Code != 200 || got.Header().Get("Subscription-Userinfo") != "" {
-		t.Fatalf("bundle with unknown fields answered %d", got.Code)
+	profiles := `[{"link": "` + fixtureLink + `", "node_id": 1}]`
+	for _, tc := range []struct {
+		name, raw string
+		code      int
+		state     string
+	}{
+		{"1.17.0 with profiles", bundle("", profiles), 200, ""},
+		{"1.17.0 without profiles", bundle("", "null"), 204, "empty"},
+		{"later version", bundle(`"status": {"state": "paused", "later": 1}, "later": true,`, profiles), 200, ""},
+	} {
+		if err := os.WriteFile(filepath.Join(dir, id+".json"), []byte(tc.raw), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		got := request(handler, http.MethodGet, "/sub/"+id+"/"+token)
+		if got.Code != tc.code || got.Header().Get("OVPN-Subscription-State") != tc.state ||
+			got.Header().Get("Subscription-Userinfo") != "" || got.Header().Get("OVPN-Subscription-Reason") != "" {
+			t.Fatalf("%s: answer = %d %v", tc.name, got.Code, got.Header())
+		}
 	}
 }
 
@@ -164,7 +170,8 @@ func TestActivatedDeviceReceivesAccessStatus(t *testing.T) {
 	if _, _, err := store.PublishManaged(id, "fixture", key, nil, status, false, false); err != nil {
 		t.Fatal(err)
 	}
-	if got := request(handler, http.MethodGet, path); got.Code != 204 || got.Header().Get("OVPN-Subscription-State") != "quota" {
-		t.Fatalf("device empty answer = %d %q", got.Code, got.Header().Get("OVPN-Subscription-State"))
+	if got := request(handler, http.MethodGet, path); got.Code != 204 || got.Header().Get("OVPN-Subscription-State") != "empty" ||
+		got.Header().Get("OVPN-Subscription-Reason") != "quota" {
+		t.Fatalf("device empty answer = %d %q", got.Code, got.Header().Get("OVPN-Subscription-Reason"))
 	}
 }

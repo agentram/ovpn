@@ -47,6 +47,8 @@ type Status struct {
 	QuotaBytes *int64     `json:"quota_bytes,omitempty"`
 	UsedBytes  *int64     `json:"used_bytes,omitempty"`
 	UsageAt    *time.Time `json:"usage_at,omitempty"`
+	// NodeID is the server the quota and usage belong to.
+	NodeID int64 `json:"node_id,omitempty"`
 }
 
 // Bundle contains only the credentials needed to deliver one user's subscription.

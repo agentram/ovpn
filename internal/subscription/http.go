@@ -87,7 +87,12 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	data, err := Encode(bundle.Entries, now, "base64")
 	if err != nil {
 		if bundle.ManagedKey != "" {
-			w.Header().Set("OVPN-Subscription-State", EmptyState(bundle.Status, now))
+			// Released clients accept an empty list only with this exact state, so
+			// the reason is a separate header.
+			w.Header().Set("OVPN-Subscription-State", "empty")
+			if reason := EmptyReason(bundle.Status, now); reason != "" {
+				w.Header().Set("OVPN-Subscription-Reason", reason)
+			}
 			w.WriteHeader(http.StatusNoContent)
 			return
 		}
@@ -121,10 +126,10 @@ func Userinfo(status *Status) string {
 	return strings.Join(parts, "; ")
 }
 
-// EmptyState explains an empty managed list: expired, quota or empty.
-func EmptyState(status *Status, now time.Time) string {
+// EmptyReason explains an empty managed list: expired, quota or "" when unknown.
+func EmptyReason(status *Status, now time.Time) string {
 	if status == nil {
-		return "empty"
+		return ""
 	}
 	if status.ExpiresAt != nil && !now.Before(*status.ExpiresAt) {
 		return StateExpired
@@ -133,7 +138,7 @@ func EmptyState(status *Status, now time.Time) string {
 	case StateExpired, StateQuota:
 		return status.State
 	}
-	return "empty"
+	return ""
 }
 
 func (h *Handler) lookup(path string) (Bundle, error) {

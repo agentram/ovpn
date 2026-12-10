@@ -30,10 +30,8 @@ type subscriptionLab struct {
 	// staleRuntime lists nodes whose runtime reports every stored user as active, like a
 	// runtime restored from an archive taken before a revocation.
 	staleRuntime map[string]bool
-	// quota sets the rolling quota report for alice per node.
+	// quota sets the rolling quota report per node for alice, or per "node/user".
 	quota map[string]labQuota
-	// reportTime is the runtime report time; empty means unknown.
-	reportTime string
 }
 
 type labQuota struct {
@@ -62,9 +60,6 @@ func newSubscriptionLab(t *testing.T) *subscriptionLab {
 			return nil, err
 		}
 		report := model.UserStatusResponse{Time: "now", Users: []model.UserAccessStatus{}}
-		if lab.reportTime != "" {
-			report.Time = lab.reportTime
-		}
 		if lab.emptyRuntime[srv.Name] {
 			users = nil
 		}
@@ -73,7 +68,11 @@ func newSubscriptionLab(t *testing.T) *subscriptionLab {
 				Username: user.Username, UUID: user.UUID,
 				EffectiveEnabled: lab.staleRuntime[srv.Name] || effectiveUserEnabled(user), HasRuntimeIdentity: true,
 			}
-			if q, ok := lab.quota[srv.Name]; ok && user.Username == "alice" {
+			key := srv.Name
+			if user.Username != "alice" {
+				key += "/" + user.Username
+			}
+			if q, ok := lab.quota[key]; ok {
 				row.QuotaPolicyKnown, row.QuotaEnabled = true, true
 				row.Window30DQuotaByte, row.Window30DUsageByte, row.BlockedByQuota = q.quota, q.used, q.blocked
 			}
