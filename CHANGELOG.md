@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog and this repository uses plain semantic versions without a `v` prefix.
 
+## 1.18.1
+
+- `make build` builds the CLI for this workstation with the Linux runtime assets embedded. README and the project site describe this build instead of linking to prebuilt archives.
+- Releases before 1.18.1 and their prebuilt archives are no longer published. Their changes stay listed below.
+- New source releases are marked as the latest release.
+
 ## 1.18.0
 
 - Managed subscriptions report the user's access status. Answers on `/sub/` and `/device/` send `Subscription-Userinfo` with the expiry date and, for a traffic quota, the quota and rolling 30-day usage. With quotas on several servers it describes the published server with the least remaining traffic. Unknown parts are omitted.
