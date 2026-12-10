@@ -162,7 +162,7 @@ jobs:
               -f ref="refs/tags/$VERSION" -f sha="$GITHUB_SHA" >/dev/null
           fi
           gh release create "$VERSION" --repo "$GITHUB_REPOSITORY" \
-            --verify-tag --latest=false --title "$VERSION" \
+            --verify-tag --latest --title "$VERSION" \
             --notes 'Source-only release. The source archives contain the applicable license and notices. No prebuilt binaries are included.'
 
   runtime-assets:
