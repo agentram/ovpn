@@ -207,8 +207,9 @@ func (a *App) managedStatus(bundle subscription.Bundle, nodes []subscriptionNode
 			expiry = &at
 		}
 		if !node.known {
-			blocked = blocked || user.QuotaBlocked
-			if last := bundle.Status; last != nil && last.NodeID == node.server.ID &&
+			last := bundle.Status
+			blocked = blocked || user.QuotaBlocked || last != nil && last.State == subscription.StateQuota
+			if last != nil && last.NodeID == node.server.ID &&
 				last.QuotaBytes != nil && last.UsedBytes != nil && last.UsageAt != nil {
 				report(node.server.ID, *last.QuotaBytes, *last.UsedBytes, *last.UsageAt)
 			}
@@ -288,8 +289,8 @@ func usageBand(status *subscription.Status) int {
 	return 0
 }
 
-// usageDue reports whether no bundle was published within the usage interval. Every
-// publication is stamped with the local clock and refreshes all bundles' usage.
+// usageDue reports whether no bundle was published within the usage interval, by the
+// local clock. Issuing or disabling one subscription also restarts the interval.
 func usageDue(bundles []subscription.Bundle, now time.Time) bool {
 	for _, bundle := range bundles {
 		if bundle.UpdatedAt == nil || bundle.UpdatedAt.After(now) {

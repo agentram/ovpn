@@ -197,6 +197,16 @@ func TestManagedSubscriptionStatusWhenQuotaBlocked(t *testing.T) {
 		t.Fatalf("empty reason = %q", got)
 	}
 
+	// A short outage of the server does not lose the reason.
+	lab.unreachable["main"] = true
+	if err := lab.app.syncManagedSubscriptions(); err == nil {
+		t.Fatal("unreachable server not reported")
+	}
+	if after := lab.bundle(); !reflect.DeepEqual(after, bundle) {
+		t.Fatalf("outage changed the published status to %+v", after.Status)
+	}
+	lab.unreachable["main"] = false
+
 	// The rolling window frees traffic and access returns.
 	lab.quota["main"] = labQuota{quota: 100 * gb, used: 50 * gb}
 	lab.sync()
