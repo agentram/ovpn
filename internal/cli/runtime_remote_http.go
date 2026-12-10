@@ -17,6 +17,9 @@ import (
 	"ovpn/internal/util"
 )
 
+// remoteHTTPStatusMarker separates a response body from its HTTP status in curl output.
+const remoteHTTPStatusMarker = "\nOVPN_HTTP_STATUS:"
+
 // fetchRemoteAgent calls an ovpn-agent endpoint on a server and returns the response body.
 func (a *App) fetchRemoteAgent(srv model.Server, method, url string, payload any) ([]byte, error) {
 	return a.fetchRemoteHTTP(srv, method, url, payload)
@@ -54,6 +57,11 @@ func (a *App) fetchRemoteHTTP(srv model.Server, method, url string, payload any)
 	return []byte(strings.TrimSpace(body)), nil
 }
 
+// agentTokenPrelude reads the agent token on the host into a shell variable.
+func agentTokenPrelude() string {
+	return fmt.Sprintf("OVPN_AGENT_TOKEN=$(sudo -n sed -n 's/^OVPN_AGENT_TOKEN=//p' %s/.env 2>/dev/null | head -n1); ", deploy.RemoteDir)
+}
+
 // buildAgentHTTPCommand builds the remote shell command that calls an ovpn-agent endpoint.
 //
 // The agent bearer token is read from the host-side .env that started the agent container, so the
@@ -61,7 +69,7 @@ func (a *App) fetchRemoteHTTP(srv model.Server, method, url string, payload any)
 // token (older deploys, or auth disabled) sends a harmless empty bearer. JSON payloads are streamed
 // via stdin to avoid shell-escaping bugs and to keep large bodies out of logs.
 func buildAgentHTTPCommand(method, url string, payload any) string {
-	tokenPrelude := fmt.Sprintf("OVPN_AGENT_TOKEN=$(sudo -n sed -n 's/^OVPN_AGENT_TOKEN=//p' %s/.env 2>/dev/null | head -n1); ", deploy.RemoteDir)
+	tokenPrelude := agentTokenPrelude()
 	if payload == nil {
 		return tokenPrelude + fmt.Sprintf("curl --max-time 10 -sS -H \"Authorization: Bearer ${OVPN_AGENT_TOKEN}\" -w '\\nOVPN_HTTP_STATUS:%%{http_code}' -X %s '%s'", method, url)
 	}
@@ -69,13 +77,72 @@ func buildAgentHTTPCommand(method, url string, payload any) string {
 	return tokenPrelude + fmt.Sprintf("cat <<'JSON' | curl --max-time 10 -sS -H \"Authorization: Bearer ${OVPN_AGENT_TOKEN}\" -w '\\nOVPN_HTTP_STATUS:%%{http_code}' -X %s -H 'Content-Type: application/json' -d @- '%s'\n%s\nJSON", method, url, string(b))
 }
 
+// agentReply is the answer of one agent endpoint read by getRemoteAgentAll.
+type agentReply struct {
+	body []byte
+	err  error
+}
+
+// getRemoteAgentAll reads several ovpn-agent endpoints over one SSH connection, because a
+// connection can take seconds on a slow link. Replies follow the order of urls, and an
+// endpoint that fails does not affect the others.
+func (a *App) getRemoteAgentAll(srv model.Server, urls ...string) []agentReply {
+	replies := make([]agentReply, len(urls))
+	if a.remoteHTTPHook != nil {
+		for i, url := range urls {
+			replies[i].body, replies[i].err = a.remoteHTTPHook(srv, http.MethodGet, url, nil)
+		}
+		return replies
+	}
+	res, err := a.newRunner("agent_http").Exec(a.ctx, sshFromServer(srv), buildAgentGetAllCommand(urls))
+	// Answers received before an interruption are still valid.
+	for i, part := range splitRemoteHTTPResponses(res.Stdout, len(urls)) {
+		body, status, parseErr := parseRemoteHTTPResponse(part)
+		switch {
+		case parseErr != nil && err != nil:
+			replies[i].err = fmt.Errorf("remote http call GET %s failed: %w", urls[i], err)
+		case parseErr != nil:
+			replies[i].err = fmt.Errorf("remote http call GET %s returned invalid response: %w", urls[i], parseErr)
+		case status < 200 || status >= 300:
+			replies[i].err = fmt.Errorf("remote http call GET %s returned %d", urls[i], status)
+		default:
+			replies[i].body = []byte(strings.TrimSpace(body))
+		}
+	}
+	return replies
+}
+
+// buildAgentGetAllCommand requests every URL in turn with one curl process. The time limit
+// applies to each request. Failures are visible in the per-request status.
+func buildAgentGetAllCommand(urls []string) string {
+	return agentTokenPrelude() + fmt.Sprintf("curl --max-time 5 -sS -H \"Authorization: Bearer ${OVPN_AGENT_TOKEN}\" -w '\\nOVPN_HTTP_STATUS:%%{http_code}\\n' '%s' || true", strings.Join(urls, "' '"))
+}
+
+// splitRemoteHTTPResponses returns count responses, each ending with its status marker.
+// Missing responses are empty.
+func splitRemoteHTTPResponses(raw string, count int) []string {
+	parts := make([]string, count)
+	for i := range parts {
+		start := strings.Index(raw, remoteHTTPStatusMarker)
+		if start < 0 {
+			break
+		}
+		end := strings.Index(raw[start+len(remoteHTTPStatusMarker):], "\n")
+		if end < 0 {
+			break
+		}
+		end += start + len(remoteHTTPStatusMarker)
+		parts[i], raw = raw[:end], raw[end+1:]
+	}
+	return parts
+}
+
 func parseRemoteHTTPResponse(raw string) (string, int, error) {
-	const marker = "\nOVPN_HTTP_STATUS:"
-	idx := strings.LastIndex(raw, marker)
+	idx := strings.LastIndex(raw, remoteHTTPStatusMarker)
 	if idx < 0 {
 		return "", 0, fmt.Errorf("missing HTTP status marker")
 	}
-	statusText := strings.TrimSpace(raw[idx+len(marker):])
+	statusText := strings.TrimSpace(raw[idx+len(remoteHTTPStatusMarker):])
 	status, err := strconv.Atoi(statusText)
 	if err != nil {
 		return "", 0, fmt.Errorf("invalid HTTP status %q", statusText)

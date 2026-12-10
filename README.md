@@ -10,7 +10,7 @@ The CLI keeps server and user state in `~/.ovpn`, renders Docker Compose runtime
 
 Manage your own servers locally with the CLI. OVPN generates standard VLESS profiles for compatible clients.
 
-[Core 1.18.1 source release](https://github.com/agentram/ovpn/releases/tag/1.18.1) · [Project site](https://agentram.github.io/ovpn/) · [Client setup](docs/clients.md)
+[Core 1.18.2 source release](https://github.com/agentram/ovpn/releases/tag/1.18.2) · [Project site](https://agentram.github.io/ovpn/) · [Client setup](docs/clients.md)
 
 ## Quick start
 
@@ -19,7 +19,7 @@ Manage your own servers locally with the CLI. OVPN generates standard VLESS prof
 OVPN Core ships as source. You need Git, Make and Go `1.27.4+` on a Linux or macOS workstation:
 
 ```bash
-git clone --branch 1.18.1 --depth 1 https://github.com/agentram/ovpn.git
+git clone --branch 1.18.2 --depth 1 https://github.com/agentram/ovpn.git
 cd ovpn
 make build
 ./ovpn version
@@ -183,7 +183,7 @@ flowchart LR
 
 ## Versioning
 
-- Current pinned version: `1.18.1`
+- Current pinned version: `1.18.2`
 - Check locally: `./ovpn version`
 - Release source of truth:
   - `VERSION`
