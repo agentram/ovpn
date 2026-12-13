@@ -16,7 +16,7 @@ Manage your own servers locally with the CLI. OVPN generates standard VLESS prof
 
 ### 1. Build the CLI
 
-OVPN Core ships as source. You need Git, Make and Go `1.27.4+` on a Linux or macOS workstation:
+OVPN Core ships as source. You need Git, Make and Go `1.27.5+` on a Linux or macOS workstation:
 
 ```bash
 git clone --branch 1.18.2 --depth 1 https://github.com/agentram/ovpn.git
@@ -204,7 +204,7 @@ flowchart LR
 
 ## Requirements
 
-- Git, Make and Go `1.27.4+` to build the CLI
+- Git, Make and Go `1.27.5+` to build the CLI
 - SSH key access to the target host
 - Target host running Debian `12+` or Ubuntu `22.04+`
 - Clean Linux host recommended

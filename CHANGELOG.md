@@ -8,6 +8,7 @@ The format is based on Keep a Changelog and this repository uses plain semantic 
 
 - Desk reads a server's agent status over one SSH connection instead of two or three, and waits up to 12 seconds instead of 8. A healthy server behind a slow connection is no longer shown as "Agent status unavailable" without traffic data.
 - Update `golang.org/x/net` to 0.64.0 for GO-2026-7051 (excessive CPU in IDNA processing), and `golang.org/x/crypto` to 0.60.0, which it requires.
+- Require Go 1.27.5 for GO-2026-7052 (excessive CPU in the HTTP/2 client and ReverseProxy).
 
 ## 1.18.1
 
