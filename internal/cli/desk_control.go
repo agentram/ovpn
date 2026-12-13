@@ -255,7 +255,11 @@ func (d *deskControl) Prepare(ctx context.Context, request operations.Request) (
 		if e != nil {
 			return operations.Plan{}, operations.ErrUnavailable
 		}
-		nodes, e := ha.Plan(*proxy, backends)
+		draining, e := st.ListDrainingBackendServers(ctx, proxy.ID)
+		if e != nil {
+			return operations.Plan{}, operations.ErrUnavailable
+		}
+		nodes, e := ha.Plan(*proxy, backends, draining)
 		if e != nil {
 			return operations.Plan{}, e
 		}
@@ -920,7 +924,7 @@ func (a *App) verifyHAOperation() error {
 		return nil
 	}
 	backends, err := a.attachedBackendServers(*server)
-	if err != nil || len(backends) == 0 {
+	if err != nil {
 		return errors.New("APPLY_UNVERIFIED")
 	}
 	ctx, cancel := context.WithTimeout(a.ctx, 30*time.Second)
@@ -931,6 +935,11 @@ func (a *App) verifyHAOperation() error {
 	for {
 		body, e := a.fetchRemoteAgent(*server, "GET", a.agentURL("/ha/status"), nil)
 		var status haproxy.Status
+		// An entry without backends reads its HAProxy metrics, which list no pool server.
+		if e == nil && json.Unmarshal(body, &status) == nil && len(backends) == 0 && status.Supported &&
+			status.Code == "HA_CONFIG_UPDATE_REQUIRED" && len(status.Backends) == 0 {
+			return nil
+		}
 		if e == nil && json.Unmarshal(body, &status) == nil && status.Supported && status.Code == "" && len(status.Backends) == len(backends) {
 			ready := true
 			for _, backend := range backends {

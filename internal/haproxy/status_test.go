@@ -22,6 +22,7 @@ func TestHealthDistinguishesPoolFailureAndIgnoresUnrelatedLabels(t *testing.T) {
 		{"all up", healthyMetrics, "online", "", 2},
 		{"one down", strings.Replace(healthyMetrics, `server="ovpn_node_7",state="UP"`, `server="ovpn_node_7",state="DOWN"`, 1), "degraded", "", 2},
 		{"all down", strings.ReplaceAll(strings.ReplaceAll(healthyMetrics, `state="DOWN"} 0`, `state="UP"} 0`), `state="UP"} 1`, `state="DOWN"} 1`), "failed", "", 2},
+		{"no pool servers", "# TYPE haproxy_process_uptime_seconds gauge\nhaproxy_process_uptime_seconds 5\n", "unknown", "HA_CONFIG_UPDATE_REQUIRED", 0},
 		{"old labels", "# TYPE haproxy_server_status gauge\nhaproxy_server_status{proxy=\"foreign_backends\",server=\"backend_1\",state=\"UP\"} 1\n", "unknown", "HA_CONFIG_UPDATE_REQUIRED", 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

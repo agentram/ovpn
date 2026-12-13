@@ -106,6 +106,9 @@ func (a *App) initOrDeployServer(srv model.Server, bootstrap bool) (err error) {
 	if err := a.store.RecordDeploy(a.ctx, srv.ID, settingsHash); err != nil {
 		return err
 	}
+	if err := a.recordProxyRoutes(srv, deployInput.BackendServers); err != nil {
+		return err
+	}
 	rev := &model.DeployRevision{
 		ServerID:    srv.ID,
 		Revision:    time.Now().UTC().Format("20060102T150405"),
@@ -631,4 +634,17 @@ func (a *App) applyRuntimeUser(srv model.Server, user model.User, enable bool) e
 	}
 	a.log().Info("runtime user operation applied", "server", srv.Name, "username", user.Username, "email", user.Email, "inbounds", strings.Join(inboundTags, ","), "operation", path)
 	return nil
+}
+
+// recordProxyRoutes saves the backends that a deployed entry routes to. Backends it
+// no longer routes to may then drop the pool service user.
+func (a *App) recordProxyRoutes(srv model.Server, backends []model.Server) error {
+	if !srv.IsProxy() {
+		return nil
+	}
+	routes := make([]int64, 0, len(backends))
+	for _, backend := range backends {
+		routes = append(routes, backend.ID)
+	}
+	return a.store.SetProxyRoutes(a.ctx, srv.ID, routes)
 }

@@ -122,9 +122,31 @@ func (s *Store) migrate(ctx context.Context) error {
 			FOREIGN KEY(proxy_server_id) REFERENCES servers(id) ON DELETE CASCADE,
 			FOREIGN KEY(backend_server_id) REFERENCES servers(id) ON DELETE CASCADE
 		);`,
+		// proxy_routes lists the backends that an HA entry's last deploy routes to.
+		`CREATE TABLE IF NOT EXISTS proxy_routes (
+			proxy_server_id INTEGER NOT NULL,
+			backend_server_id INTEGER NOT NULL,
+			PRIMARY KEY(proxy_server_id, backend_server_id),
+			FOREIGN KEY(proxy_server_id) REFERENCES servers(id) ON DELETE CASCADE,
+			FOREIGN KEY(backend_server_id) REFERENCES servers(id) ON DELETE CASCADE
+		);`,
+	}
+	routesExisted, err := s.tableExists(ctx, "proxy_routes")
+	if err != nil {
+		return err
 	}
 	for _, stmt := range stmts {
 		if _, err := s.db.ExecContext(ctx, stmt); err != nil {
+			return err
+		}
+	}
+	if !routesExisted {
+		// Earlier versions did not record what a deployed entry routes to. Assume
+		// every link of a deployed entry, enabled or not, until it is applied again.
+		if _, err := s.db.ExecContext(ctx, `INSERT OR IGNORE INTO proxy_routes (proxy_server_id, backend_server_id)
+			SELECT pb.proxy_server_id, pb.backend_server_id FROM proxy_backends pb
+			JOIN servers s ON s.id = pb.proxy_server_id
+			WHERE s.role = 'proxy' AND COALESCE(s.last_deploy_at, '') != ''`); err != nil {
 			return err
 		}
 	}

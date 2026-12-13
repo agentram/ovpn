@@ -337,6 +337,13 @@ It backs up and applies attached backends before the proxy, stops on a failed
 dependency, and verifies that HAProxy sees every expected backend as available.
 A partial or interrupted application requires a new reviewed plan.
 
+To remove a backend, detach it and run `ha-apply` again. The proxy is applied
+first, then the removed backend. A removed backend keeps the pool service user
+until the proxy stops routing to it, so the order of manual deploys does not
+break connections. When no backend is left, `ha-apply` applies the proxy with an
+empty pool: it drops traffic that it would send to the pool and keeps direct
+routes. A plain `ovpn deploy <proxy>` still refuses a proxy without backends.
+
 The CLI reads the authenticated agent `/ha/status` endpoint through the existing
 SSH transport. The agent fetches the internal HAProxy Prometheus endpoint; no
 additional public port is opened. Stable node labels avoid confusing desired

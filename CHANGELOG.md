@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog and this repository uses plain semantic versions without a `v` prefix.
 
+## 1.18.4
+
+- A detached or disabled HA backend keeps the pool service user until its entry server is deployed without it. Earlier versions dropped the user at the backend's next deploy, so an entry that still listed the backend sent it connections that failed authentication. The workspace records which backends each entry's last deploy routes to; on upgrade, every link of a deployed entry counts as routed until the entry is deployed again.
+- `server ha-apply` applies removals in a safe order: attached backends, then the entry, then the removed backends, which then drop the service user. An entry with no backends left can be applied: its pool is empty and traffic for the pool is dropped, not sent from the entry. A plain deploy of such an entry is still refused, and an entry that was never deployed still needs a backend.
+- `server backend attach` checks the whole pool before it saves anything, so a refused attach no longer assigns service UUIDs. Attaching a backend again keeps the link priority unless `--priority` is given.
+- `server backend detach` names the next step, `ovpn server ha-apply <entry>`.
+
 ## 1.18.3
 
 - The operations journal no longer stores credentials passed with an operation request: the `--token` of `server monitor telegram-setup` and the `--reality-private-key` of `server add` stay in memory for the job and are never written. Plan snapshots in the journal keep fingerprints instead of the servers' REALITY private keys and VLESS decryption keys; recovery compares the fingerprints, so a changed key still stops it. User records in snapshots stay whole, because recovery restores them. Cleanup leaves the snapshot of a job that can still be resumed until that job is saved again, so Desk with Core 1.18.2 can still resume a user change it recorded. A user change started by this version and interrupted can be resumed only by this version or later. A plan with such a value starts only in the process that created it, and a failed job with one cannot be resumed; review it again instead. Opening the journal removes such values and server keys stored by earlier versions and overwrites the freed space. User UUIDs and emails stay, because recovering a user change replays them.

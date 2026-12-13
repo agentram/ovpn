@@ -70,7 +70,11 @@ func Parse(reader io.Reader) (Status, error) {
 	}
 	family := families["haproxy_server_status"]
 	if family == nil {
-		return result, errors.New("missing HA metrics")
+		if len(families) == 0 {
+			return result, errors.New("missing HA metrics")
+		}
+		// HAProxy reports no server metrics for a pool without servers.
+		return result, nil
 	}
 	selected := map[string]bool{}
 	for _, metric := range family.Metric {

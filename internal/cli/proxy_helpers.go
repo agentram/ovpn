@@ -75,11 +75,13 @@ func (a *App) vpnServiceUsers(srv model.Server) ([]xraycfg.ServiceUser, error) {
 	if !srv.IsVPN() {
 		return nil, nil
 	}
-	attached, err := a.store.BackendHasAttachedProxy(a.ctx, srv.ID)
+	// An entry may still route to a detached backend until it is applied again, so
+	// keep the service user until no entry needs it.
+	entries, err := a.store.BackendEntryServers(a.ctx, srv.ID)
 	if err != nil {
 		return nil, fmt.Errorf("check proxy attachments for %s: %w", srv.Name, err)
 	}
-	if !attached {
+	if len(entries) == 0 {
 		return nil, nil
 	}
 	if strings.TrimSpace(srv.ProxyServiceUUID) == "" {
@@ -91,7 +93,10 @@ func (a *App) vpnServiceUsers(srv model.Server) ([]xraycfg.ServiceUser, error) {
 	}}, nil
 }
 
-func (a *App) ensureBackendProxyServiceUUID(backend *model.Server, existingBackends []model.Server) error {
+// planBackendProxyServiceUUID returns the backends whose missing service UUID the
+// attachment assigns, with the UUID set. It changes nothing; the caller validates
+// the pool with these values and saves them only then.
+func planBackendProxyServiceUUID(backend model.Server, existingBackends []model.Server) []model.Server {
 	if !backend.IsVPN() {
 		return nil
 	}
@@ -121,22 +126,19 @@ func (a *App) ensureBackendProxyServiceUUID(backend *model.Server, existingBacke
 	if sharedUUID == "" {
 		sharedUUID = uuid.NewString()
 	}
+	var changed []model.Server
 	for _, existing := range existingBackends {
-		if strings.TrimSpace(existing.ProxyServiceUUID) != "" {
+		if strings.TrimSpace(existing.ProxyServiceUUID) != "" || existing.ID == backend.ID {
 			continue
 		}
 		existing.ProxyServiceUUID = sharedUUID
-		if err := a.store.UpdateServer(a.ctx, &existing); err != nil {
-			return fmt.Errorf("assign proxy_service_uuid to backend %s: %w", existing.Name, err)
-		}
+		changed = append(changed, existing)
 	}
 	if backendUUID == "" {
 		backend.ProxyServiceUUID = sharedUUID
-		if err := a.store.UpdateServer(a.ctx, backend); err != nil {
-			return fmt.Errorf("assign proxy_service_uuid to backend %s: %w", backend.Name, err)
-		}
+		changed = append(changed, backend)
 	}
-	return nil
+	return changed
 }
 
 func (a *App) attachedBackendServers(proxy model.Server) ([]model.Server, error) {
@@ -173,6 +175,12 @@ func (a *App) buildProxyRelay(proxy model.Server) (*xraycfg.ProxyRelay, []model.
 	backends, err := a.attachedBackendServers(proxy)
 	if err != nil {
 		return nil, nil, err
+	}
+	if len(backends) == 0 {
+		if a.haApply {
+			return &xraycfg.ProxyRelay{Closed: true}, nil, nil
+		}
+		return nil, nil, fmt.Errorf("proxy server has no attached backends; to stop routing through %s, run `ovpn server ha-apply %s`", proxy.Name, proxy.Name)
 	}
 	if err := a.ensureVPNBackendsCompatible(backends); err != nil {
 		return nil, nil, err

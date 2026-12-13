@@ -25,19 +25,21 @@ type App struct {
 	internal        bool
 	writer          io.Writer
 	operationTarget int64
-	ctx             context.Context
-	store           *local.Store
-	dataDir         string
-	dryRun          bool
-	repoRoot        string
-	logger          *slog.Logger
-	logLevel        string
-	debug           bool
-	verbose         bool
-	remoteHTTPHook  func(model.Server, string, string, any) ([]byte, error)
-	remoteExecHook  func(ssh.Config, time.Duration, string) (ssh.Result, error)
-	remoteCopyHook  func(cfg ssh.Config, localPath, remotePath string) error
-	sleepHook       func(time.Duration)
+	// haApply lets an HA entry deploy with no backends; only ha-apply stops routing that way.
+	haApply        bool
+	ctx            context.Context
+	store          *local.Store
+	dataDir        string
+	dryRun         bool
+	repoRoot       string
+	logger         *slog.Logger
+	logLevel       string
+	debug          bool
+	verbose        bool
+	remoteHTTPHook func(model.Server, string, string, any) ([]byte, error)
+	remoteExecHook func(ssh.Config, time.Duration, string) (ssh.Result, error)
+	remoteCopyHook func(cfg ssh.Config, localPath, remotePath string) error
+	sleepHook      func(time.Duration)
 }
 
 var errRuntimeQuotaBlocked = errors.New("runtime add skipped: user is blocked by quota")
