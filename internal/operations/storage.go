@@ -8,8 +8,10 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -27,6 +29,8 @@ type record struct {
 	Snapshot json.RawMessage `json:"snapshot"`
 	Job      *Job            `json:"job,omitempty"`
 	Key      string          `json:"key,omitempty"`
+	// Redacted names request values that were used in memory and never written.
+	Redacted []string `json:"redacted,omitempty"`
 }
 
 func directory(workspace string) string { return filepath.Join(workspace, "operations") }
@@ -108,9 +112,13 @@ const activityLimit = 100
 type journal struct {
 	db  *sql.DB
 	box cipher.AEAD
+	// transient lists, per action, the request values that never reach the journal.
+	transient map[string][]string
+	// snapshot, when set, removes secrets from plan snapshots before they are written.
+	snapshot func(json.RawMessage) (json.RawMessage, bool)
 }
 
-func openJournal(workspace string) (_ *journal, err error) {
+func openJournal(workspace string, transient map[string][]string, snapshot func(json.RawMessage) (json.RawMessage, bool)) (_ *journal, err error) {
 	root, err := privateRoot(workspace)
 	if err != nil {
 		return nil, err
@@ -138,7 +146,9 @@ func openJournal(workspace string) (_ *journal, err error) {
 	}
 	u := util.FileURL(path)
 	params := u.Query()
-	params.Set("_pragma", "busy_timeout(5000)")
+	params.Add("_pragma", "busy_timeout(5000)")
+	// Overwrite replaced payloads, so removed values do not stay in free pages.
+	params.Add("_pragma", "secure_delete(1)")
 	params.Set("_txlock", "immediate")
 	u.RawQuery = params.Encode()
 	db, err := sql.Open("sqlite", u.String())
@@ -151,7 +161,7 @@ func openJournal(workspace string) (_ *journal, err error) {
 			_ = db.Close()
 		}
 	}()
-	j := &journal{db: db, box: box}
+	j := &journal{db: db, box: box, transient: transient, snapshot: snapshot}
 	var version int
 	if err = db.QueryRow("PRAGMA user_version").Scan(&version); err != nil {
 		return nil, err
@@ -164,7 +174,102 @@ func openJournal(workspace string) (_ *journal, err error) {
 	if err != nil {
 		return nil, err
 	}
+	if err = j.scrub(); err != nil {
+		return nil, err
+	}
 	return j, nil
+}
+
+// scrub removes transient values and snapshot secrets that earlier versions stored
+// with a plan or job.
+// It runs on every open, so records written by an older process are cleaned too.
+func (j *journal) scrub() error {
+	if len(j.transient) == 0 && j.snapshot == nil {
+		return nil
+	}
+	// Look first without the write lock, so a clean journal never waits for one.
+	stale, err := j.unscrubbed(j.db)
+	if err != nil || len(stale) == 0 {
+		return err
+	}
+	tx, err := j.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	// Read again under the write lock: another process may have advanced a job.
+	if stale, err = j.unscrubbed(tx); err != nil {
+		return err
+	}
+	for _, r := range stale {
+		// Core 1.18.2 compares the raw snapshot when it resumes a user change, so
+		// leave a resumable job's snapshot until the job ends or is saved again.
+		raw, err := j.sealSnapshot(&r, !resumable(r))
+		if err != nil {
+			return err
+		}
+		if err = put(tx, r, raw); err != nil {
+			return err
+		}
+	}
+	if err = tx.Commit(); err != nil || len(stale) == 0 {
+		return err
+	}
+	// secure_delete already zeroed the old payloads; VACUUM also drops the pages.
+	// Another process may hold the database, so a failed VACUUM is not an error.
+	_, _ = j.db.Exec("VACUUM")
+	return nil
+}
+
+// unscrubbed returns the readable records that still hold transient values or snapshot secrets.
+// Unreadable records are left as they are; reads of them already fail.
+func (j *journal) unscrubbed(reader interface {
+	Query(string, ...any) (*sql.Rows, error)
+}) ([]record, error) {
+	rows, err := reader.Query("SELECT id, payload FROM records")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var stale []record
+	for rows.Next() {
+		var id string
+		var raw []byte
+		if err = rows.Scan(&id, &raw); err != nil {
+			return nil, err
+		}
+		r, err := j.decode(id, raw)
+		if err != nil {
+			continue
+		}
+		_, values := redact(r.Request, j.transient[r.Request.Action])
+		changed := false
+		if j.snapshot != nil && len(r.Snapshot) > 0 && !resumable(r) {
+			_, changed = j.snapshot(r.Snapshot)
+		}
+		if len(values) > 0 || changed {
+			stale = append(stale, r)
+		}
+	}
+	return stale, rows.Err()
+}
+
+// redact returns request without the named values, and the values it removed.
+func redact(request Request, names []string) (Request, map[string]string) {
+	var removed map[string]string
+	for _, name := range names {
+		value, ok := request.Values[name]
+		if !ok {
+			continue
+		}
+		if removed == nil {
+			removed = map[string]string{}
+			request.Values = maps.Clone(request.Values)
+		}
+		removed[name] = value
+		delete(request.Values, name)
+	}
+	return request, removed
 }
 
 // Migrate imports the former encrypted records once, under a SQLite write
@@ -257,17 +362,54 @@ ON CONFLICT(id) DO UPDATE SET started=excluded.started, retired_at=excluded.reti
 }
 
 func (j *journal) save(value record) error {
-	value.Version = 1
-	raw, err := json.Marshal(value)
+	raw, err := j.seal(&value)
 	if err != nil {
 		return err
 	}
+	return put(j.db, value, raw)
+}
+
+// seal encrypts value without its transient request values and snapshot secrets,
+// and records the names of the removed values.
+func (j *journal) seal(value *record) ([]byte, error) {
+	return j.sealSnapshot(value, true)
+}
+
+// resumable reports whether a job may still be resumed, so an older reader may
+// need its snapshot as that reader stored it.
+func resumable(r record) bool {
+	if r.Job == nil {
+		return false
+	}
+	retired := r.Job.FinishedAt != nil && (r.Job.State == "succeeded" || r.Job.Code == "STALE_PLAN")
+	return !retired
+}
+
+func (j *journal) sealSnapshot(value *record, snapshot bool) ([]byte, error) {
+	value.Version = 1
+	var removed map[string]string
+	value.Request, removed = redact(value.Request, j.transient[value.Request.Action])
+	if len(removed) > 0 {
+		value.Redacted = slices.Clone(value.Redacted)
+		for name := range removed {
+			if !slices.Contains(value.Redacted, name) {
+				value.Redacted = append(value.Redacted, name)
+			}
+		}
+		slices.Sort(value.Redacted)
+	}
+	if snapshot && j.snapshot != nil && len(value.Snapshot) > 0 {
+		value.Snapshot, _ = j.snapshot(value.Snapshot)
+	}
+	raw, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
 	nonce := make([]byte, j.box.NonceSize())
 	if _, err = io.ReadFull(rand.Reader, nonce); err != nil {
-		return err
+		return nil, err
 	}
-	raw = j.box.Seal(nonce, nonce, raw, []byte(value.Plan.ID))
-	return put(j.db, value, raw)
+	return j.box.Seal(nonce, nonce, raw, []byte(value.Plan.ID)), nil
 }
 
 func (j *journal) decode(id string, raw []byte) (record, error) {

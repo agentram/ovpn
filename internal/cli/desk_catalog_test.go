@@ -110,3 +110,59 @@ func TestDeskDoctorJSONPreservesStructureAfterRedaction(t *testing.T) {
 		t.Fatal("redaction changed the diagnostic evidence")
 	}
 }
+
+func TestDeskTransientValuesKeepCredentialsOutOfTheJournal(t *testing.T) {
+	values := (&deskControl{}).TransientValues()
+	has := func(action, field string) bool {
+		for _, name := range values[action] {
+			if name == field {
+				return true
+			}
+		}
+		return false
+	}
+	if !has("server.monitor.telegram-setup", "token") || !has("server.add", "reality-private-key") {
+		t.Fatal("a credential would be written to the operations journal", values)
+	}
+	// Recovery of a user change replays the reviewed identity.
+	if has("user.add", "uuid") || has("user.add", "email") {
+		t.Fatal("user identity would be lost for recovery", values)
+	}
+	// A boolean switch is not a secret value, and the request needs it.
+	if has("user.subscription.publish", "rotate-token") {
+		t.Fatal("a flag switch was treated as a credential", values)
+	}
+}
+
+func TestDeskDeliveryDisableIsDestructive(t *testing.T) {
+	found := false
+	for _, action := range commandCatalog(NewRootCmd()) {
+		if action.ID == "server.delivery" {
+			found = true
+			if !action.Destructive {
+				t.Fatal("catalog does not warn that delivery can be disabled")
+			}
+		}
+	}
+	if !found {
+		t.Fatal("server.delivery is missing from the catalog")
+	}
+	a := newTestAppWithLinkedUser(t)
+	d := deskControl{dataDir: filepath.Join(a.dataDir, "data"), template: a}
+	for _, tc := range []struct {
+		values      map[string]string
+		destructive bool
+	}{
+		{values: map[string]string{}},
+		{values: map[string]string{"disable": "false"}},
+		{values: map[string]string{"disable": "true"}, destructive: true},
+	} {
+		plan, err := d.Prepare(context.Background(), operations.Request{Action: "server.delivery", Arguments: []string{"main"}, Values: tc.values})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !plan.Mutation || plan.Destructive != tc.destructive {
+			t.Fatalf("delivery %v: destructive=%t, want %t", tc.values, plan.Destructive, tc.destructive)
+		}
+	}
+}

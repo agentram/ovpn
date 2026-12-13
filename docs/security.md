@@ -281,6 +281,7 @@ export OVPN_TELEGRAM_BOT_HOST_PORT=19002
 Optional [subscription delivery](subscriptions.md) exposes prepared client bundles through per-subscription tokens. Give the delivery account only those bundles and TLS files, without control state or SSH keys. Tokens in URLs and bundle contents are credentials; suppress subscription paths in reverse-proxy logs. Delivery-token revocation stops downloads, while VPN-user disable/removal revokes credentials already imported by clients.
 
 - Local DB (`~/.ovpn/ovpn.db`) contains sensitive metadata.
+- The operations journal (`~/.ovpn/operations/`) is encrypted with a key kept next to it. Credentials passed with an operation request, such as the Telegram bot token, stay in memory and are never written to it; a plan with such a value can only be started by the process that created it. Plan snapshots keep fingerprints instead of server private keys, but they still hold user records, so protect the journal like `ovpn.db`.
 - Remote runtime (`/opt/ovpn`) contains runtime secrets/config.
 - Backups may contain secrets and must be treated as sensitive.
 - Deploy keeps `/opt/ovpn/.env` at `0600` for the deploying account, keeps Xray config at `root:<xray-gid> 0640`, and treats remote backups/snapshots as sensitive because they may contain runtime secrets.

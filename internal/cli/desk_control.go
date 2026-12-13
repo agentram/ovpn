@@ -47,6 +47,67 @@ type controlSnapshot struct {
 }
 
 func (d *deskControl) Catalog() []operations.Action { return commandCatalog(newRootCmd(&App{})) }
+
+// snapshotSecretPrefix marks a server secret replaced by its fingerprint.
+const snapshotSecretPrefix = "sha256:"
+
+// RedactSnapshot replaces server private keys in a plan snapshot with fingerprints
+// before the journal stores it. Recovery compares fingerprints, so a changed key is
+// still detected. User records stay whole: recovery restores them.
+func (d *deskControl) RedactSnapshot(raw json.RawMessage) (json.RawMessage, bool) {
+	var snap controlSnapshot
+	if json.Unmarshal(raw, &snap) != nil || !redactSnapshotSecrets(&snap) {
+		return raw, false
+	}
+	out, err := json.Marshal(snap)
+	if err != nil {
+		return raw, false
+	}
+	return out, true
+}
+
+// redactSnapshotSecrets fingerprints server private keys in place and reports a change.
+// Values that are already fingerprints stay as they are. An unsalted SHA-256 is safe
+// only for high-entropy keys like these; never add a guessable value here.
+func redactSnapshotSecrets(snap *controlSnapshot) bool {
+	changed := false
+	seal := func(server *model.Server) {
+		for _, value := range []*string{&server.RealityPrivateKey, &server.VLESSServerDecryption} {
+			if *value == "" || strings.HasPrefix(*value, snapshotSecretPrefix) {
+				continue
+			}
+			sum := sha256.Sum256([]byte(*value))
+			*value = snapshotSecretPrefix + hex.EncodeToString(sum[:])
+			changed = true
+		}
+	}
+	for i := range snap.Servers {
+		seal(&snap.Servers[i])
+	}
+	for i := range snap.Backends {
+		if snap.Backends[i].BackendServer != nil {
+			server := *snap.Backends[i].BackendServer
+			seal(&server)
+			snap.Backends[i].BackendServer = &server
+		}
+	}
+	return changed
+}
+
+// TransientValues names the credentials that never reach the operations journal,
+// such as the Telegram bot token. User UUIDs and emails stay: recovery of a user
+// change replays them, and the workspace store keeps them anyway.
+func (d *deskControl) TransientValues() map[string][]string {
+	out := map[string][]string{}
+	for _, action := range d.Catalog() {
+		for _, field := range action.Fields {
+			if field.Secret && field.Type != "bool" && field.Name != "uuid" && field.Name != "email" {
+				out[action.ID] = append(out[action.ID], field.Name)
+			}
+		}
+	}
+	return out
+}
 func (d *deskControl) snapshot(ctx context.Context) (controlSnapshot, string, error) {
 	snap := controlSnapshot{Servers: []model.Server{}, Users: []model.User{}, Backends: []model.ProxyBackend{}}
 	st, err := local.OpenReadOnly(ctx, d.dataDir)
@@ -292,7 +353,12 @@ func (d *deskControl) Prepare(ctx context.Context, request operations.Request) (
 	if err != nil {
 		return operations.Plan{}, err
 	}
-	return operations.Plan{Action: definition.ID, Title: definition.Title, StopOnFailure: stopOnFailure, Mutation: mutation, Targets: targets, Destructive: definition.Destructive && mutation, Request: request, Revision: revision, Snapshot: raw}, nil
+	destructive := definition.Destructive
+	if request.Action == "server.delivery" {
+		// Only --disable removes the subscription files; enabling delivery keeps them.
+		destructive, _ = strconv.ParseBool(request.Values["disable"])
+	}
+	return operations.Plan{Action: definition.ID, Title: definition.Title, StopOnFailure: stopOnFailure, Mutation: mutation, Targets: targets, Destructive: destructive && mutation, Request: request, Revision: revision, Snapshot: raw}, nil
 }
 func userGlobalMutation(action string) bool {
 	switch action {
@@ -715,6 +781,9 @@ func (d *deskControl) validateUserRecovery(ctx context.Context, p operations.Pla
 	if err != nil {
 		return err
 	}
+	// The journal keeps only fingerprints of server secrets; compare like with like.
+	redactSnapshotSecrets(&before)
+	redactSnapshotSecrets(&current)
 	// A successful fallback deploy records execution timestamps on a reviewed node.
 	// Desired server configuration must still match the captured intent.
 	for i := range current.Servers {
