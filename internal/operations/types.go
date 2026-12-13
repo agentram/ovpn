@@ -3,6 +3,7 @@ package operations
 
 import (
 	"context"
+	"encoding/json"
 
 	"errors"
 	"ovpn/internal/operations/api"
@@ -52,4 +53,10 @@ type ApplyGuard interface {
 // written to the journal, such as credentials that recovery does not replay.
 type Transient interface {
 	TransientValues() map[string][]string
+}
+
+// SnapshotRedactor replaces secrets in a plan snapshot before it is written.
+// It must be idempotent and report whether it changed the snapshot.
+type SnapshotRedactor interface {
+	RedactSnapshot(json.RawMessage) (json.RawMessage, bool)
 }

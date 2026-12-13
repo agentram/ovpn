@@ -57,7 +57,11 @@ func (s *Service) open() (*journal, error) {
 		if source, ok := s.backend.(Transient); ok {
 			transient = source.TransientValues()
 		}
-		j, err := openJournal(s.workspace, transient)
+		var snapshot func(json.RawMessage) (json.RawMessage, bool)
+		if source, ok := s.backend.(SnapshotRedactor); ok {
+			snapshot = source.RedactSnapshot
+		}
+		j, err := openJournal(s.workspace, transient, snapshot)
 		if err != nil {
 			return nil, ErrUnavailable
 		}

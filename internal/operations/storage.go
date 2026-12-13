@@ -114,9 +114,11 @@ type journal struct {
 	box cipher.AEAD
 	// transient lists, per action, the request values that never reach the journal.
 	transient map[string][]string
+	// snapshot, when set, removes secrets from plan snapshots before they are written.
+	snapshot func(json.RawMessage) (json.RawMessage, bool)
 }
 
-func openJournal(workspace string, transient map[string][]string) (_ *journal, err error) {
+func openJournal(workspace string, transient map[string][]string, snapshot func(json.RawMessage) (json.RawMessage, bool)) (_ *journal, err error) {
 	root, err := privateRoot(workspace)
 	if err != nil {
 		return nil, err
@@ -159,7 +161,7 @@ func openJournal(workspace string, transient map[string][]string) (_ *journal, e
 			_ = db.Close()
 		}
 	}()
-	j := &journal{db: db, box: box, transient: transient}
+	j := &journal{db: db, box: box, transient: transient, snapshot: snapshot}
 	var version int
 	if err = db.QueryRow("PRAGMA user_version").Scan(&version); err != nil {
 		return nil, err
@@ -178,10 +180,11 @@ func openJournal(workspace string, transient map[string][]string) (_ *journal, e
 	return j, nil
 }
 
-// scrub removes transient values that earlier versions stored with a plan or job.
+// scrub removes transient values and snapshot secrets that earlier versions stored
+// with a plan or job.
 // It runs on every open, so records written by an older process are cleaned too.
 func (j *journal) scrub() error {
-	if len(j.transient) == 0 {
+	if len(j.transient) == 0 && j.snapshot == nil {
 		return nil
 	}
 	// Look first without the write lock, so a clean journal never waits for one.
@@ -216,7 +219,7 @@ func (j *journal) scrub() error {
 	return nil
 }
 
-// unscrubbed returns the readable records that still hold transient values.
+// unscrubbed returns the readable records that still hold transient values or snapshot secrets.
 // Unreadable records are left as they are; reads of them already fail.
 func (j *journal) unscrubbed(reader interface {
 	Query(string, ...any) (*sql.Rows, error)
@@ -237,7 +240,12 @@ func (j *journal) unscrubbed(reader interface {
 		if err != nil {
 			continue
 		}
-		if _, values := redact(r.Request, j.transient[r.Request.Action]); len(values) > 0 {
+		_, values := redact(r.Request, j.transient[r.Request.Action])
+		changed := false
+		if j.snapshot != nil && len(r.Snapshot) > 0 {
+			_, changed = j.snapshot(r.Snapshot)
+		}
+		if len(values) > 0 || changed {
 			stale = append(stale, r)
 		}
 	}
@@ -359,7 +367,8 @@ func (j *journal) save(value record) error {
 	return put(j.db, value, raw)
 }
 
-// seal encrypts value without its transient request values and records their names.
+// seal encrypts value without its transient request values and snapshot secrets,
+// and records the names of the removed values.
 func (j *journal) seal(value *record) ([]byte, error) {
 	value.Version = 1
 	var removed map[string]string
@@ -372,6 +381,9 @@ func (j *journal) seal(value *record) ([]byte, error) {
 			}
 		}
 		slices.Sort(value.Redacted)
+	}
+	if j.snapshot != nil && len(value.Snapshot) > 0 {
+		value.Snapshot, _ = j.snapshot(value.Snapshot)
 	}
 	raw, err := json.Marshal(value)
 	if err != nil {

@@ -48,6 +48,51 @@ type controlSnapshot struct {
 
 func (d *deskControl) Catalog() []operations.Action { return commandCatalog(newRootCmd(&App{})) }
 
+// snapshotSecretPrefix marks a server secret replaced by its fingerprint.
+const snapshotSecretPrefix = "sha256:"
+
+// RedactSnapshot replaces server private keys in a plan snapshot with fingerprints
+// before the journal stores it. Recovery compares fingerprints, so a changed key is
+// still detected. User records stay whole: recovery restores them.
+func (d *deskControl) RedactSnapshot(raw json.RawMessage) (json.RawMessage, bool) {
+	var snap controlSnapshot
+	if json.Unmarshal(raw, &snap) != nil || !redactSnapshotSecrets(&snap) {
+		return raw, false
+	}
+	out, err := json.Marshal(snap)
+	if err != nil {
+		return raw, false
+	}
+	return out, true
+}
+
+// redactSnapshotSecrets fingerprints server private keys in place and reports a change.
+// Values that are already fingerprints stay as they are.
+func redactSnapshotSecrets(snap *controlSnapshot) bool {
+	changed := false
+	seal := func(server *model.Server) {
+		for _, value := range []*string{&server.RealityPrivateKey, &server.VLESSServerDecryption} {
+			if *value == "" || strings.HasPrefix(*value, snapshotSecretPrefix) {
+				continue
+			}
+			sum := sha256.Sum256([]byte(*value))
+			*value = snapshotSecretPrefix + hex.EncodeToString(sum[:])
+			changed = true
+		}
+	}
+	for i := range snap.Servers {
+		seal(&snap.Servers[i])
+	}
+	for i := range snap.Backends {
+		if snap.Backends[i].BackendServer != nil {
+			server := *snap.Backends[i].BackendServer
+			seal(&server)
+			snap.Backends[i].BackendServer = &server
+		}
+	}
+	return changed
+}
+
 // TransientValues names the credentials that never reach the operations journal,
 // such as the Telegram bot token. User UUIDs and emails stay: recovery of a user
 // change replays them, and the workspace store keeps them anyway.
@@ -735,6 +780,9 @@ func (d *deskControl) validateUserRecovery(ctx context.Context, p operations.Pla
 	if err != nil {
 		return err
 	}
+	// The journal keeps only fingerprints of server secrets; compare like with like.
+	redactSnapshotSecrets(&before)
+	redactSnapshotSecrets(&current)
 	// A successful fallback deploy records execution timestamps on a reviewed node.
 	// Desired server configuration must still match the captured intent.
 	for i := range current.Servers {

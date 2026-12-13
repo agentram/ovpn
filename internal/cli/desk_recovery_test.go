@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -155,5 +156,42 @@ func TestReviewedRevisionAndUserRecoveryIncludeBackendAssignments(t *testing.T) 
 	}
 	if err := d.validateUserRecovery(a.ctx, plan); err != operations.ErrStale {
 		t.Fatal("recovery accepted unrelated backend edits", err)
+	}
+}
+
+func TestJournalSnapshotKeepsOnlyServerKeyFingerprintsAndRecovers(t *testing.T) {
+	a := newTestAppWithLinkedUser(t)
+	server, err := a.store.GetServerByName(a.ctx, "main")
+	if err != nil || server.RealityPrivateKey == "" {
+		t.Fatal("fixture server has no private key", err)
+	}
+	d := deskControl{dataDir: filepath.Join(a.dataDir, "data")}
+	plan, err := d.Prepare(a.ctx, operations.Request{Action: "user.disable", Values: map[string]string{"username": "alice"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	stored, changed := d.RedactSnapshot(plan.Snapshot)
+	var snap controlSnapshot
+	if !changed || json.Unmarshal(stored, &snap) != nil || len(snap.Servers) == 0 {
+		t.Fatal("snapshot was not redacted")
+	}
+	for _, s := range snap.Servers {
+		if !strings.HasPrefix(s.RealityPrivateKey, snapshotSecretPrefix) || strings.Contains(s.RealityPrivateKey, server.RealityPrivateKey) {
+			t.Fatal("the stored snapshot keeps a server private key")
+		}
+	}
+	if again, changed := d.RedactSnapshot(stored); changed || string(again) != string(stored) {
+		t.Fatal("snapshot redaction is not idempotent")
+	}
+	plan.Snapshot = stored
+	if err := d.validateUserRecovery(a.ctx, plan); err != nil {
+		t.Fatal("recovery refused an unchanged workspace", err)
+	}
+	server.RealityPrivateKey = "changed-" + server.RealityPrivateKey
+	if err := a.store.UpdateServer(a.ctx, server); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.validateUserRecovery(a.ctx, plan); err != operations.ErrStale {
+		t.Fatal("recovery missed a changed server key", err)
 	}
 }

@@ -3,6 +3,7 @@ package operations
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -235,5 +236,42 @@ func TestUnstartedTransientValuesExpireWithThePlan(t *testing.T) {
 	s.mu.Unlock()
 	if err != nil || kept {
 		t.Fatal("an expired plan kept its transient values in memory", err)
+	}
+}
+
+// snapshotBackend replaces the fixture secret in snapshots, like the Desk backend
+// replaces server private keys.
+type snapshotBackend struct{ *testBackend }
+
+func (snapshotBackend) RedactSnapshot(raw json.RawMessage) (json.RawMessage, bool) {
+	if !bytes.Contains(raw, []byte("private-fixture-value")) {
+		return raw, false
+	}
+	return bytes.ReplaceAll(raw, []byte("private-fixture-value"), []byte("fingerprint")), true
+}
+
+func TestJournalStoresRedactedSnapshotsAndCleansOldOnes(t *testing.T) {
+	workspace := t.TempDir()
+	old := New(context.Background(), workspace, &testBackend{revision: "first", calls: map[string]int{}})
+	if _, err := old.Plan(context.Background(), Request{Action: "user.add"}); err != nil {
+		t.Fatal(err)
+	}
+	if records := storedRecords(t, old); len(records) != 1 || !bytes.Contains(records[0].Snapshot, []byte("private-fixture-value")) {
+		t.Fatal("fixture did not store the snapshot secret")
+	}
+	old.Close()
+	s := New(context.Background(), workspace, snapshotBackend{&testBackend{revision: "first", calls: map[string]int{}}})
+	t.Cleanup(s.Close)
+	if _, err := s.Plan(context.Background(), Request{Action: "user.add"}); err != nil {
+		t.Fatal(err)
+	}
+	records := storedRecords(t, s)
+	if len(records) != 2 {
+		t.Fatal("cleanup lost a record", len(records))
+	}
+	for _, r := range records {
+		if !bytes.Contains(r.Snapshot, []byte("fingerprint")) || bytes.Contains(r.Snapshot, []byte("private-fixture-value")) {
+			t.Fatal("the journal kept a snapshot secret")
+		}
 	}
 }
