@@ -47,6 +47,21 @@ type controlSnapshot struct {
 }
 
 func (d *deskControl) Catalog() []operations.Action { return commandCatalog(newRootCmd(&App{})) }
+
+// TransientValues names the credentials that never reach the operations journal,
+// such as the Telegram bot token. User UUIDs and emails stay: recovery of a user
+// change replays them, and the workspace store keeps them anyway.
+func (d *deskControl) TransientValues() map[string][]string {
+	out := map[string][]string{}
+	for _, action := range d.Catalog() {
+		for _, field := range action.Fields {
+			if field.Secret && field.Type != "bool" && field.Name != "uuid" && field.Name != "email" {
+				out[action.ID] = append(out[action.ID], field.Name)
+			}
+		}
+	}
+	return out
+}
 func (d *deskControl) snapshot(ctx context.Context) (controlSnapshot, string, error) {
 	snap := controlSnapshot{Servers: []model.Server{}, Users: []model.User{}, Backends: []model.ProxyBackend{}}
 	st, err := local.OpenReadOnly(ctx, d.dataDir)
@@ -292,7 +307,12 @@ func (d *deskControl) Prepare(ctx context.Context, request operations.Request) (
 	if err != nil {
 		return operations.Plan{}, err
 	}
-	return operations.Plan{Action: definition.ID, Title: definition.Title, StopOnFailure: stopOnFailure, Mutation: mutation, Targets: targets, Destructive: definition.Destructive && mutation, Request: request, Revision: revision, Snapshot: raw}, nil
+	destructive := definition.Destructive
+	if request.Action == "server.delivery" {
+		// Only --disable removes the subscription files; enabling delivery keeps them.
+		destructive, _ = strconv.ParseBool(request.Values["disable"])
+	}
+	return operations.Plan{Action: definition.ID, Title: definition.Title, StopOnFailure: stopOnFailure, Mutation: mutation, Targets: targets, Destructive: destructive && mutation, Request: request, Revision: revision, Snapshot: raw}, nil
 }
 func userGlobalMutation(action string) bool {
 	switch action {

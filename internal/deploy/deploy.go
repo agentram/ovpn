@@ -243,12 +243,12 @@ func buildMonitoringUpCommand() string {
 
 // buildMonitoringDownCommand renders the command that stops and removes the monitoring services.
 func buildMonitoringDownCommand() string {
-	return fmt.Sprintf("set -e; cd %s; sudo docker compose --env-file .env -f docker-compose.yml -f docker-compose.monitoring.yml stop prometheus alertmanager grafana node-exporter cadvisor ovpn-telegram-bot || true; sudo docker compose --env-file .env -f docker-compose.yml -f docker-compose.monitoring.yml rm -f prometheus alertmanager grafana node-exporter cadvisor ovpn-telegram-bot || true", RemoteDir)
+	return fmt.Sprintf("set -e; cd %s; sudo docker compose --env-file .env -f docker-compose.yml -f docker-compose.monitoring.yml --profile monitoring stop prometheus alertmanager grafana node-exporter cadvisor ovpn-telegram-bot || true; sudo docker compose --env-file .env -f docker-compose.yml -f docker-compose.monitoring.yml --profile monitoring rm -f prometheus alertmanager grafana node-exporter cadvisor ovpn-telegram-bot || true", RemoteDir)
 }
 
 // buildMonitoringStatusCommand renders the monitoring-stack status command.
 func buildMonitoringStatusCommand() string {
-	return fmt.Sprintf("set -e; cd %s; sudo docker compose --env-file .env -f docker-compose.yml -f docker-compose.monitoring.yml ps prometheus alertmanager grafana node-exporter cadvisor ovpn-telegram-bot", RemoteDir)
+	return fmt.Sprintf("set -e; cd %s; sudo docker compose --env-file .env -f docker-compose.yml -f docker-compose.monitoring.yml --profile monitoring ps prometheus alertmanager grafana node-exporter cadvisor ovpn-telegram-bot", RemoteDir)
 }
 
 // buildCleanupMonitoringCommand renders the command that tears down the monitoring stack during cleanup.

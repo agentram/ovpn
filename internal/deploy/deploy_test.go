@@ -1114,8 +1114,9 @@ func TestMonitoringCommands(t *testing.T) {
 	if err := MonitoringDownRemote(context.Background(), r, ssh.Config{}); err != nil {
 		t.Fatalf("monitoring down: %v", err)
 	}
-	if !strings.Contains(r.execCmds[1], "stop prometheus alertmanager grafana node-exporter cadvisor ovpn-telegram-bot") {
-		t.Fatalf("unexpected monitoring down command: %q", r.execCmds[1])
+	if !strings.Contains(r.execCmds[1], "--profile monitoring stop prometheus alertmanager grafana node-exporter cadvisor ovpn-telegram-bot") ||
+		!strings.Contains(r.execCmds[1], "--profile monitoring rm -f prometheus") {
+		t.Fatalf("monitoring down must activate the monitoring profile: %q", r.execCmds[1])
 	}
 	out, err := MonitoringStatusRemote(context.Background(), r, ssh.Config{})
 	if err != nil {
@@ -1123,6 +1124,11 @@ func TestMonitoringCommands(t *testing.T) {
 	}
 	if out != "monitoring-ok" {
 		t.Fatalf("unexpected monitoring status output: %q", out)
+	}
+	// Every monitoring service is profile-gated; without the profile some Compose
+	// versions answer "no such service".
+	if !strings.Contains(r.execCmds[2], "-f docker-compose.monitoring.yml --profile monitoring ps prometheus alertmanager grafana node-exporter cadvisor ovpn-telegram-bot") {
+		t.Fatalf("monitoring status must activate the monitoring profile: %q", r.execCmds[2])
 	}
 }
 

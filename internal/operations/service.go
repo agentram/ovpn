@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"maps"
 	"ovpn/internal/observation"
 	"path/filepath"
 	"sync"
@@ -24,10 +25,12 @@ type Service struct {
 	results   map[string]Result
 	wg        sync.WaitGroup
 	journal   *journal
+	// pending keeps transient request values of unstarted plans in memory only.
+	pending map[string]map[string]string
 }
 
 func New(ctx context.Context, workspace string, backend Backend) *Service {
-	return &Service{workspace: workspace, backend: backend, parent: ctx, running: map[string]context.CancelFunc{}, results: map[string]Result{}, failures: map[string]error{}}
+	return &Service{workspace: workspace, backend: backend, parent: ctx, running: map[string]context.CancelFunc{}, results: map[string]Result{}, failures: map[string]error{}, pending: map[string]map[string]string{}}
 }
 func token() string {
 	var v [16]byte
@@ -45,7 +48,11 @@ func (s *Service) Catalog() []Action { return s.backend.Catalog() }
 // open is called with mu held.
 func (s *Service) open() (*journal, error) {
 	if s.journal == nil {
-		j, err := openJournal(s.workspace)
+		var transient map[string][]string
+		if source, ok := s.backend.(Transient); ok {
+			transient = source.TransientValues()
+		}
+		j, err := openJournal(s.workspace, transient)
 		if err != nil {
 			return nil, ErrUnavailable
 		}
@@ -91,6 +98,9 @@ func (s *Service) Plan(ctx context.Context, request Request) (Plan, error) {
 	if journal.save(r) != nil {
 		return Plan{}, ErrUnavailable
 	}
+	if _, values := redact(p.Request, journal.transient[p.Request.Action]); len(values) > 0 {
+		s.pending[p.ID] = values
+	}
 	return p, nil
 }
 
@@ -102,6 +112,7 @@ func (s *Service) pruneJournal(journal *journal) error {
 	for _, id := range removed {
 		delete(s.failures, id)
 		delete(s.results, id)
+		delete(s.pending, id)
 	}
 	return nil
 }
@@ -135,6 +146,7 @@ func (s *Service) Start(ctx context.Context, request Start) (Job, error) {
 		return s.jobState(*r.Job), nil
 	}
 	if time.Since(r.Plan.CreatedAt) > planLifetime {
+		delete(s.pending, r.Plan.ID)
 		return Job{}, ErrStale
 	}
 	if err := s.pruneJournal(journal); err != nil {
@@ -151,10 +163,24 @@ func (s *Service) Start(ctx context.Context, request Start) (Job, error) {
 	for _, t := range r.Plan.Targets {
 		j.Steps = append(j.Steps, Step{Target: t, State: "queued"})
 	}
+	if len(r.Redacted) > 0 {
+		// Only the process that reviewed the plan holds its transient values.
+		values, ok := s.pending[r.Plan.ID]
+		if !ok {
+			return Job{}, ErrStale
+		}
+		r.Request.Values = maps.Clone(r.Request.Values)
+		if r.Request.Values == nil {
+			r.Request.Values = map[string]string{}
+		}
+		maps.Copy(r.Request.Values, values)
+		r.Plan.Request = r.Request
+	}
 	r.Job, r.Key = &j, request.Key
 	if err := s.launch(r, false); err != nil {
 		return Job{}, err
 	}
+	delete(s.pending, r.Plan.ID)
 	return s.jobState(j), nil
 }
 
@@ -204,6 +230,10 @@ func (s *Service) execute(ctx context.Context, journal *journal, r record, recov
 	}()
 	run := func() error {
 		persist := func() error { s.mu.Lock(); defer s.mu.Unlock(); return journal.save(r) }
+		// The journal never kept the transient values, so the request cannot be replayed.
+		if recovering && len(r.Redacted) > 0 {
+			return ErrStale
+		}
 		if recovering {
 			if guard, ok := s.backend.(ResumeGuard); ok {
 				if e := guard.CanResume(ctx, r.Plan); e != nil {

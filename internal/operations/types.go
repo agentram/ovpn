@@ -47,3 +47,9 @@ type ResumeGuard interface {
 type ApplyGuard interface {
 	BeforeApply(context.Context, Plan) error
 }
+
+// Transient lists, per action, request values that are used once and never
+// written to the journal, such as credentials that recovery does not replay.
+type Transient interface {
+	TransientValues() map[string][]string
+}
