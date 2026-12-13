@@ -64,3 +64,18 @@ func TestBuildAgentHTTPCommandSendsBearerToken(t *testing.T) {
 		t.Fatalf("POST command should stream JSON payload via stdin: %q", post)
 	}
 }
+
+func TestSplitRemoteHTTPResponsesKeepsOrderAndMissingAnswers(t *testing.T) {
+	t.Parallel()
+
+	raw := "{\"a\":1}\n\nOVPN_HTTP_STATUS:200\n\nOVPN_HTTP_STATUS:000\n{\"cut\":"
+	parts := splitRemoteHTTPResponses(raw, 3)
+	if body, status, err := parseRemoteHTTPResponse(parts[0]); err != nil || status != 200 || strings.TrimSpace(body) != `{"a":1}` {
+		t.Fatalf("first response = %q, %d, %v", body, status, err)
+	}
+	for _, part := range parts[1:] {
+		if _, _, err := parseRemoteHTTPResponse(part); err == nil {
+			t.Fatalf("response %q should be an error", part)
+		}
+	}
+}

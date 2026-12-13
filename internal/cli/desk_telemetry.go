@@ -14,6 +14,9 @@ import (
 	"ovpn/internal/probequeue"
 )
 
+// telemetryNodeTimeout covers one SSH connection on a slow link and the agent's answers.
+const telemetryNodeTimeout = 12 * time.Second
+
 // Telemetry batches each server's users. Private agent fields are projected here.
 func (d *deskControl) Telemetry(ctx context.Context, presenceOnly bool) ([]dto.ServerLive, error) {
 	snap, _, err := d.snapshot(ctx)
@@ -46,7 +49,7 @@ func (d *deskControl) Telemetry(ctx context.Context, presenceOnly bool) ([]dto.S
 					row.Users = append(row.Users, dto.UserLive{ServerID: target.ID, Username: user.Username, PresenceCode: "PRESENCE_UNAVAILABLE"})
 				}
 			}
-			nodeCtx, cancel := context.WithTimeout(ctx, 8*time.Second)
+			nodeCtx, cancel := context.WithTimeout(ctx, telemetryNodeTimeout)
 			defer cancel()
 			a, err := d.instance(nodeCtx, target, "server.status")
 			if err != nil {
@@ -55,11 +58,26 @@ func (d *deskControl) Telemetry(ctx context.Context, presenceOnly bool) ([]dto.S
 				return
 			}
 			defer a.store.Close()
+			paths := []string{"/users/online"}
+			if !presenceOnly {
+				paths = append(paths, "/health", "/users/status")
+				if server.IsProxy() {
+					paths = append(paths, "/ha/status")
+				}
+			}
+			urls := make([]string, len(paths))
+			for i, path := range paths {
+				urls[i] = a.agentURL(path)
+			}
+			replies := map[string]agentReply{}
+			for i, reply := range a.getRemoteAgentAll(server, urls...) {
+				replies[paths[i]] = reply
+			}
 			if !presenceOnly {
 				if server.IsProxy() {
 					ha := haproxy.Unknown("AGENT_UPDATE_REQUIRED")
-					if body, e := a.fetchRemoteAgent(server, "GET", a.agentURL("/ha/status"), nil); e == nil {
-						if json.Unmarshal(body, &ha) != nil {
+					if reply := replies["/ha/status"]; reply.err == nil {
+						if json.Unmarshal(reply.body, &ha) != nil {
 							ha = haproxy.Unknown("HA_METRICS_INVALID")
 						}
 					}
@@ -67,19 +85,19 @@ func (d *deskControl) Telemetry(ctx context.Context, presenceOnly bool) ([]dto.S
 				}
 				collectedAt := ""
 				var coreReachable *bool
-				if body, e := a.fetchRemoteAgent(server, "GET", a.agentURL("/health"), nil); e == nil {
+				if reply := replies["/health"]; reply.err == nil {
 					var health struct {
 						LastCollectAt    string `json:"last_collect_at"`
 						XrayAPIReachable *bool  `json:"xray_api_reachable"`
 					}
-					if json.Unmarshal(body, &health) == nil {
+					if json.Unmarshal(reply.body, &health) == nil {
 						collectedAt = health.LastCollectAt
 						coreReachable = health.XrayAPIReachable
 					}
 				}
 				var status model.UserStatusResponse
-				body, err := a.fetchRemoteAgent(server, "GET", a.agentURL("/users/status"), nil)
-				if err == nil && json.Unmarshal(body, &status) == nil && status.Time != "" {
+				users := replies["/users/status"]
+				if users.err == nil && json.Unmarshal(users.body, &status) == nil && status.Time != "" {
 					row.CheckedAt = status.Time
 					if coreReachable != nil {
 						if *coreReachable {
@@ -123,8 +141,8 @@ func (d *deskControl) Telemetry(ctx context.Context, presenceOnly bool) ([]dto.S
 				}
 			}
 			var presence model.UserPresence
-			raw, err := a.fetchRemoteAgent(server, "GET", a.agentURL("/users/online"), nil)
-			if err == nil && json.Unmarshal(raw, &presence) == nil {
+			users := replies["/users/online"]
+			if users.err == nil && json.Unmarshal(users.body, &presence) == nil {
 				online := map[string]bool{}
 				for _, email := range presence.Online {
 					online[email] = true
