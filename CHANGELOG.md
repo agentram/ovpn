@@ -9,7 +9,9 @@ The format is based on Keep a Changelog and this repository uses plain semantic 
 - A detached or disabled HA backend keeps the pool service user until its entry server is deployed without it. Earlier versions dropped the user at the backend's next deploy, so an entry that still listed the backend sent it connections that failed authentication. The workspace records which backends each entry's last deploy routes to; on upgrade, every link of a deployed entry counts as routed until the entry is deployed again.
 - `server ha-apply` applies removals in a safe order: attached backends, then the entry, then the removed backends, which then drop the service user. An entry with no backends left can be applied: its pool is empty and traffic for the pool is dropped, not sent from the entry. A plain deploy of such an entry is still refused, and an entry that was never deployed still needs a backend.
 - `server backend attach` checks the whole pool before it saves anything, so a refused attach no longer assigns service UUIDs. Attaching a backend again keeps the link priority unless `--priority` is given.
-- `server backend detach` names the next step, `ovpn server ha-apply <entry>`.
+- `server backend detach` names the next step, `ovpn server ha-apply <entry>`. A backend that an entry still routes to keeps its REALITY Vision profile until `ha-apply` has run.
+- An entry deploy counts its new backends as routed before it goes live, so a deploy that fails halfway does not let them drop the service user.
+- Upgrade: run `ovpn server ha-apply <entry>` once for each HA entry after upgrading, before deploying a detached backend. Upgrade Desk together with Core: an earlier version deploys entries without recording their routes and drops the service user at once.
 
 ## 1.18.3
 

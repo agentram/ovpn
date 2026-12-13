@@ -344,6 +344,10 @@ break connections. When no backend is left, `ha-apply` applies the proxy with an
 empty pool: it drops traffic that it would send to the pool and keeps direct
 routes. A plain `ovpn deploy <proxy>` still refuses a proxy without backends.
 
+After upgrading to 1.18.4, run `ha-apply` once for each proxy before deploying a
+detached backend: earlier versions did not record which backends a proxy routes
+to. Use the same Core version in Desk and the CLI.
+
 The CLI reads the authenticated agent `/ha/status` endpoint through the existing
 SSH transport. The agent fetches the internal HAProxy Prometheus endpoint; no
 additional public port is opened. Stable node labels avoid confusing desired

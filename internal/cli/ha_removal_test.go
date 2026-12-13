@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -23,6 +24,7 @@ type haRemovalFixture struct {
 	app            *App
 	entry          *model.Server
 	first, second  *model.Server
+	poolKey        string
 	control        deskControl
 	haApplyRequest operations.Request
 }
@@ -34,8 +36,14 @@ func newHARemovalFixture(t *testing.T) haRemovalFixture {
 	a := newTestAppWithLinkedUser(t)
 	f := haRemovalFixture{app: a}
 	f.entry = addServerBackendTestServer(t, a, "entry-fixture", model.ServerRoleProxy, "entry-public", "")
-	f.first = addServerBackendTestServer(t, a, "relay-a", model.ServerRoleVPN, "pool-public", removalServiceUUID)
-	f.second = addServerBackendTestServer(t, a, "relay-b", model.ServerRoleVPN, "pool-public", removalServiceUUID)
+	// Global users need REALITY parity with the existing VPN server.
+	main, err := a.store.GetServerByName(a.ctx, "main")
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.poolKey = main.RealityPublicKey
+	f.first = addServerBackendTestServer(t, a, "relay-a", model.ServerRoleVPN, f.poolKey, removalServiceUUID)
+	f.second = addServerBackendTestServer(t, a, "relay-b", model.ServerRoleVPN, f.poolKey, removalServiceUUID)
 	for i, backend := range []*model.Server{f.first, f.second} {
 		if err := a.store.AddProxyBackend(a.ctx, &model.ProxyBackend{ProxyServerID: f.entry.ID, BackendServerID: backend.ID, Enabled: true, Priority: 10 * (i + 1)}); err != nil {
 			t.Fatal(err)
@@ -282,5 +290,146 @@ func TestRepeatedBackendAttachKeepsThePriority(t *testing.T) {
 	}
 	if got := attach("--priority", "7"); got != 7 {
 		t.Fatal("an explicit priority was ignored", got)
+	}
+}
+
+// fakeRemote puts ssh and scp stand-ins first in PATH and returns a switch: while
+// it is on, the deploy step that starts the stack fails.
+func fakeRemote(t *testing.T, a *App) func(bool) {
+	t.Helper()
+	dir := t.TempDir()
+	marker := filepath.Join(dir, "fail-deploy")
+	script := "#!/bin/sh\ncase \"$*\" in *\"up -d --force-recreate\"*) [ -e '" + marker + "' ] && exit 1;; esac\nexit 0\n"
+	for _, name := range []string{"ssh", "scp"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(script), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	geo := t.TempDir()
+	for _, name := range []string{"geosite.dat", "geoip.dat"} {
+		if err := os.WriteFile(filepath.Join(geo, name), []byte(name), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, name := range []string{"ovpn-agent", "ovpn-telegram-bot"} {
+		if err := os.WriteFile(filepath.Join(geo, name), []byte(name), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("OVPN_AGENT_BINARY", filepath.Join(geo, "ovpn-agent"))
+	t.Setenv("OVPN_TELEGRAM_BOT_BINARY", filepath.Join(geo, "ovpn-telegram-bot"))
+	t.Setenv("OVPN_PROXY_GEOSITE_PATH", filepath.Join(geo, "geosite.dat"))
+	t.Setenv("OVPN_PROXY_GEOIP_PATH", filepath.Join(geo, "geoip.dat"))
+	a.remoteHTTPHook = func(model.Server, string, string, any) ([]byte, error) { return []byte(`{}`), nil }
+	return func(fail bool) {
+		t.Helper()
+		if !fail {
+			_ = os.Remove(marker)
+			return
+		}
+		if err := os.WriteFile(marker, nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func (f haRemovalFixture) routedBackends(t *testing.T, backends ...*model.Server) []string {
+	t.Helper()
+	var names []string
+	for _, backend := range backends {
+		entries, err := f.app.store.BackendEntryServers(f.app.ctx, backend.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, id := range entries {
+			if id == f.entry.ID {
+				names = append(names, backend.Name)
+			}
+		}
+	}
+	return names
+}
+
+func TestEntryDeployRecordsRoutesAndKeepsThemWhenItFails(t *testing.T) {
+	f := newHARemovalFixture(t)
+	failDeploy := fakeRemote(t, f.app)
+	third := addServerBackendTestServer(t, f.app, "relay-c", model.ServerRoleVPN, f.poolKey, removalServiceUUID)
+	deployEntry := func() error {
+		t.Helper()
+		entry, err := f.app.store.GetServerByID(f.app.ctx, f.entry.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _, err = captureStdoutStderr(t, func() error { return f.app.initOrDeployServer(*entry, false) })
+		return err
+	}
+	// Only relay-a stays attached; relay-c is added. The deploy fails after the
+	// entry may already route to relay-c, so relay-c counts as routed.
+	f.detach(t, f.second)
+	if err := f.app.store.AddProxyBackend(f.app.ctx, &model.ProxyBackend{ProxyServerID: f.entry.ID, BackendServerID: third.ID, Enabled: false}); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.app.store.UpsertProxyBackend(f.app.ctx, &model.ProxyBackend{ProxyServerID: f.entry.ID, BackendServerID: third.ID, Enabled: true, Priority: 30}); err != nil {
+		t.Fatal(err)
+	}
+	failDeploy(true)
+	if err := deployEntry(); err == nil {
+		t.Fatal("the failing deploy fixture succeeded")
+	}
+	// The operator rolls relay-c back; the entry may still route to it.
+	f.detach(t, third)
+	if got := strings.Join(f.routedBackends(t, f.first, f.second, third), ","); got != "relay-a,relay-b,relay-c" {
+		t.Fatal("a failed entry deploy dropped or missed a route:", got)
+	}
+	if err := f.app.store.UpsertProxyBackend(f.app.ctx, &model.ProxyBackend{ProxyServerID: f.entry.ID, BackendServerID: third.ID, Enabled: true, Priority: 30}); err != nil {
+		t.Fatal(err)
+	}
+	failDeploy(false)
+	if err := deployEntry(); err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(f.routedBackends(t, f.first, f.second, third), ","); got != "relay-a,relay-c" {
+		t.Fatal("a successful entry deploy did not record its routes:", got)
+	}
+	// Cleanup of the entry removes its runtime, so nothing is routed any more.
+	f.detach(t, f.first)
+	if got := f.routedBackends(t, f.first); len(got) != 1 {
+		t.Fatal("a detached backend is no longer routed before the entry changed", got)
+	}
+	entry, err := f.app.store.GetServerByID(f.app.ctx, f.entry.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.app.finalizeCleanupLocalState(entry, false); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.routedBackends(t, f.first); len(got) != 0 {
+		t.Fatal("entry cleanup kept its routes", got)
+	}
+}
+
+func TestRoutedBackendKeepsTheRelayProfile(t *testing.T) {
+	f := newHARemovalFixture(t)
+	f.second.PrimaryProfile = model.TransportProfilePlainXHTTP
+	f.second.EnabledProfiles = model.TransportProfilePlainXHTTP + "," + model.TransportProfileRealityTCPVision
+	if err := f.app.store.UpdateServer(f.app.ctx, f.second); err != nil {
+		t.Fatal(err)
+	}
+	f.detach(t, f.second)
+	disable := func() error {
+		cmd := f.app.serverCmd()
+		cmd.SetArgs([]string{"profile", "disable", f.second.Name, model.TransportProfileRealityTCPVision})
+		_, _, err := captureStdoutStderr(t, cmd.Execute)
+		return err
+	}
+	if err := disable(); err == nil || !strings.Contains(err.Error(), "ovpn server ha-apply entry-fixture") {
+		t.Fatal("a routed backend lost the relay profile", err)
+	}
+	if err := f.app.recordProxyRoutes(*f.entry, []model.Server{*f.first}); err != nil {
+		t.Fatal(err)
+	}
+	if err := disable(); err != nil {
+		t.Fatal("a backend the entry no longer routes to kept the guard", err)
 	}
 }

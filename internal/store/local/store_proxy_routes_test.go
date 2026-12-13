@@ -2,6 +2,7 @@ package local
 
 import (
 	"context"
+	"database/sql"
 	"path/filepath"
 	"reflect"
 	"testing"
@@ -89,5 +90,49 @@ func TestProxyRoutesAreSeededFromDeployedEntriesOnUpgrade(t *testing.T) {
 	var left int
 	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM proxy_routes`).Scan(&left); err != nil || left != 0 {
 		t.Fatal("server removal left routes", left, err)
+	}
+}
+
+func TestProxyRoutesMigrateFromASchemaWithoutRoles(t *testing.T) {
+	ctx := context.Background()
+	dataDir := t.TempDir()
+	db, err := sql.Open(sqliteDriver, filepath.Join(dataDir, "ovpn.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The servers table of an early release, before roles existed.
+	if _, err := db.Exec(`CREATE TABLE servers (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		name TEXT NOT NULL UNIQUE,
+		host TEXT NOT NULL,
+		domain TEXT NOT NULL,
+		ssh_user TEXT NOT NULL,
+		ssh_port INTEGER NOT NULL DEFAULT 22,
+		ssh_identity_file TEXT NOT NULL DEFAULT '',
+		ssh_known_hosts_file TEXT NOT NULL DEFAULT '',
+		ssh_strict_host_key INTEGER NOT NULL DEFAULT 1,
+		xray_version TEXT NOT NULL,
+		reality_private_key TEXT NOT NULL,
+		reality_public_key TEXT NOT NULL,
+		reality_short_ids TEXT NOT NULL,
+		reality_server_name TEXT NOT NULL,
+		reality_target TEXT NOT NULL,
+		enabled INTEGER NOT NULL DEFAULT 1,
+		created_at TEXT NOT NULL,
+		updated_at TEXT NOT NULL,
+		last_deploy_at TEXT
+	)`); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	s, err := Open(ctx, dataDir)
+	if err != nil {
+		t.Fatal("the first open of an early workspace failed", err)
+	}
+	defer s.Close()
+	if exists, err := s.tableExists(ctx, "proxy_routes"); err != nil || !exists {
+		t.Fatal("routes table missing", err)
 	}
 }

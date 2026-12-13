@@ -129,6 +129,22 @@ func (s *Store) SetProxyRoutes(ctx context.Context, proxyServerID int64, backend
 	return tx.Commit()
 }
 
+// AddProxyRoutes adds backends that the entry is about to route to. A deploy that
+// fails after the entry went live then still counts them as routed.
+func (s *Store) AddProxyRoutes(ctx context.Context, proxyServerID int64, backendServerIDs []int64) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	for _, id := range backendServerIDs {
+		if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO proxy_routes (proxy_server_id, backend_server_id) VALUES (?, ?)`, proxyServerID, id); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
 // ListDrainingBackendServers returns enabled backend servers that the entry still
 // routes to although their link is detached or disabled. They must keep the pool
 // service user until the entry is applied without them.
