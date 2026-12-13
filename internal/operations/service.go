@@ -26,11 +26,16 @@ type Service struct {
 	wg        sync.WaitGroup
 	journal   *journal
 	// pending keeps transient request values of unstarted plans in memory only.
-	pending map[string]map[string]string
+	pending map[string]pendingValues
+}
+
+type pendingValues struct {
+	values  map[string]string
+	created time.Time
 }
 
 func New(ctx context.Context, workspace string, backend Backend) *Service {
-	return &Service{workspace: workspace, backend: backend, parent: ctx, running: map[string]context.CancelFunc{}, results: map[string]Result{}, failures: map[string]error{}, pending: map[string]map[string]string{}}
+	return &Service{workspace: workspace, backend: backend, parent: ctx, running: map[string]context.CancelFunc{}, results: map[string]Result{}, failures: map[string]error{}, pending: map[string]pendingValues{}}
 }
 func token() string {
 	var v [16]byte
@@ -99,13 +104,20 @@ func (s *Service) Plan(ctx context.Context, request Request) (Plan, error) {
 		return Plan{}, ErrUnavailable
 	}
 	if _, values := redact(p.Request, journal.transient[p.Request.Action]); len(values) > 0 {
-		s.pending[p.ID] = values
+		s.pending[p.ID] = pendingValues{values: values, created: p.CreatedAt}
 	}
 	return p, nil
 }
 
 func (s *Service) pruneJournal(journal *journal) error {
-	removed, err := journal.prune(time.Now())
+	now := time.Now()
+	// Another process may prune the row, so expire the values here as well.
+	for id, pending := range s.pending {
+		if now.Sub(pending.created) > planLifetime {
+			delete(s.pending, id)
+		}
+	}
+	removed, err := journal.prune(now)
 	if err != nil {
 		return ErrUnavailable
 	}
@@ -165,7 +177,7 @@ func (s *Service) Start(ctx context.Context, request Start) (Job, error) {
 	}
 	if len(r.Redacted) > 0 {
 		// Only the process that reviewed the plan holds its transient values.
-		values, ok := s.pending[r.Plan.ID]
+		pending, ok := s.pending[r.Plan.ID]
 		if !ok {
 			return Job{}, ErrStale
 		}
@@ -173,7 +185,7 @@ func (s *Service) Start(ctx context.Context, request Start) (Job, error) {
 		if r.Request.Values == nil {
 			r.Request.Values = map[string]string{}
 		}
-		maps.Copy(r.Request.Values, values)
+		maps.Copy(r.Request.Values, pending.values)
 		r.Plan.Request = r.Request
 	}
 	r.Job, r.Key = &j, request.Key

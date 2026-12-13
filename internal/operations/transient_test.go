@@ -218,3 +218,22 @@ func TestOpeningTheJournalRemovesStoredTransientValues(t *testing.T) {
 		}
 	}
 }
+
+func TestUnstartedTransientValuesExpireWithThePlan(t *testing.T) {
+	s, _ := newTransientService(t, t.TempDir())
+	plan, err := s.Plan(context.Background(), telegramRequest())
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.mu.Lock()
+	pending := s.pending[plan.ID]
+	pending.created = pending.created.Add(-2 * planLifetime)
+	s.pending[plan.ID] = pending
+	// The row itself stays: another process may prune it instead.
+	err = s.pruneJournal(s.journal)
+	_, kept := s.pending[plan.ID]
+	s.mu.Unlock()
+	if err != nil || kept {
+		t.Fatal("an expired plan kept its transient values in memory", err)
+	}
+}

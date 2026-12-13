@@ -135,10 +135,17 @@ func TestDeskTransientValuesKeepCredentialsOutOfTheJournal(t *testing.T) {
 }
 
 func TestDeskDeliveryDisableIsDestructive(t *testing.T) {
+	found := false
 	for _, action := range commandCatalog(NewRootCmd()) {
-		if action.ID == "server.delivery" && !action.Destructive {
-			t.Fatal("catalog does not warn that delivery can be disabled")
+		if action.ID == "server.delivery" {
+			found = true
+			if !action.Destructive {
+				t.Fatal("catalog does not warn that delivery can be disabled")
+			}
 		}
+	}
+	if !found {
+		t.Fatal("server.delivery is missing from the catalog")
 	}
 	a := newTestAppWithLinkedUser(t)
 	d := deskControl{dataDir: filepath.Join(a.dataDir, "data"), template: a}

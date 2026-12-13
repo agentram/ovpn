@@ -6,7 +6,7 @@ The format is based on Keep a Changelog and this repository uses plain semantic 
 
 ## 1.18.3
 
-- The operations journal no longer stores credentials passed to an operation: the `--token` of `server monitor telegram-setup` and the `--reality-private-key` of `server add` stay in memory for the job and are never written. A plan with such a value starts only in the process that created it, and a failed job with one cannot be resumed; review it again instead. Opening the journal removes such values stored by earlier versions and overwrites the freed space. User UUIDs and emails stay, because recovering a user change replays them.
+- The operations journal no longer stores credentials passed with an operation request: the `--token` of `server monitor telegram-setup` and the `--reality-private-key` of `server add` stay in memory for the job and are never written. Plans still keep a snapshot of the workspace records, which includes the servers' REALITY keys, as the workspace database does. A plan with such a value starts only in the process that created it, and a failed job with one cannot be resumed; review it again instead. Opening the journal removes such values stored by earlier versions and overwrites the freed space. User UUIDs and emails stay, because recovering a user change replays them.
 - `server.delivery` is marked destructive in the Desk catalog, and a plan with `--disable` asks for a destructive confirmation: it removes subscription files from the server at once, so subscription links and unused setup codes stop working.
 - `server monitor status` and `server monitor down` pass `--profile monitoring` to Docker Compose. All monitoring services are profile-gated, so some Compose versions reported "no such service" or left the services running.
 
