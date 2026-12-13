@@ -40,6 +40,8 @@ type App struct {
 	remoteExecHook func(ssh.Config, time.Duration, string) (ssh.Result, error)
 	remoteCopyHook func(cfg ssh.Config, localPath, remotePath string) error
 	sleepHook      func(time.Duration)
+	// deliveryCheckHook replaces the HTTPS checks of the subscription service in tests.
+	deliveryCheckHook func(origin, link string) error
 }
 
 var errRuntimeQuotaBlocked = errors.New("runtime add skipped: user is blocked by quota")

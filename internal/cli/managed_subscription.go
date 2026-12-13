@@ -490,7 +490,7 @@ func (d *deskControl) BeforeApply(ctx context.Context, plan operations.Plan) err
 	if err != nil {
 		return err
 	}
-	if err := verifyManagedDelivery(ctx, origin, plan.Request.Values["format"]); err != nil {
+	if err := a.verifyManagedDelivery(ctx, origin, plan.Request.Values["format"]); err != nil {
 		return err
 	}
 	nodes, err := a.loadSubscriptionNodes()
@@ -505,7 +505,10 @@ func (d *deskControl) BeforeApply(ctx context.Context, plan operations.Plan) err
 	return errors.New("SUBSCRIPTION_NO_READY_PROFILES")
 }
 
-func verifyManagedDelivery(ctx context.Context, origin, format string) error {
+func (a *App) verifyManagedDelivery(ctx context.Context, origin, format string) error {
+	if a.deliveryCheckHook != nil {
+		return a.deliveryCheckHook(origin, "")
+	}
 	switch format {
 	case "", "code":
 		return subscription.VerifyActivation(ctx, origin)
@@ -524,7 +527,7 @@ func (a *App) issueManagedSubscription(username, uuid, origin, format string, cr
 	if origin, err = a.deliveryOrigin(origin); err != nil {
 		return err
 	}
-	if err := verifyManagedDelivery(a.ctx, origin, format); err != nil {
+	if err := a.verifyManagedDelivery(a.ctx, origin, format); err != nil {
 		return err
 	}
 	if !create {
@@ -583,7 +586,11 @@ func (a *App) issueManagedSubscription(username, uuid, origin, format string, cr
 		}
 		err = a.pushSubscriptionDelivery()
 		if err == nil {
-			err = subscription.VerifyDelivery(a.ctx, origin, link, encoded)
+			if a.deliveryCheckHook != nil {
+				err = a.deliveryCheckHook(origin, link)
+			} else {
+				err = subscription.VerifyDelivery(a.ctx, origin, link, encoded)
+			}
 		}
 		if err != nil {
 			if bundle.ID == "" {

@@ -20,10 +20,14 @@ func (a *App) printSubscriptionAccess(format string, opts subscriptionShareOptio
 	out := a.output()
 	if format == "link" {
 		fmt.Fprintln(out, "Subscription link for O Tunnel and clients that accept a Base64 list of VLESS links. Keep it private.")
-		fmt.Fprintln(out, "Scan the QR code, or copy the whole link into Add subscription.")
+		if opts.qr {
+			fmt.Fprintln(out, "Scan the QR code, or copy the whole link into Add subscription.")
+		}
 	} else {
 		fmt.Fprintln(out, "Setup code for O Tunnel: activates one device and expires in 30 minutes.")
-		fmt.Fprintln(out, "Scan the QR code in O Tunnel, or copy the whole line including \"OT1:\" into Enter code.")
+		if opts.qr {
+			fmt.Fprintln(out, "Scan the QR code in O Tunnel, or copy the whole line including \"OT1:\" into Enter code.")
+		}
 	}
 	if opts.qr {
 		qr, err := renderTerminalQRCode(content)

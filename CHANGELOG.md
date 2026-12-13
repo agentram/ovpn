@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog and this repository uses plain semantic versions without a `v` prefix.
 
+## 1.18.5
+
+- Desk shows an issued setup code or subscription link without a terminal QR code in the text. `user subscription create` and `user subscription issue` now run with `--qr=false` from Desk, as `user link` already did, so the result holds only the short summary next to the QR image.
+- `user subscription create` and `user subscription issue` with `--qr=false` no longer print the "Scan the QR code" hint.
+
 ## 1.18.4
 
 - A detached or disabled HA backend keeps the pool service user until its entry server is deployed without it. Earlier versions dropped the user at the backend's next deploy, so an entry that still listed the backend sent it connections that failed authentication. The workspace records which backends each entry's last deploy routes to; on upgrade, every link of a deployed entry counts as routed until the entry is deployed again.
