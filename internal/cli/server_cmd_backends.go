@@ -50,29 +50,55 @@ func (a *App) newServerBackendAttachCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			if err := a.ensureBackendProxyServiceUUID(backend, existingBackends); err != nil {
-				return err
+			// Validate the pool with the service UUIDs the attachment would assign,
+			// and save nothing unless it is compatible.
+			assigned := planBackendProxyServiceUUID(*backend, existingBackends)
+			withUUID := func(server model.Server) model.Server {
+				for _, changed := range assigned {
+					if changed.ID == server.ID {
+						return changed
+					}
+				}
+				return server
 			}
 			candidatePool := make([]model.Server, 0, len(existingBackends)+1)
 			for _, existing := range existingBackends {
 				if existing.ID == backend.ID {
 					continue
 				}
-				candidatePool = append(candidatePool, existing)
+				candidatePool = append(candidatePool, withUUID(existing))
 			}
-			candidatePool = append(candidatePool, *backend)
+			candidatePool = append(candidatePool, withUUID(*backend))
 			if err := a.ensureVPNBackendsCompatible(candidatePool); err != nil {
 				return err
+			}
+			priority := opts.priority
+			if !cmd.Flags().Changed("priority") {
+				// A repeated attach keeps the priority the link already has.
+				links, err := a.store.ListProxyBackends(a.ctx, proxy.ID)
+				if err != nil {
+					return err
+				}
+				for _, link := range links {
+					if link.BackendServerID == backend.ID {
+						priority = link.Priority
+					}
+				}
+			}
+			for _, server := range assigned {
+				if err := a.store.UpdateServer(a.ctx, &server); err != nil {
+					return fmt.Errorf("assign proxy_service_uuid to backend %s: %w", server.Name, err)
+				}
 			}
 			if err := a.store.UpsertProxyBackend(a.ctx, &model.ProxyBackend{
 				ProxyServerID:   proxy.ID,
 				BackendServerID: backend.ID,
 				Enabled:         true,
-				Priority:        opts.priority,
+				Priority:        priority,
 			}); err != nil {
 				return err
 			}
-			fmt.Fprintf(a.output(), "backend attached: proxy=%s backend=%s priority=%d\n", proxy.Name, backend.Name, opts.priority)
+			fmt.Fprintf(a.output(), "backend attached: proxy=%s backend=%s priority=%d\n", proxy.Name, backend.Name, priority)
 			return nil
 		},
 	}
@@ -104,7 +130,7 @@ func (a *App) newServerBackendDetachCmd() *cobra.Command {
 			if err := a.store.DeleteProxyBackend(a.ctx, proxy.ID, backend.ID); err != nil {
 				return err
 			}
-			fmt.Fprintf(a.output(), "backend detached: proxy=%s backend=%s\n", proxy.Name, backend.Name)
+			fmt.Fprintf(a.output(), "backend detached: proxy=%s backend=%s\nnext: ovpn server ha-apply %s\n", proxy.Name, backend.Name, proxy.Name)
 			return nil
 		},
 	}

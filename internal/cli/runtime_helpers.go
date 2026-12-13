@@ -84,6 +84,13 @@ func (a *App) initOrDeployServer(srv model.Server, bootstrap bool) (err error) {
 			fmt.Fprintln(a.output(), "warning: subscriptions were not copied to the server; run `ovpn subscription sync` after the deploy")
 		}
 	}
+	if !a.dryRun && srv.IsProxy() {
+		// Count the new backends as routed before the entry can go live with them;
+		// the routes shrink to exactly these only after the deploy succeeds.
+		if err := a.store.AddProxyRoutes(a.ctx, srv.ID, serverIDs(deployInput.BackendServers)); err != nil {
+			return err
+		}
+	}
 	a.log().Info("uploading rendered bundle", "server", srv.Name, "host", srv.Host)
 	if err := deploy.UploadBundle(a.ctx, runner, sshCfg, bundle.Dir); err != nil {
 		return fmt.Errorf("upload bundle to %s for server %s: %w", srv.Host, srv.Name, err)
@@ -104,6 +111,9 @@ func (a *App) initOrDeployServer(srv model.Server, bootstrap bool) (err error) {
 		return nil
 	}
 	if err := a.store.RecordDeploy(a.ctx, srv.ID, settingsHash); err != nil {
+		return err
+	}
+	if err := a.recordProxyRoutes(srv, deployInput.BackendServers); err != nil {
 		return err
 	}
 	rev := &model.DeployRevision{
@@ -631,4 +641,21 @@ func (a *App) applyRuntimeUser(srv model.Server, user model.User, enable bool) e
 	}
 	a.log().Info("runtime user operation applied", "server", srv.Name, "username", user.Username, "email", user.Email, "inbounds", strings.Join(inboundTags, ","), "operation", path)
 	return nil
+}
+
+// recordProxyRoutes saves the backends that a deployed entry routes to. Backends it
+// no longer routes to may then drop the pool service user.
+func (a *App) recordProxyRoutes(srv model.Server, backends []model.Server) error {
+	if !srv.IsProxy() {
+		return nil
+	}
+	return a.store.SetProxyRoutes(a.ctx, srv.ID, serverIDs(backends))
+}
+
+func serverIDs(servers []model.Server) []int64 {
+	ids := make([]int64, 0, len(servers))
+	for _, server := range servers {
+		ids = append(ids, server.ID)
+	}
+	return ids
 }

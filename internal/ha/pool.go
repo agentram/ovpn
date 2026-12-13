@@ -13,13 +13,20 @@ var ErrInvalid = errors.New("INVALID_PARAMS")
 var ErrRequired = errors.New("HA_BACKENDS_REQUIRED")
 var ErrIncompatible = errors.New("HA_BACKENDS_INCOMPATIBLE")
 
-// Plan returns the reviewed backend order followed by the entry server.
-func Plan(proxy model.Server, backends []model.Server) ([]model.Server, error) {
+// Plan returns the attached backends, then the entry server, then the draining
+// backends. A backend gains the pool service user before the entry routes to it,
+// and a draining backend, which the entry still routes to although its link is
+// gone, loses the user only after the entry stops routing to it. An entry that was
+// deployed may be applied with no backends left: it then stops routing.
+func Plan(proxy model.Server, backends, draining []model.Server) ([]model.Server, error) {
 	if !proxy.IsProxy() || !proxy.Enabled {
 		return nil, ErrInvalid
 	}
 	if len(backends) == 0 {
-		return nil, ErrRequired
+		if proxy.LastDeployAt == nil {
+			return nil, ErrRequired
+		}
+		return append([]model.Server{proxy}, draining...), nil
 	}
 	if err := ValidatePool(backends); err != nil {
 		return nil, fmt.Errorf("%w: %s", ErrIncompatible, err)
@@ -29,7 +36,8 @@ func Plan(proxy model.Server, backends []model.Server) ([]model.Server, error) {
 			return nil, ErrIncompatible
 		}
 	}
-	return append(append([]model.Server(nil), backends...), proxy), nil
+	nodes := append(append([]model.Server(nil), backends...), proxy)
+	return append(nodes, draining...), nil
 }
 
 // ValidatePool retains the existing CLI compatibility rules and field-level explanations.

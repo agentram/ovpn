@@ -53,6 +53,9 @@ type ServiceUser struct {
 }
 
 type ProxyRelay struct {
+	// Closed renders an entry without backends: foreign traffic is dropped, never
+	// sent directly from the entry.
+	Closed      bool
 	Address     string
 	Port        int
 	ServiceUUID string
@@ -424,6 +427,14 @@ func baseOutbounds(spec Spec) []any {
 			freedomOutbound("api"),
 		}
 	}
+	if spec.ProxyRelay.Closed {
+		return []any{
+			map[string]any{"protocol": "blackhole", "tag": "block"},
+			freedomOutbound("direct"),
+			freedomOutbound("api"),
+			map[string]any{"protocol": "blackhole", "tag": "foreign-pool"},
+		}
+	}
 	return []any{
 		map[string]any{"protocol": "blackhole", "tag": "block"},
 		freedomOutbound("direct"),
@@ -646,6 +657,9 @@ func ValidateSpec(spec Spec) error {
 		}
 		if spec.ProxyRelay == nil {
 			return fmt.Errorf("proxy relay is required for proxy role")
+		}
+		if spec.ProxyRelay.Closed {
+			return nil
 		}
 		if strings.TrimSpace(spec.ProxyRelay.Address) == "" || spec.ProxyRelay.Port <= 0 {
 			return fmt.Errorf("proxy relay address and port are required")

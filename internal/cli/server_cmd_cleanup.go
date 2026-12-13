@@ -143,6 +143,12 @@ func (a *App) finalizeCleanupLocalState(srv *model.Server, removeLocal bool) err
 	if err := a.store.UpdateServer(a.ctx, srv); err != nil {
 		return err
 	}
+	if srv.IsProxy() {
+		// The entry runtime is gone, so it routes to no backend.
+		if err := a.store.SetProxyRoutes(a.ctx, srv.ID, nil); err != nil {
+			return err
+		}
+	}
 	// The runtime is gone; the next deploy records the state again.
 	return a.store.ClearDeploySettings(a.ctx, srv.ID)
 }

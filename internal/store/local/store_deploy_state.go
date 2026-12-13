@@ -132,20 +132,10 @@ func (s *Store) deployRelations(ctx context.Context, srv model.Server) (model.De
 		}
 		return relations, rows.Err()
 	}
-	// Same rule as BackendHasAttachedProxy: any enabled link adds the service user.
-	rows, err := s.db.QueryContext(ctx, `SELECT proxy_server_id FROM proxy_backends WHERE backend_server_id=? AND enabled=1`, srv.ID)
-	if err != nil {
-		return relations, err
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var id int64
-		if err := rows.Scan(&id); err != nil {
-			return relations, err
-		}
-		relations.EntryServers = append(relations.EntryServers, id)
-	}
-	return relations, rows.Err()
+	// Same rule as the deploy bundle: an enabled link or a route of a deployed entry
+	// keeps the service user.
+	relations.EntryServers, err = s.BackendEntryServers(ctx, srv.ID)
+	return relations, err
 }
 
 // optionalFlag counts rows in a table that an older workspace may not have yet.

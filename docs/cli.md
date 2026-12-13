@@ -593,7 +593,7 @@ Attach and inspect backends:
 ./ovpn server backend detach --proxy <proxy> --backend <vpn-server>
 ```
 
-After changing proxy backend attachments, deploy the affected backend and proxy:
+After changing proxy backend attachments, run `./ovpn server ha-apply <proxy>`, or deploy the affected backend and proxy:
 
 ```bash
 ./ovpn deploy <vpn-server>
@@ -601,7 +601,7 @@ After changing proxy backend attachments, deploy the affected backend and proxy:
 ./ovpn doctor <proxy>
 ```
 
-See [`ha.md`](ha.md) for the full proxy model.
+A detached backend keeps the pool service user until the proxy is deployed without it; deploy the backend again after the proxy to remove the user. See [`ha.md`](ha.md) for the full proxy model.
 
 ## Config validation
 

@@ -159,5 +159,56 @@ func (s *Store) migrate(ctx context.Context) error {
 	if _, err := s.db.ExecContext(ctx, `UPDATE servers SET enabled_profiles='vless-reality-tcp-vision' WHERE TRIM(COALESCE(enabled_profiles, ''))=''`); err != nil {
 		return err
 	}
-	return nil
+	return s.migrateProxyRoutes(ctx)
+}
+
+// migrateProxyRoutes creates proxy_routes, which lists the backends that an HA
+// entry's last deploy routes to. Earlier versions did not record it, so the table
+// is seeded with every link, enabled or not, of each deployed entry that is still
+// enabled (cleanup disables an entry and removes its runtime) until the entry is
+// applied again. Creation and seed commit together, so a failed seed is retried
+// by the next open.
+func (s *Store) migrateProxyRoutes(ctx context.Context) error {
+	err := s.createProxyRoutes(ctx)
+	if err == nil {
+		return nil
+	}
+	// Another process may have created the table between our check and CREATE.
+	if exists, e := s.tableExists(ctx, "proxy_routes"); e == nil && exists {
+		return nil
+	}
+	return err
+}
+
+func (s *Store) createProxyRoutes(ctx context.Context) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	var exists int
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='proxy_routes'`).Scan(&exists); err != nil {
+		return err
+	}
+	if exists > 0 {
+		return nil
+	}
+	for _, stmt := range []string{
+		`CREATE TABLE proxy_routes (
+			proxy_server_id INTEGER NOT NULL,
+			backend_server_id INTEGER NOT NULL,
+			PRIMARY KEY(proxy_server_id, backend_server_id),
+			FOREIGN KEY(proxy_server_id) REFERENCES servers(id) ON DELETE CASCADE,
+			FOREIGN KEY(backend_server_id) REFERENCES servers(id) ON DELETE CASCADE
+		);`,
+		`INSERT OR IGNORE INTO proxy_routes (proxy_server_id, backend_server_id)
+			SELECT pb.proxy_server_id, pb.backend_server_id FROM proxy_backends pb
+			JOIN servers s ON s.id = pb.proxy_server_id
+			WHERE s.role = 'proxy' AND s.enabled = 1 AND COALESCE(s.last_deploy_at, '') != ''`,
+	} {
+		if _, err := tx.ExecContext(ctx, stmt); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }
