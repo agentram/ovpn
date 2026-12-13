@@ -166,7 +166,9 @@ func (d *deskControl) Prepare(ctx context.Context, request operations.Request) (
 	if d.interactive && request.Action == "subscription.invite" {
 		request.Values["check-service"] = "true"
 	}
-	if request.Action == "user.link" {
+	// Desk shows issued access as a PNG QR code next to the text, so the terminal QR code
+	// and its scanning hint stay out of the result.
+	if request.Action == "user.link" || request.Action == createSubscription || request.Action == "user.subscription.issue" {
 		request.Values["qr"] = "false"
 	}
 	action := subscriptionUserAction(request.Action)
@@ -428,6 +430,7 @@ func (d *deskControl) instance(ctx context.Context, target operations.Target, ac
 		a.remoteExecHook = d.template.remoteExecHook
 		a.remoteCopyHook = d.template.remoteCopyHook
 		a.sleepHook = d.template.sleepHook
+		a.deliveryCheckHook = d.template.deliveryCheckHook
 	}
 	if strings.HasPrefix(target.ID, "node-") {
 		a.operationTarget, _ = strconv.ParseInt(strings.TrimPrefix(target.ID, "node-"), 10, 64)

@@ -36,7 +36,7 @@ func TestPrintSubscriptionAccess(t *testing.T) {
 	if err := app.printSubscriptionAccess("link", subscriptionShareOptions{}); err != nil {
 		t.Fatal(err)
 	}
-	if strings.ContainsAny(out.String(), "█▀▄") || !strings.Contains(out.String(), "Keep it private") {
+	if strings.ContainsAny(out.String(), "█▀▄") || strings.Contains(out.String(), "Scan the QR code") || !strings.Contains(out.String(), "Keep it private") {
 		t.Fatalf("link output without QR:\n%s", out.String())
 	}
 }
