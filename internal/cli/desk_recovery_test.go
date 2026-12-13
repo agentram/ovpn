@@ -165,6 +165,17 @@ func TestJournalSnapshotKeepsOnlyServerKeyFingerprintsAndRecovers(t *testing.T) 
 	if err != nil || server.RealityPrivateKey == "" {
 		t.Fatal("fixture server has no private key", err)
 	}
+	entry := *server
+	entry.ID = 0
+	entry.Name = "entry-fixture"
+	entry.Role = model.ServerRoleProxy
+	entry.Enabled = false
+	if err := a.store.AddServer(a.ctx, &entry); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.store.AddProxyBackend(a.ctx, &model.ProxyBackend{ProxyServerID: entry.ID, BackendServerID: server.ID, Enabled: true}); err != nil {
+		t.Fatal(err)
+	}
 	d := deskControl{dataDir: filepath.Join(a.dataDir, "data")}
 	plan, err := d.Prepare(a.ctx, operations.Request{Action: "user.disable", Values: map[string]string{"username": "alice"}})
 	if err != nil {
@@ -175,8 +186,21 @@ func TestJournalSnapshotKeepsOnlyServerKeyFingerprintsAndRecovers(t *testing.T) 
 	if !changed || json.Unmarshal(stored, &snap) != nil || len(snap.Servers) == 0 {
 		t.Fatal("snapshot was not redacted")
 	}
+	keys := []string{}
 	for _, s := range snap.Servers {
-		if !strings.HasPrefix(s.RealityPrivateKey, snapshotSecretPrefix) || strings.Contains(s.RealityPrivateKey, server.RealityPrivateKey) {
+		keys = append(keys, s.RealityPrivateKey)
+	}
+	for _, b := range snap.Backends {
+		if b.BackendServer == nil {
+			t.Fatal("snapshot lost the backend server")
+		}
+		keys = append(keys, b.BackendServer.RealityPrivateKey)
+	}
+	if len(keys) != 3 {
+		t.Fatal("unexpected snapshot", len(keys))
+	}
+	for _, key := range keys {
+		if !strings.HasPrefix(key, snapshotSecretPrefix) || strings.Contains(key, server.RealityPrivateKey) {
 			t.Fatal("the stored snapshot keeps a server private key")
 		}
 	}

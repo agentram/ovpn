@@ -252,11 +252,21 @@ func (snapshotBackend) RedactSnapshot(raw json.RawMessage) (json.RawMessage, boo
 
 func TestJournalStoresRedactedSnapshotsAndCleansOldOnes(t *testing.T) {
 	workspace := t.TempDir()
-	old := New(context.Background(), workspace, &testBackend{revision: "first", calls: map[string]int{}})
+	oldBackend := &testBackend{revision: "first", calls: map[string]int{}, fail: "two"}
+	old := New(context.Background(), workspace, oldBackend)
 	if _, err := old.Plan(context.Background(), Request{Action: "user.add"}); err != nil {
 		t.Fatal(err)
 	}
-	if records := storedRecords(t, old); len(records) != 1 || !bytes.Contains(records[0].Snapshot, []byte("private-fixture-value")) {
+	// An interrupted job that a Desk worker with an older Core may still resume.
+	_, start := prepareStart(t, old)
+	job, err := old.Start(context.Background(), start)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if end := finished(t, old, job.ID); end.State != "partial" {
+		t.Fatal(end)
+	}
+	if records := storedRecords(t, old); len(records) != 2 || !bytes.Contains(records[0].Snapshot, []byte("private-fixture-value")) {
 		t.Fatal("fixture did not store the snapshot secret")
 	}
 	old.Close()
@@ -266,12 +276,31 @@ func TestJournalStoresRedactedSnapshotsAndCleansOldOnes(t *testing.T) {
 		t.Fatal(err)
 	}
 	records := storedRecords(t, s)
-	if len(records) != 2 {
+	if len(records) != 3 {
 		t.Fatal("cleanup lost a record", len(records))
 	}
 	for _, r := range records {
-		if !bytes.Contains(r.Snapshot, []byte("fingerprint")) || bytes.Contains(r.Snapshot, []byte("private-fixture-value")) {
+		raw := bytes.Contains(r.Snapshot, []byte("private-fixture-value"))
+		if r.Plan.ID == job.ID {
+			if !raw {
+				t.Fatal("cleanup changed the snapshot of a resumable job")
+			}
+			continue
+		}
+		if raw || !bytes.Contains(r.Snapshot, []byte("fingerprint")) {
 			t.Fatal("the journal kept a snapshot secret")
+		}
+	}
+	// Once this version saves the job again, its snapshot is redacted too.
+	if _, err := s.Resume(job.ID); err != nil {
+		t.Fatal(err)
+	}
+	if end := finished(t, s, job.ID); end.State != "succeeded" {
+		t.Fatal(end)
+	}
+	for _, r := range storedRecords(t, s) {
+		if bytes.Contains(r.Snapshot, []byte("private-fixture-value")) {
+			t.Fatal("a resumed job kept a snapshot secret")
 		}
 	}
 }

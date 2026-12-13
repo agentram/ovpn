@@ -202,7 +202,9 @@ func (j *journal) scrub() error {
 		return err
 	}
 	for _, r := range stale {
-		raw, err := j.seal(&r)
+		// Core 1.18.2 compares the raw snapshot when it resumes a user change, so
+		// leave a resumable job's snapshot until the job ends or is saved again.
+		raw, err := j.sealSnapshot(&r, !resumable(r))
 		if err != nil {
 			return err
 		}
@@ -242,7 +244,7 @@ func (j *journal) unscrubbed(reader interface {
 		}
 		_, values := redact(r.Request, j.transient[r.Request.Action])
 		changed := false
-		if j.snapshot != nil && len(r.Snapshot) > 0 {
+		if j.snapshot != nil && len(r.Snapshot) > 0 && !resumable(r) {
 			_, changed = j.snapshot(r.Snapshot)
 		}
 		if len(values) > 0 || changed {
@@ -370,6 +372,20 @@ func (j *journal) save(value record) error {
 // seal encrypts value without its transient request values and snapshot secrets,
 // and records the names of the removed values.
 func (j *journal) seal(value *record) ([]byte, error) {
+	return j.sealSnapshot(value, true)
+}
+
+// resumable reports whether a job may still be resumed, so an older reader may
+// need its snapshot as that reader stored it.
+func resumable(r record) bool {
+	if r.Job == nil {
+		return false
+	}
+	retired := r.Job.FinishedAt != nil && (r.Job.State == "succeeded" || r.Job.Code == "STALE_PLAN")
+	return !retired
+}
+
+func (j *journal) sealSnapshot(value *record, snapshot bool) ([]byte, error) {
 	value.Version = 1
 	var removed map[string]string
 	value.Request, removed = redact(value.Request, j.transient[value.Request.Action])
@@ -382,7 +398,7 @@ func (j *journal) seal(value *record) ([]byte, error) {
 		}
 		slices.Sort(value.Redacted)
 	}
-	if j.snapshot != nil && len(value.Snapshot) > 0 {
+	if snapshot && j.snapshot != nil && len(value.Snapshot) > 0 {
 		value.Snapshot, _ = j.snapshot(value.Snapshot)
 	}
 	raw, err := json.Marshal(value)

@@ -67,7 +67,8 @@ func (d *deskControl) RedactSnapshot(raw json.RawMessage) (json.RawMessage, bool
 }
 
 // redactSnapshotSecrets fingerprints server private keys in place and reports a change.
-// Values that are already fingerprints stay as they are.
+// Values that are already fingerprints stay as they are. An unsalted SHA-256 is safe
+// only for high-entropy keys like these; never add a guessable value here.
 func redactSnapshotSecrets(snap *controlSnapshot) bool {
 	changed := false
 	seal := func(server *model.Server) {
