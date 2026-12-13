@@ -40,6 +40,19 @@ func TestProxyRoutesAreSeededFromDeployedEntriesOnUpgrade(t *testing.T) {
 	if err := s.RecordDeploy(ctx, entry.ID, ""); err != nil {
 		t.Fatal(err)
 	}
+	// An entry that cleanup disabled has no runtime left to route.
+	cleaned := addTestServer(t, s, "cleaned-entry", "192.0.2.12")
+	cleaned.Role = model.ServerRoleProxy
+	cleaned.Enabled = false
+	if err := s.UpdateServer(ctx, cleaned); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.RecordDeploy(ctx, cleaned.ID, ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.AddProxyBackend(ctx, &model.ProxyBackend{ProxyServerID: cleaned.ID, BackendServerID: enabled.ID, Enabled: false}); err != nil {
+		t.Fatal(err)
+	}
 	// A workspace from an earlier version has no routes table.
 	if _, err := s.db.ExecContext(ctx, `DROP TABLE proxy_routes`); err != nil {
 		t.Fatal(err)
@@ -65,6 +78,9 @@ func TestProxyRoutesAreSeededFromDeployedEntriesOnUpgrade(t *testing.T) {
 	// The deployed entry may still route to its disabled link; the fresh one routes nowhere.
 	if entries, err := s.BackendEntryServers(ctx, disabled.ID); err != nil || !reflect.DeepEqual(entries, []int64{entry.ID}) {
 		t.Fatal("upgrade lost a route of a deployed entry", entries, err)
+	}
+	if entries, err := s.BackendEntryServers(ctx, enabled.ID); err != nil || !reflect.DeepEqual(entries, []int64{entry.ID}) {
+		t.Fatal("upgrade seeded a route of a cleaned-up entry", entries, err)
 	}
 	draining, err := s.ListDrainingBackendServers(ctx, entry.ID)
 	if err != nil || len(draining) != 1 || draining[0].ID != disabled.ID {
