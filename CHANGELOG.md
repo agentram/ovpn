@@ -6,7 +6,9 @@ The format is based on Keep a Changelog and this repository uses plain semantic 
 
 ## 1.19.1
 
-- `ovpn user subscription create` and the Desk create-and-share panel create the user again. Since 1.14.1 the server steps received the QR display options meant for the result, refused them, and the operation ended with `APPLY_UNVERIFIED` without creating the user (#105).
+- `ovpn user subscription create` and the Desk create-and-share panel create the user again. The server steps received the QR display options meant for the result and refused them, so the operation ended with `APPLY_UNVERIFIED` and no user was created: every create since 1.18.5, and a CLI create with `--qr` or `--qr-file` since 1.14.1 (#105). The server steps now receive only the values `user add` defines.
+- `ovpn user subscription create`, `issue` and `user link` in a terminal print the QR code again; only Desk hides it, as it shows its own image.
+- A create job that failed with this error stays failed in the operation history; create the user again instead of resuming it.
 
 ## 1.19.0
 

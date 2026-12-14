@@ -168,7 +168,7 @@ func (d *deskControl) Prepare(ctx context.Context, request operations.Request) (
 	}
 	// Desk shows issued access as a PNG QR code next to the text, so the terminal QR code
 	// and its scanning hint stay out of the result.
-	if request.Action == "user.link" || request.Action == createSubscription || request.Action == "user.subscription.issue" {
+	if d.interactive && (request.Action == "user.link" || request.Action == createSubscription || request.Action == "user.subscription.issue") {
 		request.Values["qr"] = "false"
 	}
 	action := subscriptionUserAction(request.Action)
@@ -548,14 +548,20 @@ func sanitizeDeskDoctorJSON(text string) string {
 	return string(raw)
 }
 
-// nodeStepRequest turns a subscription request into the user command a node step runs. Delivery
-// and display values belong to the workspace step; the user commands have no such flags.
+// nodeStepRequest turns a subscription request into the user command a node step runs. It keeps
+// only the values that command defines: delivery and display values belong to the workspace step.
 func nodeStepRequest(request operations.Request) operations.Request {
 	request.Action = subscriptionUserAction(request.Action)
-	request.Values = maps.Clone(request.Values)
-	for _, name := range []string{"base-url", "format", "qr", "qr-file"} {
-		delete(request.Values, name)
+	values := map[string]string{}
+	command, remaining, err := newRootCmd(&App{}).Find(strings.Split(request.Action, "."))
+	if err == nil && len(remaining) == 0 {
+		for name, value := range request.Values {
+			if name != "help" && command.Flags().Lookup(name) != nil {
+				values[name] = value
+			}
+		}
 	}
+	request.Values = values
 	return request
 }
 

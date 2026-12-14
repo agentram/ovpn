@@ -44,7 +44,7 @@ func TestDeskSubscriptionAccessTextOmitsTerminalQRCode(t *testing.T) {
 		}
 		return json.Marshal(status)
 	}
-	control := &deskControl{dataDir: filepath.Join(app.dataDir, "data"), template: app}
+	control := &deskControl{dataDir: filepath.Join(app.dataDir, "data"), template: app, interactive: true}
 
 	for _, tc := range []struct {
 		action, username, format, description string
