@@ -258,6 +258,11 @@ func (a *App) canonicalUsersOnServer(target model.Server) ([]model.User, []*mode
 			Notes:            want.Notes,
 			TagsCSV:          want.TagsCSV,
 		}
+		// Match what AddUser saves, so a preview fails and renders as the deploy would.
+		add.QuotaEnabled = true
+		if err := add.Validate(); err != nil {
+			return nil, nil, nil, err
+		}
 		adds = append(adds, add)
 		users = append(users, *add)
 	}

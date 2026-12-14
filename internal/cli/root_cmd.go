@@ -143,7 +143,7 @@ func explainDryRunLocalWrites(command *cobra.Command, a *App) {
 		command.RunE = func(cmd *cobra.Command, args []string) error {
 			err := original(cmd, args)
 			if err != nil && a.dryRun && local.IsReadOnlyError(err) {
-				return fmt.Errorf("%s changes local state and has no --dry-run preview; local state was not changed, run it without --dry-run to apply it", cmd.CommandPath())
+				return fmt.Errorf("%s changes local state and has no --dry-run preview; the workspace database was not changed, run it without --dry-run to apply it: %w", cmd.CommandPath(), err)
 			}
 			return err
 		}

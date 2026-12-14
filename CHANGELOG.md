@@ -8,7 +8,7 @@ The format is based on Keep a Changelog and this repository uses plain semantic 
 
 - `--dry-run` no longer changes local state. `ovpn user rm --dry-run` removed the user from the workspace and only previewed the server change, so the user stayed on the server while the workspace no longer knew it (#107). `user add`, `rm`, `enable`, `disable`, `expiry-set`, `expiry-clear`, `quota-set` and `quota-reset` now print what they would change on each server and change nothing, locally or remotely.
 - `user reconcile --apply --dry-run` prints the plan and applies nothing. `deploy --dry-run` renders users shared with other servers without saving them to the target server. `server backup --dry-run` no longer writes a local archive or records a remote backup that was never made.
-- Under `--dry-run` the CLI opens the workspace read-only. A command that changes local state and has no preview, such as `server profile enable` or `server set-xray-version`, stops with an error that says so and leaves the workspace unchanged; run it without `--dry-run` to apply it.
+- Under `--dry-run` the CLI opens the workspace read-only. A command that changes local state and has no preview, such as `server profile enable` or `server set-xray-version`, stops with an error that says so and leaves the workspace database unchanged; run it without `--dry-run` to apply it. As before, a dry run still creates or upgrades the workspace schema.
 - The local workspace database is unchanged.
 
 ## 1.19.1

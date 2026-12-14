@@ -261,6 +261,41 @@ func TestServerBackupRestoreCommandsUseDryRunRunner(t *testing.T) {
 	}
 }
 
+func TestServerBackupCreatesAndRecordsLocalArchive(t *testing.T) {
+	clearTelegramSetupEnv(t)
+	app := newTestAppWithServer(t, false)
+	app.offlineSSH = true
+	app.dataDir = t.TempDir()
+	if err := os.WriteFile(filepath.Join(app.dataDir, "state.txt"), []byte("state"), 0o600); err != nil {
+		t.Fatalf("seed data dir: %v", err)
+	}
+	stdout, _, err := captureStdoutStderr(t, func() error {
+		cmd := app.serverCmd()
+		cmd.SetArgs([]string{"backup", "main"})
+		return cmd.Execute()
+	})
+	if err != nil {
+		t.Fatalf("server backup: %v", err)
+	}
+	if !strings.Contains(stdout, "local backup:") {
+		t.Fatalf("unexpected backup output:\n%s", stdout)
+	}
+	srv, err := app.store.GetServerByName(app.ctx, "main")
+	if err != nil {
+		t.Fatalf("get server: %v", err)
+	}
+	records, err := app.store.ListBackupRecords(app.ctx, srv.ID)
+	if err != nil {
+		t.Fatalf("list backup records: %v", err)
+	}
+	if len(records) != 1 || records[0].RemotePath == "" || records[0].SHA256 == "" {
+		t.Fatalf("unexpected backup records: %+v", records)
+	}
+	if _, err := os.Stat(records[0].Path); err != nil {
+		t.Fatalf("recorded archive is missing: %v", err)
+	}
+}
+
 func TestRuntimeBinaryOverrideAndArchValidationBranches(t *testing.T) {
 	app := &App{}
 	spec := runtimeBinarySpec{Name: "ovpn-agent", Override: "OVPN_AGENT_BINARY", ArchEnv: "OVPN_AGENT_GOARCH"}

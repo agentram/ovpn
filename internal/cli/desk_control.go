@@ -431,6 +431,7 @@ func (d *deskControl) instance(ctx context.Context, target operations.Target, ac
 		a.remoteCopyHook = d.template.remoteCopyHook
 		a.sleepHook = d.template.sleepHook
 		a.deliveryCheckHook = d.template.deliveryCheckHook
+		a.offlineSSH = d.template.offlineSSH
 	}
 	if strings.HasPrefix(target.ID, "node-") {
 		a.operationTarget, _ = strconv.ParseInt(strings.TrimPrefix(target.ID, "node-"), 10, 64)

@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"bytes"
 	"context"
 	"path/filepath"
 	"reflect"
@@ -8,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"ovpn/internal/deploy"
 	"ovpn/internal/model"
 	"ovpn/internal/store/local"
 )
@@ -130,11 +132,20 @@ func TestDeployDryRunRendersGlobalUsersWithoutSavingThem(t *testing.T) {
 	if err := app.store.AddUser(app.ctx, &model.User{ServerID: target.ID, Username: "bob", UUID: "11111111-1111-1111-1111-111111111114", Email: "bob@global", Enabled: true, QuotaEnabled: true}); err != nil {
 		t.Fatal(err)
 	}
+	// A canonical row with quota off is saved with quota on; the preview must match.
+	carol, err := app.store.GetUser(app.ctx, src.ID, "carol")
+	if err != nil {
+		t.Fatal(err)
+	}
+	carol.QuotaEnabled = false
+	if err := app.store.UpdateUser(app.ctx, carol); err != nil {
+		t.Fatal(err)
+	}
 	bundle, input, err := app.renderDeployBundle(*target, "", "")
 	if err != nil {
 		t.Fatalf("render deploy bundle: %v", err)
 	}
-	t.Cleanup(func() { _ = bundle })
+	defer deploy.CleanupBundle(bundle)
 	var rendered []string
 	for _, u := range input.Users {
 		rendered = append(rendered, u.Username)
@@ -144,6 +155,26 @@ func TestDeployDryRunRendersGlobalUsersWithoutSavingThem(t *testing.T) {
 	}
 	if users := usersSnapshot(t, app, "second"); len(users) != 1 || users[0].Username != "bob" {
 		t.Fatalf("deploy --dry-run saved materialized users: %+v", users)
+	}
+
+	// The real render saves the users and must produce the config the preview showed.
+	app.dryRun = false
+	realBundle, realInput, err := app.renderDeployBundle(*target, "", "")
+	if err != nil {
+		t.Fatalf("render deploy bundle: %v", err)
+	}
+	defer deploy.CleanupBundle(realBundle)
+	if !bytes.Equal(bundle.ConfigRaw, realBundle.ConfigRaw) {
+		t.Fatalf("preview config differs from the deployed config:\npreview %s\ndeploy  %s", bundle.ConfigRaw, realBundle.ConfigRaw)
+	}
+	for i := range input.Users {
+		p, r := input.Users[i], realInput.Users[i]
+		if p.Username != r.Username || p.UUID != r.UUID || p.Email != r.Email || p.Enabled != r.Enabled || p.QuotaEnabled != r.QuotaEnabled {
+			t.Fatalf("preview user %+v differs from deployed user %+v", p, r)
+		}
+	}
+	if users := usersSnapshot(t, app, "second"); len(users) != 3 {
+		t.Fatalf("deploy did not save materialized users: %+v", users)
 	}
 }
 
@@ -225,6 +256,14 @@ func TestRootDryRunNeverWritesLocalState(t *testing.T) {
 	// Without --dry-run the same change applies.
 	if _, err := runRoot(t, "--data-dir", dataDir, "server", "set-xray-version", "main", "v26.4.1"); err != nil {
 		t.Fatalf("set-xray-version: %v", err)
+	}
+	st2, err := local.OpenReadOnly(context.Background(), dataDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st2.Close()
+	if srv, err := st2.GetServerByName(context.Background(), "main"); err != nil || srv.XrayVersion != "26.4.1" {
+		t.Fatalf("set-xray-version did not apply: %+v %v", srv, err)
 	}
 }
 
