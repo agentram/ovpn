@@ -146,6 +146,10 @@ type ConnectionEvent struct {
 	DestinationPort    int       `json:"destination_port,omitempty"`
 	DestinationFamily  string    `json:"destination_family"`
 	RawDestinationHint string    `json:"-"`
+	// InboundTag names the transport profile inbound; Blocked marks a connection that was
+	// rejected or routed to the blocking outbound. Both feed per-profile aggregates only.
+	InboundTag string `json:"-"`
+	Blocked    bool   `json:"-"`
 }
 
 type ConnectionPortCount struct {

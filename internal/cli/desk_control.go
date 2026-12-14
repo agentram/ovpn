@@ -637,6 +637,11 @@ func (d *deskControl) Apply(ctx context.Context, p operations.Plan, target opera
 		if err := a.verifyHAOperation(); err != nil {
 			return result, err
 		}
+		if a.verifiedProxyRoutes != nil {
+			if err := a.store.SetProxyRoutes(a.ctx, a.operationTarget, a.verifiedProxyRoutes); err != nil {
+				return result, err
+			}
+		}
 	}
 	if userGlobalMutation(request.Action) {
 		if err := a.verifyUserOperation(p); err != nil {

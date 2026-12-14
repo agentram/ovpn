@@ -207,6 +207,8 @@ func main() {
 		xrayAPI:      xrayAPI,
 		dbPath:       dbPath,
 		refreshOnce:  refreshMetrics,
+
+		connectionDiagnostics: connectionDiagnostics,
 	})
 
 	srv := &http.Server{

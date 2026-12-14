@@ -306,6 +306,10 @@ func fakeRemote(t *testing.T, a *App) func(bool) {
 		}
 	}
 	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	// Keep the operator's own bot settings out of rendered test bundles.
+	for _, key := range []string{"OVPN_TELEGRAM_BOT_TOKEN", "OVPN_TELEGRAM_BOT_TOKEN_FILE", "OVPN_TELEGRAM_NOTIFY_CHAT_IDS", "OVPN_TELEGRAM_ALLOWED_CHAT_IDS", "OVPN_TELEGRAM_ALLOWED_USER_IDS", "OVPN_TELEGRAM_OWNER_USER_ID"} {
+		t.Setenv(key, "")
+	}
 	geo := t.TempDir()
 	for _, name := range []string{"geosite.dat", "geoip.dat"} {
 		if err := os.WriteFile(filepath.Join(geo, name), []byte(name), 0o644); err != nil {
@@ -431,5 +435,67 @@ func TestRoutedBackendKeepsTheRelayProfile(t *testing.T) {
 	}
 	if err := disable(); err != nil {
 		t.Fatal("a backend the entry no longer routes to kept the guard", err)
+	}
+}
+
+func TestHAApplyShrinksRoutesOnlyAfterTheEntryIsVerified(t *testing.T) {
+	f := newHARemovalFixture(t)
+	fakeRemote(t, f.app)
+	f.detach(t, f.second)
+	f.control.template = f.app
+	plan, err := f.control.Prepare(f.app.ctx, f.haApplyRequest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var entry operations.Target
+	for _, target := range plan.Targets {
+		if target.Name == f.entry.Name {
+			entry = target
+		}
+	}
+	// The entry's HAProxy has not picked up the new config yet and still lists relay-b.
+	stale := true
+	up := true
+	f.app.remoteHTTPHook = func(_ model.Server, _ string, url string, _ any) ([]byte, error) {
+		switch {
+		case strings.HasSuffix(url, "/health"):
+			return json.Marshal(agentHealth{OK: true, XrayAPIReachable: &up})
+		case strings.HasSuffix(url, "/ha/status"):
+			status := haproxy.Status{Supported: true, CheckedAt: time.Now().UTC().Format(time.RFC3339)}
+			status.Backends = []haproxy.Backend{{ServerID: fmt.Sprintf("node-%d", f.first.ID), Available: &up}}
+			if stale {
+				status.Backends = append(status.Backends, haproxy.Backend{ServerID: fmt.Sprintf("node-%d", f.second.ID), Available: &up})
+			}
+			return json.Marshal(status)
+		}
+		return []byte(`{}`), nil
+	}
+	apply := func() error {
+		t.Helper()
+		ctx, cancel := context.WithTimeout(f.app.ctx, 3*time.Second)
+		defer cancel()
+		_, err := f.control.Apply(ctx, plan, entry, false)
+		return err
+	}
+
+	if err := apply(); err == nil || err.Error() != "APPLY_UNVERIFIED" {
+		t.Fatal("the stale entry was verified:", err)
+	}
+	if got := strings.Join(f.routedBackends(t, f.first, f.second), ","); got != "relay-a,relay-b" {
+		t.Fatal("routes shrank before the entry was verified:", got)
+	}
+	if f.serviceUsers(t, f.second) != 1 {
+		t.Fatal("the detached backend lost the pool service user while the entry may still route to it")
+	}
+	if retry, err := f.control.Prepare(f.app.ctx, f.haApplyRequest); err != nil || strings.Join(targetNames(retry), ",") != "relay-a,entry-fixture,relay-b" {
+		t.Fatal("a retried ha-apply no longer drains relay-b:", targetNames(retry), err)
+	}
+
+	stale = false
+	if err := apply(); err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(f.routedBackends(t, f.first, f.second), ","); got != "relay-a" {
+		t.Fatal("a verified entry did not shrink its routes:", got)
 	}
 }

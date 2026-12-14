@@ -153,6 +153,37 @@ func ParseUserCounters(stats map[string]int64) map[string]UserCounter {
 	return out
 }
 
+// InboundCounter is the cumulative traffic of one inbound.
+type InboundCounter struct {
+	Tag      string
+	Uplink   int64
+	Downlink int64
+}
+
+// ParseInboundCounters folds raw `inbound>>>...` stat keys into per-inbound counters. The
+// internal API inbound is skipped: it carries no client traffic.
+func ParseInboundCounters(stats map[string]int64) map[string]InboundCounter {
+	out := map[string]InboundCounter{}
+	for name, val := range stats {
+		parts := strings.Split(name, ">>>")
+		if len(parts) != 4 || parts[0] != "inbound" || parts[2] != "traffic" || parts[1] == "" || parts[1] == "api" {
+			continue
+		}
+		entry := out[parts[1]]
+		entry.Tag = parts[1]
+		switch parts[3] {
+		case "uplink":
+			entry.Uplink = val
+		case "downlink":
+			entry.Downlink = val
+		default:
+			continue
+		}
+		out[parts[1]] = entry
+	}
+	return out
+}
+
 // EnsureAPIReachable dials the Xray API and closes it, returning an error when it is unreachable.
 func EnsureAPIReachable(ctx context.Context, addr string) error {
 	c, err := New(ctx, addr)

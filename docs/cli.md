@@ -351,7 +351,14 @@ Show current remote totals from `ovpn-agent`:
 
 ```bash
 ./ovpn stats --server <server>
+./ovpn stats --server <server> --json
 ```
+
+Below the per-user totals, the command shows usage per transport profile for the current UTC day:
+bytes today and since the counters were enabled, accepted and blocked connections, and distinct active users.
+The profile table holds aggregates only: no client addresses, destinations or user identifiers.
+Bytes come from Xray inbound counters; connections and active users come from the access log, so they read `n/a` when connection diagnostics are `off`.
+A server deployed with an older release reports the profile usage as unavailable until the next `ovpn deploy <server>`.
 
 Collect remote totals into local SQLite:
 

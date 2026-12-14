@@ -113,7 +113,11 @@ func (a *App) initOrDeployServer(srv model.Server, bootstrap bool) (err error) {
 	if err := a.store.RecordDeploy(a.ctx, srv.ID, settingsHash); err != nil {
 		return err
 	}
-	if err := a.recordProxyRoutes(srv, deployInput.BackendServers); err != nil {
+	if a.haApply && srv.IsProxy() {
+		// The operation shrinks the routes after it verifies the entry: a detached backend
+		// stays routed, and keeps its pool service user, while the entry may still use it.
+		a.verifiedProxyRoutes = serverIDs(deployInput.BackendServers)
+	} else if err := a.recordProxyRoutes(srv, deployInput.BackendServers); err != nil {
 		return err
 	}
 	rev := &model.DeployRevision{

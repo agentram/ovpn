@@ -53,3 +53,25 @@ func TestMaskSourceNetwork(t *testing.T) {
 		t.Fatalf("unexpected IPv6 mask: %q", got)
 	}
 }
+
+func TestParseAccessLineKeepsTheInboundTagAndMarksBlockedRoutes(t *testing.T) {
+	for _, tc := range []struct {
+		line    string
+		inbound string
+		blocked bool
+	}{
+		{`2026/06/05 12:34:56.965413 from 198.51.100.7:48124 accepted tcp:example.org:443 [vless-xhttp-vlessenc >> direct] email: alice@global`, "vless-xhttp-vlessenc", false},
+		{`2026/06/05 12:34:56 from 198.51.100.7:48124 accepted tcp:example.org:443 [vless-xhttp-plain -> direct] email: alice@global`, "vless-xhttp-plain", false},
+		{`2026/06/05 12:34:56 from 198.51.100.7:48124 accepted udp:192.0.2.1:53 [vless-reality ==> block] email: alice@global`, "vless-reality", true},
+		{`2026/06/05 12:34:56 [2001:db8:abcd:12::99]:52000 rejected tcp:[2a00:1450:400f:80c::200e]:443 [vless-tcp-tls-selfsni-web] email: alice@global`, "vless-tcp-tls-selfsni-web", true},
+		{`2026/06/05 12:34:56 from 198.51.100.7:48124 accepted tcp:[2001:db8::1]:443 email: alice@global`, "", false},
+	} {
+		ev, ok := ParseAccessLine(tc.line)
+		if !ok {
+			t.Fatalf("not parsed: %s", tc.line)
+		}
+		if ev.InboundTag != tc.inbound || ev.Blocked != tc.blocked {
+			t.Fatalf("%s: inbound=%q blocked=%v, want %q %v", tc.line, ev.InboundTag, ev.Blocked, tc.inbound, tc.blocked)
+		}
+	}
+}

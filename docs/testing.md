@@ -43,9 +43,16 @@ The race target disables `checkptr` only for the pinned Xray VLESS package, whos
 
 ## CI expectations
 
-- `ci.yml` runs tests, coverage, lint, and config checks
-- machine-readable test output is captured for artifacts
-- ansible syntax/lint checks run in CI
+- Before merge, `ci.yml` runs build, vet, unit tests with coverage, lint, config checks,
+  the fast end-to-end checks and the Ansible checks. Nothing reruns after merge.
+- `release-candidate.yml` runs the Docker matrix (file permissions, client core compatibility,
+  HA failover) once per release candidate: add the `release-candidate` label to the pull
+  request or start it by hand. It records evidence for the tested tree.
+- A release reuses that evidence when the released tree is the same; otherwise the release
+  workflow runs the Docker matrix before publishing.
+- Uploaded artifacts hold coverage and counters only. `scripts/check_artifacts.py` fails the
+  build when an artifact or release archive contains runner paths, host names or addresses
+  (`make artifact-check-test` tests the check itself).
 
 
 ## End-to-end checks
@@ -53,4 +60,5 @@ The race target disables `checkptr` only for the pinned Xray VLESS package, whos
 Run `make e2e-cli` for the local workspace, access lifecycle, subscription
 delivery and observer, `make e2e-tools` for the pinned Checker and Knife
 integrations, and `make e2e-ha` for HAProxy failover and recovery.
-These checks use temporary state. GitHub Actions runs the core checks before merge.
+These checks use temporary state. GitHub Actions runs `make e2e-tools` before merge and
+`make e2e-ha` in the release-candidate workflow.

@@ -1,6 +1,6 @@
 # ovpn
 
-[![Go Quality](https://github.com/agentram/ovpn/actions/workflows/ci.yml/badge.svg)](https://github.com/agentram/ovpn/actions/workflows/ci.yml)
+[![Go Quality](https://github.com/agentram/ovpn/actions/workflows/ci.yml/badge.svg?event=pull_request)](https://github.com/agentram/ovpn/actions/workflows/ci.yml)
 [![Security](https://github.com/agentram/ovpn/actions/workflows/security.yml/badge.svg)](https://github.com/agentram/ovpn/actions/workflows/security.yml)
 [![Release](https://github.com/agentram/ovpn/actions/workflows/release.yml/badge.svg)](https://github.com/agentram/ovpn/actions/workflows/release.yml)
 
@@ -10,7 +10,7 @@ The CLI keeps server and user state in `~/.ovpn`, renders Docker Compose runtime
 
 Manage your own servers locally with the CLI. OVPN generates standard VLESS profiles for compatible clients.
 
-[Core 1.18.5 source release](https://github.com/agentram/ovpn/releases/tag/1.18.5) · [Project site](https://agentram.github.io/ovpn/) · [Client setup](docs/clients.md)
+[Core 1.19.0 source release](https://github.com/agentram/ovpn/releases/tag/1.19.0) · [Project site](https://agentram.github.io/ovpn/) · [Client setup](docs/clients.md)
 
 ## Quick start
 
@@ -19,7 +19,7 @@ Manage your own servers locally with the CLI. OVPN generates standard VLESS prof
 OVPN Core ships as source. You need Git, Make and Go `1.27.5+` on a Linux or macOS workstation:
 
 ```bash
-git clone --branch 1.18.5 --depth 1 https://github.com/agentram/ovpn.git
+git clone --branch 1.19.0 --depth 1 https://github.com/agentram/ovpn.git
 cd ovpn
 make build
 ./ovpn version
@@ -183,7 +183,7 @@ flowchart LR
 
 ## Versioning
 
-- Current pinned version: `1.18.5`
+- Current pinned version: `1.19.0`
 - Check locally: `./ovpn version`
 - Release source of truth:
   - `VERSION`

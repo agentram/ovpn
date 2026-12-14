@@ -12,6 +12,7 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 
+	"ovpn/internal/diagnostics"
 	"ovpn/internal/model"
 	"ovpn/internal/stats"
 	"ovpn/internal/store/remote"
@@ -31,6 +32,8 @@ type routeDeps struct {
 	dbPath       string
 	collectOnce  func(context.Context) error
 	refreshOnce  func(context.Context)
+	// connectionDiagnostics is the access-log mode; with "off" there are no connection counts.
+	connectionDiagnostics string
 }
 
 func parseSinceParam(raw string, fallback time.Duration) (time.Time, error) {
@@ -286,6 +289,25 @@ func registerHTTPRoutes(ctx context.Context, mux *http.ServeMux, d routeDeps) {
 			return
 		}
 		writeJSON(w, http.StatusOK, rows)
+	})
+	mux.HandleFunc("/stats/profiles", func(w http.ResponseWriter, r *http.Request) {
+		day := time.Now().UTC()
+		if q := strings.TrimSpace(r.URL.Query().Get("date")); q != "" {
+			parsed, err := time.Parse("2006-01-02", q)
+			if err != nil {
+				writeJSON(w, http.StatusBadRequest, map[string]any{"error": "date must be YYYY-MM-DD"})
+				return
+			}
+			day = parsed
+		}
+		connections := diagnostics.DiagnosticsEnabled(d.connectionDiagnostics)
+		profiles, err := d.store.ListProfileUsage(ctx, day, connections)
+		if err != nil {
+			d.logger.Warn("list profile usage failed", "date", day.Format("2006-01-02"), "error", err)
+			writeJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
+			return
+		}
+		writeJSON(w, http.StatusOK, model.ProfileUsageReport{Date: day.Format("2006-01-02"), ConnectionsAvailable: connections, Profiles: profiles})
 	})
 	mux.HandleFunc("/quota/sync", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {

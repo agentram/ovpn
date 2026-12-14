@@ -49,6 +49,9 @@ func (s *Store) RecordConnectionEvents(ctx context.Context, events []model.Conne
 	defer func() { _ = tx.Rollback() }()
 
 	nowText := util.NowUTC().Format(time.RFC3339)
+	if err := recordProfileConnectionsTx(ctx, tx, events, now, nowText); err != nil {
+		return err
+	}
 	sourceCounts := make(map[string]int)
 	for _, ev := range events {
 		email := strings.TrimSpace(ev.Email)

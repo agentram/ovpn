@@ -14,7 +14,14 @@ import (
 var (
 	tsPrefixRE = regexp.MustCompile(`^(\d{4}/\d{2}/\d{2} \d{2}:\d{2}:\d{2}(?:\.\d+)?)\s+(.+)$`)
 	emailRE    = regexp.MustCompile(`\bemail:\s*([^\s]+)`)
+	// detourRE matches the routing part of an access line: "[inbound >> outbound]",
+	// "[inbound -> outbound]", "[inbound ==> outbound]" or "[inbound]". Tags have no
+	// colons, so a bracketed IPv6 address never matches.
+	detourRE = regexp.MustCompile(`\[([A-Za-z0-9._-]+)(?:\s+(?:>>|->|==>)\s+([A-Za-z0-9._-]+))?\]`)
 )
+
+// blockOutboundTag is the blackhole outbound that rendered routing rules use to block traffic.
+const blockOutboundTag = "block"
 
 // ParseAccessLine parses the stable parts of an Xray access log line.
 func ParseAccessLine(line string) (model.ConnectionEvent, bool) {
@@ -59,7 +66,10 @@ func ParseAccessLine(line string) (model.ConnectionEvent, bool) {
 		return model.ConnectionEvent{}, false
 	}
 	dest, port, family := parseDestination(fields[resultIdx+1])
+	inbound, outbound := parseDetour(line)
 	return model.ConnectionEvent{
+		InboundTag:         inbound,
+		Blocked:            result == "rejected" || outbound == blockOutboundTag,
 		Timestamp:          ts.UTC(),
 		Result:             result,
 		Email:              email,
@@ -69,6 +79,15 @@ func ParseAccessLine(line string) (model.ConnectionEvent, bool) {
 		DestinationFamily:  family,
 		RawDestinationHint: fields[resultIdx+1],
 	}, true
+}
+
+// parseDetour returns the inbound and outbound tags of an access line, when present.
+func parseDetour(line string) (inbound, outbound string) {
+	m := detourRE.FindStringSubmatch(line)
+	if len(m) != 3 {
+		return "", ""
+	}
+	return m[1], m[2]
 }
 
 func parseAccessTimestamp(raw string) (time.Time, error) {

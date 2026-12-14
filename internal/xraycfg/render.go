@@ -194,6 +194,8 @@ func RenderServerJSON(spec Spec) ([]byte, error) {
 				},
 			},
 			"system": map[string]any{
+				"statsInboundUplink":    true,
+				"statsInboundDownlink":  true,
 				"statsOutboundUplink":   true,
 				"statsOutboundDownlink": true,
 			},

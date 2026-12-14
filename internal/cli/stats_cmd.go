@@ -16,6 +16,7 @@ import (
 func (a *App) statsCmd() *cobra.Command {
 	var server string
 	var day string
+	var asJSON bool
 
 	cmd := &cobra.Command{
 		Use:   "stats",
@@ -40,11 +41,38 @@ func (a *App) statsCmd() *cobra.Command {
 			if err := json.Unmarshal(body, &rows); err != nil {
 				return err
 			}
+			report := statsReport{Server: srv.Name, Users: rows}
+			if report.Users == nil {
+				report.Users = []model.UserTraffic{}
+			}
+			var profiles model.ProfileUsageReport
+			raw, profilesErr := a.fetchRemoteAgent(*srv, "GET", a.agentURL("/stats/profiles"), nil)
+			if profilesErr == nil {
+				profilesErr = json.Unmarshal(raw, &profiles)
+			}
+			if profilesErr != nil {
+				report.ProfilesCode = profileUsageCode(profilesErr)
+			} else {
+				if profiles.Profiles == nil {
+					profiles.Profiles = []model.ProfileUsage{}
+				}
+				report.Profiles = &profiles
+			}
+			if asJSON {
+				raw, err := json.MarshalIndent(report, "", "  ")
+				if err != nil {
+					return err
+				}
+				fmt.Fprintln(a.output(), string(raw))
+				return nil
+			}
 			fmt.Fprintln(a.output(), renderTrafficTotalsTable(rows))
+			fmt.Fprintln(a.output(), renderProfileUsage(report, srv.Name))
 			return nil
 		},
 	}
 	cmd.Flags().StringVar(&server, "server", "", "Server name")
+	cmd.Flags().BoolVar(&asJSON, "json", false, "Print user totals and per-profile usage as JSON")
 	_ = cmd.MarkFlagRequired("server")
 
 	userCmd := &cobra.Command{
@@ -126,4 +154,21 @@ func (a *App) statsCmd() *cobra.Command {
 
 	cmd.AddCommand(userCmd, syncCmd)
 	return cmd
+}
+
+// statsReport is the JSON form of `ovpn stats`. Profiles holds aggregates only.
+type statsReport struct {
+	Server       string                    `json:"server"`
+	Users        []model.UserTraffic       `json:"users"`
+	Profiles     *model.ProfileUsageReport `json:"profiles"`
+	ProfilesCode string                    `json:"profiles_code,omitempty"`
+}
+
+// profileUsageCode tells an agent from an older release, which has no per-profile route,
+// from a failure of an agent that has one.
+func profileUsageCode(err error) string {
+	if strings.Contains(err.Error(), " returned 404") {
+		return "AGENT_UPDATE_REQUIRED"
+	}
+	return "PROFILE_USAGE_UNAVAILABLE"
 }
