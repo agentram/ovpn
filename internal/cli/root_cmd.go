@@ -42,6 +42,10 @@ type App struct {
 	sleepHook      func(time.Duration)
 	// deliveryCheckHook replaces the HTTPS checks of the subscription service in tests.
 	deliveryCheckHook func(origin, link string) error
+	// verifiedProxyRoutes holds the backends an ha-apply entry deploy rendered. The entry's
+	// routes shrink to them only after the operation verifies the entry; until then they keep
+	// the union of the old and new backends.
+	verifiedProxyRoutes []int64
 }
 
 var errRuntimeQuotaBlocked = errors.New("runtime add skipped: user is blocked by quota")
