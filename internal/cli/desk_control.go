@@ -548,6 +548,17 @@ func sanitizeDeskDoctorJSON(text string) string {
 	return string(raw)
 }
 
+// nodeStepRequest turns a subscription request into the user command a node step runs. Delivery
+// and display values belong to the workspace step; the user commands have no such flags.
+func nodeStepRequest(request operations.Request) operations.Request {
+	request.Action = subscriptionUserAction(request.Action)
+	request.Values = maps.Clone(request.Values)
+	for _, name := range []string{"base-url", "format", "qr", "qr-file"} {
+		delete(request.Values, name)
+	}
+	return request
+}
+
 func (d *deskControl) Apply(ctx context.Context, p operations.Plan, target operations.Target, recovering bool) (operations.Result, error) {
 	a, err := d.instance(ctx, target, p.Action)
 	if err != nil {
@@ -563,10 +574,7 @@ func (d *deskControl) Apply(ctx context.Context, p operations.Plan, target opera
 	request := p.Request
 	managedAction := request.Action
 	if target.ID != "workspace" && subscriptionUserAction(request.Action) != request.Action {
-		request.Action = subscriptionUserAction(request.Action)
-		request.Values = maps.Clone(request.Values)
-		delete(request.Values, "base-url")
-		delete(request.Values, "format")
+		request = nodeStepRequest(request)
 		p.Action, p.Request = request.Action, request
 		if managedAction == disableSubscription {
 			if _, err := a.store.GetUser(ctx, a.operationTarget, request.Values["username"]); isNotFoundErr(err) {

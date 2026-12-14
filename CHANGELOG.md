@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog and this repository uses plain semantic versions without a `v` prefix.
 
+## 1.19.1
+
+- `ovpn user subscription create` and the Desk create-and-share panel create the user again. Since 1.14.1 the server steps received the QR display options meant for the result, refused them, and the operation ended with `APPLY_UNVERIFIED` without creating the user (#105).
+
 ## 1.19.0
 
 - `ovpn stats` shows usage per transport profile for the current UTC day below the per-user totals: bytes today and since the counters were enabled, accepted and blocked connections, and distinct active users. `--json` prints the users and the profile report. Desk telemetry carries the same report per server as `profileUsage`. The report holds aggregates only: no client addresses, destinations or user identifiers.
