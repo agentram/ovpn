@@ -33,6 +33,31 @@ type ServerLive struct {
 	CheckedAt    string      `json:"checkedAt,omitempty"`
 	AgentVersion string      `json:"agentVersion,omitempty"`
 	Users        []UserLive  `json:"users"`
+	// ProfileUsage is today's usage per transport profile; aggregates only.
+	ProfileUsage *ProfileUsageLive `json:"profileUsage,omitempty"`
+}
+
+// ProfileUsageLive is a server's usage per transport profile for one UTC day. Code is
+// AGENT_UPDATE_REQUIRED when the agent does not report it yet.
+type ProfileUsageLive struct {
+	Date                 string         `json:"date,omitempty"`
+	ConnectionsAvailable bool           `json:"connectionsAvailable"`
+	Code                 string         `json:"code,omitempty"`
+	Profiles             []ProfileUsage `json:"profiles"`
+}
+
+// ProfileUsage holds no client addresses, destinations or user identifiers. Connection
+// counts and active users are null when connection diagnostics are off.
+type ProfileUsage struct {
+	Profile             string `json:"profile,omitempty"`
+	InboundTag          string `json:"inboundTag"`
+	UplinkBytes         int64  `json:"uplinkBytes"`
+	DownlinkBytes       int64  `json:"downlinkBytes"`
+	TotalUplinkBytes    int64  `json:"totalUplinkBytes"`
+	TotalDownlinkBytes  int64  `json:"totalDownlinkBytes"`
+	AcceptedConnections *int64 `json:"acceptedConnections"`
+	BlockedConnections  *int64 `json:"blockedConnections"`
+	ActiveUsers         *int64 `json:"activeUsers"`
 }
 type RouteLive struct {
 	Target ObservationTarget `json:"target"`

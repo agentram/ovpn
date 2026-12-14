@@ -1,6 +1,9 @@
 package cli
 
 import (
+	"fmt"
+	"strconv"
+
 	"github.com/jedib0t/go-pretty/v6/table"
 
 	"ovpn/internal/model"
@@ -43,4 +46,43 @@ func renderDailyTrafficTable(rows []model.UserTraffic, day string) string {
 		tw.AppendRow(table.Row{"-", day, "-", "-", "-"})
 	}
 	return tw.Render()
+}
+
+// renderProfileUsage prints the per-profile usage of `ovpn stats`.
+func renderProfileUsage(report statsReport, server string) string {
+	if report.Profiles == nil {
+		return fmt.Sprintf("usage per profile: unavailable; the agent on %s does not report it yet (`ovpn deploy %s` updates it)", server, server)
+	}
+	tw := table.NewWriter()
+	tw.SetStyle(table.StyleRounded)
+	tw.SetTitle("Usage per profile, " + report.Profiles.Date + " UTC")
+	tw.AppendHeader(table.Row{"Profile", "Today", "Total", "Connections", "Blocked", "Active users"})
+	count := func(v *int64) string {
+		if v == nil {
+			return "n/a"
+		}
+		return strconv.FormatInt(*v, 10)
+	}
+	for _, row := range report.Profiles.Profiles {
+		name := row.Profile
+		if name == "" {
+			name = row.InboundTag
+		}
+		tw.AppendRow(table.Row{
+			name,
+			formatTrafficBytes(row.UplinkBytes + row.DownlinkBytes),
+			formatTrafficBytes(row.TotalUplinkBytes + row.TotalDownlinkBytes),
+			count(row.AcceptedConnections),
+			count(row.BlockedConnections),
+			count(row.ActiveUsers),
+		})
+	}
+	if len(report.Profiles.Profiles) == 0 {
+		tw.AppendRow(table.Row{"-", "-", "-", "-", "-", "-"})
+	}
+	out := tw.Render()
+	if !report.Profiles.ConnectionsAvailable {
+		out += "\nconnections and active users: unavailable (connection diagnostics are off on " + server + ")"
+	}
+	return out
 }

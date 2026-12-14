@@ -63,3 +63,24 @@ func TestAccountForInboundPreservesTransportFlow(t *testing.T) {
 		})
 	}
 }
+
+func TestParseInboundCountersSkipsTheAPIAndUserCounters(t *testing.T) {
+	got := ParseInboundCounters(map[string]int64{
+		"inbound>>>vless-reality>>>traffic>>>uplink":          10,
+		"inbound>>>vless-reality>>>traffic>>>downlink":        20,
+		"inbound>>>vless-xhttp-plain>>>traffic>>>downlink":    5,
+		"inbound>>>api>>>traffic>>>uplink":                    99,
+		"user>>>alice@global>>>traffic>>>uplink":              7,
+		"outbound>>>direct>>>traffic>>>uplink":                8,
+		"inbound>>>vless-reality>>>traffic>>>uplink>>>broken": 1,
+	})
+	if len(got) != 2 {
+		t.Fatalf("counters = %+v", got)
+	}
+	if c := got["vless-reality"]; c.Uplink != 10 || c.Downlink != 20 {
+		t.Fatalf("reality = %+v", c)
+	}
+	if c := got["vless-xhttp-plain"]; c.Uplink != 0 || c.Downlink != 5 {
+		t.Fatalf("plain = %+v", c)
+	}
+}

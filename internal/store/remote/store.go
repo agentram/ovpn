@@ -155,6 +155,33 @@ func (s *Store) migrate(ctx context.Context) error {
 				destination_family TEXT NOT NULL DEFAULT 'unknown',
 				created_at TEXT NOT NULL
 			);`,
+		`CREATE TABLE IF NOT EXISTS inbound_traffic_daily (
+				inbound_tag TEXT NOT NULL,
+				window_start TEXT NOT NULL,
+				uplink_bytes INTEGER NOT NULL,
+				downlink_bytes INTEGER NOT NULL,
+				PRIMARY KEY (inbound_tag, window_start)
+			);`,
+		`CREATE TABLE IF NOT EXISTS inbound_traffic_total (
+				inbound_tag TEXT PRIMARY KEY,
+				uplink_bytes INTEGER NOT NULL,
+				downlink_bytes INTEGER NOT NULL,
+				updated_at TEXT NOT NULL
+			);`,
+		`CREATE TABLE IF NOT EXISTS profile_connection_daily (
+				inbound_tag TEXT NOT NULL,
+				window_start TEXT NOT NULL,
+				accepted_count INTEGER NOT NULL DEFAULT 0,
+				blocked_count INTEGER NOT NULL DEFAULT 0,
+				updated_at TEXT NOT NULL,
+				PRIMARY KEY (inbound_tag, window_start)
+			);`,
+		`CREATE TABLE IF NOT EXISTS profile_user_daily (
+				inbound_tag TEXT NOT NULL,
+				window_start TEXT NOT NULL,
+				user_key TEXT NOT NULL,
+				PRIMARY KEY (inbound_tag, window_start, user_key)
+			);`,
 		`CREATE INDEX IF NOT EXISTS idx_connection_hourly_window ON connection_hourly(window_start);`,
 		`CREATE INDEX IF NOT EXISTS idx_connection_source_hourly_window ON connection_source_hourly(window_start);`,
 		`CREATE INDEX IF NOT EXISTS idx_connection_port_hourly_window ON connection_port_hourly(window_start);`,

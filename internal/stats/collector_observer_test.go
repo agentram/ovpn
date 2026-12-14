@@ -153,3 +153,43 @@ func replaceXrayStatsClient(fn func(context.Context, string) (xrayStatsClient, e
 	newXrayStatsClient = fn
 	return func() { newXrayStatsClient = previous }
 }
+
+func TestCollectorStoresInboundTrafficPerProfile(t *testing.T) {
+	ctx := context.Background()
+	store, err := remote.Open(ctx, filepath.Join(t.TempDir(), "data"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	counters := map[string]int64{
+		"user>>>alice@global>>>traffic>>>uplink":         40,
+		"user>>>alice@global>>>traffic>>>downlink":       60,
+		"inbound>>>vless-reality>>>traffic>>>uplink":     40,
+		"inbound>>>vless-reality>>>traffic>>>downlink":   60,
+		"inbound>>>vless-xhttp-plain>>>traffic>>>uplink": 7,
+		"inbound>>>api>>>traffic>>>uplink":               1000,
+	}
+	restore := replaceXrayStatsClient(func(context.Context, string) (xrayStatsClient, error) {
+		return fakeXrayStatsClient{stats: counters}, nil
+	})
+	defer restore()
+	c := &Collector{Store: store, APIAddr: "fake"}
+	if err := c.CollectOnce(ctx); err != nil {
+		t.Fatal(err)
+	}
+	counters["inbound>>>vless-reality>>>traffic>>>uplink"] = 45
+	if err := c.CollectOnce(ctx); err != nil {
+		t.Fatal(err)
+	}
+	usage, err := store.ListProfileUsage(ctx, time.Now(), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(usage) != 2 || usage[0].InboundTag != "vless-reality" || usage[0].UplinkBytes != 45 || usage[0].DownlinkBytes != 60 || usage[1].TotalUplinkBytes != 7 {
+		t.Fatalf("profile usage = %+v", usage)
+	}
+	totals, err := store.ListTotals(ctx)
+	if err != nil || len(totals) != 1 || totals[0].UplinkBytes != 40 || totals[0].DownlinkBytes != 60 {
+		t.Fatalf("user totals changed: %+v %v", totals, err)
+	}
+}

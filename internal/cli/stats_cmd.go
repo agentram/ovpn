@@ -16,6 +16,7 @@ import (
 func (a *App) statsCmd() *cobra.Command {
 	var server string
 	var day string
+	var asJSON bool
 
 	cmd := &cobra.Command{
 		Use:   "stats",
@@ -31,20 +32,45 @@ func (a *App) statsCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			body, err := a.fetchRemoteAgent(*srv, "GET", a.agentURL("/stats/total"), nil)
-			if err != nil {
-				return err
+			// One connection reads both; an agent older than per-profile usage answers 404.
+			replies := a.getRemoteAgentAll(*srv, a.agentURL("/stats/total"), a.agentURL("/stats/profiles"))
+			if replies[0].err != nil {
+				return replies[0].err
 			}
+			body := replies[0].body
 			a.log().Debug("stats total fetched", "server", srv.Name, "bytes", len(body))
 			var rows []model.UserTraffic
 			if err := json.Unmarshal(body, &rows); err != nil {
 				return err
 			}
+			report := statsReport{Server: srv.Name, Users: rows}
+			if report.Users == nil {
+				report.Users = []model.UserTraffic{}
+			}
+			var profiles model.ProfileUsageReport
+			if replies[1].err != nil || json.Unmarshal(replies[1].body, &profiles) != nil {
+				report.ProfilesCode = "AGENT_UPDATE_REQUIRED"
+			} else {
+				if profiles.Profiles == nil {
+					profiles.Profiles = []model.ProfileUsage{}
+				}
+				report.Profiles = &profiles
+			}
+			if asJSON {
+				raw, err := json.MarshalIndent(report, "", "  ")
+				if err != nil {
+					return err
+				}
+				fmt.Fprintln(a.output(), string(raw))
+				return nil
+			}
 			fmt.Fprintln(a.output(), renderTrafficTotalsTable(rows))
+			fmt.Fprintln(a.output(), renderProfileUsage(report, srv.Name))
 			return nil
 		},
 	}
 	cmd.Flags().StringVar(&server, "server", "", "Server name")
+	cmd.Flags().BoolVar(&asJSON, "json", false, "Print user totals and per-profile usage as JSON")
 	_ = cmd.MarkFlagRequired("server")
 
 	userCmd := &cobra.Command{
@@ -126,4 +152,12 @@ func (a *App) statsCmd() *cobra.Command {
 
 	cmd.AddCommand(userCmd, syncCmd)
 	return cmd
+}
+
+// statsReport is the JSON form of `ovpn stats`. Profiles holds aggregates only.
+type statsReport struct {
+	Server       string                    `json:"server"`
+	Users        []model.UserTraffic       `json:"users"`
+	Profiles     *model.ProfileUsageReport `json:"profiles"`
+	ProfilesCode string                    `json:"profiles_code,omitempty"`
 }

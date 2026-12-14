@@ -49,6 +49,9 @@ func (s *Store) RecordConnectionEvents(ctx context.Context, events []model.Conne
 	defer func() { _ = tx.Rollback() }()
 
 	nowText := util.NowUTC().Format(time.RFC3339)
+	if err := recordProfileConnectionsTx(ctx, tx, events, now, nowText); err != nil {
+		return err
+	}
 	sourceCounts := make(map[string]int)
 	for _, ev := range events {
 		email := strings.TrimSpace(ev.Email)
@@ -567,6 +570,8 @@ func (s *Store) CleanupConnectionDiagnostics(ctx context.Context, now time.Time,
 		{query: `DELETE FROM connection_hourly WHERE window_start < ?`, arg: cutoff},
 		{query: `DELETE FROM connection_source_hourly WHERE window_start < ?`, arg: cutoff},
 		{query: `DELETE FROM connection_port_hourly WHERE window_start < ?`, arg: cutoff},
+		{query: `DELETE FROM profile_connection_daily WHERE window_start < ?`, arg: cutoff},
+		{query: `DELETE FROM profile_user_daily WHERE window_start < ?`, arg: cutoff},
 	} {
 		if _, err := s.db.ExecContext(ctx, stmt.query, stmt.arg); err != nil {
 			return err

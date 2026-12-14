@@ -60,7 +60,7 @@ func (d *deskControl) Telemetry(ctx context.Context, presenceOnly bool) ([]dto.S
 			defer a.store.Close()
 			paths := []string{"/users/online"}
 			if !presenceOnly {
-				paths = append(paths, "/health", "/users/status")
+				paths = append(paths, "/health", "/users/status", "/stats/profiles")
 				if server.IsProxy() {
 					paths = append(paths, "/ha/status")
 				}
@@ -82,6 +82,9 @@ func (d *deskControl) Telemetry(ctx context.Context, presenceOnly bool) ([]dto.S
 						}
 					}
 					row.HA = &ha
+				}
+				if replies["/health"].err == nil {
+					row.ProfileUsage = profileUsageLive(replies["/stats/profiles"])
 				}
 				collectedAt := ""
 				var coreReachable *bool
@@ -173,4 +176,19 @@ func (d *deskControl) Telemetry(ctx context.Context, presenceOnly bool) ([]dto.S
 	}
 	wg.Wait()
 	return rows, nil
+}
+
+// profileUsageLive projects the agent's per-profile report for Desk.
+func profileUsageLive(reply agentReply) *dto.ProfileUsageLive {
+	var report model.ProfileUsageReport
+	if reply.err != nil || json.Unmarshal(reply.body, &report) != nil {
+		return &dto.ProfileUsageLive{Code: "AGENT_UPDATE_REQUIRED", Profiles: []dto.ProfileUsage{}}
+	}
+	live := &dto.ProfileUsageLive{Date: report.Date, ConnectionsAvailable: report.ConnectionsAvailable, Profiles: make([]dto.ProfileUsage, 0, len(report.Profiles))}
+	for _, p := range report.Profiles {
+		live.Profiles = append(live.Profiles, dto.ProfileUsage{Profile: p.Profile, InboundTag: p.InboundTag,
+			UplinkBytes: p.UplinkBytes, DownlinkBytes: p.DownlinkBytes, TotalUplinkBytes: p.TotalUplinkBytes, TotalDownlinkBytes: p.TotalDownlinkBytes,
+			AcceptedConnections: p.AcceptedConnections, BlockedConnections: p.BlockedConnections, ActiveUsers: p.ActiveUsers})
+	}
+	return live
 }

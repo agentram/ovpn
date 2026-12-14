@@ -127,15 +127,24 @@ func golden1112Config(t *testing.T) map[string]any {
 	return want
 }
 
-// dropStatsUserOnline removes the one intended change since 1.13.0: online user statistics for Desk.
+// dropStatsUserOnline removes the intended policy changes since 1.11.2: online user
+// statistics for Desk (1.13.0) and inbound traffic counters for per-profile usage (1.19.0).
 func dropStatsUserOnline(t *testing.T, cfg map[string]any) {
 	t.Helper()
-	levels, _ := cfg["policy"].(map[string]any)["levels"].(map[string]any)
+	policy, _ := cfg["policy"].(map[string]any)
+	levels, _ := policy["levels"].(map[string]any)
 	level0, _ := levels["0"].(map[string]any)
 	if level0["statsUserOnline"] != true {
 		t.Fatalf("policy.levels.0.statsUserOnline = %v, want true", level0["statsUserOnline"])
 	}
 	delete(level0, "statsUserOnline")
+	system, _ := policy["system"].(map[string]any)
+	for _, key := range []string{"statsInboundUplink", "statsInboundDownlink"} {
+		if system[key] != true {
+			t.Fatalf("policy.system.%s = %v, want true", key, system[key])
+		}
+		delete(system, key)
+	}
 }
 
 func TestUpgradeFrom1112KeepsServerConfig(t *testing.T) {

@@ -139,6 +139,10 @@ func (c *Collector) CollectOnce(ctx context.Context) error {
 			c.Observer.OnUserSpike(totalDelta)
 		}
 	}
+	// Per-profile traffic is reported next to user traffic; it never blocks quota or expiry.
+	if err := c.collectInbounds(ctx, api, now); err != nil {
+		c.logger().Warn("inbound stats not collected", "error", err)
+	}
 	if err := c.Store.SetMeta(ctx, "last_collect_at", now.Format(time.RFC3339)); err != nil {
 		if c.Observer != nil {
 			c.Observer.OnDBWriteError("set_meta_last_collect_at")
@@ -208,6 +212,38 @@ func (c *Collector) consumeCounter(ctx context.Context, counterKey, email string
 		c.logger().Debug("delta persisted", "email", email, "direction", direction, "delta_bytes", delta)
 	}
 	return delta, nil
+}
+
+// collectInbounds stores per-inbound traffic deltas, the source of per-profile usage.
+func (c *Collector) collectInbounds(ctx context.Context, api xrayStatsClient, now time.Time) error {
+	statsMap, err := api.QueryStats(ctx, "inbound>>>", false)
+	if err != nil {
+		return err
+	}
+	for _, in := range xrayapi.ParseInboundCounters(statsMap) {
+		for _, direction := range []struct {
+			name    string
+			current int64
+		}{{"uplink", in.Uplink}, {"downlink", in.Downlink}} {
+			key := "inbound>>>" + in.Tag + ">>>traffic>>>" + direction.name
+			prev, ok, err := c.Store.GetCounter(ctx, key)
+			if err != nil {
+				return err
+			}
+			delta, _ := computeDelta(prev.Value, ok, direction.current)
+			up, down := delta, int64(0)
+			if direction.name == "downlink" {
+				up, down = 0, delta
+			}
+			if err := c.Store.AddInboundDeltaAndAdvanceCounter(ctx, in.Tag, up, down, now, key, direction.current); err != nil {
+				if c.Observer != nil {
+					c.Observer.OnDBWriteError("add_inbound_delta")
+				}
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 // spikeThresholdBytes returns the per-cycle per-user delta that marks a traffic spike.

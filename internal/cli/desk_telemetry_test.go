@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"ovpn/internal/app/dto"
 	"ovpn/internal/model"
 )
 
@@ -132,5 +133,55 @@ func TestTelemetryReadsTheAgentOverOneSSHConnection(t *testing.T) {
 	agent.Close()
 	if state, _, connected := refresh(false); state != "unreachable" || connected != nil {
 		t.Fatalf("refresh without agent = %q, %v", state, connected)
+	}
+}
+
+func TestTelemetryReportsUsagePerProfile(t *testing.T) {
+	a := newTestAppWithLinkedUser(t)
+	profiles := `{"date":"2026-12-14","connections_available":false,"profiles":[{"profile":"vless-xhttp-plain","inbound_tag":"vless-xhttp-plain","uplink_bytes":3,"downlink_bytes":4,"total_uplink_bytes":30,"total_downlink_bytes":40,"accepted_connections":null,"blocked_connections":null,"active_users":null}]}`
+	healthy := true
+	a.remoteHTTPHook = func(_ model.Server, _ string, url string, _ any) ([]byte, error) {
+		switch {
+		case strings.Contains(url, "/health") && healthy:
+			return []byte(`{"xray_api_reachable":true,"last_collect_at":"2026-12-14T12:00:00Z"}`), nil
+		case strings.Contains(url, "/users/status"):
+			return []byte(`{"time":"2026-12-14T12:00:00Z","users":[{"username":"alice","email":"alice@example.com"}]}`), nil
+		case strings.Contains(url, "/users/online"):
+			return []byte(`{"supported":true,"sampled_at":"2026-12-14T12:00:00Z","online":["alice@example.com"]}`), nil
+		case strings.Contains(url, "/stats/profiles") && profiles != "":
+			return []byte(profiles), nil
+		}
+		return nil, fmt.Errorf("remote http call returned 404")
+	}
+	d := deskControl{dataDir: filepath.Join(a.dataDir, "data"), template: a}
+	read := func(presenceOnly bool) *dto.ProfileUsageLive {
+		t.Helper()
+		rows, err := d.Telemetry(context.Background(), presenceOnly)
+		if err != nil || len(rows) != 1 {
+			t.Fatal(rows, err)
+		}
+		wire, _ := json.Marshal(rows[0].ProfileUsage)
+		if strings.Contains(string(wire), "alice") {
+			t.Fatalf("per-profile usage exposes a user: %s", wire)
+		}
+		return rows[0].ProfileUsage
+	}
+	usage := read(false)
+	if usage == nil || usage.Code != "" || usage.Date != "2026-12-14" || usage.ConnectionsAvailable || len(usage.Profiles) != 1 {
+		t.Fatalf("usage = %+v", usage)
+	}
+	if p := usage.Profiles[0]; p.Profile != model.TransportProfilePlainXHTTP || p.UplinkBytes != 3 || p.TotalDownlinkBytes != 40 || p.AcceptedConnections != nil || p.ActiveUsers != nil {
+		t.Fatalf("profile = %+v", p)
+	}
+	if read(true) != nil {
+		t.Fatal("a presence refresh read per-profile usage")
+	}
+	profiles = ""
+	if usage := read(false); usage == nil || usage.Code != "AGENT_UPDATE_REQUIRED" || usage.Profiles == nil {
+		t.Fatalf("older agent usage = %+v", usage)
+	}
+	healthy = false
+	if usage := read(false); usage != nil {
+		t.Fatalf("unreachable agent reported usage: %+v", usage)
 	}
 }
