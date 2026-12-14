@@ -143,6 +143,9 @@ func (c *Collector) CollectOnce(ctx context.Context) error {
 	if err := c.collectInbounds(ctx, api, now); err != nil {
 		c.logger().Warn("inbound stats not collected", "error", err)
 	}
+	if err := c.Store.CleanupProfileConnections(ctx, now, 0); err != nil {
+		c.logger().Warn("old per-profile connection data not removed", "error", err)
+	}
 	if err := c.Store.SetMeta(ctx, "last_collect_at", now.Format(time.RFC3339)); err != nil {
 		if c.Observer != nil {
 			c.Observer.OnDBWriteError("set_meta_last_collect_at")

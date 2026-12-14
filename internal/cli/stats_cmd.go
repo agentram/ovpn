@@ -32,12 +32,10 @@ func (a *App) statsCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			// One connection reads both; an agent older than per-profile usage answers 404.
-			replies := a.getRemoteAgentAll(*srv, a.agentURL("/stats/total"), a.agentURL("/stats/profiles"))
-			if replies[0].err != nil {
-				return replies[0].err
+			body, err := a.fetchRemoteAgent(*srv, "GET", a.agentURL("/stats/total"), nil)
+			if err != nil {
+				return err
 			}
-			body := replies[0].body
 			a.log().Debug("stats total fetched", "server", srv.Name, "bytes", len(body))
 			var rows []model.UserTraffic
 			if err := json.Unmarshal(body, &rows); err != nil {
@@ -48,8 +46,12 @@ func (a *App) statsCmd() *cobra.Command {
 				report.Users = []model.UserTraffic{}
 			}
 			var profiles model.ProfileUsageReport
-			if replies[1].err != nil || json.Unmarshal(replies[1].body, &profiles) != nil {
-				report.ProfilesCode = "AGENT_UPDATE_REQUIRED"
+			raw, profilesErr := a.fetchRemoteAgent(*srv, "GET", a.agentURL("/stats/profiles"), nil)
+			if profilesErr == nil {
+				profilesErr = json.Unmarshal(raw, &profiles)
+			}
+			if profilesErr != nil {
+				report.ProfilesCode = profileUsageCode(profilesErr)
 			} else {
 				if profiles.Profiles == nil {
 					profiles.Profiles = []model.ProfileUsage{}
@@ -160,4 +162,13 @@ type statsReport struct {
 	Users        []model.UserTraffic       `json:"users"`
 	Profiles     *model.ProfileUsageReport `json:"profiles"`
 	ProfilesCode string                    `json:"profiles_code,omitempty"`
+}
+
+// profileUsageCode tells an agent from an older release, which has no per-profile route,
+// from a failure of an agent that has one.
+func profileUsageCode(err error) string {
+	if strings.Contains(err.Error(), " returned 404") {
+		return "AGENT_UPDATE_REQUIRED"
+	}
+	return "PROFILE_USAGE_UNAVAILABLE"
 }

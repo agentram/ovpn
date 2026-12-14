@@ -73,7 +73,7 @@ func TestProfileUsageAggregatesTrafficConnectionsAndDistinctUsers(t *testing.T) 
 		t.Fatal("bytes are not reported without connection diagnostics")
 	}
 
-	if err := s.CleanupConnectionDiagnostics(ctx, day.Add(8*24*time.Hour), 0); err != nil {
+	if err := s.CleanupProfileConnections(ctx, day.Add(8*24*time.Hour), 0); err != nil {
 		t.Fatal(err)
 	}
 	if usage, err = s.ListProfileUsage(ctx, day, true); err != nil || *usage[0].ActiveUsers != 0 || *usage[0].AcceptedConnections != 0 {

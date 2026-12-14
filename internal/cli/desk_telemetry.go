@@ -181,8 +181,12 @@ func (d *deskControl) Telemetry(ctx context.Context, presenceOnly bool) ([]dto.S
 // profileUsageLive projects the agent's per-profile report for Desk.
 func profileUsageLive(reply agentReply) *dto.ProfileUsageLive {
 	var report model.ProfileUsageReport
-	if reply.err != nil || json.Unmarshal(reply.body, &report) != nil {
-		return &dto.ProfileUsageLive{Code: "AGENT_UPDATE_REQUIRED", Profiles: []dto.ProfileUsage{}}
+	err := reply.err
+	if err == nil {
+		err = json.Unmarshal(reply.body, &report)
+	}
+	if err != nil {
+		return &dto.ProfileUsageLive{Code: profileUsageCode(err), Profiles: []dto.ProfileUsage{}}
 	}
 	live := &dto.ProfileUsageLive{Date: report.Date, ConnectionsAvailable: report.ConnectionsAvailable, Profiles: make([]dto.ProfileUsage, 0, len(report.Profiles))}
 	for _, p := range report.Profiles {

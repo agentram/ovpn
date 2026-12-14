@@ -227,6 +227,22 @@ func (s *Store) ListProfileUsage(ctx context.Context, day time.Time, connections
 	return out, nil
 }
 
+// CleanupProfileConnections removes per-profile connection counts and active-user keys older
+// than the retention. The collector runs it, so it also runs when connection diagnostics
+// are off and the tailer that writes these rows is stopped.
+func (s *Store) CleanupProfileConnections(ctx context.Context, now time.Time, retention time.Duration) error {
+	if retention <= 0 {
+		retention = DefaultConnectionRetention
+	}
+	cutoff := now.UTC().Add(-retention).Format(time.RFC3339)
+	for _, table := range []string{"profile_connection_daily", "profile_user_daily"} {
+		if _, err := s.db.ExecContext(ctx, `DELETE FROM `+table+` WHERE window_start < ?`, cutoff); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func dayStart(ts time.Time) time.Time {
 	ts = ts.UTC()
 	return time.Date(ts.Year(), ts.Month(), ts.Day(), 0, 0, 0, 0, time.UTC)

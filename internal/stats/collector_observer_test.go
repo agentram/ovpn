@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"ovpn/internal/model"
 	"ovpn/internal/store/remote"
 )
 
@@ -173,15 +174,29 @@ func TestCollectorStoresInboundTrafficPerProfile(t *testing.T) {
 		return fakeXrayStatsClient{stats: counters}, nil
 	})
 	defer restore()
+	// Connection data written while diagnostics were on, before they were turned off.
+	old := time.Now().UTC().Add(-10 * 24 * time.Hour)
+	if err := store.RecordConnectionEvents(ctx, []model.ConnectionEvent{{Timestamp: old, Email: "alice@global", Result: "accepted", InboundTag: "vless-reality"}}, 0, 0, old); err != nil {
+		t.Fatal(err)
+	}
 	c := &Collector{Store: store, APIAddr: "fake"}
 	if err := c.CollectOnce(ctx); err != nil {
 		t.Fatal(err)
+	}
+	usage, err := store.ListProfileUsage(ctx, old, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, u := range usage {
+		if *u.AcceptedConnections != 0 || *u.ActiveUsers != 0 {
+			t.Fatalf("old per-profile connection data kept: %s %d/%d", u.InboundTag, *u.AcceptedConnections, *u.ActiveUsers)
+		}
 	}
 	counters["inbound>>>vless-reality>>>traffic>>>uplink"] = 45
 	if err := c.CollectOnce(ctx); err != nil {
 		t.Fatal(err)
 	}
-	usage, err := store.ListProfileUsage(ctx, time.Now(), false)
+	usage, err = store.ListProfileUsage(ctx, time.Now(), false)
 	if err != nil {
 		t.Fatal(err)
 	}

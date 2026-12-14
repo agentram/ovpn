@@ -116,11 +116,13 @@ func TestStatsShowsUsagePerProfile(t *testing.T) {
 	profiles := `{"date":"2026-12-14","connections_available":true,"profiles":[` +
 		`{"profile":"vless-reality-tcp-vision","inbound_tag":"vless-reality","uplink_bytes":100,"downlink_bytes":924,"total_uplink_bytes":2048,"total_downlink_bytes":2048,"accepted_connections":12,"blocked_connections":2,"active_users":3},` +
 		`{"profile":"vless-xhttp-plain","inbound_tag":"vless-xhttp-plain","uplink_bytes":0,"downlink_bytes":0,"total_uplink_bytes":5,"total_downlink_bytes":0,"accepted_connections":0,"blocked_connections":0,"active_users":0}]}`
-	agentKnowsProfiles := true
+	agentKnowsProfiles, agentFails := true, false
 	app.remoteHTTPHook = func(_ model.Server, _ string, url string, _ any) ([]byte, error) {
 		switch {
 		case strings.Contains(url, "/stats/total"):
 			return []byte(`[{"email":"alice@global","uplink_bytes":10,"downlink_bytes":20}]`), nil
+		case strings.Contains(url, "/stats/profiles") && agentFails:
+			return nil, errors.New("remote http call GET /stats/profiles returned 500: database is locked")
 		case strings.Contains(url, "/stats/profiles") && agentKnowsProfiles:
 			return []byte(profiles), nil
 		}
@@ -162,6 +164,16 @@ func TestStatsShowsUsagePerProfile(t *testing.T) {
 	if !strings.Contains(text, "n/a") || !strings.Contains(text, "connection diagnostics are off on main") {
 		t.Fatalf("diagnostics off is not explained:\n%s", text)
 	}
+
+	// A failing agent that has the route is not told to update.
+	agentFails = true
+	if err := json.Unmarshal([]byte(run("--server", "main", "--json")), &report); err != nil || report.Profiles != nil || report.ProfilesCode != "PROFILE_USAGE_UNAVAILABLE" {
+		t.Fatalf("failing agent json = %+v, %v", report, err)
+	}
+	if text = run("--server", "main"); strings.Contains(text, "ovpn deploy") || !strings.Contains(text, "did not answer") {
+		t.Fatalf("failing agent output:\n%s", text)
+	}
+	agentFails = false
 
 	// An agent from an older release has no per-profile route; user totals still work.
 	agentKnowsProfiles = false

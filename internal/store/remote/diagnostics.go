@@ -570,8 +570,6 @@ func (s *Store) CleanupConnectionDiagnostics(ctx context.Context, now time.Time,
 		{query: `DELETE FROM connection_hourly WHERE window_start < ?`, arg: cutoff},
 		{query: `DELETE FROM connection_source_hourly WHERE window_start < ?`, arg: cutoff},
 		{query: `DELETE FROM connection_port_hourly WHERE window_start < ?`, arg: cutoff},
-		{query: `DELETE FROM profile_connection_daily WHERE window_start < ?`, arg: cutoff},
-		{query: `DELETE FROM profile_user_daily WHERE window_start < ?`, arg: cutoff},
 	} {
 		if _, err := s.db.ExecContext(ctx, stmt.query, stmt.arg); err != nil {
 			return err

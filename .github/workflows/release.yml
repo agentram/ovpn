@@ -149,8 +149,17 @@ jobs:
         run: |
           set -euo pipefail
           tree="$(git rev-parse 'HEAD^{tree}')"
-          count="$(gh api "repos/${GITHUB_REPOSITORY}/actions/artifacts?name=rc-evidence-${tree}&per_page=100" \
-            --jq '[.artifacts[] | select(.expired == false)] | length')"
+          # Count only successful release-candidate runs of this repository's own branches:
+          # a pull request from a fork runs its own copy of the workflow.
+          runs="$(gh api "repos/${GITHUB_REPOSITORY}/actions/artifacts?name=rc-evidence-${tree}&per_page=100" \
+            --jq '.artifacts[] | select(.expired == false and .workflow_run.head_repository_id == .workflow_run.repository_id) | .workflow_run.id')"
+          count=0
+          for run in ${runs}; do
+            run_state="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${run}" --jq '"\(.path) \(.conclusion)"')"
+            if [ "${run_state}" = ".github/workflows/release-candidate.yml success" ]; then
+              count=$((count + 1))
+            fi
+          done
           if [ "${count}" -gt 0 ]; then
             echo "release-candidate evidence found for tree ${tree}"
             echo "evidence=found" >> "$GITHUB_OUTPUT"
