@@ -87,7 +87,9 @@ func TestInitOrDeployServerDryRunCompletesWorkflow(t *testing.T) {
 }
 
 func TestUserMutationCommandsExerciseRuntimeAndPolicySync(t *testing.T) {
-	app := newTestAppWithServer(t, true)
+	clearTelegramSetupEnv(t)
+	app := newTestAppWithServer(t, false)
+	app.offlineSSH = true
 	app.remoteHTTPHook = successfulAgentHTTPHook(t)
 
 	runUserCommand(t, app, "add", "--username", "alice", "--uuid", "11111111-1111-1111-1111-111111111111", "--expiry", "2099-01-02", "--quota-bytes", "12345", "--notes", "primary", "--tags", "team-a, paid")

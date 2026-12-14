@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog and this repository uses plain semantic versions without a `v` prefix.
 
+## 1.19.2
+
+- `--dry-run` no longer changes local state. `ovpn user rm --dry-run` removed the user from the workspace and only previewed the server change, so the user stayed on the server while the workspace no longer knew it (#107). `user add`, `rm`, `enable`, `disable`, `expiry-set`, `expiry-clear`, `quota-set` and `quota-reset` now print what they would change on each server and change nothing, locally or remotely.
+- `user reconcile --apply --dry-run` prints the plan and applies nothing. `deploy --dry-run` renders users shared with other servers without saving them to the target server. `server backup --dry-run` no longer writes a local archive or records a remote backup that was never made.
+- Under `--dry-run` the CLI opens the workspace read-only. A command that changes local state and has no preview, such as `server profile enable` or `server set-xray-version`, stops with an error that says so and leaves the workspace unchanged; run it without `--dry-run` to apply it.
+- The local workspace database is unchanged.
+
 ## 1.19.1
 
 - `ovpn user subscription create` and the Desk create-and-share panel create the user again. The server steps received the QR display options meant for the result and refused them, so the operation ended with `APPLY_UNVERIFIED` and no user was created: every create since 1.18.5, and a CLI create with `--qr` or `--qr-file` since 1.14.1 (#105). The server steps now receive only the values `user add` defines.

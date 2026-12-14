@@ -25,7 +25,7 @@ Global flags:
 ./ovpn --debug <command>
 ```
 
-Use `--dry-run` for deploy/cleanup previews when available.
+Use `--dry-run` for previews: it changes neither servers nor local state. User changes, `deploy`, `server cleanup`, `server set-host` and `server remove` print what they would do; a command with no preview stops with an error.
 Use `--debug` only for operator-side CLI troubleshooting; targeted per-user debug is a different feature and does not enable global debug logging.
 
 ## Daily command map

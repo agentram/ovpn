@@ -102,6 +102,10 @@ func (a *App) newUserQuotaResetCmd() *cobra.Command {
 					return fmt.Errorf("quota reset on %s: %w", srv.Name, err)
 				}
 			}
+			if a.dryRun {
+				a.dryRunSummary()
+				return nil
+			}
 			if len(targets) == 1 {
 				fmt.Fprintf(a.output(), "quota reset for user %s\n", quotaReset.username)
 			} else {
@@ -166,6 +170,10 @@ func (a *App) newUserQuotaSetCmd() *cobra.Command {
 				if err := a.setUserQuotaOnServer(srv, quotaSet.username, monthlyByte, quotaSet.enabled); err != nil {
 					return fmt.Errorf("quota set on %s: %w", srv.Name, err)
 				}
+			}
+			if a.dryRun {
+				a.dryRunSummary()
+				return nil
 			}
 			if len(targets) == 1 {
 				fmt.Fprintf(a.output(), "quota updated for user %s\n", quotaSet.username)

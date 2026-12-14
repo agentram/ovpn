@@ -222,24 +222,29 @@ func TestServerBackupRestoreCommandsUseDryRunRunner(t *testing.T) {
 	if err != nil {
 		t.Fatalf("server backup: %v", err)
 	}
-	if !strings.Contains(stdout, "remote backup: /opt/ovpn-backups/main-") || !strings.Contains(stdout, "local backup:") {
+	if !strings.Contains(stdout, "remote backup: /opt/ovpn-backups/main-") || !strings.Contains(stdout, "dry-run: no local backup created or recorded") {
 		t.Fatalf("unexpected backup output:\n%s", stdout)
 	}
+	remotePath := strings.TrimSpace(strings.SplitN(strings.SplitN(stdout, "remote backup: ", 2)[1], "\n", 2)[0])
 	srv, err := app.store.GetServerByName(app.ctx, "main")
 	if err != nil {
 		t.Fatalf("get server: %v", err)
 	}
+	// A preview must not record a remote backup that was never made (#107).
 	records, err := app.store.ListBackupRecords(app.ctx, srv.ID)
 	if err != nil {
 		t.Fatalf("list backup records: %v", err)
 	}
-	if len(records) != 1 || records[0].RemotePath == "" || records[0].SHA256 == "" {
-		t.Fatalf("unexpected backup records: %+v", records)
+	if len(records) != 0 {
+		t.Fatalf("dry-run backup recorded backups: %+v", records)
+	}
+	if _, err := os.Stat(filepath.Join(app.dataDir, "backups")); !os.IsNotExist(err) {
+		t.Fatalf("dry-run backup wrote a local archive: %v", err)
 	}
 
 	stdout, _, err = captureStdoutStderr(t, func() error {
 		cmd := app.serverCmd()
-		cmd.SetArgs([]string{"restore", "main", "--remote-path", records[0].RemotePath})
+		cmd.SetArgs([]string{"restore", "main", "--remote-path", remotePath})
 		return cmd.Execute()
 	})
 	if err != nil {

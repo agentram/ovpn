@@ -48,6 +48,10 @@ func (a *App) newServerBackupCmd() *cobra.Command {
 				return fmt.Errorf("remote backup for server %s on %s: %w", srv.Name, srv.Host, err)
 			}
 			fmt.Fprintf(a.output(), "remote backup: %s\n", remotePath)
+			if a.dryRun {
+				fmt.Fprintln(a.output(), "dry-run: no local backup created or recorded")
+				return nil
+			}
 			archive, sha, err := backup.LocalBackup(a.dataDir, filepath.Join(a.dataDir, "backups"))
 			if err != nil {
 				return fmt.Errorf("local backup for server %s: %w", srv.Name, err)

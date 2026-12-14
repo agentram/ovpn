@@ -190,21 +190,40 @@ func (a *App) listEnabledServersByRole(role string) ([]model.Server, error) {
 
 // materializeCanonicalUsersOnServer upserts canonical users into target server local state.
 func (a *App) materializeCanonicalUsersOnServer(target model.Server) error {
-	canonical, err := a.canonicalGlobalUsers()
+	_, updates, adds, err := a.canonicalUsersOnServer(target)
 	if err != nil {
 		return err
 	}
-	if len(canonical) == 0 {
-		return nil
+	for _, u := range updates {
+		if err := a.store.UpdateUser(a.ctx, u); err != nil {
+			return err
+		}
+	}
+	for _, u := range adds {
+		if err := a.store.AddUser(a.ctx, u); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// canonicalUsersOnServer returns the target's users as materialization would leave them,
+// and the rows it would update and add, without changing local state.
+func (a *App) canonicalUsersOnServer(target model.Server) ([]model.User, []*model.User, []*model.User, error) {
+	canonical, err := a.canonicalGlobalUsers()
+	if err != nil {
+		return nil, nil, nil, err
 	}
 	users, err := a.store.ListUsers(a.ctx, target.ID)
 	if err != nil {
-		return err
+		return nil, nil, nil, err
 	}
-	current := make(map[string]*model.User, len(users))
+	if len(canonical) == 0 {
+		return users, nil, nil, nil
+	}
+	current := make(map[string]int, len(users))
 	for i := range users {
-		u := users[i]
-		current[u.Username] = &u
+		current[users[i].Username] = i
 	}
 
 	usernames := make([]string, 0, len(canonical))
@@ -213,15 +232,16 @@ func (a *App) materializeCanonicalUsersOnServer(target model.Server) error {
 	}
 	sort.Strings(usernames)
 
+	var updates, adds []*model.User
 	for _, username := range usernames {
 		want := canonical[username]
-		if have, ok := current[username]; ok {
-			if !applyCanonicalIdentity(have, want) {
+		if i, ok := current[username]; ok {
+			have := users[i]
+			if !applyCanonicalIdentity(&have, want) {
 				continue
 			}
-			if err := a.store.UpdateUser(a.ctx, have); err != nil {
-				return err
-			}
+			users[i] = have
+			updates = append(updates, &have)
 			continue
 		}
 		add := &model.User{
@@ -238,11 +258,12 @@ func (a *App) materializeCanonicalUsersOnServer(target model.Server) error {
 			Notes:            want.Notes,
 			TagsCSV:          want.TagsCSV,
 		}
-		if err := a.store.AddUser(a.ctx, add); err != nil {
-			return err
-		}
+		adds = append(adds, add)
+		users = append(users, *add)
 	}
-	return nil
+	// Keep the order ListUsers returns, so a preview renders what a deploy would.
+	sort.SliceStable(users, func(i, j int) bool { return users[i].Username < users[j].Username })
+	return users, updates, adds, nil
 }
 
 // diffGlobalIdentityFields returns differing global-identity field names between users.

@@ -39,7 +39,9 @@ type App struct {
 	remoteHTTPHook func(model.Server, string, string, any) ([]byte, error)
 	remoteExecHook func(ssh.Config, time.Duration, string) (ssh.Result, error)
 	remoteCopyHook func(cfg ssh.Config, localPath, remotePath string) error
-	sleepHook      func(time.Duration)
+	// offlineSSH turns SSH into no-ops without the dry-run rules for local state; tests only.
+	offlineSSH bool
+	sleepHook  func(time.Duration)
 	// deliveryCheckHook replaces the HTTPS checks of the subscription service in tests.
 	deliveryCheckHook func(origin, link string) error
 	// verifiedProxyRoutes holds the backends an ha-apply entry deploy rendered. The entry's
@@ -89,7 +91,12 @@ func newRootCmd(app *App) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			st, err := local.Open(app.ctx, app.dataDir)
+			open := local.Open
+			if app.dryRun {
+				// A preview must leave local state as it found it (#107).
+				open = local.OpenForDryRun
+			}
+			st, err := open(app.ctx, app.dataDir)
 			if err != nil {
 				return fmt.Errorf("open local store: %w", err)
 			}
@@ -108,7 +115,7 @@ func newRootCmd(app *App) *cobra.Command {
 		},
 	}
 	cmd.PersistentFlags().StringVar(&app.dataDir, "data-dir", defaultDataDir, "ovpn local data directory")
-	cmd.PersistentFlags().BoolVar(&app.dryRun, "dry-run", false, "preview actions without mutating remote resources")
+	cmd.PersistentFlags().BoolVar(&app.dryRun, "dry-run", false, "preview actions without changing remote resources or local state")
 	cmd.PersistentFlags().StringVar(&app.logLevel, "log-level", "info", "Log level: debug|info|warn|error")
 	cmd.PersistentFlags().BoolVar(&app.debug, "debug", false, "Enable debug logs (shorthand for --log-level=debug)")
 	cmd.PersistentFlags().BoolVar(&app.verbose, "verbose", false, "Enable debug logs (alias for --debug)")
@@ -125,7 +132,25 @@ func newRootCmd(app *App) *cobra.Command {
 	cmd.AddCommand(app.machineCmd())
 	cmd.AddCommand(app.observeCmd())
 	attachOperationHandlers(cmd, app)
+	explainDryRunLocalWrites(cmd, app)
 	return cmd
+}
+
+// explainDryRunLocalWrites turns the read-only store error of a dry run into a clear
+// refusal for commands that change local state and have no preview.
+func explainDryRunLocalWrites(command *cobra.Command, a *App) {
+	if original := command.RunE; original != nil {
+		command.RunE = func(cmd *cobra.Command, args []string) error {
+			err := original(cmd, args)
+			if err != nil && a.dryRun && local.IsReadOnlyError(err) {
+				return fmt.Errorf("%s changes local state and has no --dry-run preview; local state was not changed, run it without --dry-run to apply it", cmd.CommandPath())
+			}
+			return err
+		}
+	}
+	for _, child := range command.Commands() {
+		explainDryRunLocalWrites(child, a)
+	}
 }
 
 func (a *App) output() io.Writer {
