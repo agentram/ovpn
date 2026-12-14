@@ -87,6 +87,10 @@ e2e-cli:
 e2e-tools:
 	python3 -B tests/e2e/run.py cli --tools
 
+.PHONY: artifact-check-test
+artifact-check-test:
+	python3 -B -m unittest discover -s tests/ci
+
 .PHONY: e2e-ha
 e2e-ha:
 	OVPN_E2E_HA=1 go test -v -count=1 -run '^TestHAProxyFailover$$' ./internal/deploy

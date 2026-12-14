@@ -28,9 +28,11 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
+      actions: read
     outputs:
       version: ${{ steps.resolve.outputs.version }}
       mode: ${{ steps.resolve.outputs.mode }}
+      evidence: ${{ steps.evidence.outputs.evidence }}
 
     steps:
       - name: Checkout
@@ -137,11 +139,41 @@ jobs:
           echo "version=${target_version}" >> "$GITHUB_OUTPUT"
           echo "mode=${mode}" >> "$GITHUB_OUTPUT"
 
+      # A release reuses the release-candidate run of the same tree instead of
+      # repeating the Docker matrix; without one, the matrix runs before publishing.
+      - name: Find release-candidate evidence
+        id: evidence
+        if: ${{ steps.resolve.outputs.mode != 'skip' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tree="$(git rev-parse 'HEAD^{tree}')"
+          count="$(gh api "repos/${GITHUB_REPOSITORY}/actions/artifacts?name=rc-evidence-${tree}&per_page=100" \
+            --jq '[.artifacts[] | select(.expired == false)] | length')"
+          if [ "${count}" -gt 0 ]; then
+            echo "release-candidate evidence found for tree ${tree}"
+            echo "evidence=found" >> "$GITHUB_OUTPUT"
+          else
+            echo "no release-candidate evidence for tree ${tree}; the Docker matrix runs now"
+            echo "evidence=missing" >> "$GITHUB_OUTPUT"
+          fi
+
+  release-candidate:
+    name: Release Candidate
+    needs: resolve
+    if: ${{ needs.resolve.outputs.mode != 'skip' && needs.resolve.outputs.evidence != 'found' }}
+    permissions:
+      contents: read
+    uses: ./.github/workflows/release-candidate.yml
+
   publish-source:
     name: Publish Source Release
     runs-on: ubuntu-latest
-    needs: resolve
-    if: ${{ needs.resolve.outputs.mode == 'create-source' }}
+    needs:
+      - resolve
+      - release-candidate
+    if: ${{ !cancelled() && needs.resolve.outputs.mode == 'create-source' && (needs.release-candidate.result == 'success' || needs.release-candidate.result == 'skipped') }}
     timeout-minutes: 5
     permissions:
       contents: write
@@ -168,8 +200,10 @@ jobs:
   runtime-assets:
     name: Build Embedded Runtime Assets
     runs-on: ubuntu-latest
-    needs: resolve
-    if: ${{ needs.resolve.outputs.mode == 'create' || needs.resolve.outputs.mode == 'rebuild' }}
+    needs:
+      - resolve
+      - release-candidate
+    if: ${{ !cancelled() && (needs.resolve.outputs.mode == 'create' || needs.resolve.outputs.mode == 'rebuild') && (needs.release-candidate.result == 'success' || needs.release-candidate.result == 'skipped') }}
     timeout-minutes: 20
     permissions:
       contents: read
@@ -202,6 +236,7 @@ jobs:
             GOOS=linux GOARCH="${runtime_arch}" CGO_ENABLED=0 go build -trimpath -ldflags="${ldflags}" -o "$runtime_assets/linux_${runtime_arch}/ovpn-agent" ./cmd/ovpn-agent
             GOOS=linux GOARCH="${runtime_arch}" CGO_ENABLED=0 go build -trimpath -ldflags="${ldflags}" -o "$runtime_assets/linux_${runtime_arch}/ovpn-telegram-bot" ./cmd/ovpn-telegram-bot
           done
+          python3 -I scripts/check_artifacts.py "$runtime_assets"
 
       - name: Upload runtime assets artifact
         # actions/upload-artifact v7.0.1
@@ -217,7 +252,7 @@ jobs:
     needs:
       - resolve
       - runtime-assets
-    if: ${{ needs.resolve.outputs.mode == 'create' || needs.resolve.outputs.mode == 'rebuild' }}
+    if: ${{ !cancelled() && needs.runtime-assets.result == 'success' }}
     timeout-minutes: 20
     permissions:
       contents: read
@@ -280,6 +315,7 @@ jobs:
             printf '%s\n' "$archive_contents" >&2
             exit 1
           fi
+          python3 -I scripts/check_artifacts.py "dist/$archive"
 
           if [ "${{ matrix.goos }}" = "linux" ] && [ "${{ matrix.goarch }}" = "amd64" ]; then
             go test -tags runtimeassets ./internal/runtimeassets ./internal/cli
@@ -312,7 +348,7 @@ jobs:
     needs:
       - resolve
       - build
-    if: ${{ needs.resolve.outputs.mode == 'create' || needs.resolve.outputs.mode == 'rebuild' }}
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
     timeout-minutes: 15
     permissions:
       contents: write
@@ -337,6 +373,9 @@ jobs:
         run: |
           cd dist
           sha256sum -- ./*.tar.gz > checksums.txt
+
+      - name: Artifact check
+        run: python3 -I scripts/check_artifacts.py dist
 
       - name: Upload checksums artifact
         # actions/upload-artifact v7.0.1

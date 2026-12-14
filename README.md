@@ -1,6 +1,6 @@
 # ovpn
 
-[![Go Quality](https://github.com/agentram/ovpn/actions/workflows/ci.yml/badge.svg)](https://github.com/agentram/ovpn/actions/workflows/ci.yml)
+[![Go Quality](https://github.com/agentram/ovpn/actions/workflows/ci.yml/badge.svg?event=pull_request)](https://github.com/agentram/ovpn/actions/workflows/ci.yml)
 [![Security](https://github.com/agentram/ovpn/actions/workflows/security.yml/badge.svg)](https://github.com/agentram/ovpn/actions/workflows/security.yml)
 [![Release](https://github.com/agentram/ovpn/actions/workflows/release.yml/badge.svg)](https://github.com/agentram/ovpn/actions/workflows/release.yml)
 

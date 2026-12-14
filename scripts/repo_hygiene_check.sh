@@ -35,7 +35,7 @@ if git grep -n -I -E 'AKIA[0-9A-Z]{16}|ghp_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-
   cat /tmp/ovpn-hygiene-token-patterns.txt >&2
 fi
 
-if git grep -n -I -E '/Users/|C:\\\\Users\\\\' -- . ':!scripts/repo_hygiene_check.sh' >/tmp/ovpn-hygiene-local-paths.txt 2>/dev/null; then
+if git grep -n -I -E '/Users/|C:\\\\Users\\\\' -- . ':!scripts/repo_hygiene_check.sh' ':!scripts/check_artifacts.py' ':!tests/ci/test_check_artifacts.py' >/tmp/ovpn-hygiene-local-paths.txt 2>/dev/null; then
   report_blocker "local workstation paths detected in tracked text files"
   cat /tmp/ovpn-hygiene-local-paths.txt >&2
 fi
