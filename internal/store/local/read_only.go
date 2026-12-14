@@ -3,9 +3,14 @@ package local
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
+
+	"modernc.org/sqlite"
+	sqlite3 "modernc.org/sqlite/lib"
 
 	"ovpn/internal/model"
 )
@@ -84,4 +89,26 @@ func (s *Store) GetClientServer(ctx context.Context, id int64) (*model.Server, e
 		return nil, err
 	}
 	return &srv, nil
+}
+
+// OpenForDryRun opens local state for a preview. It brings the schema up to date like
+// Open, then reopens the database read-only, so a preview can never change local state.
+func OpenForDryRun(ctx context.Context, dataDir string) (*Store, error) {
+	st, err := Open(ctx, dataDir)
+	if err != nil {
+		return nil, err
+	}
+	if err := st.Close(); err != nil {
+		return nil, err
+	}
+	return OpenReadOnly(ctx, dataDir)
+}
+
+// IsReadOnlyError reports whether err comes from a write to a store opened read-only.
+func IsReadOnlyError(err error) bool {
+	var sqliteErr *sqlite.Error
+	if errors.As(err, &sqliteErr) && sqliteErr.Code()&0xff == sqlite3.SQLITE_READONLY {
+		return true
+	}
+	return err != nil && strings.Contains(err.Error(), "readonly database")
 }

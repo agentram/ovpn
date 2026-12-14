@@ -146,14 +146,25 @@ func (a *App) renderDeployBundle(srv model.Server, agentBinary, telegramBotBinar
 	if err := a.ensureVLESSEncryptionParity(); err != nil {
 		return nil, deploy.Input{}, err
 	}
-	if err := a.materializeCanonicalUsersOnServer(srv); err != nil {
-		return nil, deploy.Input{}, fmt.Errorf("materialize global users on %s: %w", srv.Name, err)
+	var users []model.User
+	if a.dryRun {
+		// A preview renders the users a deploy would materialize without saving them (#107).
+		materialized, _, _, err := a.canonicalUsersOnServer(srv)
+		if err != nil {
+			return nil, deploy.Input{}, fmt.Errorf("materialize global users on %s: %w", srv.Name, err)
+		}
+		users = materialized
+	} else {
+		if err := a.materializeCanonicalUsersOnServer(srv); err != nil {
+			return nil, deploy.Input{}, fmt.Errorf("materialize global users on %s: %w", srv.Name, err)
+		}
+		listed, err := a.store.ListUsers(a.ctx, srv.ID)
+		if err != nil {
+			return nil, deploy.Input{}, err
+		}
+		users = listed
 	}
-	users, err := a.store.ListUsers(a.ctx, srv.ID)
-	if err != nil {
-		return nil, deploy.Input{}, err
-	}
-	users, err = a.usersForRuntimeConfig(srv, users)
+	users, err := a.usersForRuntimeConfig(srv, users)
 	if err != nil {
 		return nil, deploy.Input{}, err
 	}

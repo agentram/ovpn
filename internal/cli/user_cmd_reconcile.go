@@ -129,6 +129,10 @@ func (a *App) newUserReconcileCmd() *cobra.Command {
 				fmt.Fprintln(a.output(), "dry-run mode. Re-run with --apply to persist changes.")
 				return nil
 			}
+			if a.dryRun {
+				fmt.Fprintln(a.output(), "dry-run: local state unchanged. Re-run without --dry-run to apply the plan.")
+				return nil
+			}
 
 			for _, target := range targets {
 				targetUsers, err := a.store.ListUsers(a.ctx, target.ID)

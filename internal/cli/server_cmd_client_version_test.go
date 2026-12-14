@@ -14,7 +14,9 @@ import (
 )
 
 func TestRealityClientVersionPersistsAcrossReopenDeployAndUserChanges(t *testing.T) {
-	app := newTestAppWithServer(t, true)
+	clearTelegramSetupEnv(t)
+	app := newTestAppWithServer(t, false)
+	app.offlineSSH = true
 	setRuntimeBinaryOverrides(t)
 	app.remoteHTTPHook = successfulAgentHTTPHook(t)
 	cmd := app.serverCmd()

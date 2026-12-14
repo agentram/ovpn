@@ -89,6 +89,10 @@ func (a *App) newUserAddCmd() *cobra.Command {
 				}
 			}
 
+			if a.dryRun {
+				a.dryRunSummary()
+				return nil
+			}
 			if len(targets) == 1 {
 				fmt.Fprintf(a.output(), "user added: %s\n", add.username)
 			} else {
@@ -148,6 +152,10 @@ func (a *App) newUserExpirySetCmd() *cobra.Command {
 					return fmt.Errorf("set expiry on %s: %w", srv.Name, err)
 				}
 			}
+			if a.dryRun {
+				a.dryRunSummary()
+				return nil
+			}
 			if len(targets) == 1 {
 				fmt.Fprintf(a.output(), "expiry updated for user %s\n", set.username)
 			} else {
@@ -195,6 +203,10 @@ func (a *App) newUserExpiryClearCmd() *cobra.Command {
 					return fmt.Errorf("clear expiry on %s: %w", srv.Name, err)
 				}
 			}
+			if a.dryRun {
+				a.dryRunSummary()
+				return nil
+			}
 			if len(targets) == 1 {
 				fmt.Fprintf(a.output(), "expiry cleared for user %s\n", clear.username)
 			} else {
@@ -239,6 +251,10 @@ func (a *App) newUserRemoveCmd() *cobra.Command {
 				if err := a.removeUserOnServer(srv, rm.username); err != nil {
 					return fmt.Errorf("remove user on %s: %w", srv.Name, err)
 				}
+			}
+			if a.dryRun {
+				a.dryRunSummary()
+				return nil
 			}
 			if len(targets) == 1 {
 				fmt.Fprintln(a.output(), "user removed")
@@ -300,6 +316,10 @@ func (a *App) newUserSetEnabledCmd(enable bool) *cobra.Command {
 				if err := a.setUserEnabledOnServer(srv, toggle.username, enable); err != nil {
 					return fmt.Errorf("set user %s on %s: %w", name, srv.Name, err)
 				}
+			}
+			if a.dryRun {
+				a.dryRunSummary()
+				return nil
 			}
 			if len(targets) == 1 {
 				fmt.Fprintf(a.output(), "user %s %sd\n", toggle.username, name)

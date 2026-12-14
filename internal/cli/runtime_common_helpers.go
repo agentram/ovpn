@@ -91,7 +91,7 @@ func (a *App) newRunner(operation string) *ssh.Runner {
 		log = log.With("operation", operation)
 	}
 	return &ssh.Runner{
-		DryRun: a.dryRun,
+		DryRun: a.dryRun || a.offlineSSH,
 		Logger: log,
 	}
 }
