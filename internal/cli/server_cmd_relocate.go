@@ -18,7 +18,7 @@ import (
 // REALITY keys, VLESS encryption, profiles, domain and users stay unchanged.
 func (a *App) newServerSetHostCmd() *cobra.Command {
 	var host, fingerprint string
-	var moveDomain bool
+	var moveDomain, oldHostGone bool
 	var port int
 	cmd := &cobra.Command{
 		Use:   "set-host <server>",
@@ -64,6 +64,10 @@ func (a *App) newServerSetHostCmd() *cobra.Command {
 		if err != nil {
 			return err
 		}
+		delivers, err := a.store.SubscriptionDelivery(a.ctx, srv.ID)
+		if err != nil {
+			return err
+		}
 
 		out := a.output()
 		fmt.Fprintf(out, "address change for server %s\n", srv.Name)
@@ -74,10 +78,17 @@ func (a *App) newServerSetHostCmd() *cobra.Command {
 			fmt.Fprintf(out, "- client links: unchanged (domain %s); point its DNS record at %s\n", srv.Domain, host)
 		}
 		fmt.Fprintf(out, "- kept: REALITY keys, VLESS encryption, profiles, %d users\n", deps.Users)
+		if delivers {
+			if oldHostGone {
+				fmt.Fprintf(out, "- device activations: activations recorded on %s since the last sync are lost (--old-host-gone)\n", srv.Host)
+			} else {
+				fmt.Fprintf(out, "- device activations: copied from %s before the switch\n", srv.Host)
+			}
+		}
 		if deliveryWarning != "" {
 			fmt.Fprintf(out, "- warning: %s\n", deliveryWarning)
 		}
-		printSetHostNextSteps(out, *srv, deps, domainIsHost, deliveryStops)
+		printSetHostNextSteps(out, *srv, deps, domainIsHost, deliveryStops, delivers)
 		if a.dryRun {
 			fmt.Fprintln(out, "dry-run: server address unchanged")
 			return nil
@@ -97,6 +108,14 @@ func (a *App) newServerSetHostCmd() *cobra.Command {
 			return fmt.Errorf("local backup before address change: %w", err)
 		}
 		fmt.Fprintf(out, "local backup: %s\n", archive)
+		if delivers && !oldHostGone {
+			// Device activations live on the delivery host until the next sync. Once the record
+			// points at the new address, nothing reads the old host again, so save them now.
+			if err := a.pullDeliveryClaims(*srv); err != nil {
+				return fmt.Errorf("save device activations from %s (pass --old-host-gone if it is unreachable; activations recorded there since the last sync are then lost): %w", srv.Host, err)
+			}
+			fmt.Fprintf(out, "device activations saved from %s\n", srv.Host)
+		}
 		candidate.SSHKnownHostsFile, err = a.trustServerHost(cmd, host, candidate.SSHPort, strings.TrimSpace(fingerprint))
 		if err != nil {
 			return err
@@ -118,16 +137,20 @@ func (a *App) newServerSetHostCmd() *cobra.Command {
 	cmd.Flags().StringVar(&fingerprint, "trust-fingerprint", "", "Reviewed SHA256 host fingerprint of the new address")
 	cmd.Flags().IntVar(&port, "ssh-port", 0, "SSH port of the new address, if it differs")
 	cmd.Flags().BoolVar(&moveDomain, "move-domain", false, "Also move client links when the domain is the old address")
+	cmd.Flags().BoolVar(&oldHostGone, "old-host-gone", false, "The old address is unreachable: do not save device activations recorded there")
 	_ = cmd.MarkFlagRequired("host")
 	return cmd
 }
 
-func printSetHostNextSteps(out io.Writer, srv model.Server, deps local.ServerDependents, linksChange, deliveryStops bool) {
+func printSetHostNextSteps(out io.Writer, srv model.Server, deps local.ServerDependents, linksChange, deliveryStops, delivers bool) {
 	fmt.Fprintln(out, "next steps:")
 	if deliveryStops {
 		fmt.Fprintf(out, "- the install is refused while delivery is enabled; disable it first: `ovpn server delivery %s --disable`\n", srv.Name)
 	}
 	fmt.Fprintf(out, "- install the runtime on the new address with the stored keys and users: `ovpn server init %s`\n", srv.Name)
+	if delivers && !deliveryStops && !linksChange {
+		fmt.Fprintf(out, "- point the DNS record of %s at the new address right after the install: activations made on the old address after this change are not copied\n", srv.Domain)
+	}
 	for _, proxy := range deps.Proxies {
 		fmt.Fprintf(out, "- HA proxy %s still points at the old address: `ovpn server ha-apply %s`\n", proxy, proxy)
 	}

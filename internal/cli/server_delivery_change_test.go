@@ -2,13 +2,17 @@ package cli
 
 import (
 	"errors"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/spf13/cobra"
 
 	"ovpn/internal/model"
 	"ovpn/internal/operations"
+	"ovpn/internal/ssh"
 )
 
 func enableTestDelivery(t *testing.T, env *relocateEnv, srv *model.Server) {
@@ -265,5 +269,95 @@ func TestCoordinatorRefusesDeliveryHostBeforeBackup(t *testing.T) {
 	// Other servers are planned as before.
 	if _, err := control.Prepare(env.app.ctx, operations.Request{Action: "server.remove", Arguments: []string{"spare"}, Values: map[string]string{"confirm": "spare"}}); err != nil {
 		t.Fatalf("removal of another server was refused: %v", err)
+	}
+}
+
+func TestServerSetHostSavesActivationsFromTheOldDeliveryHost(t *testing.T) {
+	claim := strings.Repeat("a", 64) + ".claim"
+	device := strings.Repeat("b", 64)
+	for _, tc := range []struct {
+		name        string
+		oldReach    bool
+		oldHostGone bool
+		wantErr     bool
+		wantClaim   bool
+	}{
+		{"reachable old host", true, false, false, true},
+		{"unreachable old host is refused", false, false, true, false},
+		{"unreachable old host with --old-host-gone", false, true, false, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			env := newRelocateEnv(t)
+			srv := env.addServer(t, "edge", "192.0.2.10", "vpn.example.test", "alice")
+			enableTestDelivery(t, env, srv)
+			var claimsFrom []string
+			env.app.remoteExecHook = func(cfg ssh.Config, _ time.Duration, script string) (ssh.Result, error) {
+				env.sshTo = append(env.sshTo, cfg.Host)
+				if !strings.Contains(script, "*.claim") {
+					return ssh.Result{}, nil
+				}
+				claimsFrom = append(claimsFrom, cfg.Host)
+				if cfg.Host != "192.0.2.10" {
+					return ssh.Result{}, nil
+				}
+				if !tc.oldReach {
+					return ssh.Result{}, errors.New("connection timed out")
+				}
+				// An activation made on the old host after the last subscription sync.
+				return ssh.Result{Stdout: claim + " " + device + "\n"}, nil
+			}
+			args := []string{"edge", "--host", "198.51.100.20", "--trust-fingerprint", relocateFingerprint}
+			if tc.oldHostGone {
+				args = append(args, "--old-host-gone")
+			}
+
+			env.app.dryRun = true
+			if err := env.run(env.app.newServerSetHostCmd(), args...); err != nil {
+				t.Fatalf("preview: %v\n%s", err, env.out)
+			}
+			wantPreview := "- device activations: copied from 192.0.2.10 before the switch"
+			if tc.oldHostGone {
+				wantPreview = "- device activations: activations recorded on 192.0.2.10 since the last sync are lost"
+			}
+			if !strings.Contains(env.out.String(), wantPreview) {
+				t.Fatalf("preview does not say what happens to activations:\n%s", env.out)
+			}
+			if len(claimsFrom) != 0 {
+				t.Fatal("the preview contacted the delivery host")
+			}
+			env.app.dryRun = false
+
+			err := env.run(env.app.newServerSetHostCmd(), args...)
+			after, gerr := env.app.store.GetServerByName(env.app.ctx, "edge")
+			if gerr != nil {
+				t.Fatal(gerr)
+			}
+			if tc.wantErr {
+				if err == nil || !strings.Contains(err.Error(), "--old-host-gone") {
+					t.Fatalf("set-host without the old host's activations: %v", err)
+				}
+				if after.Host != "192.0.2.10" {
+					t.Fatal("the record moved although the activations were not saved")
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("set-host: %v\n%s", err, env.out)
+			}
+			if after.Host != "198.51.100.20" {
+				t.Fatalf("host = %s", after.Host)
+			}
+			saved, rerr := os.ReadFile(filepath.Join(env.app.managedInviteDir(), claim))
+			if tc.wantClaim {
+				if rerr != nil || string(saved) != device {
+					t.Fatalf("activation from the old host was not saved: %q %v", saved, rerr)
+				}
+				if len(claimsFrom) != 1 || claimsFrom[0] != "192.0.2.10" {
+					t.Fatalf("activations read from %v, want the old address once", claimsFrom)
+				}
+			} else if rerr == nil {
+				t.Fatal("an activation appeared although the old host was not read")
+			}
+		})
 	}
 }
