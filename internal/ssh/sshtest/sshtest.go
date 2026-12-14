@@ -1,0 +1,71 @@
+// Package sshtest provides a fake OpenSSH for tests: it models handshakes, sessions and
+// connection reuse through a control socket, and logs each of them.
+package sshtest
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// fakeSSH stands in for OpenSSH. A connection without a live control socket costs a
+// handshake; with ControlPath it leaves a marker that later sessions reuse, as a master
+// would. It logs each handshake, session and control command.
+// Script is the fake ssh and scp. FAKE_SSH_HANDSHAKE and FAKE_SSH_RTT set their delays.
+const Script = `#!/bin/sh
+cp=""; op=""; prev=""
+for a in "$@"; do
+  if [ "$prev" = "-o" ]; then case "$a" in ControlPath=*) cp="${a#ControlPath=}";; esac; fi
+  if [ "$prev" = "-O" ]; then op="$a"; fi
+  prev="$a"
+done
+if [ -n "$op" ]; then echo "control $op $*" >> "$FAKE_SSH_LOG"; rm -f "$cp"; exit 0; fi
+if [ -z "$cp" ] || [ ! -e "$cp" ]; then
+  echo "handshake $*" >> "$FAKE_SSH_LOG"
+  sleep "${FAKE_SSH_HANDSHAKE:-0}"
+  if [ -n "$cp" ]; then : > "$cp"; fi
+fi
+echo "session" >> "$FAKE_SSH_LOG"
+sleep "${FAKE_SSH_RTT:-0}"
+case "$prev" in
+  *flock*) printf 'OVPN_LOCKED\n'; cat > /dev/null;;
+  *OVPN_HTTP_STATUS*)
+    case "$prev" in *quota/status*) printf '{"users":[]}';; *) printf '{}';; esac
+    printf '\nOVPN_HTTP_STATUS:200';;
+  *'cat > '*) cat > "${FAKE_SSH_STDIN:-/dev/null}";;
+esac
+exit 0
+`
+
+// Install puts fake ssh and scp first on PATH and returns the log path.
+func Install(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	for _, name := range []string{"ssh", "scp"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(Script), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	log := filepath.Join(dir, "calls.log")
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	t.Setenv("FAKE_SSH_LOG", log)
+	t.Setenv("OVPN_SSH_MULTIPLEX", "")
+	return log
+}
+
+// Count returns the log lines that start with prefix: "handshake", "session" or "control".
+func Count(t *testing.T, log, prefix string) int {
+	t.Helper()
+	raw, err := os.ReadFile(log)
+	if err != nil && !os.IsNotExist(err) {
+		t.Fatal(err)
+	}
+	n := 0
+	for _, line := range strings.Split(string(raw), "\n") {
+		if strings.HasPrefix(line, prefix) {
+			n++
+		}
+	}
+	return n
+}

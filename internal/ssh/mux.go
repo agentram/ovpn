@@ -1,0 +1,120 @@
+package ssh
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
+	"os"
+	"os/exec"
+	"strings"
+	"sync"
+	"time"
+)
+
+// MultiplexEnv turns connection reuse off when set to 0, false or off.
+const MultiplexEnv = "OVPN_SSH_MULTIPLEX"
+
+// muxPersist bounds how long an idle master outlives a command that could not close it.
+const muxPersist = "60"
+
+// Mux shares one OpenSSH connection per server across the SSH and SCP calls of one
+// command. Sessions reuse the master through a control socket in a private directory;
+// the master still verifies the host key with the configured policy.
+type Mux struct {
+	mu     sync.Mutex
+	dir    string
+	used   map[string]Config
+	closed bool
+}
+
+type muxKey struct{}
+
+// NewMux returns a connection sharer, or nil when reuse is turned off.
+func NewMux() *Mux {
+	switch strings.ToLower(strings.TrimSpace(os.Getenv(MultiplexEnv))) {
+	case "0", "false", "off", "no":
+		return nil
+	}
+	return &Mux{used: map[string]Config{}}
+}
+
+// WithMux returns ctx carrying m for runners that execute under it.
+func WithMux(ctx context.Context, m *Mux) context.Context {
+	if m == nil {
+		return ctx
+	}
+	return context.WithValue(ctx, muxKey{}, m)
+}
+
+// MuxFrom returns the connection sharer carried by ctx, if any.
+func MuxFrom(ctx context.Context) *Mux {
+	if ctx == nil {
+		return nil
+	}
+	m, _ := ctx.Value(muxKey{}).(*Mux)
+	return m
+}
+
+// options returns the ssh options that route cfg through its shared connection.
+func (m *Mux) options(cfg Config) []string {
+	if m == nil {
+		return nil
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.closed {
+		return nil
+	}
+	if m.dir == "" {
+		dir, err := os.MkdirTemp(socketRoot(), "ovpn-ssh-")
+		if err != nil {
+			return nil
+		}
+		m.dir = dir
+	}
+	path := m.socket(cfg)
+	m.used[path] = cfg
+	return []string{"-o", "ControlMaster=auto", "-o", "ControlPath=" + path, "-o", "ControlPersist=" + muxPersist}
+}
+
+// socket names the control socket for cfg. Every connection setting is part of the
+// name, so servers that differ in identity or host-key policy never share a master.
+func (m *Mux) socket(cfg Config) string {
+	sum := sha256.Sum256([]byte(fmt.Sprintf("%s\x00%s\x00%d\x00%s\x00%s\x00%t", cfg.User, cfg.Host, cfg.Port, cfg.IdentityFile, cfg.KnownHostsFile, cfg.StrictHostKey)))
+	return m.dir + "/" + hex.EncodeToString(sum[:8])
+}
+
+// Close stops every shared connection and removes the socket directory.
+func (m *Mux) Close() {
+	if m == nil {
+		return
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.closed {
+		return
+	}
+	m.closed = true
+	for path, cfg := range m.used {
+		if _, err := os.Stat(path); err != nil {
+			continue
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		args := append(baseArgs(cfg, "-p"), "-o", "ControlPath="+path, "-O", "exit", target(cfg))
+		_ = exec.CommandContext(ctx, "ssh", args...).Run()
+		cancel()
+	}
+	if m.dir != "" {
+		_ = os.RemoveAll(m.dir)
+	}
+}
+
+// socketRoot keeps socket paths short: macOS temp directories are long enough to
+// exceed the Unix socket path limit.
+func socketRoot() string {
+	if info, err := os.Stat("/tmp"); err == nil && info.IsDir() {
+		return "/tmp"
+	}
+	return os.TempDir()
+}

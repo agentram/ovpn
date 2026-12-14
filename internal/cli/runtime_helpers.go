@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -13,6 +14,7 @@ import (
 	"ovpn/internal/defaults"
 	"ovpn/internal/deploy"
 	"ovpn/internal/model"
+	"ovpn/internal/progress"
 	"ovpn/internal/telegrambot"
 	"ovpn/internal/util"
 	"ovpn/internal/version"
@@ -20,7 +22,15 @@ import (
 )
 
 // initOrDeployServer runs the full deploy workflow (optionally bootstrapping the host) and notifies Telegram of the outcome.
-func (a *App) initOrDeployServer(srv model.Server, bootstrap bool) (err error) {
+func (a *App) initOrDeployServer(srv model.Server, bootstrap bool) error {
+	step := "deploy"
+	if bootstrap {
+		step = "init"
+	}
+	return progress.Step(a.ctx, srv.Name, step, func() error { return a.deployServer(srv, bootstrap) })
+}
+
+func (a *App) deployServer(srv model.Server, bootstrap bool) (err error) {
 	event := "deploy"
 	if bootstrap {
 		event = "init"
@@ -394,8 +404,12 @@ func (a *App) persistAndSyncPolicies(srv model.Server) error {
 	return a.syncQuotaPolicy(srv)
 }
 
-// persistConfigOnly renders and stores the runtime config locally without pushing it to the host.
+// persistConfigOnly installs the rendered runtime config on the host without restarting the runtime.
 func (a *App) persistConfigOnly(srv model.Server) error {
+	return progress.Step(a.ctx, srv.Name, "config.persist", func() error { return a.persistConfig(srv) })
+}
+
+func (a *App) persistConfig(srv model.Server) error {
 	// Runtime API changes are ephemeral across Xray restarts unless config.json is updated too.
 	// This path persists the reconciled config without forcing an immediate compose restart.
 	users, err := a.store.ListUsers(a.ctx, srv.ID)
@@ -414,39 +428,31 @@ func (a *App) persistConfigOnly(srv model.Server) error {
 	if err != nil {
 		return err
 	}
-	file, err := os.CreateTemp("", "ovpn-config-*.json")
-	if err != nil {
-		return err
-	}
-	tmpFile := file.Name()
-	if _, err = file.Write(jsonRaw); err != nil {
-		file.Close()
-		os.Remove(tmpFile)
-		return err
-	}
-	if err = file.Close(); err != nil {
-		os.Remove(tmpFile)
-		return err
-	}
-	defer os.Remove(tmpFile)
 	runner := a.newRunner("persist_config")
 	cfg := sshFromServer(srv)
 	a.log().Debug("persisting config only", "server", srv.Name, "host", srv.Host, "config_bytes", len(jsonRaw))
-	if err := runner.CopyFile(a.ctx, cfg, tmpFile, "/tmp/ovpn-config.json"); err != nil {
-		return err
-	}
-	// Re-apply the same ownership/permissions a deploy installs, otherwise persisting config from a
-	// user add/remove would leave config.json world-readable and leak the REALITY key and UUIDs.
+	// The config travels on stdin of the command that installs it: one session, not an scp
+	// and an ssh. It is written to a private temp file first, so it is never world-readable,
+	// and gets the same ownership and permissions a deploy installs; a readable config.json
+	// would leak the REALITY key and UUIDs.
 	remoteCmd := fmt.Sprintf(
-		"set -e; mkdir -p %[1]s/xray; mv /tmp/ovpn-config.json %[1]s/xray/config.json; sudo chown 0:%[2]d %[1]s/xray/config.json; sudo chmod 640 %[1]s/xray/config.json",
+		"set -e; tmp=$(mktemp /tmp/ovpn-config.XXXXXX); trap 'rm -f \"$tmp\"' EXIT; cat > \"$tmp\"; mkdir -p %[1]s/xray; mv \"$tmp\" %[1]s/xray/config.json; trap - EXIT; sudo chown 0:%[2]d %[1]s/xray/config.json; sudo chmod 640 %[1]s/xray/config.json",
 		deploy.RemoteDir, deploy.XrayRuntimeGID,
 	)
-	_, err = runner.Exec(a.ctx, cfg, remoteCmd)
+	_, err = runner.ExecInput(a.ctx, cfg, remoteCmd, bytes.NewReader(jsonRaw))
 	return err
 }
 
 // syncQuotaPolicy pushes the current quota policies to the agent and triggers enforcement.
 func (a *App) syncQuotaPolicy(srv model.Server) error {
+	if a.dryRun {
+		a.log().Info("dry-run: skipping remote quota policy sync", "server", srv.Name)
+		return nil
+	}
+	return progress.Step(a.ctx, srv.Name, "policy.quota", func() error { return a.pushQuotaPolicy(srv) })
+}
+
+func (a *App) pushQuotaPolicy(srv model.Server) error {
 	if a.dryRun {
 		a.log().Info("dry-run: skipping remote quota policy sync", "server", srv.Name)
 		return nil
@@ -477,6 +483,7 @@ func (a *App) syncQuotaPolicy(srv model.Server) error {
 	for attempt := 1; attempt <= 15; attempt++ {
 		if _, err := a.fetchRemoteAgent(srv, "POST", a.agentURL("/quota/sync"), map[string]any{"users": policies}); err != nil {
 			lastErr = err
+			progress.Retry(a.ctx, srv.Name, "policy.quota", attempt, err)
 			a.sleep(3 * time.Second)
 			continue
 		}
@@ -495,6 +502,14 @@ func (a *App) syncQuotaPolicy(srv model.Server) error {
 
 // syncUserPolicies mirrors full user state to ovpn-agent for expiry enforcement and bot views.
 func (a *App) syncUserPolicies(srv model.Server) error {
+	if a.dryRun {
+		a.log().Info("dry-run: skipping remote user policy sync", "server", srv.Name)
+		return nil
+	}
+	return progress.Step(a.ctx, srv.Name, "policy.users", func() error { return a.pushUserPolicies(srv) })
+}
+
+func (a *App) pushUserPolicies(srv model.Server) error {
 	if a.dryRun {
 		a.log().Info("dry-run: skipping remote user policy sync", "server", srv.Name)
 		return nil
@@ -521,6 +536,7 @@ func (a *App) syncUserPolicies(srv model.Server) error {
 	for attempt := 1; attempt <= 15; attempt++ {
 		if _, err := a.fetchRemoteAgent(srv, "POST", a.agentURL("/users/sync"), map[string]any{"users": policies}); err != nil {
 			lastErr = err
+			progress.Retry(a.ctx, srv.Name, "policy.users", attempt, err)
 			a.sleep(3 * time.Second)
 			continue
 		}
@@ -629,6 +645,27 @@ func runtimeInboundTagsForServer(srv model.Server) []string {
 
 // applyRuntimeUser adds or removes a user from every enabled live Xray inbound via the agent.
 func (a *App) applyRuntimeUser(srv model.Server, user model.User, enable bool) error {
+	step := "runtime.user.remove"
+	if enable {
+		step = "runtime.user.add"
+	}
+	var blocked error
+	err := progress.Step(a.ctx, srv.Name, step, func() error {
+		err := a.applyRuntimeUserNow(srv, user, enable)
+		if errors.Is(err, errRuntimeQuotaBlocked) {
+			// Not a failure: the quota policy keeps the user out of the runtime.
+			blocked = err
+			return nil
+		}
+		return err
+	})
+	if blocked != nil {
+		return blocked
+	}
+	return err
+}
+
+func (a *App) applyRuntimeUserNow(srv model.Server, user model.User, enable bool) error {
 	inboundTags := runtimeInboundTagsForServer(srv)
 	path := "/runtime/user/remove"
 	if enable {

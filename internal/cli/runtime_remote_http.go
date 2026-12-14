@@ -13,6 +13,7 @@ import (
 
 	"ovpn/internal/deploy"
 	"ovpn/internal/model"
+	"ovpn/internal/progress"
 	"ovpn/internal/telegrambot"
 	"ovpn/internal/util"
 )
@@ -219,7 +220,7 @@ func (a *App) sendTelegramNotifyEvent(srv model.Server, ev telegrambot.NotifyEve
 	if strings.TrimSpace(ev.Severity) == "" {
 		ev.Severity = "info"
 	}
-	if err := a.postRemoteNotifyBestEffort(srv, a.telegramNotifyURL(), ev); err != nil {
+	if err := progress.Step(a.ctx, srv.Name, "notify", func() error { return a.postRemoteNotifyBestEffort(srv, a.telegramNotifyURL(), ev) }); err != nil {
 		a.log().Debug("telegram notify delivery skipped", "server", srv.Name, "event", ev.Event, "error", err)
 	}
 }

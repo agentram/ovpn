@@ -27,6 +27,9 @@ Global flags:
 
 Use `--dry-run` for previews: it changes neither servers nor local state. User changes, `deploy`, `server cleanup`, `server set-host` and `server remove` print what they would do; a command with no preview stops with an error. Like any command, a dry run still creates or upgrades the workspace schema.
 Use `--debug` only for operator-side CLI troubleshooting; targeted per-user debug is a different feature and does not enable global debug logging.
+`--verbose` and `--debug` also print one `progress:` line per step to stderr, with its duration and retries.
+
+The SSH calls of one command share one connection per server through OpenSSH connection multiplexing; the private control socket is removed when the command ends. Set `OVPN_SSH_MULTIPLEX=off` to open a connection per call.
 
 ## Daily command map
 

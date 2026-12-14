@@ -9,6 +9,7 @@ import (
 	"errors"
 	"maps"
 	"ovpn/internal/observation"
+	"ovpn/internal/progress"
 	"path/filepath"
 	"sync"
 	"time"
@@ -221,6 +222,7 @@ func (s *Service) launch(r record, recovering bool) error {
 	if r.Job != nil {
 		copy := *r.Job
 		copy.Steps = append([]Step(nil), r.Job.Steps...)
+		copy.Progress = append([]Progress(nil), r.Job.Progress...)
 		r.Job = &copy
 	}
 	ctx, cancel := context.WithCancel(s.parent)
@@ -244,6 +246,21 @@ func (s *Service) execute(ctx context.Context, journal *journal, r record, recov
 			s.OnFinish(r.Plan)
 		}
 	}()
+	if scope, ok := s.backend.(JobScope); ok {
+		var end func()
+		ctx, end = scope.BeginJob(ctx)
+		defer end()
+	}
+	// Step events are kept on the job, so a client that polls it can show live progress.
+	ctx = progress.With(ctx, func(e progress.Event) {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		r.Job.Progress = append(r.Job.Progress, e)
+		if extra := len(r.Job.Progress) - maxProgress; extra > 0 {
+			r.Job.Progress = append([]Progress(nil), r.Job.Progress[extra:]...)
+		}
+		_ = journal.save(r)
+	})
 	run := func() error {
 		persist := func() error { s.mu.Lock(); defer s.mu.Unlock(); return journal.save(r) }
 		// The journal never kept the transient values, so the request cannot be replayed.
@@ -433,6 +450,9 @@ func (s *Service) List() ([]Job, error) {
 	}
 	for i, job := range jobs {
 		jobs[i] = s.jobState(job)
+		if i >= progressJobs {
+			jobs[i].Progress = nil
+		}
 	}
 	return jobs, nil
 }

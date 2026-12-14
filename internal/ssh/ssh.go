@@ -52,7 +52,28 @@ func (r *Runner) Exec(ctx context.Context, cfg Config, remoteCmd string) (Result
 	if r.DryRun {
 		return Result{Stdout: fmt.Sprintf("DRY-RUN ssh %s", strings.Join(args, " "))}, nil
 	}
+	return r.run(ctx, cfg, log, append(withMux(ctx, cfg, sshArgs(cfg)), target(cfg), remoteCmd), nil)
+}
+
+// ExecInput runs a remote command over SSH with input on its stdin, so a file and the
+// command that installs it travel in one session instead of an scp and an ssh.
+func (r *Runner) ExecInput(ctx context.Context, cfg Config, remoteCmd string, input io.Reader) (Result, error) {
+	log := r.logger().With(
+		"component", "ssh",
+		"operation", "exec_input",
+		"host", cfg.Host,
+		"user", cfg.User,
+	)
+	log.Debug("running remote command with input", "command", sanitizeRemoteCmd(remoteCmd), "dry_run", r.DryRun)
+	if r.DryRun {
+		return Result{Stdout: fmt.Sprintf("DRY-RUN ssh %s", strings.Join(append(sshArgs(cfg), target(cfg), remoteCmd), " "))}, nil
+	}
+	return r.run(ctx, cfg, log, append(withMux(ctx, cfg, sshArgs(cfg)), target(cfg), remoteCmd), input)
+}
+
+func (r *Runner) run(ctx context.Context, cfg Config, log *slog.Logger, args []string, input io.Reader) (Result, error) {
 	cmd := exec.CommandContext(ctx, "ssh", args...)
+	cmd.Stdin = input
 	var out bytes.Buffer
 	var errBuf bytes.Buffer
 	cmd.Stdout = &out
@@ -85,6 +106,7 @@ func (r *Runner) CopyFile(ctx context.Context, cfg Config, localPath, remotePath
 	if r.DryRun {
 		return nil
 	}
+	args = append(withMux(ctx, cfg, scpArgs(cfg)), args[len(scpArgs(cfg)):]...)
 	cmd := exec.CommandContext(ctx, "scp", args...)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
@@ -116,6 +138,7 @@ func (r *Runner) ExecStream(ctx context.Context, cfg Config, remoteCmd string, s
 		return nil
 	}
 
+	args = append(withMux(ctx, cfg, sshArgs(cfg)), target(cfg), remoteCmd)
 	cmd := exec.CommandContext(ctx, "ssh", args...)
 	cmd.Stdout = stdout
 	cmd.Stderr = stderr
@@ -163,6 +186,11 @@ func sshArgs(cfg Config) []string {
 func scpArgs(cfg Config) []string {
 	// scp uses uppercase -P for port; lowercase -p means "preserve file attributes".
 	return baseArgs(cfg, "-P")
+}
+
+// withMux appends the shared-connection options of the Mux carried by ctx.
+func withMux(ctx context.Context, cfg Config, args []string) []string {
+	return append(args, MuxFrom(ctx).options(cfg)...)
 }
 
 // target returns the SSH destination, "user@host" or just the host when no user is set.
@@ -225,7 +253,7 @@ func (r *Runner) Lock(ctx context.Context, cfg Config) (context.Context, func(),
 		return ctx, func() {}, nil
 	}
 	lockCtx, cancel := context.WithCancel(ctx)
-	args := append(sshArgs(cfg), target(cfg), "sudo -n flock -n /var/lock/ovpn-control.lock sh -c 'printf \"OVPN_LOCKED\\n\"; cat >/dev/null'")
+	args := append(withMux(ctx, cfg, sshArgs(cfg)), target(cfg), "sudo -n flock -n /var/lock/ovpn-control.lock sh -c 'printf \"OVPN_LOCKED\\n\"; cat >/dev/null'")
 	cmd := exec.CommandContext(lockCtx, "ssh", args...)
 	input, err := cmd.StdinPipe()
 	if err != nil {

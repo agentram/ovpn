@@ -14,6 +14,7 @@ import (
 
 	"ovpn/internal/logx"
 	"ovpn/internal/model"
+	"ovpn/internal/progress"
 	"ovpn/internal/ssh"
 	"ovpn/internal/store/local"
 	"ovpn/internal/util"
@@ -39,6 +40,8 @@ type App struct {
 	remoteHTTPHook func(model.Server, string, string, any) ([]byte, error)
 	remoteExecHook func(ssh.Config, time.Duration, string) (ssh.Result, error)
 	remoteCopyHook func(cfg ssh.Config, localPath, remotePath string) error
+	// ownedMux is the SSH connection sharer this App opened for a top-level command.
+	ownedMux *ssh.Mux
 	// offlineSSH turns SSH into no-ops without the dry-run rules for local state; tests only.
 	offlineSSH bool
 	sleepHook  func(time.Duration)
@@ -75,7 +78,17 @@ func newRootCmd(app *App) *cobra.Command {
 			}
 			app.logger = logx.NewTextLogger(level).With("component", "ovpn-cli")
 			slog.SetDefault(app.logger)
-			app.ctx = cmd.Context()
+			ctx := cmd.Context()
+			if ssh.MuxFrom(ctx) == nil {
+				// One SSH connection per server for the whole command (#108).
+				app.ownedMux = ssh.NewMux()
+				ctx = ssh.WithMux(ctx, app.ownedMux)
+			}
+			if app.logLevel == "debug" {
+				ctx = progress.With(ctx, progress.Writer(os.Stderr))
+			}
+			cmd.SetContext(ctx)
+			app.ctx = ctx
 			app.logger.Debug("starting command", "command", cmd.CommandPath(), "dry_run", app.dryRun)
 			if cmd.Annotations["ovpn.local-state"] == "none" {
 				return nil
@@ -132,15 +145,17 @@ func newRootCmd(app *App) *cobra.Command {
 	cmd.AddCommand(app.machineCmd())
 	cmd.AddCommand(app.observeCmd())
 	attachOperationHandlers(cmd, app)
-	explainDryRunLocalWrites(cmd, app)
+	wrapCommands(cmd, app)
 	return cmd
 }
 
-// explainDryRunLocalWrites turns the read-only store error of a dry run into a clear
-// refusal for commands that change local state and have no preview.
-func explainDryRunLocalWrites(command *cobra.Command, a *App) {
+// wrapCommands closes the SSH connections of a top-level command when it ends, and turns
+// the read-only store error of a dry run into a clear refusal for commands that change
+// local state and have no preview.
+func wrapCommands(command *cobra.Command, a *App) {
 	if original := command.RunE; original != nil {
 		command.RunE = func(cmd *cobra.Command, args []string) error {
+			defer a.closeOwnedMux()
 			err := original(cmd, args)
 			if err != nil && a.dryRun && local.IsReadOnlyError(err) {
 				return fmt.Errorf("%s changes local state and has no --dry-run preview; the workspace database was not changed, run it without --dry-run to apply it: %w", cmd.CommandPath(), err)
@@ -149,7 +164,15 @@ func explainDryRunLocalWrites(command *cobra.Command, a *App) {
 		}
 	}
 	for _, child := range command.Commands() {
-		explainDryRunLocalWrites(child, a)
+		wrapCommands(child, a)
+	}
+}
+
+// closeOwnedMux stops the SSH connections a top-level command opened.
+func (a *App) closeOwnedMux() {
+	if a.ownedMux != nil {
+		a.ownedMux.Close()
+		a.ownedMux = nil
 	}
 }
 
