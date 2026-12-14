@@ -168,7 +168,7 @@ func (d *deskControl) Prepare(ctx context.Context, request operations.Request) (
 	}
 	// Desk shows issued access as a PNG QR code next to the text, so the terminal QR code
 	// and its scanning hint stay out of the result.
-	if request.Action == "user.link" || request.Action == createSubscription || request.Action == "user.subscription.issue" {
+	if d.interactive && (request.Action == "user.link" || request.Action == createSubscription || request.Action == "user.subscription.issue") {
 		request.Values["qr"] = "false"
 	}
 	action := subscriptionUserAction(request.Action)
@@ -548,6 +548,23 @@ func sanitizeDeskDoctorJSON(text string) string {
 	return string(raw)
 }
 
+// nodeStepRequest turns a subscription request into the user command a node step runs. It keeps
+// only the values that command defines: delivery and display values belong to the workspace step.
+func nodeStepRequest(request operations.Request) operations.Request {
+	request.Action = subscriptionUserAction(request.Action)
+	values := map[string]string{}
+	command, remaining, err := newRootCmd(&App{}).Find(strings.Split(request.Action, "."))
+	if err == nil && len(remaining) == 0 {
+		for name, value := range request.Values {
+			if name != "help" && command.Flags().Lookup(name) != nil {
+				values[name] = value
+			}
+		}
+	}
+	request.Values = values
+	return request
+}
+
 func (d *deskControl) Apply(ctx context.Context, p operations.Plan, target operations.Target, recovering bool) (operations.Result, error) {
 	a, err := d.instance(ctx, target, p.Action)
 	if err != nil {
@@ -563,10 +580,7 @@ func (d *deskControl) Apply(ctx context.Context, p operations.Plan, target opera
 	request := p.Request
 	managedAction := request.Action
 	if target.ID != "workspace" && subscriptionUserAction(request.Action) != request.Action {
-		request.Action = subscriptionUserAction(request.Action)
-		request.Values = maps.Clone(request.Values)
-		delete(request.Values, "base-url")
-		delete(request.Values, "format")
+		request = nodeStepRequest(request)
 		p.Action, p.Request = request.Action, request
 		if managedAction == disableSubscription {
 			if _, err := a.store.GetUser(ctx, a.operationTarget, request.Values["username"]); isNotFoundErr(err) {
