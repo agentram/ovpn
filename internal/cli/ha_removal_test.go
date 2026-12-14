@@ -306,6 +306,10 @@ func fakeRemote(t *testing.T, a *App) func(bool) {
 		}
 	}
 	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	// Keep the operator's own bot settings out of rendered test bundles.
+	for _, key := range []string{"OVPN_TELEGRAM_BOT_TOKEN", "OVPN_TELEGRAM_BOT_TOKEN_FILE", "OVPN_TELEGRAM_NOTIFY_CHAT_IDS", "OVPN_TELEGRAM_ALLOWED_CHAT_IDS", "OVPN_TELEGRAM_ALLOWED_USER_IDS", "OVPN_TELEGRAM_OWNER_USER_ID"} {
+		t.Setenv(key, "")
+	}
 	geo := t.TempDir()
 	for _, name := range []string{"geosite.dat", "geoip.dat"} {
 		if err := os.WriteFile(filepath.Join(geo, name), []byte(name), 0o644); err != nil {
