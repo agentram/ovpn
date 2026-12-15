@@ -13,6 +13,7 @@ import (
 
 	"ovpn/internal/model"
 	"ovpn/internal/observation"
+	"ovpn/internal/ssh"
 
 	"github.com/spf13/cobra"
 	cryptossh "golang.org/x/crypto/ssh"
@@ -175,6 +176,11 @@ func (a *App) newServerSetSSHCmd() *cobra.Command {
 }
 
 func (a *App) verifySSHAccess(server model.Server) error {
+	// Prove access with a new connection: one that authenticated earlier in the same
+	// command or job says nothing about the current key, host key or account.
+	ctx := a.ctx
+	a.ctx = ssh.WithoutMux(ctx)
+	defer func() { a.ctx = ctx }()
 	_, err := a.execRemote(a.newRunner("server.test"), sshFromServer(server), 20*time.Second, "set -e; command -v sh >/dev/null; sudo -n true; test -r /etc/os-release; uname -m")
 	if err != nil {
 		return fmt.Errorf("SSH_ACCESS_FAILED")

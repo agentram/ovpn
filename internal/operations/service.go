@@ -262,7 +262,17 @@ func (s *Service) execute(ctx context.Context, journal *journal, r record, recov
 		_ = journal.save(r)
 	})
 	run := func() error {
-		persist := func() error { s.mu.Lock(); defer s.mu.Unlock(); return journal.save(r) }
+		// Progress events save the record from backend goroutines, so the job changes
+		// here are made under the same lock as the save.
+		update := func(change func()) error {
+			s.mu.Lock()
+			defer s.mu.Unlock()
+			if change != nil {
+				change()
+			}
+			return journal.save(r)
+		}
+		persist := func() error { return update(nil) }
 		// The journal never kept the transient values, so the request cannot be replayed.
 		if recovering && len(r.Redacted) > 0 {
 			return ErrStale
@@ -288,8 +298,7 @@ func (s *Service) execute(ctx context.Context, journal *journal, r record, recov
 				return err
 			}
 		}
-		r.Job.State = "running"
-		if err := persist(); err != nil {
+		if err := update(func() { r.Job.State = "running" }); err != nil {
 			return err
 		}
 		for i := range r.Job.Steps {
@@ -305,25 +314,18 @@ func (s *Service) execute(ctx context.Context, journal *journal, r record, recov
 				if locker, ok := s.backend.(TargetLocker); ok && r.Plan.Mutation {
 					lease, release, e := locker.Lock(ctx, r.Plan, step.Target)
 					if e != nil {
-						step.State, step.Code = "failed", "SERVER_BUSY"
-						return persist()
+						return update(func() { step.State, step.Code = "failed", "SERVER_BUSY" })
 					}
 					defer release()
 					stepCtx = lease
 				}
-				step.State, step.Code = "backing_up", ""
-				if err := persist(); err != nil {
+				if err := update(func() { step.State, step.Code = "backing_up", "" }); err != nil {
 					return err
 				}
 				if err := s.backend.Backup(stepCtx, r.Plan, step.Target); err != nil {
-					step.State, step.Code = "failed", "BACKUP_FAILED"
-					if err := persist(); err != nil {
-						return err
-					}
-					return nil
+					return update(func() { step.State, step.Code = "failed", "BACKUP_FAILED" })
 				}
-				step.State = "applying"
-				if err := persist(); err != nil {
+				if err := update(func() { step.State = "applying" }); err != nil {
 					return err
 				}
 				result, err := s.backend.Apply(stepCtx, r.Plan, step.Target, recovering)
@@ -351,10 +353,12 @@ func (s *Service) execute(ctx context.Context, journal *journal, r record, recov
 			}
 
 			if r.Plan.StopOnFailure && step.State != "succeeded" {
-				for j := i + 1; j < len(r.Job.Steps); j++ {
-					r.Job.Steps[j].State, r.Job.Steps[j].Code = "blocked", "DEPENDENCY_FAILED"
+				blocked := func() {
+					for j := i + 1; j < len(r.Job.Steps); j++ {
+						r.Job.Steps[j].State, r.Job.Steps[j].Code = "blocked", "DEPENDENCY_FAILED"
+					}
 				}
-				if err := persist(); err != nil {
+				if err := update(blocked); err != nil {
 					return err
 				}
 				break

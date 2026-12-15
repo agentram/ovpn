@@ -2,6 +2,8 @@ package cli
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -431,16 +433,23 @@ func (a *App) persistConfig(srv model.Server) error {
 	runner := a.newRunner("persist_config")
 	cfg := sshFromServer(srv)
 	a.log().Debug("persisting config only", "server", srv.Name, "host", srv.Host, "config_bytes", len(jsonRaw))
-	// The config travels on stdin of the command that installs it: one session, not an scp
-	// and an ssh. It is written to a private temp file first, so it is never world-readable,
-	// and gets the same ownership and permissions a deploy installs; a readable config.json
-	// would leak the REALITY key and UUIDs.
-	remoteCmd := fmt.Sprintf(
-		"set -e; tmp=$(mktemp /tmp/ovpn-config.XXXXXX); trap 'rm -f \"$tmp\"' EXIT; cat > \"$tmp\"; mkdir -p %[1]s/xray; mv \"$tmp\" %[1]s/xray/config.json; trap - EXIT; sudo chown 0:%[2]d %[1]s/xray/config.json; sudo chmod 640 %[1]s/xray/config.json",
-		deploy.RemoteDir, deploy.XrayRuntimeGID,
-	)
-	_, err = runner.ExecInput(a.ctx, cfg, remoteCmd, bytes.NewReader(jsonRaw))
+	_, err = runner.ExecInput(a.ctx, cfg, persistConfigCommand(deploy.RemoteDir, deploy.XrayRuntimeGID, jsonRaw), bytes.NewReader(jsonRaw))
 	return err
+}
+
+// persistConfigCommand installs the config that arrives on its input in one session, not
+// an scp and an ssh. Input cut short by a dropped link ends like a complete one, so the
+// command installs only content with the expected checksum. The file is private while it
+// is written, gets the ownership and mode a deploy installs before it is renamed into
+// place on the same filesystem, and is removed on any failure; a readable config.json
+// would leak the REALITY key and UUIDs.
+func persistConfigCommand(remoteDir string, gid int, config []byte) string {
+	sum := sha256.Sum256(config)
+	return fmt.Sprintf(
+		"set -e; mkdir -p %[1]s/xray; tmp=$(mktemp %[1]s/xray/.config.json.XXXXXX); trap 'rm -f \"$tmp\"' EXIT; cat > \"$tmp\"; "+
+			"printf '%%s  %%s\\n' %[3]s \"$tmp\" | sha256sum -c - >/dev/null; sudo chown 0:%[2]d \"$tmp\"; sudo chmod 640 \"$tmp\"; mv -f \"$tmp\" %[1]s/xray/config.json; trap - EXIT",
+		remoteDir, gid, hex.EncodeToString(sum[:]),
+	)
 }
 
 // syncQuotaPolicy pushes the current quota policies to the agent and triggers enforcement.

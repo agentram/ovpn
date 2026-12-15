@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -74,11 +75,12 @@ func (r *Runner) ExecInput(ctx context.Context, cfg Config, remoteCmd string, in
 func (r *Runner) run(ctx context.Context, cfg Config, log *slog.Logger, args []string, input io.Reader) (Result, error) {
 	cmd := exec.CommandContext(ctx, "ssh", args...)
 	cmd.Stdin = input
+	cmd.WaitDelay = pipeWaitDelay
 	var out bytes.Buffer
 	var errBuf bytes.Buffer
 	cmd.Stdout = &out
 	cmd.Stderr = &errBuf
-	err := cmd.Run()
+	err := ignoreWaitDelay(cmd.Run())
 	res := Result{Stdout: out.String(), Stderr: errBuf.String()}
 	if err != nil {
 		stderr := trimForError(res.Stderr)
@@ -108,9 +110,10 @@ func (r *Runner) CopyFile(ctx context.Context, cfg Config, localPath, remotePath
 	}
 	args = append(withMux(ctx, cfg, scpArgs(cfg)), args[len(scpArgs(cfg)):]...)
 	cmd := exec.CommandContext(ctx, "scp", args...)
+	cmd.WaitDelay = pipeWaitDelay
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
-	if err := cmd.Run(); err != nil {
+	if err := ignoreWaitDelay(cmd.Run()); err != nil {
 		errOut := trimForError(stderr.String())
 		log.Error("scp failed", "stderr", errOut)
 		if strings.Contains(errOut, `stat local "22"`) {
@@ -140,9 +143,10 @@ func (r *Runner) ExecStream(ctx context.Context, cfg Config, remoteCmd string, s
 
 	args = append(withMux(ctx, cfg, sshArgs(cfg)), target(cfg), remoteCmd)
 	cmd := exec.CommandContext(ctx, "ssh", args...)
+	cmd.WaitDelay = pipeWaitDelay
 	cmd.Stdout = stdout
 	cmd.Stderr = stderr
-	if err := cmd.Run(); err != nil {
+	if err := ignoreWaitDelay(cmd.Run()); err != nil {
 		log.Error("streamed remote command failed", "error", err)
 		return fmt.Errorf("ssh streamed exec on %s failed: %w", cfg.Host, err)
 	}
@@ -186,6 +190,18 @@ func sshArgs(cfg Config) []string {
 func scpArgs(cfg Config) []string {
 	// scp uses uppercase -P for port; lowercase -p means "preserve file attributes".
 	return baseArgs(cfg, "-P")
+}
+
+// pipeWaitDelay bounds how long a finished ssh may hold its output open: a connection
+// master that ssh leaves in the background could otherwise keep Wait from returning.
+const pipeWaitDelay = 5 * time.Second
+
+// ignoreWaitDelay treats a command that succeeded but left its output open as succeeded.
+func ignoreWaitDelay(err error) error {
+	if errors.Is(err, exec.ErrWaitDelay) {
+		return nil
+	}
+	return err
 }
 
 // withMux appends the shared-connection options of the Mux carried by ctx.
@@ -279,7 +295,17 @@ func (r *Runner) Lock(ctx context.Context, cfg Config) (context.Context, func(),
 		}
 		ready <- e
 	}()
-	release := sync.OnceFunc(func() { _ = input.Close(); cancel(); _ = cmd.Wait() })
+	abort := sync.OnceFunc(func() { _ = input.Close(); cancel(); _ = cmd.Wait() })
+	// Release closes the input so the remote side exits and drops the lock before the
+	// local client goes away; through a shared connection, killing the client first
+	// could leave the lock held briefly after release returns.
+	release := sync.OnceFunc(func() {
+		_ = input.Close()
+		stop := time.AfterFunc(3*time.Second, cancel)
+		_ = cmd.Wait()
+		stop.Stop()
+		cancel()
+	})
 	timer := time.NewTimer(15 * time.Second)
 	defer timer.Stop()
 	select {
@@ -290,7 +316,7 @@ func (r *Runner) Lock(ctx context.Context, cfg Config) (context.Context, func(),
 		err = context.DeadlineExceeded
 	}
 	if err != nil {
-		release()
+		abort()
 		return nil, nil, fmt.Errorf("remote writer lock unavailable")
 	}
 	go func() { _, _ = io.Copy(io.Discard, output); cancel() }()

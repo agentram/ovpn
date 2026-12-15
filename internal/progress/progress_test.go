@@ -6,6 +6,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"unicode/utf8"
 )
 
 func TestReportersChainAndStepTimesFailures(t *testing.T) {
@@ -40,5 +41,24 @@ func TestWriterPrintsOneLinePerEvent(t *testing.T) {
 	lines := strings.Split(strings.TrimSpace(out.String()), "\n")
 	if len(lines) != 3 || lines[0] != "progress: policy.users server=main started" || !strings.HasPrefix(lines[1], "progress: policy.users server=main succeeded in ") || lines[2] != "progress: policy.quota server=main retrying attempt=2: agent not ready" {
 		t.Fatalf("unexpected output:\n%s", out.String())
+	}
+}
+
+func TestMessageHidesHostsAndAddresses(t *testing.T) {
+	cases := map[string]string{
+		"ssh: connect to host node-1.example.net port 22: timed out": "ssh: connect to host [host] port 22: timed out",
+		"dial tcp 2001:db8::1 port 443: refused":                     "dial tcp [address] port 443: refused",
+		"dial fe80:0:0:0:200:f8ff:fe21:67cf: no route":               "dial [address]: no route",
+		"write /opt/ovpn/xray/config.json: permission denied":        "write /opt/ovpn/xray/config.json: permission denied",
+		"at 12:30:45 the agent returned 502":                         "at 12:30:45 the agent returned 502",
+	}
+	for in, want := range cases {
+		if got := Message(errors.New(in)); got != want {
+			t.Errorf("Message(%q) = %q, want %q", in, got, want)
+		}
+	}
+	got := Message(errors.New(strings.Repeat("é", 200)))
+	if !utf8.ValidString(got) || !strings.HasSuffix(got, "...") {
+		t.Fatalf("cut message is not valid UTF-8: %q", got)
 	}
 }

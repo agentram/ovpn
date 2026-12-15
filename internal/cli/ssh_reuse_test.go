@@ -2,12 +2,14 @@ package cli
 
 import (
 	"context"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"ovpn/internal/model"
+	"ovpn/internal/operations"
 	"ovpn/internal/progress"
 	"ovpn/internal/ssh"
 	"ovpn/internal/ssh/sshtest"
@@ -142,5 +144,88 @@ func TestRootUserRemoveReportsStepsAndSharesOneConnection(t *testing.T) {
 	}
 	if got := sshtest.Count(t, log, "control exit"); got != 1 {
 		t.Fatalf("connections stopped: %d, want 1", got)
+	}
+}
+
+// runJob runs one request through the coordinator, as the machine worker does, and
+// waits for it to finish.
+func runJob(t *testing.T, ctx context.Context, coordinator *operations.Service, request operations.Request, key string) operations.Job {
+	t.Helper()
+	plan, err := coordinator.Plan(ctx, request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	job, err := coordinator.Start(ctx, operations.Start{PlanID: plan.ID, Digest: plan.Digest, Key: key, Confirmed: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for job.FinishedAt == nil || job.State == "running" {
+		select {
+		case <-ctx.Done():
+			t.Fatal("job did not finish")
+		case <-time.After(10 * time.Millisecond):
+		}
+		if job, err = coordinator.Job(job.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return job
+}
+
+func TestMachineJobsEachOpenAndStopTheirOwnConnection(t *testing.T) {
+	clearTelegramSetupEnv(t)
+	log := sshtest.Install(t)
+	app := newTestAppWithServer(t, false)
+	srv, err := app.store.GetServerByName(app.ctx, "main")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, name := range []string{"alice", "bob"} {
+		user := model.User{ServerID: srv.ID, Username: name, UUID: strings.Repeat(string(rune('1'+i)), 8) + "-1111-1111-1111-111111111111", Email: name + "@global", Enabled: true, QuotaEnabled: true}
+		if err := app.store.AddUser(app.ctx, &user); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	dir := filepath.Join(app.dataDir, "data")
+	coordinator := operations.New(ctx, dir, &deskControl{dataDir: dir, template: app})
+	defer coordinator.Close()
+
+	for i, name := range []string{"alice", "bob"} {
+		job := runJob(t, ctx, coordinator, operations.Request{Action: "user.rm", Values: map[string]string{"username": name}}, strings.Repeat(string(rune('a'+i)), 32))
+		if job.State != "succeeded" {
+			t.Fatalf("remove %s: %s %s", name, job.State, job.Code)
+		}
+		steps := map[string]bool{}
+		for _, e := range job.Progress {
+			if e.State == progress.Succeeded {
+				steps[e.Step] = true
+			}
+		}
+		for _, step := range []string{"lock", "backup.remote", "runtime.user.remove", "config.persist", "verify"} {
+			if !steps[step] {
+				t.Fatalf("job progress has no finished %s: %+v", step, job.Progress)
+			}
+		}
+		// A long-lived worker must not keep a connection between jobs: each job
+		// opens one and stops it when it ends.
+		if got := sshtest.Count(t, log, "handshake"); got != i+1 {
+			t.Fatalf("handshakes after job %d: %d, want %d", i+1, got, i+1)
+		}
+		if got := sshtest.Count(t, log, "control exit"); got != i+1 {
+			t.Fatalf("connections stopped after job %d: %d, want %d", i+1, got, i+1)
+		}
+	}
+}
+
+func TestMachineWorkerLeavesConnectionsToItsJobs(t *testing.T) {
+	root := newRootCmd(&App{ctx: context.Background()})
+	machine, _, err := root.Find([]string{"machine"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if machine.Annotations[sshMuxAnnotation] != "per-job" {
+		t.Fatal("the machine worker would share one connection for its whole life")
 	}
 }

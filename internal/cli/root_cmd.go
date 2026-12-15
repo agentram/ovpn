@@ -53,6 +53,10 @@ type App struct {
 	verifiedProxyRoutes []int64
 }
 
+// sshMuxAnnotation marks a long-running command whose jobs share SSH connections per job
+// instead of for the whole command.
+const sshMuxAnnotation = "ovpn.ssh-mux"
+
 var errRuntimeQuotaBlocked = errors.New("runtime add skipped: user is blocked by quota")
 
 // NewRootCmd builds the root `ovpn` command, wiring global flags and lazily opening local state in PersistentPreRunE.
@@ -79,7 +83,7 @@ func newRootCmd(app *App) *cobra.Command {
 			app.logger = logx.NewTextLogger(level).With("component", "ovpn-cli")
 			slog.SetDefault(app.logger)
 			ctx := cmd.Context()
-			if ssh.MuxFrom(ctx) == nil {
+			if ssh.MuxFrom(ctx) == nil && cmd.Annotations[sshMuxAnnotation] != "per-job" {
 				// One SSH connection per server for the whole command (#108).
 				app.ownedMux = ssh.NewMux()
 				ctx = ssh.WithMux(ctx, app.ownedMux)

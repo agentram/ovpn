@@ -47,9 +47,17 @@ func WithMux(ctx context.Context, m *Mux) context.Context {
 	return context.WithValue(ctx, muxKey{}, m)
 }
 
+type noMuxKey struct{}
+
+// WithoutMux returns ctx whose calls open their own connection, as access and host-key
+// checks need: they must not pass on a connection that authenticated earlier.
+func WithoutMux(ctx context.Context) context.Context {
+	return context.WithValue(ctx, noMuxKey{}, true)
+}
+
 // MuxFrom returns the connection sharer carried by ctx, if any.
 func MuxFrom(ctx context.Context) *Mux {
-	if ctx == nil {
+	if ctx == nil || ctx.Value(noMuxKey{}) == true {
 		return nil
 	}
 	m, _ := ctx.Value(muxKey{}).(*Mux)
@@ -75,7 +83,10 @@ func (m *Mux) options(cfg Config) []string {
 	}
 	path := m.socket(cfg)
 	m.used[path] = cfg
-	return []string{"-o", "ControlMaster=auto", "-o", "ControlPath=" + path, "-o", "ControlPersist=" + muxPersist}
+	// Keepalives end a master whose network path died (sleep, a network switch), so
+	// later sessions open a new connection instead of hanging on the dead one.
+	return []string{"-o", "ControlMaster=auto", "-o", "ControlPath=" + path, "-o", "ControlPersist=" + muxPersist,
+		"-o", "ServerAliveInterval=10", "-o", "ServerAliveCountMax=3"}
 }
 
 // socket names the control socket for cfg. Every connection setting is part of the
