@@ -19,7 +19,7 @@ func (a *App) newUserPlanCmd() *cobra.Command {
 			if cmd.Flags().Changed("quota-bytes") {
 				request.QuotaBytes = &quota
 			}
-			plan, err := (app.ReadService{DataDir: a.dataDir}).PlanUser(cmd.Context(), request)
+			plan, err := (app.ReadService{DataDir: a.dataDir, Snapshot: a.dryRun}).PlanUser(cmd.Context(), request)
 			if err != nil {
 				return fmt.Errorf("user plan: %w", err)
 			}

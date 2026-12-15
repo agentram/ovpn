@@ -14,7 +14,6 @@ import (
 	"ovpn/internal/model"
 	"ovpn/internal/observer"
 	"ovpn/internal/operations"
-	"ovpn/internal/store/local"
 )
 
 type DesktopService struct {
@@ -47,7 +46,7 @@ func (s ReadService) prepareObservation(ctx context.Context, target dto.Observat
 	if (engine == "native" || engine == "knife-singbox") && target.Profile != model.TransportProfileRealityTCPVision && target.Profile != model.TransportProfileTLSSelfSNIWeb {
 		return integrations.Input{}, &Error{Code: "UNSUPPORTED_PROFILE"}
 	}
-	st, err := local.OpenReadOnly(ctx, s.DataDir)
+	st, err := s.open(ctx)
 	if err != nil {
 		return integrations.Input{}, &Error{Code: "WORKSPACE_UNAVAILABLE"}
 	}

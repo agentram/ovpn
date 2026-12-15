@@ -9,7 +9,6 @@ import (
 	"unicode/utf8"
 
 	"ovpn/internal/app/dto"
-	"ovpn/internal/store/local"
 )
 
 func (s ReadService) CheckUsers(ctx context.Context, server, cursor string, limit int) (dto.CheckUserPage, error) {
@@ -21,7 +20,7 @@ func (s ReadService) CheckUsers(ctx context.Context, server, cursor string, limi
 	if err != nil || limit < 1 || limit > 100 || len(cursor) > 4096 || !utf8.ValidString(cursor) {
 		return result, &Error{Code: "INVALID_PARAMS"}
 	}
-	st, err := local.OpenReadOnly(ctx, s.DataDir)
+	st, err := s.open(ctx)
 	if errors.Is(err, os.ErrNotExist) {
 		return result, nil
 	}
@@ -48,7 +47,7 @@ func (s ReadService) Users(ctx context.Context, cursor string, limit int) (dto.U
 	if limit < 1 || limit > 100 || len(cursor) > 4096 || !utf8.ValidString(cursor) {
 		return result, &Error{Code: "INVALID_PARAMS"}
 	}
-	st, err := local.OpenReadOnly(ctx, s.DataDir)
+	st, err := s.open(ctx)
 	if errors.Is(err, os.ErrNotExist) {
 		return result, nil
 	}

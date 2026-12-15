@@ -45,11 +45,16 @@ func Open(ctx context.Context, dataDir string) (*Store, error) {
 // Close closes the underlying database and removes a temporary copy it was opened from.
 func (s *Store) Close() error {
 	err := s.db.Close()
-	if s.cleanup != nil {
-		s.cleanup()
-		s.cleanup = nil
-	}
+	s.RemoveSnapshot()
 	return err
+}
+
+// RemoveSnapshot removes the temporary copy a dry-run store reads, if any. It is safe to
+// call from another goroutine, for example on a signal before the process exits.
+func (s *Store) RemoveSnapshot() {
+	if s != nil && s.cleanup != nil {
+		s.cleanup()
+	}
 }
 
 func sqliteDSN(path string) string {

@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/spf13/cobra"
 	_ "modernc.org/sqlite"
 
 	"ovpn/internal/model"
@@ -99,6 +100,13 @@ func TestDryRunCommandsLeaveEveryWorkspaceFileUnchanged(t *testing.T) {
 	t.Setenv("OVPN_PROXY_GEOSITE_URL", geodata.URL+"/geosite.dat")
 	t.Setenv("OVPN_PROXY_GEOIP_URL", geodata.URL+"/geoip.dat")
 	dataDir := seedWorkspace(t)
+	scratch := isolateTempDir(t)
+	previous := scanHostKeysFn
+	scanHostKeysFn = func(*cobra.Command, string, int) ([]hostKey, error) {
+		t.Fatal("a dry run scanned host keys to pin them")
+		return nil, nil
+	}
+	t.Cleanup(func() { scanHostKeysFn = previous })
 	before := hashTree(t, dataDir)
 
 	for _, args := range [][]string{
@@ -112,16 +120,135 @@ func TestDryRunCommandsLeaveEveryWorkspaceFileUnchanged(t *testing.T) {
 		{"deploy", "main"},
 		{"deploy", "edge"},
 		{"server", "backup", "main"},
+		{"user", "plan", "--action", "create", "--username", "bob"},
 	} {
 		if _, err := runRoot(t, append([]string{"--data-dir", dataDir, "--dry-run"}, args...)...); err != nil {
 			t.Fatalf("%s --dry-run: %v", strings.Join(args, " "), err)
 		}
 		assertTreeUnchanged(t, strings.Join(args, " ")+" --dry-run", before, hashTree(t, dataDir))
+		assertNoScratch(t, strings.Join(args, " ")+" --dry-run", scratch)
 	}
-	if _, err := runRoot(t, "--data-dir", dataDir, "--dry-run", "server", "set-xray-version", "main", "v26.4.1"); err == nil {
-		t.Fatal("expected a refusal for a command without a preview")
+	// Refused and failing previews keep the workspace and leave no copy of it behind.
+	for _, args := range [][]string{
+		{"server", "set-xray-version", "main", "v26.4.1"},
+		{"server", "add", "--name", "new", "--host", "203.0.113.9", "--domain", "new.example.test", "--trust-fingerprint", "SHA256:AAAA"},
+		{"user", "add", "--username", "bob", "--email", "not an email"},
+	} {
+		if _, err := runRoot(t, append([]string{"--data-dir", dataDir, "--dry-run"}, args...)...); err == nil {
+			t.Fatalf("%s --dry-run: expected an error", strings.Join(args, " "))
+		}
+		assertTreeUnchanged(t, strings.Join(args, " ")+" --dry-run", before, hashTree(t, dataDir))
+		assertNoScratch(t, strings.Join(args, " ")+" --dry-run", scratch)
 	}
-	assertTreeUnchanged(t, "refused command", before, hashTree(t, dataDir))
+}
+
+// isolateTempDir points the temporary directory of the process at an empty directory
+// and returns it, so a test can check what a command leaves there.
+func isolateTempDir(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	t.Setenv("TMPDIR", dir)
+	return dir
+}
+
+func assertNoScratch(t *testing.T, label, dir string) {
+	t.Helper()
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range entries {
+		if strings.HasPrefix(e.Name(), "ovpn-") {
+			t.Fatalf("%s left %s in the temporary directory", label, e.Name())
+		}
+	}
+}
+
+// TestDryRunNextToALiveWriter covers a workspace that Desk or another command holds
+// open: the database has a write-ahead log, and a crashed writer can leave one alone.
+func TestDryRunNextToALiveWriter(t *testing.T) {
+	clearTelegramSetupEnv(t)
+	dataDir := seedWorkspace(t)
+	scratch := isolateTempDir(t)
+	ctx := context.Background()
+	writer, err := local.Open(ctx, dataDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer writer.Close()
+	for _, name := range []string{"main", "edge"} {
+		srv, err := writer.GetServerByName(ctx, name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := writer.AddUser(ctx, &model.User{ServerID: srv.ID, Username: "bob", UUID: "33333333-3333-3333-3333-333333333333", Email: "bob@global", Enabled: true, QuotaEnabled: true}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(dataDir, "ovpn.db-wal")); err != nil {
+		t.Fatalf("the writer keeps no log: %v", err)
+	}
+	before := hashTree(t, dataDir)
+	out, err := runRoot(t, "--data-dir", dataDir, "--dry-run", "user", "rm", "--username", "bob")
+	if err != nil || !strings.Contains(out, "would remove user bob") {
+		t.Fatalf("preview did not see the logged user: %v\n%s", err, out)
+	}
+	assertTreeUnchanged(t, "dry run next to a live writer", before, hashTree(t, dataDir))
+	assertNoScratch(t, "dry run next to a live writer", scratch)
+
+	// A log without its index, as a crashed writer leaves it.
+	stale := filepath.Join(t.TempDir(), "stale")
+	if err := os.MkdirAll(stale, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"ovpn.db", "ovpn.db-wal"} {
+		raw, err := os.ReadFile(filepath.Join(dataDir, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(stale, name), raw, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	before = hashTree(t, stale)
+	out, err = runRoot(t, "--data-dir", stale, "--dry-run", "user", "rm", "--username", "bob")
+	if err != nil || !strings.Contains(out, "would remove user bob") {
+		t.Fatalf("preview did not recover the log: %v\n%s", err, out)
+	}
+	assertTreeUnchanged(t, "dry run on a crashed log", before, hashTree(t, stale))
+}
+
+// TestDryRunOnA1112WorkspaceLeavesItUnchanged previews a deploy of a real 1.11.2
+// workspace: the preview renders what 1.11.2 rendered and the workspace stays 1.11.2.
+func TestDryRunOnA1112WorkspaceLeavesItUnchanged(t *testing.T) {
+	clearTelegramSetupEnv(t)
+	clearRenderEnv(t)
+	setRuntimeBinaryOverrides(t)
+	dump, err := os.ReadFile(filepath.Join(upgradeFixtureDir, "ovpn-state.sql"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	dataDir := filepath.Join(t.TempDir(), "data")
+	if err := os.MkdirAll(dataDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	db, err := sql.Open("sqlite", filepath.Join(dataDir, "ovpn.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(string(dump)); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	scratch := isolateTempDir(t)
+	before := hashTree(t, dataDir)
+	if _, err := runRoot(t, "--data-dir", dataDir, "--dry-run", "deploy", "edge"); err != nil {
+		t.Fatalf("deploy --dry-run on 1.11.2 state: %v", err)
+	}
+	assertTreeUnchanged(t, "dry run on 1.11.2 state", before, hashTree(t, dataDir))
+	assertNoScratch(t, "dry run on 1.11.2 state", scratch)
 }
 
 func TestDryRunReadsAnOlderSchemaWithoutUpgradingIt(t *testing.T) {
