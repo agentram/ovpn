@@ -224,6 +224,18 @@ func (a *App) ensureProxyGeodataAssets(srv model.Server) (string, string, error)
 	if strings.TrimSpace(envOr("OVPN_PROXY_GEOSITE_PATH", "")) != "" {
 		return geositePath, geoipPath, nil
 	}
+	if a.dryRun {
+		// A preview reads cached geodata as it is and downloads missing files into a
+		// temporary directory, so it writes nothing under the data directory (#110).
+		if ensureReadableFile(geositePath) == nil && ensureReadableFile(geoipPath) == nil {
+			return geositePath, geoipPath, nil
+		}
+		tmp, err := a.tempDir()
+		if err != nil {
+			return "", "", err
+		}
+		geositePath, geoipPath = filepath.Join(tmp, filepath.Base(geositePath)), filepath.Join(tmp, filepath.Base(geoipPath))
+	}
 	cacheDir := filepath.Dir(geositePath)
 	if err := util.EnsureDir(cacheDir); err != nil {
 		return "", "", err

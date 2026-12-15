@@ -42,6 +42,18 @@ func (a *App) agentToken() (string, error) {
 		return "", fmt.Errorf("read agent token %s: %w", tokenPath, err)
 	}
 
+	if a.dryRun {
+		// A preview renders with a token it never saves; a real deploy creates the stored one (#110).
+		if a.dryRunAgentToken == "" {
+			token, err := newRandomToken(32)
+			if err != nil {
+				return "", err
+			}
+			a.dryRunAgentToken = token
+			a.log().Info("dry-run: a new ovpn-agent auth token would be saved", "path", tokenPath)
+		}
+		return a.dryRunAgentToken, nil
+	}
 	token, err := newRandomToken(32)
 	if err != nil {
 		return "", err

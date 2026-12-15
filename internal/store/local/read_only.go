@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -91,17 +92,87 @@ func (s *Store) GetClientServer(ctx context.Context, id int64) (*model.Server, e
 	return &srv, nil
 }
 
-// OpenForDryRun opens local state for a preview. It brings the schema up to date like
-// Open, then reopens the database read-only, so a preview can never change local state.
+// OpenForDryRun opens local state for a preview without changing it. It snapshots the
+// database into a private temporary directory, brings the copy's schema up to date and
+// opens the copy read-only; Close removes the copy. An older workspace is previewed as
+// the new version would see it, and stays as it was.
 func OpenForDryRun(ctx context.Context, dataDir string) (*Store, error) {
-	st, err := Open(ctx, dataDir)
+	source, err := filepath.Abs(filepath.Join(dataDir, "ovpn.db"))
 	if err != nil {
 		return nil, err
 	}
-	if err := st.Close(); err != nil {
+	if _, err := os.Stat(source); err != nil {
+		return nil, fmt.Errorf("no local state database at %s; --dry-run does not create it", source)
+	}
+	tmp, err := os.MkdirTemp("", "ovpn-dry-run-")
+	if err != nil {
 		return nil, err
 	}
-	return OpenReadOnly(ctx, dataDir)
+	st, err := openSnapshot(ctx, source, tmp)
+	if err != nil {
+		_ = os.RemoveAll(tmp)
+		return nil, err
+	}
+	st.cleanup = func() { _ = os.RemoveAll(tmp) }
+	return st, nil
+}
+
+func openSnapshot(ctx context.Context, source, tmp string) (*Store, error) {
+	if err := snapshotDatabase(ctx, source, filepath.Join(tmp, "ovpn.db")); err != nil {
+		return nil, fmt.Errorf("snapshot local state: %w", err)
+	}
+	migrated, err := Open(ctx, tmp)
+	if err != nil {
+		return nil, err
+	}
+	if err := migrated.Close(); err != nil {
+		return nil, err
+	}
+	return OpenReadOnly(ctx, tmp)
+}
+
+// snapshotDatabase writes a consistent copy of source to target with VACUUM INTO.
+// Without a write-ahead log, no writer holds changes outside the main file: it is read
+// as immutable, which creates no -wal or -shm file next to it, and the copy is kept
+// only if the file did not change meanwhile. Otherwise it is read with normal locking
+// next to the writer that already keeps those files.
+func snapshotDatabase(ctx context.Context, source, target string) error {
+	wal := source + "-wal"
+	if _, err := os.Stat(wal); errors.Is(err, os.ErrNotExist) {
+		before, err := os.Stat(source)
+		if err != nil {
+			return err
+		}
+		err = vacuumInto(ctx, source, target, true)
+		after, statErr := os.Stat(source)
+		_, walErr := os.Stat(wal)
+		if err == nil && statErr == nil && errors.Is(walErr, os.ErrNotExist) && after.Size() == before.Size() && after.ModTime().Equal(before.ModTime()) {
+			return nil
+		}
+		_ = os.Remove(target)
+	}
+	return vacuumInto(ctx, source, target, false)
+}
+
+func vacuumInto(ctx context.Context, source, target string, immutable bool) error {
+	u, err := url.Parse(sqliteDSN(source))
+	if err != nil {
+		return err
+	}
+	q := u.Query()
+	q.Set("mode", "ro")
+	if immutable {
+		q.Set("immutable", "1")
+	}
+	u.RawQuery = q.Encode()
+	db, err := sql.Open(sqliteDriver, u.String())
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	db.SetMaxOpenConns(1)
+	_, err = db.ExecContext(ctx, "VACUUM INTO ?", target)
+	return err
 }
 
 // IsReadOnlyError reports whether err comes from a write to a store opened read-only.

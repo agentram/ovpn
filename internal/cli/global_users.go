@@ -240,6 +240,10 @@ func (a *App) canonicalUsersOnServer(target model.Server) ([]model.User, []*mode
 			if !applyCanonicalIdentity(&have, want) {
 				continue
 			}
+			// Validate as UpdateUser does, so a preview fails where the deploy would.
+			if err := have.Validate(); err != nil {
+				return nil, nil, nil, err
+			}
 			users[i] = have
 			updates = append(updates, &have)
 			continue

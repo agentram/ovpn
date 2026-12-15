@@ -25,7 +25,7 @@ Global flags:
 ./ovpn --debug <command>
 ```
 
-Use `--dry-run` for previews: it changes neither servers nor local state. User changes, `deploy`, `server cleanup`, `server set-host` and `server remove` print what they would do; a command with no preview stops with an error. Like any command, a dry run still creates or upgrades the workspace schema.
+Use `--dry-run` for previews: it changes neither servers nor local state. User changes, `deploy`, `server cleanup`, `server set-host` and `server remove` print what they would do; a command with no preview stops with an error. A dry run writes nothing under the data directory: it reads a snapshot of the workspace, upgraded in a temporary copy when the schema is older, and stops if there is no workspace yet.
 Use `--debug` only for operator-side CLI troubleshooting; targeted per-user debug is a different feature and does not enable global debug logging.
 `--verbose` and `--debug` also print one `progress:` line per step to stderr, with its duration and retries.
 
