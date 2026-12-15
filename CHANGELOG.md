@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog and this repository uses plain semantic versions without a `v` prefix.
 
+## 1.20.1
+
+- `--dry-run` writes nothing under the data directory (#110). `deploy --dry-run` no longer creates `secrets/agent-token` when the workspace has none; it previews with a token that is not kept. A proxy dry run uses the cached geodata files when they are present and otherwise downloads them into a temporary directory that is removed when the command ends.
+- A dry run reads a snapshot of the workspace database: it copies the database and its write-ahead log without opening them, so no SQLite file appears or changes next to the workspace, also while Desk holds it open. The copy is kept only when its content matches the workspace before and after copying; a workspace that keeps changing during ten attempts stops the dry run with an error to retry it. On an older schema it upgrades the snapshot, not the workspace, and it no longer creates a missing workspace: it stops with an error that names the data directory. The snapshot is removed when the command ends, also when it fails or is interrupted.
+- `server add --dry-run --trust-fingerprint` stops before it pins the host key instead of writing `known_hosts`, and `user plan --dry-run` reads the snapshot.
+- `user add --dry-run` and the users a deploy would add or update on a server are validated as the real change validates them, so a preview no longer accepts a change the command would refuse.
+- Tests run with a temporary `HOME` and without `OVPN_SECRET_KEY` and `OVPN_AGENT_TOKEN`, so they never read the operator's own key.
+- The local workspace database is unchanged.
+
 ## 1.20.0
 
 - A command shares one SSH connection per server for all its steps, through OpenSSH connection multiplexing (#108). The control socket lives in a private temporary directory, the first connection verifies the host key with the server's usual policy, and the command stops the connection and removes the directory when it ends; an orphaned connection exits after 60 idle seconds, and a connection that stops answering is dropped after 30 seconds instead of hanging the command. `ovpn server check` still opens its own connection, so it proves that SSH access works. A user change on a link where a connection takes seconds now pays for one connection instead of one per step. Set `OVPN_SSH_MULTIPLEX=off` to connect once per call as before.

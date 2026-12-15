@@ -13,7 +13,6 @@ import (
 
 	"ovpn/internal/app/dto"
 	"ovpn/internal/model"
-	"ovpn/internal/store/local"
 )
 
 // PlanUser is shared by the CLI and desktop. Planning neither opens a writable
@@ -49,7 +48,7 @@ func (s ReadService) PlanUser(ctx context.Context, request dto.UserPlanRequest) 
 	} else if request.Expiry != "" || request.QuotaBytes != nil {
 		return dto.UserPlan{}, bad
 	}
-	st, err := local.OpenReadOnly(ctx, s.DataDir)
+	st, err := s.open(ctx)
 	if err != nil {
 		return dto.UserPlan{}, &Error{Code: "WORKSPACE_UNAVAILABLE"}
 	}

@@ -80,6 +80,10 @@ func (a *App) newServerInspectCmd() *cobra.Command {
 var scanHostKeysFn = scanHostKeys
 
 func (a *App) trustServerHost(cmd *cobra.Command, host string, port int, expected string) (string, error) {
+	if a.dryRun {
+		// Pinning appends to known_hosts in the data directory (#110).
+		return "", fmt.Errorf("%s pins the host key in local state and has no --dry-run preview; known_hosts was not changed, run it without --dry-run to apply it", cmd.CommandPath())
+	}
 	keys, err := scanHostKeysFn(cmd, host, port)
 	if err != nil {
 		return "", err

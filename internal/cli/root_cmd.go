@@ -8,6 +8,9 @@ import (
 	"io"
 	"log/slog"
 	"os"
+	"os/signal"
+	"sync"
+	"syscall"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -42,6 +45,17 @@ type App struct {
 	remoteCopyHook func(cfg ssh.Config, localPath, remotePath string) error
 	// ownedMux is the SSH connection sharer this App opened for a top-level command.
 	ownedMux *ssh.Mux
+	// dryRunAgentToken is the unsaved agent token a preview renders with.
+	dryRunAgentToken string
+	// scratch holds files a command must not keep; see tempDir.
+	scratch   string
+	scratchMu sync.Mutex
+	// closing stops new scratch files once a signal removed them.
+	closing bool
+	// ownsStore marks a store the root command opened and closes when the command ends.
+	ownsStore bool
+	// stopSignals ends the signal cleanup of a dry run.
+	stopSignals func()
 	// offlineSSH turns SSH into no-ops without the dry-run rules for local state; tests only.
 	offlineSSH bool
 	sleepHook  func(time.Duration)
@@ -94,13 +108,22 @@ func newRootCmd(app *App) *cobra.Command {
 			cmd.SetContext(ctx)
 			app.ctx = ctx
 			app.logger.Debug("starting command", "command", cmd.CommandPath(), "dry_run", app.dryRun)
+			if app.dryRun && app.stopSignals == nil {
+				// Before any snapshot exists, so an interrupt never leaves one behind.
+				app.removeOnSignal()
+			}
 			if cmd.Annotations["ovpn.local-state"] == "none" {
 				return nil
 			}
 			if app.dataDir == "" {
 				app.dataDir = util.DefaultDataDir()
 			}
-			if err := util.EnsureDir(app.dataDir); err != nil {
+			if app.dryRun {
+				// A preview never creates a workspace (#110).
+				if info, err := os.Stat(app.dataDir); err != nil || !info.IsDir() {
+					return fmt.Errorf("no local state at %s; --dry-run does not create it", app.dataDir)
+				}
+			} else if err := util.EnsureDir(app.dataDir); err != nil {
 				return fmt.Errorf("ensure data dir %s: %w", app.dataDir, err)
 			}
 			wd, _ := os.Getwd()
@@ -110,7 +133,8 @@ func newRootCmd(app *App) *cobra.Command {
 			}
 			open := local.Open
 			if app.dryRun {
-				// A preview must leave local state as it found it (#107).
+				// A preview must leave local state as it found it (#107): it reads a migrated
+				// temporary copy of the database (#110).
 				open = local.OpenForDryRun
 			}
 			st, err := open(app.ctx, app.dataDir)
@@ -118,6 +142,7 @@ func newRootCmd(app *App) *cobra.Command {
 				return fmt.Errorf("open local store: %w", err)
 			}
 			app.store = st
+			app.ownsStore = true
 			app.repoRoot = repoRoot
 			app.logger.Debug("command context initialized", "data_dir", app.dataDir, "repo_root", app.repoRoot)
 			return nil
@@ -149,17 +174,36 @@ func newRootCmd(app *App) *cobra.Command {
 	cmd.AddCommand(app.machineCmd())
 	cmd.AddCommand(app.observeCmd())
 	attachOperationHandlers(cmd, app)
+	// A setup failure skips RunE and its cleanup, so undo the setup here.
+	setup := cmd.PersistentPreRunE
+	cmd.PersistentPreRunE = func(c *cobra.Command, args []string) error {
+		if err := setup(c, args); err != nil {
+			app.closeOwnedStore()
+			app.closeOwnedMux()
+			app.removeTempDir()
+			app.stopSignalCleanup()
+			return err
+		}
+		return nil
+	}
 	wrapCommands(cmd, app)
 	return cmd
 }
 
-// wrapCommands closes the SSH connections of a top-level command when it ends, and turns
-// the read-only store error of a dry run into a clear refusal for commands that change
-// local state and have no preview.
+// wrapCommands closes the SSH connections and removes the scratch files of a top-level
+// command when it ends, and turns the read-only store error of a dry run into a clear
+// refusal for commands that change local state and have no preview.
 func wrapCommands(command *cobra.Command, a *App) {
 	if original := command.RunE; original != nil {
 		command.RunE = func(cmd *cobra.Command, args []string) error {
+			// Deferred first, so it runs last: an interrupt during the cleanup below
+			// still removes the copies.
+			defer a.stopSignalCleanup()
 			defer a.closeOwnedMux()
+			defer a.removeTempDir()
+			// Cobra skips the post-run hook when RunE fails, and a dry-run store is a
+			// copy of the workspace that must not outlive the command.
+			defer a.closeOwnedStore()
 			err := original(cmd, args)
 			if err != nil && a.dryRun && local.IsReadOnlyError(err) {
 				return fmt.Errorf("%s changes local state and has no --dry-run preview; the workspace database was not changed, run it without --dry-run to apply it: %w", cmd.CommandPath(), err)
@@ -177,6 +221,88 @@ func (a *App) closeOwnedMux() {
 	if a.ownedMux != nil {
 		a.ownedMux.Close()
 		a.ownedMux = nil
+	}
+}
+
+// closeOwnedStore closes the store the root command opened.
+func (a *App) closeOwnedStore() {
+	if a.ownsStore && a.store != nil {
+		_ = a.store.Close()
+		a.store = nil
+		a.ownsStore = false
+	}
+}
+
+// stopSignalCleanup ends the dry-run signal handling once every copy is removed.
+func (a *App) stopSignalCleanup() {
+	if a.stopSignals != nil {
+		a.stopSignals()
+		a.stopSignals = nil
+	}
+}
+
+// exitOnSignal ends the process after a signal; tests replace it.
+var exitOnSignal = os.Exit
+
+// removeOnSignal removes the dry-run copies of the workspace and the scratch files when
+// the command is interrupted, as the process then ends without running its defers.
+// Signals the process was started with ignored, as under nohup, stay ignored.
+func (a *App) removeOnSignal() {
+	var watched []os.Signal
+	for _, sig := range []os.Signal{os.Interrupt, syscall.SIGTERM, syscall.SIGHUP} {
+		if !signal.Ignored(sig) {
+			watched = append(watched, sig)
+		}
+	}
+	signals := make(chan os.Signal, 1)
+	signal.Notify(signals, watched...)
+	done := make(chan struct{})
+	go func() {
+		select {
+		case sig := <-signals:
+			a.scratchMu.Lock()
+			a.closing = true
+			a.scratchMu.Unlock()
+			local.RemoveSnapshots()
+			a.removeTempDir()
+			code := 130
+			if s, ok := sig.(syscall.Signal); ok {
+				code = 128 + int(s)
+			}
+			exitOnSignal(code)
+		case <-done:
+		}
+	}()
+	a.stopSignals = sync.OnceFunc(func() {
+		signal.Stop(signals)
+		close(done)
+	})
+}
+
+// tempDir returns a private directory for files a command must not keep, removed when
+// the top-level command ends.
+func (a *App) tempDir() (string, error) {
+	a.scratchMu.Lock()
+	defer a.scratchMu.Unlock()
+	if a.closing {
+		return "", errors.New("the command is stopping")
+	}
+	if a.scratch == "" {
+		dir, err := os.MkdirTemp("", "ovpn-cmd-")
+		if err != nil {
+			return "", err
+		}
+		a.scratch = dir
+	}
+	return a.scratch, nil
+}
+
+func (a *App) removeTempDir() {
+	a.scratchMu.Lock()
+	defer a.scratchMu.Unlock()
+	if a.scratch != "" {
+		_ = os.RemoveAll(a.scratch)
+		a.scratch = ""
 	}
 }
 

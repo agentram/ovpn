@@ -19,11 +19,23 @@ type Error struct{ Code string }
 
 func (e *Error) Error() string { return e.Code }
 
-type ReadService struct{ DataDir string }
+// ReadService reads local state for Desk and JSON commands. With Snapshot it reads a
+// temporary copy, so a --dry-run command leaves no SQLite files next to the workspace.
+type ReadService struct {
+	DataDir  string
+	Snapshot bool
+}
+
+func (s ReadService) open(ctx context.Context) (*local.Store, error) {
+	if s.Snapshot {
+		return local.OpenForDryRun(ctx, s.DataDir)
+	}
+	return local.OpenReadOnly(ctx, s.DataDir)
+}
 
 func (s ReadService) Summary(ctx context.Context) (dto.Summary, error) {
 	result := dto.Summary{State: "empty", ReadOnly: true}
-	st, err := local.OpenReadOnly(ctx, s.DataDir)
+	st, err := s.open(ctx)
 	if errors.Is(err, os.ErrNotExist) {
 		return result, nil
 	}
@@ -66,7 +78,7 @@ func (s ReadService) Servers(ctx context.Context, cursor string, limit int) (dto
 			return result, err
 		}
 	}
-	st, err := local.OpenReadOnly(ctx, s.DataDir)
+	st, err := s.open(ctx)
 	if errors.Is(err, os.ErrNotExist) {
 		return result, nil
 	}
@@ -113,7 +125,7 @@ func (s ReadService) Check(ctx context.Context, request dto.CheckRequest) (dto.C
 	if err != nil || len(request.Username) == 0 || len(request.Username) > 128 || strings.TrimSpace(request.Username) != request.Username {
 		return dto.Check{}, &Error{Code: "INVALID_PARAMS"}
 	}
-	st, err := local.OpenReadOnly(ctx, s.DataDir)
+	st, err := s.open(ctx)
 	if err != nil {
 		return dto.Check{}, &Error{Code: "WORKSPACE_UNAVAILABLE"}
 	}

@@ -32,6 +32,12 @@ func (a *App) addUserOnServer(srv model.Server, user *model.User) (err error) {
 	}()
 
 	if a.dryRun {
+		// Validate as AddUser does, so a preview fails where the change would.
+		check := *user
+		check.QuotaEnabled = true
+		if err := check.Validate(); err != nil {
+			return err
+		}
 		fmt.Fprintf(a.output(), "dry-run: would add user %s (%s) on %s: enabled=%t expiry=%s quota=%s\n",
 			user.Username, user.Email, srv.Name, user.Enabled, expiryPreview(user.ExpiryDate), quotaPreview(*user))
 		return nil
