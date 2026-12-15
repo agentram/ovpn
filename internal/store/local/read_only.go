@@ -108,11 +108,10 @@ func OpenForDryRun(ctx context.Context, dataDir string) (*Store, error) {
 	if _, err := os.Stat(source); err != nil {
 		return nil, fmt.Errorf("no local state database at %s; --dry-run does not create it: %w", source, err)
 	}
-	tmp, err := os.MkdirTemp("", "ovpn-dry-run-")
+	tmp, cleanup, err := newSnapshotDir()
 	if err != nil {
 		return nil, err
 	}
-	cleanup := trackSnapshot(tmp)
 	st, err := openSnapshot(ctx, source, tmp)
 	if err != nil {
 		cleanup()
@@ -129,16 +128,22 @@ var snapshots = struct {
 	dirs map[string]bool
 }{dirs: map[string]bool{}}
 
-func trackSnapshot(dir string) func() {
+// newSnapshotDir creates and registers a snapshot directory under one lock, so a signal
+// never finds one that exists but is not registered, or one half removed.
+func newSnapshotDir() (string, func(), error) {
 	snapshots.Lock()
+	defer snapshots.Unlock()
+	dir, err := os.MkdirTemp("", "ovpn-dry-run-")
+	if err != nil {
+		return "", nil, err
+	}
 	snapshots.dirs[dir] = true
-	snapshots.Unlock()
-	return sync.OnceFunc(func() {
+	return dir, sync.OnceFunc(func() {
 		snapshots.Lock()
-		delete(snapshots.dirs, dir)
-		snapshots.Unlock()
+		defer snapshots.Unlock()
 		removeAll(dir)
-	})
+		delete(snapshots.dirs, dir)
+	}), nil
 }
 
 // RemoveSnapshots removes every snapshot directory this process still has. It is meant
@@ -216,6 +221,9 @@ func snapshotDatabase(ctx context.Context, source, target string) error {
 			return nil
 		}
 		removeFiles(target)
+		if attempt == snapshotAttempts-1 {
+			break
+		}
 		select {
 		case <-ctx.Done():
 			return ctx.Err()

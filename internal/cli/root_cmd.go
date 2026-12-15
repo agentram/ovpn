@@ -180,6 +180,8 @@ func newRootCmd(app *App) *cobra.Command {
 		if err := setup(c, args); err != nil {
 			app.closeOwnedStore()
 			app.closeOwnedMux()
+			app.removeTempDir()
+			app.stopSignalCleanup()
 			return err
 		}
 		return nil
@@ -194,6 +196,9 @@ func newRootCmd(app *App) *cobra.Command {
 func wrapCommands(command *cobra.Command, a *App) {
 	if original := command.RunE; original != nil {
 		command.RunE = func(cmd *cobra.Command, args []string) error {
+			// Deferred first, so it runs last: an interrupt during the cleanup below
+			// still removes the copies.
+			defer a.stopSignalCleanup()
 			defer a.closeOwnedMux()
 			defer a.removeTempDir()
 			// Cobra skips the post-run hook when RunE fails, and a dry-run store is a
@@ -221,14 +226,18 @@ func (a *App) closeOwnedMux() {
 
 // closeOwnedStore closes the store the root command opened.
 func (a *App) closeOwnedStore() {
-	if a.stopSignals != nil {
-		a.stopSignals()
-		a.stopSignals = nil
-	}
 	if a.ownsStore && a.store != nil {
 		_ = a.store.Close()
 		a.store = nil
 		a.ownsStore = false
+	}
+}
+
+// stopSignalCleanup ends the dry-run signal handling once every copy is removed.
+func (a *App) stopSignalCleanup() {
+	if a.stopSignals != nil {
+		a.stopSignals()
+		a.stopSignals = nil
 	}
 }
 

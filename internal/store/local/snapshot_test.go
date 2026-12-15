@@ -105,3 +105,57 @@ func TestRemoveSnapshotsRemovesOpenSnapshots(t *testing.T) {
 		t.Fatalf("removed the workspace: %v", err)
 	}
 }
+
+// A change that keeps the size, the mtime and the header of the log, as a commit into
+// a reused log can within one clock tick, still makes the copy start again.
+func TestSnapshotNoticesAChangeOfTheSameSizeAndTime(t *testing.T) {
+	t.Setenv("TMPDIR", t.TempDir())
+	dir, writer := liveWorkspace(t)
+	if _, err := writer.db.Exec("INSERT INTO snapshot_probe VALUES (7)"); err != nil {
+		t.Fatal(err)
+	}
+	wal := filepath.Join(dir, "ovpn.db-wal")
+	flip := func() {
+		info, err := os.Stat(wal)
+		if err != nil {
+			t.Fatal(err)
+		}
+		f, err := os.OpenFile(wal, os.O_RDWR, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b := make([]byte, 1)
+		at := info.Size() - 1
+		if _, err := f.ReadAt(b, at); err != nil {
+			t.Fatal(err)
+		}
+		b[0] ^= 0xff
+		if _, err := f.WriteAt(b, at); err != nil {
+			t.Fatal(err)
+		}
+		_ = f.Close()
+		if err := os.Chtimes(wal, info.ModTime(), info.ModTime()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	calls := 0
+	afterCopy = func() {
+		calls++
+		if calls <= 2 {
+			flip() // changed after the first copy, restored after the second
+		}
+	}
+	t.Cleanup(func() { afterCopy = func() {} })
+	st, err := OpenForDryRun(context.Background(), dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	if calls != 3 {
+		t.Fatalf("copies made: %d, want 3", calls)
+	}
+	var n int
+	if err := st.db.QueryRow("SELECT n FROM snapshot_probe").Scan(&n); err != nil || n != 7 {
+		t.Fatalf("snapshot row = %d, %v", n, err)
+	}
+}

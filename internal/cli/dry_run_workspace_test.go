@@ -388,3 +388,38 @@ func mustReadDir(t *testing.T, dir string) []os.DirEntry {
 	}
 	return entries
 }
+
+func TestDryRunSetupWatchesSignalsBeforeAnySnapshot(t *testing.T) {
+	dataDir := seedWorkspace(t)
+	for _, tc := range []struct {
+		args    []string
+		dataDir string
+		watch   bool
+	}{
+		// user plan opens its snapshot itself, after the root setup.
+		{[]string{"user", "plan"}, dataDir, true},
+		{[]string{"user", "rm"}, dataDir, true},
+		// A failed setup stops watching.
+		{[]string{"user", "rm"}, filepath.Join(t.TempDir(), "missing"), false},
+	} {
+		app := &App{ctx: context.Background()}
+		root := newRootCmd(app)
+		cmd, _, err := root.Find(tc.args)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for flag, value := range map[string]string{"data-dir": tc.dataDir, "dry-run": "true"} {
+			if err := root.PersistentFlags().Set(flag, value); err != nil {
+				t.Fatal(err)
+			}
+		}
+		cmd.SetContext(context.Background())
+		_ = root.PersistentPreRunE(cmd, nil)
+		watching := app.stopSignals != nil
+		app.closeOwnedStore()
+		app.stopSignalCleanup()
+		if watching != tc.watch {
+			t.Fatalf("%v in %s: watching signals %v, want %v", tc.args, filepath.Base(tc.dataDir), watching, tc.watch)
+		}
+	}
+}
