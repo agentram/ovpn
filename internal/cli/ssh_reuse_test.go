@@ -220,12 +220,60 @@ func TestMachineJobsEachOpenAndStopTheirOwnConnection(t *testing.T) {
 }
 
 func TestMachineWorkerLeavesConnectionsToItsJobs(t *testing.T) {
-	root := newRootCmd(&App{ctx: context.Background()})
-	machine, _, err := root.Find([]string{"machine"})
+	for _, tc := range []struct {
+		args []string
+		own  bool
+	}{
+		{[]string{"machine", "--stdio"}, false},
+		{[]string{"user", "list"}, true},
+	} {
+		app := &App{ctx: context.Background()}
+		root := newRootCmd(app)
+		cmd, args, err := root.Find(tc.args)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := root.PersistentFlags().Set("data-dir", filepath.Join(t.TempDir(), "absent")); err != nil {
+			t.Fatal(err)
+		}
+		cmd.SetContext(context.Background())
+		_ = root.PersistentPreRunE(cmd, args)
+		shared := ssh.MuxFrom(cmd.Context()) != nil
+		app.closeOwnedMux()
+		if app.store != nil {
+			_ = app.store.Close()
+		}
+		// The worker lives as long as Desk; a connection it owned would outlive sleep
+		// and network changes, so its jobs open their own.
+		if shared != tc.own {
+			t.Fatalf("%v shares a command-wide connection: %v, want %v", tc.args, shared, tc.own)
+		}
+	}
+}
+
+func TestServerAccessCheckOpensItsOwnConnection(t *testing.T) {
+	clearTelegramSetupEnv(t)
+	log := sshtest.Install(t)
+	app := newTestAppWithServer(t, false)
+	srv, err := app.store.GetServerByName(app.ctx, "main")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if machine.Annotations[sshMuxAnnotation] != "per-job" {
-		t.Fatal("the machine worker would share one connection for its whole life")
+	mux := ssh.NewMux()
+	defer mux.Close()
+	app.ctx = ssh.WithMux(app.ctx, mux)
+	if _, err := app.newRunner("test").Exec(app.ctx, sshFromServer(*srv), "true"); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 2; i++ {
+		if err := app.verifySSHAccess(*srv); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := sshtest.Count(t, log, "handshake"); got != 3 {
+		t.Fatalf("handshakes: %d, want one shared and one per access check", got)
+	}
+	if ssh.MuxFrom(app.ctx) != mux {
+		t.Fatal("the access check did not restore the shared connection")
 	}
 }

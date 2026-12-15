@@ -146,7 +146,14 @@ func (r *Runner) ExecStream(ctx context.Context, cfg Config, remoteCmd string, s
 	cmd.WaitDelay = pipeWaitDelay
 	cmd.Stdout = stdout
 	cmd.Stderr = stderr
-	if err := ignoreWaitDelay(cmd.Run()); err != nil {
+	err := cmd.Run()
+	if errors.Is(err, exec.ErrWaitDelay) {
+		// The command succeeded, but a writer that stalled past the delay may have
+		// lost the end of the stream.
+		log.Warn("streamed remote command output closed after its wait delay")
+		err = nil
+	}
+	if err != nil {
 		log.Error("streamed remote command failed", "error", err)
 		return fmt.Errorf("ssh streamed exec on %s failed: %w", cfg.Host, err)
 	}

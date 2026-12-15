@@ -445,10 +445,13 @@ func (a *App) persistConfig(srv model.Server) error {
 // would leak the REALITY key and UUIDs.
 func persistConfigCommand(remoteDir string, gid int, config []byte) string {
 	sum := sha256.Sum256(config)
+	dir := shellQuote(remoteDir + "/xray")
+	// A signal from a dropped session must also run the EXIT trap: dash skips it on
+	// HUP and TERM unless they exit through it.
 	return fmt.Sprintf(
-		"set -e; mkdir -p %[1]s/xray; tmp=$(mktemp %[1]s/xray/.config.json.XXXXXX); trap 'rm -f \"$tmp\"' EXIT; cat > \"$tmp\"; "+
-			"printf '%%s  %%s\\n' %[3]s \"$tmp\" | sha256sum -c - >/dev/null; sudo chown 0:%[2]d \"$tmp\"; sudo chmod 640 \"$tmp\"; mv -f \"$tmp\" %[1]s/xray/config.json; trap - EXIT",
-		remoteDir, gid, hex.EncodeToString(sum[:]),
+		"set -e; mkdir -p %[1]s; tmp=$(mktemp %[1]s/.config.json.XXXXXX); trap 'rm -f \"$tmp\"' EXIT; trap 'exit 1' HUP INT TERM; cat > \"$tmp\"; "+
+			"printf '%%s  %%s\\n' %[3]s \"$tmp\" | sha256sum -c - >/dev/null; sudo -n chown 0:%[2]d \"$tmp\"; sudo -n chmod 640 \"$tmp\"; mv -f \"$tmp\" %[1]s/config.json; trap - EXIT",
+		dir, gid, hex.EncodeToString(sum[:]),
 	)
 }
 

@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"net/netip"
 	"regexp"
 	"strings"
 	"sync"
@@ -91,15 +92,16 @@ func Message(err error) string {
 		return ""
 	}
 	msg := logx.Sanitize(err.Error())
-	msg = hostName.ReplaceAllStringFunc(msg, func(name string) string {
-		if fileSuffix[strings.ToLower(name[strings.LastIndexByte(name, '.')+1:])] {
-			return name
-		}
-		return "[host]"
-	})
+	msg = hideHosts(msg)
 	msg = bareIPv6.ReplaceAllStringFunc(msg, func(value string) string {
-		if strings.Contains(value, "::") || strings.Count(value, ":") >= 4 {
-			return "[address]"
+		// The match may take in the punctuation after an address: "addr: error".
+		for v := value; v != ""; v = v[:len(v)-1] {
+			if addr, err := netip.ParseAddr(v); err == nil && addr.Is6() {
+				return "[address]" + value[len(v):]
+			}
+			if c := v[len(v)-1]; c != ':' && c != '.' {
+				break
+			}
 		}
 		return value
 	})
@@ -120,10 +122,42 @@ const maxMessage = 240
 // IPv6 addresses that logx.Sanitize leaves when they are not bracketed.
 var (
 	hostName = regexp.MustCompile(`(?i)\b(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{1,62}\b`)
-	bareIPv6 = regexp.MustCompile(`(?i)(?:\b[0-9a-f]{1,4})?(?::[0-9a-f]{0,4}){2,7}\b`)
-	// Endings of file names that commands print, not domains.
-	fileSuffix = map[string]bool{"json": true, "sh": true, "conf": true, "service": true, "yaml": true, "yml": true, "db": true, "key": true, "log": true, "dat": true, "txt": true, "gz": true, "tar": true, "zst": true, "pem": true, "go": true}
+	bareIPv6 = regexp.MustCompile(`(?i)[0-9a-f:]*:[0-9a-f:.]*:[0-9a-f.]*`)
+	// Endings of file names that commands print, not domains. Names that are also
+	// country domains, such as .sh, count as files only inside a path.
+	fileSuffix = map[string]bool{"json": true, "conf": true, "service": true, "yaml": true, "yml": true, "db": true, "key": true, "log": true, "dat": true, "txt": true, "gz": true, "tar": true, "zst": true, "pem": true, "lock": true, "sqlite": true, "socket": true, "sock": true, "tmp": true}
+	// Dotted names of steps and operations that appear in errors.
+	dottedNames = map[string]bool{}
 )
+
+func init() {
+	for _, name := range []string{"backup.remote", "backup.local", "runtime.user.add", "runtime.user.remove", "config.persist", "policy.users", "policy.quota", "quota.reset", "subscriptions.refresh", "server.test", "context.Canceled", "context.DeadlineExceeded"} {
+		dottedNames[strings.ToLower(name)] = true
+	}
+}
+
+// hideHosts replaces DNS names with [host] and keeps file names, path segments and
+// step names.
+func hideHosts(msg string) string {
+	var out strings.Builder
+	last := 0
+	for _, loc := range hostName.FindAllStringIndex(msg, -1) {
+		name := msg[loc[0]:loc[1]]
+		// A name right after "//" is the host of a URL; elsewhere a slash next to
+		// the name makes it part of a path.
+		url := loc[0] > 1 && msg[loc[0]-2:loc[0]] == "//"
+		inPath := !url && ((loc[0] > 0 && (msg[loc[0]-1] == '/' || msg[loc[0]-1] == '.')) || (loc[1] < len(msg) && msg[loc[1]] == '/'))
+		suffix := strings.ToLower(name[strings.LastIndexByte(name, '.')+1:])
+		if inPath || fileSuffix[suffix] || dottedNames[strings.ToLower(name)] {
+			continue
+		}
+		out.WriteString(msg[last:loc[0]])
+		out.WriteString("[host]")
+		last = loc[1]
+	}
+	out.WriteString(msg[last:])
+	return out.String()
+}
 
 // Writer returns a reporter that prints one line per event to w.
 func Writer(w io.Writer) Reporter {

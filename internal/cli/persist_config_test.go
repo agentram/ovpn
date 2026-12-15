@@ -6,25 +6,40 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
+	"time"
 )
 
 // runPersistConfig runs the install command with a local shell, as the remote
-// login shell would, with sudo replaced by a stub that only drops the prefix.
-func runPersistConfig(t *testing.T, remoteDir string, config, input []byte) error {
+// login shell would. Stubs log the privileged steps and the rename in order; the
+// sudo stub skips chown, which needs root.
+func runPersistConfig(t *testing.T, remoteDir string, config, input []byte) ([]string, error) {
 	t.Helper()
 	if _, err := exec.LookPath("sha256sum"); err != nil {
 		t.Skip("sha256sum is not available")
 	}
-	bin := t.TempDir()
-	stub := "#!/bin/sh\ncase \"$1\" in chown) exit 0 ;; esac\nexec \"$@\"\n"
-	if err := os.WriteFile(filepath.Join(bin, "sudo"), []byte(stub), 0o755); err != nil {
+	mv, err := exec.LookPath("mv")
+	if err != nil {
 		t.Fatal(err)
 	}
+	bin := t.TempDir()
+	log := filepath.Join(bin, "calls.log")
+	stubs := map[string]string{
+		"sudo": "#!/bin/sh\n[ \"$1\" = -n ] || exit 1\nshift\necho \"$1\" >> \"$STUB_LOG\"\ncase \"$1\" in chown) exit 0 ;; esac\nexec \"$@\"\n",
+		"mv":   "#!/bin/sh\necho mv >> \"$STUB_LOG\"\nexec " + mv + " \"$@\"\n",
+	}
+	for name, body := range stubs {
+		if err := os.WriteFile(filepath.Join(bin, name), []byte(body), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
 	cmd := exec.Command("sh", "-c", persistConfigCommand(remoteDir, 0, config))
-	cmd.Env = append(os.Environ(), "PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	cmd.Env = append(os.Environ(), "STUB_LOG="+log, "PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	cmd.Stdin = bytes.NewReader(input)
-	return cmd.Run()
+	err = cmd.Run()
+	raw, _ := os.ReadFile(log)
+	return strings.Fields(string(raw)), err
 }
 
 func TestPersistConfigCommandInstallsOnlyCompleteInput(t *testing.T) {
@@ -39,8 +54,8 @@ func TestPersistConfigCommandInstallsOnlyCompleteInput(t *testing.T) {
 	}
 	config := []byte(`{"inbounds":[{"tag":"vless"}],"outbounds":[]}`)
 
-	if err := runPersistConfig(t, remote, config, config[:len(config)/2]); err == nil {
-		t.Fatal("truncated input was accepted")
+	if calls, err := runPersistConfig(t, remote, config, config[:len(config)/2]); err == nil || len(calls) != 0 {
+		t.Fatalf("truncated input was accepted: %v, ran %v", err, calls)
 	}
 	got, err := os.ReadFile(target)
 	if err != nil || !bytes.Equal(got, old) {
@@ -48,8 +63,13 @@ func TestPersistConfigCommandInstallsOnlyCompleteInput(t *testing.T) {
 	}
 	assertNoTempConfig(t, remote)
 
-	if err := runPersistConfig(t, remote, config, config); err != nil {
+	calls, err := runPersistConfig(t, remote, config, config)
+	if err != nil {
 		t.Fatalf("complete input: %v", err)
+	}
+	// Owner and mode are set while the file is still private, then it is renamed.
+	if strings.Join(calls, " ") != "chown chmod mv" {
+		t.Fatalf("install steps %v, want chown chmod mv", calls)
 	}
 	got, err = os.ReadFile(target)
 	if err != nil || !bytes.Equal(got, config) {
@@ -68,7 +88,7 @@ func TestPersistConfigCommandInstallsOnlyCompleteInput(t *testing.T) {
 func TestPersistConfigCommandCreatesMissingDirectory(t *testing.T) {
 	remote := t.TempDir()
 	config := []byte(`{}`)
-	if err := runPersistConfig(t, remote, config, config); err != nil {
+	if _, err := runPersistConfig(t, remote, config, config); err != nil {
 		t.Fatal(err)
 	}
 	if got, err := os.ReadFile(filepath.Join(remote, "xray", "config.json")); err != nil || !bytes.Equal(got, config) {
@@ -86,5 +106,49 @@ func assertNoTempConfig(t *testing.T, remote string) {
 		if strings.HasPrefix(e.Name(), ".config.json.") {
 			t.Fatalf("temporary file %s was left behind", e.Name())
 		}
+	}
+}
+
+func TestPersistConfigCommandRemovesPartialFileWhenStopped(t *testing.T) {
+	if _, err := exec.LookPath("sha256sum"); err != nil {
+		t.Skip("sha256sum is not available")
+	}
+	// dash, the remote /bin/sh on Debian and Ubuntu, skips the EXIT trap on a signal.
+	shell, err := exec.LookPath("dash")
+	if err != nil {
+		shell = "sh"
+	}
+	remote := t.TempDir()
+	cmd := exec.Command(shell, "-c", persistConfigCommand(remote, 0, []byte(`{}`)))
+	input, err := cmd.StdinPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	// A dropped session signals the shell and closes its input mid-transfer.
+	if _, err := input.Write([]byte(`{`)); err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		matches, _ := filepath.Glob(filepath.Join(remote, "xray", ".config.json.*"))
+		if len(matches) == 1 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the install did not start")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if err := cmd.Process.Signal(syscall.SIGHUP); err != nil {
+		t.Fatal(err)
+	}
+	_ = input.Close()
+	_ = cmd.Wait()
+	assertNoTempConfig(t, remote)
+	if _, err := os.Stat(filepath.Join(remote, "xray", "config.json")); !os.IsNotExist(err) {
+		t.Fatalf("a stopped install left config.json: %v", err)
 	}
 }
