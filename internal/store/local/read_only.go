@@ -2,6 +2,7 @@ package local
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
 	"errors"
 	"fmt"
@@ -111,13 +112,51 @@ func OpenForDryRun(ctx context.Context, dataDir string) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
+	cleanup := trackSnapshot(tmp)
 	st, err := openSnapshot(ctx, source, tmp)
 	if err != nil {
-		_ = os.RemoveAll(tmp)
+		cleanup()
 		return nil, err
 	}
-	st.cleanup = sync.OnceFunc(func() { _ = os.RemoveAll(tmp) })
+	st.cleanup = cleanup
 	return st, nil
+}
+
+// snapshots lists the snapshot directories of this process, so RemoveSnapshots can
+// remove them when the process is interrupted, also while a snapshot is being made.
+var snapshots = struct {
+	sync.Mutex
+	dirs map[string]bool
+}{dirs: map[string]bool{}}
+
+func trackSnapshot(dir string) func() {
+	snapshots.Lock()
+	snapshots.dirs[dir] = true
+	snapshots.Unlock()
+	return sync.OnceFunc(func() {
+		snapshots.Lock()
+		delete(snapshots.dirs, dir)
+		snapshots.Unlock()
+		removeAll(dir)
+	})
+}
+
+// RemoveSnapshots removes every snapshot directory this process still has. It is meant
+// for a signal handler right before the process exits.
+func RemoveSnapshots() {
+	snapshots.Lock()
+	defer snapshots.Unlock()
+	for dir := range snapshots.dirs {
+		removeAll(dir)
+		delete(snapshots.dirs, dir)
+	}
+}
+
+// removeAll retries once: SQLite may add a file while the directory is removed.
+func removeAll(dir string) {
+	if os.RemoveAll(dir) != nil {
+		_ = os.RemoveAll(dir)
+	}
 }
 
 func openSnapshot(ctx context.Context, source, tmp string) (*Store, error) {
@@ -134,19 +173,27 @@ func openSnapshot(ctx context.Context, source, tmp string) (*Store, error) {
 	return OpenReadOnly(ctx, tmp)
 }
 
+// ErrWorkspaceBusy reports that the workspace changed during every snapshot attempt.
+var ErrWorkspaceBusy = errors.New("the workspace kept changing while it was copied; retry the dry run")
+
 // snapshotFiles are the files that hold the database: the main file, the write-ahead
 // log and a rollback journal left by a crash. The -shm index is rebuilt from the log.
 var snapshotFiles = []string{"", "-wal", "-journal"}
 
+// snapshotAttempts bounds the copies made while a writer keeps committing.
+const snapshotAttempts = 10
+
+// afterCopy runs between the copy and the second look at the source; tests only.
+var afterCopy = func() {}
+
 // snapshotDatabase copies the database files of source to target without opening the
 // source, so nothing appears or changes next to it: SQLite would create or update the
 // -shm and -wal files even for a read-only connection. A writer may commit during the
-// copy, so the copy is kept only when the size, mtime and SQLite header of every file
-// are the same before and after it; the copy then recovers its log when it is opened.
-// If the files keep changing, the database is read through SQLite with normal locking,
-// next to the writer that already keeps those files.
+// copy, so the copy is kept only when every file has the same content before the copy,
+// in the copy and after it; the copy then recovers its log when it is opened. A
+// workspace that changes during every attempt is reported busy rather than opened.
 func snapshotDatabase(ctx context.Context, source, target string) error {
-	for attempt := 0; attempt < 5; attempt++ {
+	for attempt := 0; attempt < snapshotAttempts; attempt++ {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
@@ -154,32 +201,37 @@ func snapshotDatabase(ctx context.Context, source, target string) error {
 		if err != nil {
 			return err
 		}
-		copyErr := copyFiles(source, target, before)
-		after, err := fileStates(source)
+		copied, err := copyFiles(source, target, before)
 		if err != nil {
+			removeFiles(target)
 			return err
 		}
-		if copyErr == nil && sameStates(before, after) {
+		afterCopy()
+		after, err := fileStates(source)
+		if err != nil {
+			removeFiles(target)
+			return err
+		}
+		if sameStates(before, after) && sameStates(before, copied) {
 			return nil
 		}
 		removeFiles(target)
-		if copyErr != nil && sameStates(before, after) {
-			return copyErr
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(time.Duration(attempt+1) * 50 * time.Millisecond):
 		}
-		time.Sleep(time.Duration(attempt+1) * 50 * time.Millisecond)
 	}
-	return vacuumInto(ctx, source, target)
+	return ErrWorkspaceBusy
 }
 
 type fileState struct {
 	exists bool
 	size   int64
-	mtime  time.Time
-	header string
+	sum    [sha256.Size]byte
 }
 
-// fileStates records each database file. The SQLite header changes on every commit in
-// rollback mode (file change counter) and the log header on every restart of the log.
+// fileStates records the size and content hash of each database file.
 func fileStates(source string) ([]fileState, error) {
 	states := make([]fileState, len(snapshotFiles))
 	for i, suffix := range snapshotFiles {
@@ -190,80 +242,71 @@ func fileStates(source string) ([]fileState, error) {
 		if err != nil {
 			return nil, err
 		}
-		info, err := f.Stat()
-		if err == nil {
-			header := make([]byte, 100)
-			n, _ := io.ReadFull(f, header)
-			states[i] = fileState{exists: true, size: info.Size(), mtime: info.ModTime(), header: string(header[:n])}
-		}
+		h := sha256.New()
+		n, err := io.Copy(h, f)
 		_ = f.Close()
 		if err != nil {
 			return nil, err
 		}
+		states[i] = fileState{exists: true, size: n}
+		copy(states[i].sum[:], h.Sum(nil))
 	}
 	return states, nil
 }
 
 func sameStates(a, b []fileState) bool {
 	for i := range a {
-		if a[i].exists != b[i].exists || a[i].size != b[i].size || !a[i].mtime.Equal(b[i].mtime) || a[i].header != b[i].header {
+		if a[i] != b[i] {
 			return false
 		}
 	}
 	return true
 }
 
-func copyFiles(source, target string, states []fileState) error {
+// copyFiles copies the files that existed before and returns the state of what it copied.
+func copyFiles(source, target string, states []fileState) ([]fileState, error) {
+	copied := make([]fileState, len(snapshotFiles))
 	for i, suffix := range snapshotFiles {
 		if !states[i].exists {
 			continue
 		}
-		if err := copyFile(source+suffix, target+suffix); err != nil {
-			return err
+		state, err := copyFile(source+suffix, target+suffix)
+		if errors.Is(err, os.ErrNotExist) {
+			// The writer removed its log meanwhile; the comparison retries.
+			continue
 		}
+		if err != nil {
+			return nil, err
+		}
+		copied[i] = state
 	}
-	return nil
+	return copied, nil
 }
 
-func copyFile(from, to string) error {
+func copyFile(from, to string) (fileState, error) {
 	in, err := os.Open(from)
 	if err != nil {
-		return err
+		return fileState{}, err
 	}
 	defer in.Close()
 	out, err := os.OpenFile(to, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
 	if err != nil {
-		return err
+		return fileState{}, err
 	}
-	_, err = io.Copy(out, in)
+	h := sha256.New()
+	n, err := io.Copy(io.MultiWriter(out, h), in)
 	if e := out.Close(); err == nil {
 		err = e
 	}
-	return err
+	state := fileState{exists: true, size: n}
+	copy(state.sum[:], h.Sum(nil))
+	return state, err
 }
 
 func removeFiles(target string) {
 	for _, suffix := range append(snapshotFiles, "-shm") {
 		_ = os.Remove(target + suffix)
 	}
-}
-
-func vacuumInto(ctx context.Context, source, target string) error {
-	u, err := url.Parse(sqliteDSN(source))
-	if err != nil {
-		return err
-	}
-	q := u.Query()
-	q.Set("mode", "ro")
-	u.RawQuery = q.Encode()
-	db, err := sql.Open(sqliteDriver, u.String())
-	if err != nil {
-		return err
-	}
-	defer db.Close()
-	db.SetMaxOpenConns(1)
-	_, err = db.ExecContext(ctx, "VACUUM INTO ?", target)
-	return err
 }
 
 // IsReadOnlyError reports whether err comes from a write to a store opened read-only.

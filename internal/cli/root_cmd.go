@@ -50,6 +50,8 @@ type App struct {
 	// scratch holds files a command must not keep; see tempDir.
 	scratch   string
 	scratchMu sync.Mutex
+	// closing stops new scratch files once a signal removed them.
+	closing bool
 	// ownsStore marks a store the root command opened and closes when the command ends.
 	ownsStore bool
 	// stopSignals ends the signal cleanup of a dry run.
@@ -106,6 +108,10 @@ func newRootCmd(app *App) *cobra.Command {
 			cmd.SetContext(ctx)
 			app.ctx = ctx
 			app.logger.Debug("starting command", "command", cmd.CommandPath(), "dry_run", app.dryRun)
+			if app.dryRun && app.stopSignals == nil {
+				// Before any snapshot exists, so an interrupt never leaves one behind.
+				app.removeOnSignal()
+			}
 			if cmd.Annotations["ovpn.local-state"] == "none" {
 				return nil
 			}
@@ -137,9 +143,6 @@ func newRootCmd(app *App) *cobra.Command {
 			}
 			app.store = st
 			app.ownsStore = true
-			if app.dryRun {
-				app.removeOnSignal()
-			}
 			app.repoRoot = repoRoot
 			app.logger.Debug("command context initialized", "data_dir", app.dataDir, "repo_root", app.repoRoot)
 			return nil
@@ -171,6 +174,16 @@ func newRootCmd(app *App) *cobra.Command {
 	cmd.AddCommand(app.machineCmd())
 	cmd.AddCommand(app.observeCmd())
 	attachOperationHandlers(cmd, app)
+	// A setup failure skips RunE and its cleanup, so undo the setup here.
+	setup := cmd.PersistentPreRunE
+	cmd.PersistentPreRunE = func(c *cobra.Command, args []string) error {
+		if err := setup(c, args); err != nil {
+			app.closeOwnedStore()
+			app.closeOwnedMux()
+			return err
+		}
+		return nil
+	}
 	wrapCommands(cmd, app)
 	return cmd
 }
@@ -219,23 +232,35 @@ func (a *App) closeOwnedStore() {
 	}
 }
 
-// removeOnSignal removes the dry-run copy of the workspace and the scratch files when
+// exitOnSignal ends the process after a signal; tests replace it.
+var exitOnSignal = os.Exit
+
+// removeOnSignal removes the dry-run copies of the workspace and the scratch files when
 // the command is interrupted, as the process then ends without running its defers.
+// Signals the process was started with ignored, as under nohup, stay ignored.
 func (a *App) removeOnSignal() {
+	var watched []os.Signal
+	for _, sig := range []os.Signal{os.Interrupt, syscall.SIGTERM, syscall.SIGHUP} {
+		if !signal.Ignored(sig) {
+			watched = append(watched, sig)
+		}
+	}
 	signals := make(chan os.Signal, 1)
-	signal.Notify(signals, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
+	signal.Notify(signals, watched...)
 	done := make(chan struct{})
-	st := a.store
 	go func() {
 		select {
 		case sig := <-signals:
-			st.RemoveSnapshot()
+			a.scratchMu.Lock()
+			a.closing = true
+			a.scratchMu.Unlock()
+			local.RemoveSnapshots()
 			a.removeTempDir()
 			code := 130
 			if s, ok := sig.(syscall.Signal); ok {
 				code = 128 + int(s)
 			}
-			os.Exit(code)
+			exitOnSignal(code)
 		case <-done:
 		}
 	}()
@@ -250,6 +275,9 @@ func (a *App) removeOnSignal() {
 func (a *App) tempDir() (string, error) {
 	a.scratchMu.Lock()
 	defer a.scratchMu.Unlock()
+	if a.closing {
+		return "", errors.New("the command is stopping")
+	}
 	if a.scratch == "" {
 		dir, err := os.MkdirTemp("", "ovpn-cmd-")
 		if err != nil {
