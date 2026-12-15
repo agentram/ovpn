@@ -94,7 +94,9 @@ func helper(t *testing.T, dir, mode, marker string) *exec.Cmd {
 	})
 	deadline := time.Now().Add(5 * time.Second)
 	for time.Now().Before(deadline) {
-		if _, e := os.Stat(filepath.Join(dir, marker)); e == nil {
+		// A write marker exists before its line is written; wait for the line, or a
+		// kill between the two leaves an empty marker that looks like a skipped write.
+		if info, e := os.Stat(filepath.Join(dir, marker)); e == nil && (mode == "lock" || info.Size() > 0) {
 			return cmd
 		}
 		time.Sleep(10 * time.Millisecond)

@@ -24,6 +24,14 @@ type Start = api.Start
 type Step = api.Step
 type Job = api.Job
 type Result = api.Result
+type Progress = api.Progress
+
+// maxProgress bounds the step events kept on one job, and progressJobs the jobs that
+// carry them in a list, so the list stays far below the machine message limit.
+const (
+	maxProgress  = 64
+	progressJobs = 5
+)
 
 // Backend implements control use cases. It never parses terminal output for results.
 type Backend interface {
@@ -32,6 +40,12 @@ type Backend interface {
 	Revision(context.Context) (string, error)
 	Backup(context.Context, Plan, Target) error
 	Apply(context.Context, Plan, Target, bool) (Result, error)
+}
+
+// JobScope prepares what the steps of one job share, such as SSH connections,
+// and releases it when the job ends.
+type JobScope interface {
+	BeginJob(context.Context) (context.Context, func())
 }
 
 // TargetLocker excludes simultaneous writers controlling the same remote node.

@@ -10,6 +10,7 @@ import (
 
 	"ovpn/internal/backup"
 	"ovpn/internal/model"
+	"ovpn/internal/progress"
 	"ovpn/internal/telegrambot"
 )
 
@@ -43,7 +44,12 @@ func (a *App) newServerBackupCmd() *cobra.Command {
 			}()
 			runner := a.newRunner("server.backup")
 			a.log().Info("creating backup", "server", srv.Name, "host", srv.Host)
-			remotePath, err := backup.RemoteBackup(a.ctx, runner, sshFromServer(*srv), *srv)
+			var remotePath string
+			err = progress.Step(a.ctx, srv.Name, "backup.remote", func() error {
+				var e error
+				remotePath, e = backup.RemoteBackup(a.ctx, runner, sshFromServer(*srv), *srv)
+				return e
+			})
 			if err != nil {
 				return fmt.Errorf("remote backup for server %s on %s: %w", srv.Name, srv.Host, err)
 			}
@@ -52,7 +58,12 @@ func (a *App) newServerBackupCmd() *cobra.Command {
 				fmt.Fprintln(a.output(), "dry-run: no local backup created or recorded")
 				return nil
 			}
-			archive, sha, err := backup.LocalBackup(a.dataDir, filepath.Join(a.dataDir, "backups"))
+			var archive, sha string
+			err = progress.Step(a.ctx, srv.Name, "backup.local", func() error {
+				var e error
+				archive, sha, e = backup.LocalBackup(a.dataDir, filepath.Join(a.dataDir, "backups"))
+				return e
+			})
 			if err != nil {
 				return fmt.Errorf("local backup for server %s: %w", srv.Name, err)
 			}

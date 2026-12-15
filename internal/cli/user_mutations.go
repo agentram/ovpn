@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"ovpn/internal/model"
+	"ovpn/internal/progress"
 	"ovpn/internal/telegrambot"
 )
 
@@ -222,7 +223,10 @@ func (a *App) resetUserQuotaOnServer(srv model.Server, username string) error {
 		fmt.Fprintf(a.output(), "dry-run: would clear the quota block of user %s on %s (blocked in local state: %t)\n", u.Username, srv.Name, u.QuotaBlocked)
 		return nil
 	}
-	if _, err := a.fetchRemoteAgent(srv, "POST", a.agentURL("/quota/reset"), map[string]string{"email": u.Email}); err != nil {
+	if err := progress.Step(a.ctx, srv.Name, "quota.reset", func() error {
+		_, err := a.fetchRemoteAgent(srv, "POST", a.agentURL("/quota/reset"), map[string]string{"email": u.Email})
+		return err
+	}); err != nil {
 		return err
 	}
 	u.QuotaBlocked = false

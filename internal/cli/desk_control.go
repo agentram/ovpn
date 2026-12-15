@@ -28,6 +28,8 @@ import (
 	"ovpn/internal/logx"
 	"ovpn/internal/model"
 	"ovpn/internal/operations"
+	"ovpn/internal/progress"
+	"ovpn/internal/ssh"
 	"ovpn/internal/store/local"
 	"ovpn/internal/util"
 
@@ -659,7 +661,7 @@ func (d *deskControl) Apply(ctx context.Context, p operations.Plan, target opera
 		}
 	}
 	if userGlobalMutation(request.Action) {
-		if err := a.verifyUserOperation(p); err != nil {
+		if err := progress.Step(ctx, target.Name, "verify", func() error { return a.verifyUserOperation(p) }); err != nil {
 			return result, err
 		}
 	}
@@ -693,7 +695,10 @@ func (a *App) updateSubscriptionsAfter(action string) error {
 	default:
 		return nil
 	}
-	a.refreshManagedAfterOperation()
+	_ = progress.Step(a.ctx, "", "subscriptions.refresh", func() error {
+		a.refreshManagedAfterOperation()
+		return nil
+	})
 	return nil
 }
 
@@ -781,6 +786,16 @@ func (a *App) verifyUserOperation(p operations.Plan) error {
 	return errors.New("APPLY_UNVERIFIED")
 }
 
+// BeginJob shares one SSH connection per server across the lock, backup and apply
+// steps of a job, unless the caller already shares them.
+func (d *deskControl) BeginJob(ctx context.Context) (context.Context, func()) {
+	if ssh.MuxFrom(ctx) != nil {
+		return ctx, func() {}
+	}
+	mux := ssh.NewMux()
+	return ssh.WithMux(ctx, mux), mux.Close
+}
+
 func (d *deskControl) Lock(ctx context.Context, p operations.Plan, target operations.Target) (context.Context, func(), error) {
 	if target.ID == "workspace" || !remoteMutation(p.Action) {
 		return ctx, func() {}, nil
@@ -794,7 +809,13 @@ func (d *deskControl) Lock(ctx context.Context, p operations.Plan, target operat
 	if err != nil {
 		return nil, nil, err
 	}
-	return a.newRunner("operation.lock").Lock(ctx, sshFromServer(*server))
+	var lease context.Context
+	var release func()
+	err = progress.Step(ctx, server.Name, "lock", func() error {
+		lease, release, err = a.newRunner("operation.lock").Lock(ctx, sshFromServer(*server))
+		return err
+	})
+	return lease, release, err
 }
 
 // Recovery can finish the reviewed user's intent, but cannot overwrite unrelated

@@ -83,7 +83,7 @@ func Serve(ctx context.Context, in io.Reader, out io.Writer, backend Backend) er
 					capabilities = append(capabilities, "observer.read", "observer.configure", "observer.run", "integrations.install", "diagnostics.run")
 				}
 				if control, ok := backend.(controlBackend); ok && control.ControlReady() {
-					capabilities = append(capabilities, "operations.run", "telemetry.read")
+					capabilities = append(capabilities, "operations.run", "operations.progress", "telemetry.read")
 				}
 				value = protocol.Hello{ProtocolVersion: protocol.Version, EngineVersion: version.Current(), Capabilities: capabilities}
 			}

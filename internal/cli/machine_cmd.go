@@ -15,7 +15,9 @@ func (a *App) machineCmd() *cobra.Command {
 	var stdio bool
 	var requestedProtocol int
 	cmd := &cobra.Command{Use: "machine", Short: "Serve the local desktop JSON-lines protocol", Args: cobra.NoArgs,
-		Annotations: map[string]string{"ovpn.local-state": "none"}, SilenceErrors: true, SilenceUsage: true,
+		// The worker serves many jobs for as long as Desk runs: each job opens and closes
+		// its own SSH connections (deskControl.BeginJob), so none outlives its job.
+		Annotations: map[string]string{"ovpn.local-state": "none", sshMuxAnnotation: "per-job"}, SilenceErrors: true, SilenceUsage: true,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if !stdio || requestedProtocol != protocol.Version || a.dryRun {
 				return fmt.Errorf("machine requires --stdio --protocol %d and does not support --dry-run", protocol.Version)

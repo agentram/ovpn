@@ -81,6 +81,19 @@ type Job struct {
 	StartedAt   time.Time  `json:"startedAt"`
 	FinishedAt  *time.Time `json:"finishedAt,omitempty"`
 	Steps       []Step     `json:"steps"`
+	// Progress lists the latest step events of the job, oldest first.
+	Progress []Progress `json:"progress,omitempty"`
+}
+
+// Progress is one event of a step inside a job: started, retrying, succeeded or failed.
+type Progress struct {
+	Server     string    `json:"server,omitempty"`
+	Step       string    `json:"step"`
+	State      string    `json:"state"`
+	Attempt    int       `json:"attempt,omitempty"`
+	At         time.Time `json:"at"`
+	DurationMs int64     `json:"durationMs,omitempty"`
+	Message    string    `json:"message,omitempty"`
 }
 
 type Result struct {
