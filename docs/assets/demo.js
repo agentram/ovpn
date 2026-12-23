@@ -1,12 +1,13 @@
 // The Desk window loads only when asked: it is the largest part of this page.
 (() => {
+  const desk = new URL("../demo/desk/", document.currentScript.src).href;
   const start = document.querySelector(".window-start");
   start.hidden = false;
   start.addEventListener("click", () => {
     const frame = document.createElement("iframe");
-    frame.src = "desk/?theme=dark&lang=en";
-    frame.title = "OVPN Desk with sample data";
-    start.textContent = "Starting…";
+    frame.src = `${desk}?theme=dark&lang=${document.documentElement.lang.slice(0, 2)}`;
+    frame.title = t("OVPN Desk with sample data");
+    start.textContent = t("Starting…");
     frame.addEventListener("load", () => {
       start.previousElementSibling.remove();
       start.remove();

@@ -4,17 +4,17 @@ document.querySelectorAll(".address").forEach((block) => {
   const coin = block.closest("li").querySelector("h2").firstChild.data.trim();
   const button = document.createElement("button");
   button.type = "button";
-  button.textContent = "Copy address";
-  button.setAttribute("aria-label", `Copy address: ${coin}`);
+  button.textContent = t("Copy address");
+  button.setAttribute("aria-label", `${t("Copy address")}: ${coin}`);
   button.addEventListener("click", async () => {
     try {
       await navigator.clipboard.writeText(code.textContent);
-      button.textContent = "Copied";
+      button.textContent = t("Copied");
     } catch {
       getSelection().selectAllChildren(code);
-      button.textContent = "Selected";
+      button.textContent = t("Selected");
     }
-    setTimeout(() => { button.textContent = "Copy address"; }, 2000);
+    setTimeout(() => { button.textContent = t("Copy address"); }, 2000);
   });
   block.append(button);
 });

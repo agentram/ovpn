@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -8,6 +9,8 @@ const docs = fileURLToPath(new URL("../../docs/", import.meta.url));
 const read = (name) => readFileSync(docs + name, "utf8");
 const guides = readdirSync(docs).filter((name) => name.endsWith(".md"));
 const pages = ["", "demo/", "demo/code/", "support/", "donate/", "doc.html", "doc.html?doc=clients.md", "doc.html?doc=cli.md"];
+const languages = { "": "en", "ru/": "ru", "zh/": "zh-Hans" };
+const translated = Object.keys(languages).filter(Boolean).flatMap((folder) => pages.filter((path) => path !== "doc.html?doc=clients.md").map((path) => folder + path));
 
 // Every page must stay silent: no script errors, blocked resources or failed requests.
 test.beforeEach(async ({ page }, info) => {
@@ -25,7 +28,7 @@ test.afterEach(({}, info) => expect(info.problems).toEqual([]));
 
 async function open(page, path) {
   await page.goto(path);
-  if (path.startsWith("doc.html")) await expect(page.locator("#doc-content h1")).toBeVisible();
+  if (path.includes("doc.html")) await expect(page.locator("#doc-content h1")).toBeVisible();
 }
 
 async function scrollThrough(page) {
@@ -38,26 +41,30 @@ async function scrollThrough(page) {
 }
 
 test.describe("layout", () => {
-  for (const width of [360, 768, 1440]) {
-    for (const path of pages) {
+  for (const width of [360, 768, 1024, 1440]) {
+    for (const path of [...pages, ...translated]) {
       test(`${path || "home"} has no horizontal scroll at ${width}px`, async ({ page }) => {
         await page.setViewportSize({ width, height: 800 });
         await open(page, path);
         await scrollThrough(page);
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
         // Text must not leave its button or label either.
-        const cut = await page.$$eval("button:not(.p-orb), .button, .pool-node, .phone-status, .phone-profile, h1, h2, h3", (list) =>
+        const cut = await page.$$eval("button:not(.p-orb), .button, .pool-node, .phone-status, .vpn-switch span, .orb .both > *, .languages a, h1, h2, h3", (list) =>
           list.filter((element) => element.clientWidth && element.scrollWidth > element.clientWidth + 1).map((element) => element.textContent.trim()));
         expect(cut).toEqual([]);
-        const tight = await page.$$eval(".sites li", (list) => list.filter((item) => item.scrollHeight > item.clientHeight + 1).length);
-        expect(tight).toBe(0);
+        // Nothing in the picture of the first screen may lie on top of something else.
+        const overlaps = await page.evaluate(() => {
+          const boxes = [".phone", ".watcher", ".rack", ".sites li:nth-child(1)", ".sites li:nth-child(2)", ".sites li:nth-child(3)", ".way-cli .term", ".way-desk img", ".way-phone .way-picture"].map((name) => [name, document.querySelector(name)?.getBoundingClientRect()]).filter(([, box]) => box);
+          return boxes.flatMap(([a, one], i) => boxes.slice(i + 1).filter(([, two]) => one.left < two.right && two.left < one.right && one.top < two.bottom && two.top < one.bottom).map(([b]) => `${a} and ${b}`));
+        });
+        expect(overlaps).toEqual([]);
       });
     }
   }
 });
 
 test.describe("accessibility", () => {
-  for (const path of pages) {
+  for (const path of [...pages, ...translated]) {
     for (const width of [390, 1440]) {
       test(`${path || "home"} passes axe at ${width}px`, async ({ page }) => {
         await page.emulateMedia({ reducedMotion: "reduce" });
@@ -69,11 +76,11 @@ test.describe("accessibility", () => {
     }
   }
 
-  test("the unprotected state of the first screen passes axe", async ({ page }) => {
+  test("the protected state of the first screen passes axe", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await open(page, "");
     await page.locator("#orb").click();
-    await expect(page.locator("#phone-verdict")).toHaveText("Not connected");
+    await expect(page.locator("#vpn-on")).toBeChecked();
     const { violations } = await new AxeBuilder({ page }).include(".hero").analyze();
     expect(violations.map(({ id }) => id)).toEqual([]);
   });
@@ -89,33 +96,84 @@ test.describe("accessibility", () => {
 });
 
 test.describe("home page", () => {
-  test("connects by itself once and then obeys the button", async ({ page }) => {
+  test("shows the VPN by itself once and then obeys the visitor", async ({ page }) => {
     await open(page, "");
-    const route = page.locator("#route");
-    await expect(route).toHaveAttribute("data-state", "off");
-    await expect(route).toHaveAttribute("data-state", "on", { timeout: 8000 });
-    await page.locator("#orb").focus();
-    await page.keyboard.press("Enter");
-    await expect(page.locator("#phone-verdict")).toHaveText("Not connected");
+    const [off, on] = [page.locator("#vpn-off"), page.locator("#vpn-on")];
+    const status = page.locator(".phone-status");
+    await expect(off).toBeChecked();
+    // There is time to read the first state.
+    await page.waitForTimeout(1800);
+    await expect(off).toBeChecked();
+    await expect(on).toBeChecked({ timeout: 8000 });
+    await expect(status.getByText("VPN is on")).toBeVisible();
+    await page.locator("#route").getByRole("button", { name: "Disconnect" }).press("Enter");
+    await expect(off).toBeChecked();
     await page.waitForTimeout(3500);
-    await expect(route).toHaveAttribute("data-state", "off");
-    await page.keyboard.press("Enter");
-    await expect(page.locator("#phone-verdict")).toHaveText("VPN is on");
+    await expect(off).toBeChecked();
+    await expect(status.getByText("Not connected")).toBeVisible();
+    // The switch above the picture does the same as the button.
+    await page.locator(".vpn-switch label").last().click();
+    await expect(page.locator("#route").getByRole("button", { name: "Disconnect" })).toBeVisible();
+    await page.keyboard.press("ArrowLeft");
+    await expect(page.locator("#route").getByRole("button", { name: "Connect", exact: true })).toBeVisible();
   });
+
+  test("a visitor who was faster is left alone", async ({ page }) => {
+    await open(page, "");
+    await page.locator(".vpn-switch label").last().click();
+    await page.locator(".vpn-switch label").first().click();
+    await page.waitForTimeout(3600);
+    await expect(page.locator("#vpn-off")).toBeChecked();
+  });
+
+  for (const folder of Object.keys(languages)) {
+    for (const width of [360, 1440]) {
+      test(`${folder || "home"} does not move while it loads at ${width}px`, async ({ page }) => {
+        // The fonts arrive late, as on a slow connection.
+        await page.route("**/*.woff2", async (route) => {
+          await new Promise((done) => { setTimeout(done, 700); });
+          await route.continue();
+        });
+        await page.addInitScript(() => {
+          window.shift = 0;
+          if (PerformanceObserver.supportedEntryTypes.includes("layout-shift")) {
+            new PerformanceObserver((list) => list.getEntries().forEach((entry) => { window.shift += entry.value; })).observe({ type: "layout-shift", buffered: true });
+          }
+        });
+        await page.setViewportSize({ width, height: 900 });
+        await page.goto(folder, { waitUntil: "commit" });
+        await page.locator(".sites li").last().waitFor();
+        const places = () => page.evaluate(() => [".phone", ".rack", ".watcher", ".sites", ".vpn-switch"].map((name) => {
+          const { x, y, width: wide, height } = document.querySelector(name).getBoundingClientRect();
+          return [name, x + scrollX, y + scrollY, wide, height].map((value) => (typeof value === "number" ? Math.round(value) : value)).join(" ");
+        }));
+        await page.waitForLoadState("load");
+        const before = await places();
+        // On a phone the picture starts lower; it waits until it is on screen.
+        await page.locator(".vpn-switch").evaluate((element) => element.scrollIntoView({ behavior: "instant" }));
+        await expect(page.locator("#vpn-on")).toBeChecked({ timeout: 8000 });
+        await page.waitForTimeout(1300);
+        // Only the connection changes: nothing has another place or size.
+        expect(await places()).toEqual(before);
+        expect(await page.evaluate(() => window.shift)).toBeLessThan(0.02);
+      });
+    }
+  }
 
   test("keeps still when reduced motion is asked for", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await open(page, "");
-    await expect(page.locator("#route")).toHaveAttribute("data-state", "on");
+    await page.waitForTimeout(3200);
+    await expect(page.locator("#vpn-off")).toBeChecked();
     await scrollThrough(page);
     await page.locator("#film").scrollIntoViewIfNeeded();
     await page.waitForTimeout(300);
     expect(await page.evaluate(() => ({
       running: document.getAnimations().filter((animation) => animation.playState === "running").length,
       film: document.querySelector("#film").paused,
-      moves: document.documentElement.classList.contains("moves"),
       typing: document.querySelectorAll(".is-typing").length,
-    }))).toEqual({ running: 0, film: true, moves: false, typing: 0 });
+      dark: document.querySelectorAll(".cable-lamp:not(.is-lit)").length,
+    }))).toEqual({ running: 0, film: true, typing: 0, dark: 0 });
   });
 
   test("shows everything without scripts", async ({ browser }) => {
@@ -124,6 +182,9 @@ test.describe("home page", () => {
     await page.goto("http://127.0.0.1:4179/ovpn/");
     await expect(page.locator(".site-nav")).toBeVisible();
     for (const stage of await page.locator(".stage").all()) await expect(stage).toBeVisible();
+    // The switch of the first screen is made of plain radio buttons.
+    await page.locator(".vpn-switch label").last().click();
+    await expect(page.locator(".rack").getByText("passes everything on")).toBeVisible();
     await context.close();
   });
 
@@ -195,27 +256,53 @@ test.describe("home page", () => {
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(await block.locator("code").textContent());
   });
 
-  test("scrolling flies through the server and lights the lamps", async ({ page }) => {
+  test("the line follows the reader and lights a lamp at every section", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await open(page, "");
-    const route = page.locator("#route");
-    await expect(route).toHaveAttribute("data-state", "off");
-    const to = (top) => page.evaluate((y) => scrollTo({ top: y, behavior: "instant" }), top);
-    await to(520);
-    await expect(route).toHaveAttribute("data-state", "on");
-    // The ring grows around the middle of the window.
-    await expect.poll(() => page.locator(".ring-side").evaluate((ring) => {
-      const box = ring.getBoundingClientRect();
-      return box.height > 500 && Math.abs(box.top + box.height / 2 - innerHeight / 2) < 40;
-    })).toBe(true);
-    // The keyboard brings the first screen back.
-    await page.locator("#orb").focus();
-    await expect.poll(() => page.evaluate(() => scrollY)).toBeLessThan(200);
-    await expect(route).toHaveAttribute("data-state", "off");
+    const lamps = page.locator(".cable-lamp");
+    const titles = await page.locator("main section:not(.hero) h2").count();
+    await expect(lamps).toHaveCount(titles);
     await page.locator("#faq").evaluate((section) => section.scrollIntoView({ behavior: "instant" }));
-    await expect.poll(() => page.locator(".cable-lamp.is-lit").count()).toBeGreaterThan(6);
-    await to(0);
+    await expect.poll(() => page.locator(".cable-lamp.is-lit").count()).toBe(titles - 2);
+    await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
     await expect(page.locator(".cable-lamp.is-lit")).toHaveCount(0);
+  });
+
+  for (const [width, height] of [[1440, 900], [390, 844]]) {
+    test(`no screen is empty while scrolling at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await open(page, "");
+      const empty = await page.evaluate(async () => {
+        const found = [];
+        const content = [...document.querySelectorAll("main :is(h1, h2, h3, p, pre, img, video, svg, button, li, dd)")];
+        for (let y = 0; y < document.body.scrollHeight - innerHeight; y += innerHeight / 2) {
+          scrollTo({ top: y, behavior: "instant" });
+          await new Promise(requestAnimationFrame);
+          // The parts of the window that hold something, in ten bands.
+          const bands = new Set();
+          for (const element of content) {
+            const box = element.getBoundingClientRect();
+            if (!box.height || getComputedStyle(element).visibility === "hidden") continue;
+            for (let band = Math.max(0, Math.floor((box.top / innerHeight) * 10)); band < Math.min(10, (box.bottom / innerHeight) * 10); band += 1) bands.add(band);
+          }
+          if (bands.size < 5) found.push(`${y}: ${bands.size} of 10`);
+        }
+        return found;
+      });
+      expect(empty).toEqual([]);
+    });
+  }
+
+  test("three ways to use OVPN lead to their demos", async ({ page }) => {
+    await open(page, "");
+    const ways = page.locator("#ways article");
+    await expect(ways.getByRole("heading")).toHaveText(["Command line", "OVPN Desk", "O Tunnel"]);
+    for (const [index, id] of ["cli", "desk", "phones"].entries()) {
+      await page.goto("");
+      await ways.nth(index).getByRole("link").click();
+      await expect(page).toHaveURL(new RegExp(`/ovpn/demo/#${id}$`));
+      await expect(page.locator(`#${id}`)).toBeInViewport();
+    }
   });
 
   test("stays light", async ({ page }) => {
@@ -294,12 +381,42 @@ test.describe("demo", () => {
     await expect(input).toHaveValue("ovpn --dry-run user add --username lucas");
     await run("clear", "");
     await expect(log.locator(".t-row")).toHaveCount(0);
-    // Every table is a clean rectangle.
-    await run("ovpn user top --server frankfurt", "daniel");
-    await expect(log).toContainText("╯");
-    const widths = await log.locator(".t-row").evaluateAll((rows) => new Set(rows.map((row) => row.textContent).filter((text) => /^[╭│├╰]/.test(text)).map((text) => text.length)).size);
-    expect(widths).toBe(1);
   });
+
+  for (const folder of Object.keys(languages)) {
+    test(`tables of the terminal are clean rectangles in ${languages[folder]}`, async ({ page }) => {
+      await open(page, `${folder}demo/`);
+      const input = page.locator("#t-input");
+      for (const command of ["ovpn user list --server frankfurt", "ovpn user top --server frankfurt"]) {
+        await input.fill(command);
+        await input.press("Enter");
+      }
+      await expect(page.locator(".t-row", { hasText: "╯" })).toHaveCount(3);
+      const tables = await page.locator(".t-row").evaluateAll((rows) => {
+        const found = [];
+        for (const row of rows.filter(({ textContent }) => /^[╭│├╰]/.test(textContent))) {
+          if (row.textContent.startsWith("╭")) found.push([]);
+          const range = document.createRange();
+          range.selectNodeContents(row);
+          const boxes = [...range.getClientRects()];
+          const upright = [...row.querySelectorAll(".box")].filter((box) => !box.textContent.startsWith("─")).map((box) => box.getBoundingClientRect().left);
+          found.at(-1).push({ width: Math.max(...boxes.map((box) => box.right)) - Math.min(...boxes.map((box) => box.left)), upright });
+        }
+        return found;
+      });
+      expect(tables).toHaveLength(3);
+      for (const lines of tables) {
+        expect(lines.length).toBeGreaterThan(4);
+        const widths = lines.map(({ width }) => width);
+        expect(Math.max(...widths) - Math.min(...widths)).toBeLessThan(0.5);
+        // The columns stand exactly above each other.
+        for (const { upright } of lines) {
+          expect(upright).toHaveLength(lines[0].upright.length);
+          upright.forEach((left, column) => expect(Math.abs(left - lines[0].upright[column])).toBeLessThan(0.5));
+        }
+      }
+    });
+  }
 
   test("every suggested command works", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
@@ -373,7 +490,7 @@ test.describe("demo", () => {
     await expect(page.getByRole("log")).toContainText("user added on 2 servers: visitor-one");
     await page.getByRole("textbox", { name: "Command" }).fill("ovpn user link --server helsinki --username visitor-one");
     await page.getByRole("button", { name: "Run" }).click();
-    await expect(page.getByRole("log").getByRole("img", { name: "Demo QR code, no access" })).toHaveAttribute("src", "../assets/qr-demo.svg");
+    await expect(page.getByRole("log").getByRole("img", { name: "Demo QR code, no access" })).toHaveAttribute("src", /\/ovpn\/assets\/qr-demo\.svg$/);
 
     for (const kind of ["ios", "android"]) {
       const phone = page.locator(`[data-phone="${kind}"]`);
@@ -471,6 +588,82 @@ test.describe("companion apps", () => {
   });
 });
 
+test.describe("downloads", () => {
+  test("have no button before there is a file", async ({ page }) => {
+    const config = read("assets/site-config.js");
+    test.skip(!/core: \[\],\s+desk: \[\],\s+android: \[\],/.test(config), "there are files");
+    await open(page, "");
+    await expect(page.locator("[data-download]")).toHaveCount(3);
+    for (const place of await page.locator("[data-download]").all()) await expect(place).toBeHidden();
+  });
+
+  test("appear from one list", async ({ page }) => {
+    const href = "https://github.com/agentram/ovpn/releases/download/9.9.9/example.dmg";
+    await page.route("**/assets/site-config.js", (route) => route.fulfill({
+      contentType: "text/javascript",
+      body: read("assets/site-config.js").replace(/^ {4}desk: \[.*$/m, `    desk: [{ system: "macOS", href: "${href}" }],`),
+    }));
+    await open(page, "");
+    await expect(page.getByRole("link", { name: "Download for macOS" })).toHaveAttribute("href", href);
+    await open(page, "ru/");
+    await expect(page.getByRole("link", { name: "Скачать для macOS" })).toBeVisible();
+  });
+});
+
+test.describe("languages", () => {
+  test("no text is missing and no page is out of date", () => {
+    // Fails with the list of texts and pages, and says how to fix it.
+    execFileSync(process.execPath, [fileURLToPath(new URL("../../scripts/site/translate.mjs", import.meta.url)), "--check"], { encoding: "utf8", stdio: "pipe" });
+  });
+
+  test("every page names its language and the other two", async ({ page }) => {
+    for (const path of pages.filter((name) => !name.includes("?"))) {
+      for (const [folder, tag] of Object.entries(languages)) {
+        await open(page, folder + path);
+        const about = await page.evaluate(() => ({
+          lang: document.documentElement.lang,
+          alternates: [...document.querySelectorAll('link[rel="alternate"]')].map((link) => `${link.hreflang} ${link.href}`),
+          links: [...document.querySelectorAll(".languages a")].map((link) => `${link.hreflang} ${new URL(link.href).pathname}`),
+          current: document.querySelector(".languages [aria-current]").hreflang,
+        }));
+        expect(about).toEqual({
+          lang: tag,
+          alternates: [...Object.entries(languages).map(([other, code]) => `${code} https://agentram.github.io/ovpn/${other}${path}`), `x-default https://agentram.github.io/ovpn/${path}`],
+          links: Object.entries(languages).map(([other, code]) => `${code} /ovpn/${other}${path}`),
+          current: tag,
+        });
+      }
+    }
+  });
+
+  test("the switch is visible on a phone and keeps the guide and the place", async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    await open(page, "doc.html?doc=transports.md#enable-and-test");
+    await page.getByRole("link", { name: "Рус – Русский" }).click();
+    await expect(page).toHaveURL(/\/ovpn\/ru\/doc\.html\?doc=transports\.md#enable-and-test$/);
+    await expect(page.locator("#enable-and-test")).toBeInViewport();
+    await expect(page.locator(".doc-language")).toContainText("Руководства написаны на английском");
+    await page.getByRole("link", { name: "中文 – 简体中文" }).click();
+    await expect(page).toHaveURL(/\/ovpn\/zh\/doc\.html\?doc=transports\.md#enable-and-test$/);
+    await page.locator(".doc-nav summary").click();
+    await expect(page.locator("#doc-nav").getByRole("link", { name: "命令指南" })).toBeVisible();
+    // Nobody is sent to another language without asking.
+    await page.goto("");
+    await expect(page).toHaveURL(/\/ovpn\/$/);
+  });
+
+  test("the demos speak the language of the page", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    for (const [folder, start, heading, on] of [["ru/", "Запустить приложение", "Доступ работает", "VPN включён"], ["zh/", "启动桌面应用", "访问正常", "VPN 已开启"]]) {
+      await open(page, `${folder}demo/`);
+      await page.getByRole("button", { name: start }).click();
+      await expect(page.frameLocator("#desk-window iframe").getByRole("heading", { name: heading })).toBeVisible({ timeout: 15000 });
+      await page.locator('[data-phone="ios"]').scrollIntoViewIfNeeded();
+      await expect(page.locator('[data-phone="ios"] .p-status strong')).toHaveText(on, { timeout: 8000 });
+    }
+  });
+});
+
 test.describe("donations", () => {
   // Change these values only together with a deliberate change of the wallets.
   const wallets = {
@@ -509,12 +702,34 @@ test.describe("guides", () => {
         return copy.textContent;
       });
       expect(text).not.toMatch(/```|\*\*|\]\(|^#{1,6} /m);
+      // Every row of a table has as many cells as its head.
+      const uneven = await page.$$eval("#doc-content table", (tables) => tables.flatMap((table) => [...table.rows].filter((row) => row.cells.length !== table.rows[0].cells.length).map((row) => row.textContent)));
+      expect(uneven).toEqual([]);
+      // What the site has stays on the site; the rest is marked as a link that leaves it.
+      const leaving = await page.$$eval("#doc-content a, #doc-nav a", (links) => links.map((link) => link.href).filter((href) => /github\.com\/agentram\/ovpn\/(blob|tree)\/main\/docs\/|agentram\.github\.io/.test(href)));
+      expect(leaving).toEqual([]);
     });
   }
 
   test("an old deep link lands on its heading", async ({ page }) => {
     await open(page, "doc.html?doc=transports.md#enable-and-test");
     await expect(page.locator("#enable-and-test")).toBeInViewport();
+  });
+
+  test("links stay on the site however they are written, and others are marked", async ({ page }) => {
+    await page.route("**/testing.md", (route) => route.fulfill({ contentType: "text/markdown", body: [
+      "# Links", "", "[a](https://github.com/agentram/ovpn/blob/main/docs/cli.md#user-lifecycle) [b](./monitoring.md#connection-diagnostics) [c](https://agentram.github.io/ovpn/support/) [d](../SECURITY.md) [e](#two--words)", "", "## Two & words", "",
+      "```", "╭────┬───╮", "│ ID │ N │", "╰────┴───╯", "```",
+    ].join("\n") }));
+    await open(page, "ru/doc.html?doc=testing.md");
+    const links = page.locator("#doc-content p a");
+    expect(await links.evaluateAll((list) => list.map((link) => link.getAttribute("href")))).toEqual([
+      "doc.html?doc=cli.md#user-lifecycle", "doc.html?doc=monitoring.md#connection-diagnostics", "support/", "https://github.com/agentram/ovpn/blob/main/SECURITY.md", "#two--words"]);
+    expect(await links.evaluateAll((list) => list.map((link) => getComputedStyle(link, "::after").content !== "none"))).toEqual([false, false, false, true, false]);
+    await expect(page.locator("#two--words")).toBeVisible();
+    const widths = await page.locator("#doc-content pre").evaluate((block) => [...block.querySelectorAll(".box")].filter((box) => /[╮│╯]/.test(box.textContent)).map((box) => Math.round(box.getBoundingClientRect().right * 2) / 2));
+    expect(Math.max(...widths)).toBe(widths[0]);
+    expect(widths.at(-1)).toBe(widths[0]);
   });
 
   test("the menu and the first page come from the index of the guides", async ({ page }) => {
@@ -528,7 +743,7 @@ test.describe("guides", () => {
     await expect(menu.getByRole("link", { name: "Brand new guide" })).toHaveAttribute("href", "doc.html?doc=brand-new.md");
     await expect(menu.getByRole("link", { name: "Host setup" })).toHaveAttribute("href", "https://github.com/agentram/ovpn/blob/main/README.ansible.md");
     await expect(menu.getByRole("link", { name: "Инструкция по подключению" })).toBeVisible();
-    await expect(page.locator("#doc-content").getByRole("link", { name: "quick start" })).toHaveAttribute("href", "https://github.com/agentram/ovpn/blob/main/README.md#quick-start");
+    await expect(page.locator("#doc-content").getByRole("link", { name: "quick start" })).toHaveAttribute("href", "./#quick-start");
     if (/appsPublic: false/.test(read("assets/site-config.js"))) await expect(page.locator('a[href*="ovpn-desktop-manager"]')).toHaveCount(0);
   });
 
@@ -550,13 +765,15 @@ test.describe("guides", () => {
 test("every local link and anchor exists", async ({ page, baseURL }) => {
   const anchors = new Map();
   const found = [];
-  const paths = ["", "demo/", "demo/code/", "support/", "donate/", "doc.html", ...guides.map((name) => `doc.html?doc=${name}`)];
+  test.setTimeout(120000);
+  const paths = Object.keys(languages).flatMap((folder) => ["", "demo/", "demo/code/", "support/", "donate/", "doc.html", ...guides.map((name) => `doc.html?doc=${name}`)].map((path) => folder + path));
   for (const path of paths) {
     await open(page, path);
     const url = new URL(path, baseURL);
     anchors.set(url.pathname + url.search, new Set(await page.$$eval("[id]", (list) => list.map(({ id }) => id))));
     for (const href of await page.$$eval("a[href]", (list) => list.map((link) => link.href))) found.push([path, href]);
   }
+  const switches = new Set(Object.keys(languages).flatMap((folder) => pages.map((path) => new URL(folder + path, baseURL).href.replace(/\?.*$/, ""))));
   // These anchors of the previous site are linked from outside.
   for (const id of ["quick-start", "design", "architecture", "automation", "docs"]) {
     expect(anchors.get("/ovpn/")).toContain(id);
@@ -569,6 +786,9 @@ test("every local link and anchor exists", async ({ page, baseURL }) => {
       if (url.hostname === "github.com" && file && !existsSync(`${docs}../${decodeURIComponent(file[1])}`)) broken.push(`${from} -> ${href}`);
       continue;
     }
+    // A visitor stays in the language of the page, except with the language switch.
+    const folder = /^(?:ru|zh)\//.exec(from)?.[0] || "";
+    if (existsSync(`${docs}${url.pathname.replace("/ovpn/", "").replace(/^(ru|zh)\//, "")}`) && !url.pathname.startsWith(`/ovpn/${folder}`) && !switches.has(href) && !/\/(?:assets|demo\/desk)\//.test(url.pathname)) broken.push(`${from} leaves its language: ${href}`);
     const guide = url.searchParams.get("doc");
     if (guide && !guides.includes(guide)) broken.push(`${from} -> ${href}`);
     const known = anchors.get(url.pathname + url.search);

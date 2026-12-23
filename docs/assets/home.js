@@ -1,5 +1,6 @@
 // Landing page behaviour. Without this script the page shows its final states.
 (() => {
+  const assets = new URL(".", document.currentScript.src).href;
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
   const still = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -10,58 +11,26 @@
   });
   [$("#route"), $("#pool")].forEach((element) => seen.observe(element));
 
-  // ---- Hero: one button changes what everybody on the way can see.
-  const route = $("#route");
-  const orb = $("#orb");
-  const words = {
-    off: ["Connect", "Not connected", "Tap to turn on the VPN"],
-    busy: ["Cancel", "Connecting…", "Reaching the server"],
-    on: ["Disconnect", "VPN is on", "Internet works"],
-  };
-  let pending = 0;
-  function show(state) {
-    clearTimeout(pending);
-    route.dataset.state = state;
-    const [label, verdict, detail] = words[state];
-    $("#orb-label").textContent = label;
-    $("#phone-verdict").textContent = verdict;
-    $("#phone-detail").textContent = detail;
-  }
-  function connect() {
-    if (still.matches) return show("on");
-    show("busy");
-    pending = setTimeout(show, 1100, "on");
-  }
-  let touched = false;
-  orb.addEventListener("click", () => {
-    touched = true;
-    if (route.dataset.state === "off") connect();
-    else show("off");
+  // ---- First screen: the switch holds the state, the button on the phone sets it, and the
+  // styles do the rest. It changes by itself once, when there was time to read the first state.
+  const [off, on] = [$("#vpn-off"), $("#vpn-on")];
+  let touched = still.matches;
+  $("#orb").addEventListener("click", () => { (on.checked ? off : on).checked = true; });
+  ["pointerdown", "keydown", "change"].forEach((name) => {
+    [$("#route"), $(".vpn-switch")].forEach((element) => element.addEventListener(name, () => { touched = true; }));
   });
-  // During the flight through the server the VPN is on; afterwards it is as it was left.
-  let left = "";
-  route.addEventListener("flight", ({ detail: flying }) => {
-    touched = true;
-    if (flying) {
-      left = route.dataset.state;
-      show("on");
-    } else if (left === "off") show("off");
-  });
-  if (!still.matches) {
-    // Tell the story once: start open, then connect when the scene is on screen.
-    show("off");
+  if (!touched) {
     const once = new IntersectionObserver(([entry]) => {
       if (!entry.isIntersecting) return;
       once.disconnect();
-      setTimeout(() => !touched && connect(), 2600);
+      setTimeout(() => { if (!touched) on.checked = true; }, 2600);
     }, { threshold: 0.45 });
-    once.observe(route);
+    once.observe($("#route"));
   }
 
   // ---- Steps: the step in the middle of the screen picks the stage.
   const steps = $$(".step");
   const stages = $$(".stage");
-  const rail = $(".rail");
   let active = -1;
 
   // Type the commands once, the first time a stage is shown. The text stays in the page.
@@ -126,8 +95,6 @@
       return box.top + box.height / 2;
     });
     activate(Math.max(0, centres.findLastIndex((y) => y - window.innerHeight * 0.22 < middle)));
-    const span = centres.at(-1) - centres[0];
-    rail.style.setProperty("--done", Math.min(1, Math.max(0, (middle - centres[0]) / span)).toFixed(4));
     if (wide.matches && centres[0] < window.innerHeight * 0.95) type(stages[active]);
   }
   const queue = () => {
@@ -156,9 +123,9 @@
     const name = narrow.matches ? "add-person-narrow" : "add-person";
     const [mp4, webm] = $$("source", film);
     if (mp4.src.endsWith(`/${name}.mp4`)) return;
-    mp4.src = `assets/desk/${name}.mp4`;
-    webm.src = `assets/desk/${name}.webm`;
-    film.poster = `assets/desk/${name}.webp`;
+    mp4.src = `${assets}desk/${name}.mp4`;
+    webm.src = `${assets}desk/${name}.webm`;
+    film.poster = `${assets}desk/${name}.webp`;
     film.width = narrow.matches ? 760 : 1440;
     film.height = narrow.matches ? 920 : 900;
     film.load();
@@ -173,8 +140,8 @@
   narrow.addEventListener("change", source);
   film.loop = true;
   toggle.hidden = false;
-  film.addEventListener("play", () => { toggle.textContent = "Pause"; });
-  film.addEventListener("pause", () => { toggle.textContent = "Play"; });
+  film.addEventListener("play", () => { toggle.textContent = t("Pause"); });
+  film.addEventListener("pause", () => { toggle.textContent = t("Play"); });
   film.addEventListener("timeupdate", mark);
   toggle.addEventListener("click", () => {
     paused = !film.paused;
@@ -228,27 +195,27 @@
     pool.dataset[button.dataset.node] = on ? "on" : "off";
     const { de, fi } = pool.dataset;
     $(".pool-status", pool).textContent =
-      de === "on" && fi === "on" ? "Both servers take connections."
-      : de === "on" ? "helsinki is off. New connections go to frankfurt."
-      : fi === "on" ? "frankfurt is off. New connections go to helsinki."
-      : "Both are off, so this traffic stops. It never leaves unprotected.";
+      de === "on" && fi === "on" ? t("Both servers take connections.")
+      : de === "on" ? t("{off} is off. New connections go to {on}.", { off: "helsinki", on: "frankfurt" })
+      : fi === "on" ? t("{off} is off. New connections go to {on}.", { off: "frankfurt", on: "helsinki" })
+      : t("Both are off, so this traffic stops. It never leaves unprotected.");
   }));
 
   // ---- Copy buttons.
   $$(".copy").forEach((block) => {
     const button = document.createElement("button");
     button.type = "button";
-    button.textContent = "Copy";
-    button.setAttribute("aria-label", `Copy commands: ${block.closest("li").querySelector("h3").textContent}`);
+    button.textContent = t("Copy");
+    button.setAttribute("aria-label", `${t("Copy commands")}: ${block.closest("li").querySelector("h3").textContent}`);
     button.addEventListener("click", async () => {
       try {
         await navigator.clipboard.writeText($("code", block).textContent);
-        button.textContent = "Copied";
+        button.textContent = t("Copied");
       } catch {
-        button.textContent = "Select it";
+        button.textContent = t("Select it");
         getSelection().selectAllChildren($("code", block));
       }
-      setTimeout(() => { button.textContent = "Copy"; }, 2000);
+      setTimeout(() => { button.textContent = t("Copy"); }, 2000);
     });
     block.prepend(button);
   });

@@ -14,32 +14,30 @@
 
   const systems = {
     ios: {
-      device: "iPhone",
       brand: `<span class="p-brand">${icons.mark}O TUNNEL</span>`,
       menu: icons.gear,
       profiles: [["de", "Frankfurt · TLS"], ["fi", "Helsinki · REALITY"]],
       extra: ["nl", "Amsterdam · REALITY"],
-      off: ["Not connected", "Tap the button to turn on the VPN"],
-      connecting: ["Connecting…", "Reaching the server"],
-      checking: ["Connecting…", "Checking the internet through the VPN"],
-      on: ["VPN is on", "Internet works · checked just now"],
-      switching: (name) => [`Switching to ${name}…`, "The VPN stays on while it switches"],
-      add: "Add access",
-      close: "Done",
+      off: [t("Not connected"), t("Tap the button to turn on the VPN")],
+      connecting: [t("Connecting…"), t("Reaching the server")],
+      checking: [t("Connecting…"), t("Checking the internet through the VPN")],
+      on: [t("VPN is on"), t("Internet works · checked just now")],
+      switching: (name) => [t("Switching to {name}…", { name }), t("The VPN stays on while it switches")],
+      add: t("Add access"),
+      close: t("Done"),
     },
     android: {
-      device: "Android phone",
       brand: '<span class="p-brand">O Tunnel</span>',
       menu: icons.sliders,
       profiles: [["de", "Frankfurt · REALITY"], ["fi", "Helsinki · TLS"]],
       extra: ["nl", "Amsterdam · REALITY"],
-      off: ["VPN is off", "Tap the button to turn on the VPN."],
-      connecting: ["Connecting…", "Reaching the server. This takes up to 25 seconds."],
-      checking: ["Checking the internet…", "Reaching the server. This takes up to 25 seconds."],
-      on: ["VPN is on", "Internet works through the VPN."],
-      switching: () => ["Changing profile…", "O Tunnel will switch to this profile while the VPN stays on."],
-      add: "Add subscription",
-      close: "Back",
+      off: [t("VPN is off"), t("Tap the button to turn on the VPN.")],
+      connecting: [t("Connecting…"), t("Reaching the server. This takes up to 25 seconds.")],
+      checking: [t("Checking the internet…"), t("Reaching the server. This takes up to 25 seconds.")],
+      on: [t("VPN is on"), t("Internet works through the VPN.")],
+      switching: () => [t("Changing profile…"), t("O Tunnel will switch to this profile while the VPN stays on.")],
+      add: t("Add subscription"),
+      close: t("Back"),
     },
   };
 
@@ -54,41 +52,41 @@
 
     root.dataset.theme ||= "dark";
     root.setAttribute("role", "group");
-    root.setAttribute("aria-label", `O Tunnel on an ${system.device}: try it`);
+    root.setAttribute("aria-label", kind === "ios" ? t("O Tunnel on an iPhone: try it") : t("O Tunnel on an Android phone: try it"));
     root.innerHTML = `
       <div class="p-body"><div class="p-screen">
         <div class="p-bar" aria-hidden="true"><span>9:41</span><i></i>${icons.bars}</div>
         <div class="p-view" data-view="main">
-          <div class="p-top">${system.brand}<button type="button" class="p-menu" data-go="settings" aria-label="Settings">${system.menu}</button></div>
+          <div class="p-top">${system.brand}<button type="button" class="p-menu" data-go="settings" aria-label="${t("Settings")}">${system.menu}</button></div>
           <button type="button" class="p-orb">${icons.power}<span></span></button>
           <div class="p-status" role="status"><strong></strong><span></span></div>
-          <div class="p-route"><span class="p-stop"><b class="lamp"></b>This phone</span><i></i><span class="p-stop p-target"></span></div>
-          <p class="p-caption"><span>Profile</span><span class="p-count"></span></p>
-          <div class="p-chips" role="group" aria-label="Profile"></div>
-          <button type="button" class="p-link" data-go="help">Something not working?</button>
+          <div class="p-route"><span class="p-stop"><b class="lamp"></b>${t("This phone")}</span><i></i><span class="p-stop p-target"></span></div>
+          <p class="p-caption"><span>${t("Profile")}</span><span class="p-count"></span></p>
+          <div class="p-chips" role="group" aria-label="${t("Profile")}"></div>
+          <button type="button" class="p-link" data-go="help">${t("Something not working?")}</button>
         </div>
         <div class="p-view" data-view="settings" hidden>
-          <div class="p-top"><strong class="p-title">Settings</strong><button type="button" class="p-link" data-go="main">${system.close}</button></div>
-          <p class="p-section">Access</p>
+          <div class="p-top"><strong class="p-title">${t("Settings")}</strong><button type="button" class="p-link" data-go="main">${system.close}</button></div>
+          <p class="p-section">${t("Access")}</p>
           <button type="button" class="p-row" data-go="add">${system.add}</button>
-          <p class="p-section">Appearance</p>
-          <div class="p-segments" role="group" aria-label="Theme"><button type="button" data-set="light">Light</button><button type="button" data-set="dark">Dark</button></div>
+          <p class="p-section">${t("Appearance")}</p>
+          <div class="p-segments" role="group" aria-label="${t("Theme")}"><button type="button" data-set="light">${t("Light")}</button><button type="button" data-set="dark">${t("Dark")}</button></div>
         </div>
         <div class="p-view p-add" data-view="add" hidden>
           <div class="p-seal">${icons.qr}</div>
-          <strong class="p-title">Add your access</strong>
-          <p>Scan the QR code or paste the code you received from the person who gave you access.</p>
-          <button type="button" class="p-main" data-scan>Scan QR code</button>
-          <button type="button" class="p-second" data-paste>Paste code or link</button>
-          <button type="button" class="p-link" data-go="settings">Cancel</button>
+          <strong class="p-title">${t("Add your access")}</strong>
+          <p>${t("Scan the QR code or paste the code you received from the person who gave you access.")}</p>
+          <button type="button" class="p-main" data-scan>${t("Scan QR code")}</button>
+          <button type="button" class="p-second" data-paste>${t("Paste code or link")}</button>
+          <button type="button" class="p-link" data-go="settings">${t("Cancel")}</button>
         </div>
         <div class="p-view p-add" data-view="scan" hidden>
           <div class="p-camera">${icons.qr}<i></i></div>
-          <p role="status">Point the camera at the QR code</p>
-          <button type="button" class="p-link" data-go="add">Cancel</button>
+          <p role="status">${t("Point the camera at the QR code")}</p>
+          <button type="button" class="p-link" data-go="add">${t("Cancel")}</button>
         </div>
         <div class="p-view p-add" data-view="help" hidden>
-          <strong class="p-title">Help</strong>
+          <strong class="p-title">${t("Help")}</strong>
           <p class="p-advice"></p>
           <button type="button" class="p-main" data-other></button>
           <button type="button" class="p-link" data-go="main">${system.close}</button>
@@ -100,16 +98,16 @@
     function draw(words) {
       const [verdict, detail] = words || system[state];
       root.dataset.state = state;
-      const label = state === "off" ? "Connect" : state === "on" ? "Disconnect" : "Cancel";
+      const label = state === "off" ? t("Connect") : state === "on" ? t("Disconnect") : t("Cancel");
       orb.setAttribute("aria-label", label);
       orb.lastElementChild.textContent = label;
       $(".p-status strong").textContent = verdict;
       $(".p-status span").textContent = detail;
       const [code, name] = profiles[chosen];
       $(".p-target").innerHTML = `<b class="lamp"></b>${flag(code)}${name}`;
-      $(".p-count").textContent = state === "on" ? "Switches without turning off" : `${profiles.length} available`;
-      $(".p-advice").textContent = state === "on" ? "If a page fails to open, try another profile." : "Tap Connect to turn on the VPN.";
-      $("[data-other]").textContent = `Try ${profiles[(chosen + 1) % profiles.length][1]}`;
+      $(".p-count").textContent = state === "on" ? t("Switches without turning off") : t("{count} available", { count: profiles.length });
+      $(".p-advice").textContent = state === "on" ? t("If a page fails to open, try another profile.") : t("Tap Connect to turn on the VPN.");
+      $("[data-other]").textContent = t("Try {name}", { name: profiles[(chosen + 1) % profiles.length][1] });
       root.querySelectorAll(".p-chips button").forEach((chip, i) => chip.setAttribute("aria-pressed", String(i === chosen)));
       root.querySelectorAll("[data-set]").forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.set === root.dataset.theme)));
     }
@@ -154,7 +152,7 @@
       const last = $(".p-chips").lastElementChild;
       last.classList.add("is-new");
       last.parentElement.scrollLeft = last.offsetLeft;
-      $(".p-status span").textContent = "Profiles updated";
+      $(".p-status span").textContent = t("Profiles updated");
     }
 
     root.addEventListener("click", (event) => {
@@ -176,9 +174,9 @@
       } else if ("paste" in button.dataset) received(byKey);
       else if ("scan" in button.dataset) {
         go("scan", byKey);
-        $('[data-view="scan"] p').textContent = "Point the camera at the QR code";
+        $('[data-view="scan"] p').textContent = t("Point the camera at the QR code");
         later(() => {
-          $('[data-view="scan"] p').textContent = "Code recognized";
+          $('[data-view="scan"] p').textContent = t("Code recognized");
           later(() => received(byKey), 700);
         }, 1700);
       } else if (button.parentElement.matches(".p-chips")) pick([...button.parentElement.children].indexOf(button));
@@ -206,7 +204,7 @@
     const picker = document.createElement("div");
     picker.className = "phone-picker";
     picker.setAttribute("role", "group");
-    picker.setAttribute("aria-label", "Phone");
+    picker.setAttribute("aria-label", t("Phone"));
     picker.innerHTML = '<button type="button">iPhone</button><button type="button">Android</button>';
     const show = (index) => {
       group.dataset.show = phones[index].dataset.phone;

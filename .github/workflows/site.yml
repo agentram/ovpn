@@ -6,6 +6,7 @@ on:
   pull_request:
     paths:
       - "docs/**"
+      - "scripts/site/**"
       - "tests/site/**"
       - ".github/workflows/site.yml"
 
@@ -20,7 +21,7 @@ jobs:
   site:
     name: Site Checks
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 25
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -38,7 +39,7 @@ jobs:
         working-directory: tests/site
         run: |
           npm ci --ignore-scripts --no-audit --no-fund
-          npx playwright install --with-deps chromium
+          npx playwright install --with-deps chromium webkit
 
       - name: Check the site
         working-directory: tests/site

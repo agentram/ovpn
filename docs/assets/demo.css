@@ -14,7 +14,7 @@ h3 { font-size: 1.5rem; font-weight: 750; }
 .demo-jump .lamp { width: 12px; height: 12px; margin-top: -5px; background: var(--green); box-shadow: 0 0 14px 1px var(--green); }
 .demo-head { display: grid; gap: 18px; max-width: 46rem; }
 
-.window { margin-top: 40px; overflow: hidden; border: 1px solid var(--line-strong); border-radius: 14px; background: var(--ink); transition: box-shadow 0.8s; }
+.window { margin-top: 40px; overflow: hidden; border: 1px solid var(--line-strong); border-radius: 14px; background: var(--ink); transition: box-shadow var(--slow) var(--even); }
 .window.is-live { box-shadow: 0 0 0 1px var(--cobalt), 0 0 90px rgb(47 94 232 / 0.35); }
 .window-bar { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 18px; border-bottom: 1px solid var(--line); font-size: 1rem; line-height: 1; }
 .window-bar svg { width: 16px; height: 19px; }

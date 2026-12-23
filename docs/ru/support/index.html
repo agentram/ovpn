@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<!-- Made by scripts/site/translate.mjs from docs/support/index.html. Change that file or scripts/site/ru.json. -->
+<html lang="ru">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'">
+    <title>Помощь OVPN: найти причину и получить ответ</title>
+    <meta name="description" content="Что проверить, если подключение OVPN не работает, где спросить и как приватно сообщить об уязвимости.">
+    <link rel="canonical" href="https://agentram.github.io/ovpn/ru/support/">
+    <link rel="alternate" hreflang="en" href="https://agentram.github.io/ovpn/support/">
+    <link rel="alternate" hreflang="ru" href="https://agentram.github.io/ovpn/ru/support/">
+    <link rel="alternate" hreflang="zh-Hans" href="https://agentram.github.io/ovpn/zh/support/">
+    <link rel="alternate" hreflang="x-default" href="https://agentram.github.io/ovpn/support/">
+    <meta name="theme-color" content="#0c1222">
+    <link rel="icon" href="../../assets/icon.svg" type="image/svg+xml">
+    <link rel="icon" href="../../assets/icon-48.png" sizes="48x48" type="image/png">
+    <link rel="apple-touch-icon" href="../../assets/icon-180.png">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="OVPN">
+    <meta property="og:url" content="https://agentram.github.io/ovpn/ru/support/">
+    <meta property="og:locale" content="ru_RU">
+    <meta property="og:title" content="Помощь OVPN: найти причину и получить ответ">
+    <meta property="og:description" content="Что проверить, если подключение OVPN не работает, где спросить и как приватно сообщить об уязвимости.">
+    <meta property="og:image" content="https://agentram.github.io/ovpn/assets/social.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="Тонкая зелёная линия идёт от телефона через сервер к трём сайтам.">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:site" content="@OVPN_project">
+    <link rel="preload" href="../../assets/fonts/overpass-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="../../assets/fonts/overpass-cyrillic-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="../../assets/site.css">
+    <link rel="stylesheet" href="../../assets/support.css">
+    <script src="../../assets/lang/ru.js" defer></script>
+    <script src="../../assets/site-config.js" defer></script>
+    <script src="../../assets/site.js" defer></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">К содержанию</a>
+    <svg width="0" height="0" class="visually-hidden" aria-hidden="true"><symbol id="mark" viewBox="0 0 100 116"><path fill="currentColor" d="M40 114V71.2a28 28 0 1 1 20 0V114h13V81a42 42 0 1 0-46 0v33Z"/></symbol></svg>
+    <header class="site-header">
+      <div class="wrap">
+        <a class="brand" href="../" aria-label="OVPN, на главную"><svg aria-hidden="true"><use href="#mark"/></svg><span>OVPN</span></a>
+        <nav class="languages" aria-label="Язык"><a href="../../support/" lang="en" hreflang="en" aria-label="EN – English">EN</a><a href="./" lang="ru" hreflang="ru" aria-label="Рус – Русский" aria-current="true">Рус</a><a href="../../zh/support/" lang="zh-Hans" hreflang="zh-Hans" aria-label="中文 – 简体中文">中文</a></nav>
+        <button class="menu-button" type="button" aria-expanded="false" aria-controls="site-nav">Меню</button>
+        <nav class="site-nav" id="site-nav" aria-label="Основное меню">
+          <a href="../">Продукт</a>
+          <a href="../demo/">Демо</a>
+          <a href="../doc.html">Документация</a>
+          <a href="./" aria-current="page">Помощь</a>
+          <a href="../donate/">Поддержать</a>
+          <a href="https://github.com/agentram/ovpn">GitHub</a>
+        </nav>
+      </div>
+    </header>
+    <main id="main" tabindex="-1">
+      <section class="support-top">
+        <div class="wrap">
+          <h1>Что-то не&nbsp;работает</h1>
+          <p>Выберите, с какой вы стороны.</p>
+        </div>
+      </section>
+
+      <section class="sides">
+        <div class="wrap">
+          <div class="side side-phone">
+            <h2>Мне дали доступ</h2>
+            <ol>
+              <li><strong>Выключите VPN.</strong> Если сайты всё равно не открываются, дело в вашем интернете.</li>
+              <li><strong>Выберите другой профиль,</strong> если в приложении их несколько, и подключитесь снова.</li>
+              <li><strong>Проверьте, подходит ли приложение к коду.</strong> Код, который начинается с <strong>OT1:</strong>, работает только в O&nbsp;Tunnel. Для другого приложения попросите ссылку или QR-код.</li>
+              <li><strong>Импортируйте ссылку заново.</strong> Возможно, владелец сервера что-то изменил.</li>
+              <li><strong>Спросите у владельца.</strong> Только он видит, не закончился ли у вас доступ или трафик.</li>
+            </ol>
+            <p><a href="../doc.html?doc=clients-ru.md" hreflang="ru">Инструкция по подключению</a>, есть и <a href="../doc.html?doc=clients.md">на английском</a></p>
+          </div>
+          <div class="side side-server">
+            <h2>Я управляю сервером</h2>
+            <ol>
+              <li><strong>Проверьте сервер.</strong> Ищите строку с WARN или FAIL: в ней будет подсказка. <code>ovpn doctor &lt;server&gt;</code></li>
+              <li><strong>Проверьте пользователя:</strong> лимит, дату окончания и последние подключения. <code>ovpn user diagnose <span>--server &lt;server&gt;</span> <span>--username &lt;user&gt;</span></code></li>
+              <li><strong>Испытайте его доступ</strong> со своего компьютера. <code>ovpn user probe <span>--server &lt;server&gt;</span> <span>--username &lt;user&gt;</span></code></li>
+              <li><strong>Попробуйте другой способ подключения,</strong> если не работает только в некоторых сетях. <a href="../doc.html?doc=transports.md">Способы подключения</a></li>
+            </ol>
+            <p><a href="../doc.html?doc=troubleshooting.md">Руководство по решению проблем</a></p>
+          </div>
+        </div>
+      </section>
+
+      <section class="ask">
+        <div class="wrap">
+          <h2>Спросите у проекта</h2>
+          <div class="ask-list">
+            <p class="ask-first"><strong>Прежде чем писать,</strong> уберите ссылки, QR-коды, адреса, ключи и имена. На GitHub всё видно всем.</p>
+            <dl>
+              <div><dt><a href="https://github.com/agentram/ovpn/discussions">Обсуждения</a></dt><dd>Вопросы, идеи, «как сделать».</dd></div>
+              <div><dt><a href="https://github.com/agentram/ovpn/issues">Ошибки и пожелания</a></dt><dd>Что-то сломалось или чего-то не хватает. Укажите свою версию: <code>ovpn version</code>.</dd></div>
+              <div><dt><a href="https://github.com/agentram/ovpn/security/policy">Уязвимости</a></dt><dd>О них, пожалуйста, сообщайте приватно, а не в открытом обсуждении.</dd></div>
+              <div><dt><a href="https://github.com/agentram/ovpn/releases">Выпуски</a></dt><dd>Что изменилось в каждой версии. Новости есть и в <a href="https://x.com/OVPN_project">X</a>.</dd></div>
+            </dl>
+          </div>
+        </div>
+      </section>
+
+      <section class="back">
+        <div class="wrap">
+          <h2>Поддержка бывает взаимной</h2>
+          <p>OVPN&nbsp;– небольшой проект с открытым кодом. Если он вам полезен, вы можете помочь с расходами на его поддержку.</p>
+          <p class="actions"><a class="button" href="../donate/">Поддержать криптовалютой</a></p>
+        </div>
+      </section>
+    </main>
+    <footer class="site-footer">
+      <div class="wrap">
+        <p data-apps="soon">OVPN Core распространяется по лицензии <a href="https://github.com/agentram/ovpn/blob/main/LICENSE">Apache License 2.0</a>.</p>
+        <p data-apps="public" hidden>OVPN Core, OVPN Desk и O&nbsp;Tunnel распространяются по лицензии <a href="https://github.com/agentram/ovpn/blob/main/LICENSE">Apache License 2.0</a>.</p>
+        <nav aria-label="Нижнее меню"><a href="../demo/">Демо</a><a href="../doc.html">Документация</a><a href="./">Помощь</a><a href="../donate/">Поддержать</a><a href="https://github.com/agentram/ovpn">GitHub</a><a href="https://x.com/OVPN_project">X</a></nav>
+      </div>
+    </footer>
+  </body>
+</html>

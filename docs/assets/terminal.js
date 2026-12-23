@@ -3,6 +3,7 @@
 (() => {
   const root = document.getElementById("terminal");
   if (!root) return;
+  const picture = new URL("qr-demo.svg", document.currentScript.src).href;
   const still = window.matchMedia("(prefers-reduced-motion: reduce)");
   const day = 86400000;
   const date = (days) => new Date(Date.now() + days * day).toISOString().slice(0, 10);
@@ -42,7 +43,7 @@
   }
   const ranks = ["blocked", "expired", "expiring", "disabled", "ok"];
   const onAll = `on ${servers.length} servers`;
-  const isDate = (value) => (/^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value)) ? value : note("Write the date as YYYY-MM-DD, for example 2027-06-30."));
+  const isDate = (value) => (/^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value)) ? value : note(t("Write the date as YYYY-MM-DD, for example 2027-06-30.")));
   function note(text) {
     const error = new Error(text);
     error.sample = true;
@@ -86,8 +87,8 @@
     "user add": {
       flags: ["username", "expiry"], need: ["username"], dry: true,
       run: ({ username, expiry }, _, dry) => {
-        if (!/^[a-z0-9][a-z0-9._-]{0,23}$/i.test(username)) note("Use a short name made of letters and digits.");
-        if (users.some((item) => item.name === username)) note(`${username} already has access. Pick another name.`);
+        if (!/^[a-z0-9][a-z0-9._-]{0,23}$/i.test(username)) note(t("Use a short name made of letters and digits."));
+        if (users.some((item) => item.name === username)) note(t("{name} already has access. Pick another name.", { name: username }));
         if (expiry) isDate(expiry);
         if (dry) {
           return [...servers.map((s) => `dry-run: would add user ${username} (${username}@global) on ${s.name}: enabled=true expiry=${expiry || "none"} quota=default`),
@@ -101,13 +102,13 @@
       flags: ["server", "username"], need: ["server", "username"],
       run: ({ server: name, username }) => {
         const { domain } = server(name);
-        return [`vless://${user(username).uuid}@${domain}:443?…`, { qr: true }, { note: "The link is made up, and the code is the same for everybody: it only opens a page of this site." }];
+        return [`vless://${user(username).uuid}@${domain}:443?…`, { qr: true }, { note: t("The link is made up, and the code is the same for everybody: it only opens a page of this site.") }];
       },
     },
     "user quota-set": {
       flags: ["username", "monthly-gb"], need: ["username"],
       run: ({ username, "monthly-gb": gb = "0" }) => {
-        if (!/^\d{1,5}$/.test(gb)) note("Give the limit as a whole number of GB.");
+        if (!/^\d{1,5}$/.test(gb)) note(t("Give the limit as a whole number of GB."));
         user(username).quota = Number(gb) || 300;
         return [`quota updated for user ${username} ${onAll}`];
       },
@@ -163,25 +164,25 @@
     const name = commands[plain.slice(0, 2).join(" ")] ? plain.slice(0, 2).join(" ") : plain[0];
     const command = Object.hasOwn(commands, name || "") && commands[name];
     if (flags.help || !name || name === "help") {
-      return { name: "", lines: [{ note: "This sample knows these commands:" }, ...Object.entries(commands).map(([key, { arg, flags: list = [] }]) =>
+      return { name: "", lines: [{ note: t("This sample knows these commands:") }, ...Object.entries(commands).map(([key, { arg, flags: list = [] }]) =>
         `  ovpn ${key}${arg ? ` <${arg}>` : ""}${list.map((flag) => ` --${flag} …`).join("")}`)] };
     }
-    if (!command) note("This sample does not have that command. Type help to see what it knows.");
+    if (!command) note(t("This sample does not have that command. Type help to see what it knows."));
     const dry = flags["dry-run"] && delete flags["dry-run"];
     const unknown = Object.keys(flags).find((flag) => !(command.flags || []).includes(flag));
-    if (unknown) note(`This sample does not have --${unknown} here. Type help to see what it knows.`);
+    if (unknown) note(t("This sample does not have {flag} here. Type help to see what it knows.", { flag: `--${unknown}` }));
     const missing = (command.need || []).filter((flag) => !flags[flag]);
     if (missing.length) fail(`required flag(s) ${missing.map((flag) => `"${flag}"`).join(", ")} not set`);
     const arg = plain[name.split(" ").length];
-    if (command.arg && !arg) note(`Add a server name: ovpn ${name} frankfurt`);
-    if (dry && !command.dry) note("In this sample, --dry-run works with user add.");
+    if (command.arg && !arg) note(t("Add a server name: {command}", { command: `ovpn ${name} frankfurt` }));
+    if (dry && !command.dry) note(t("In this sample, --dry-run works with user add."));
     return { name, lines: command.run(flags, arg, dry) };
   }
 
   // ---- The screen.
   root.innerHTML = `
-    <div class="t-log" role="log" aria-label="Sample terminal" tabindex="0"></div>
-    <div class="t-line"><label for="t-input">$</label><input id="t-input" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="go" aria-label="Command"><button type="button">Run</button></div>`;
+    <div class="t-log" role="log" aria-label="${t("Sample terminal")}" tabindex="0"></div>
+    <div class="t-line"><label for="t-input">$</label><input id="t-input" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="go" aria-label="${t("Command")}"><button type="button">${t("Run")}</button></div>`;
   const log = root.querySelector(".t-log");
   const input = root.querySelector("input");
   const chips = document.getElementById("terminal-next");
@@ -197,14 +198,14 @@
     row.className = `t-row ${kind}`;
     if (text.qr) {
       const image = new Image(180, 198);
-      image.src = "../assets/qr-demo.svg";
-      image.alt = "Demo QR code, no access";
+      image.src = picture;
+      image.alt = t("Demo QR code, no access");
       row.append(image);
     } else if (typeof text === "string" && text.startsWith("[PASS]")) {
       const word = document.createElement("b");
       word.textContent = "[PASS]";
       row.append(word, text.slice(6));
-    } else row.textContent = text.note ?? (text || " ");
+    } else row.append(text.note ?? boxes(text || " "));
     if (text.note) row.classList.add("t-note");
     log.append(row);
     log.scrollTop = log.scrollHeight;
@@ -267,7 +268,7 @@
     await run(text);
     if (!chips.contains(document.activeElement) && event.detail === 0) chips.querySelector("button")?.focus({ preventScroll: true });
   });
-  print({ note: "Pick a command below or type one. Type help for the list." });
+  print({ note: t("Pick a command below or type one. Type help for the list.") });
   print("ovpn server list", "t-cmd");
   answer("ovpn server list").lines.forEach((text) => print(text));
   offer(next["server list"]);

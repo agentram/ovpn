@@ -1,13 +1,16 @@
 // Documentation viewer: renders the Markdown guides that live next to this site.
 // Links keep the form doc.html?doc=<file>.md#<heading>.
 (() => {
+  // The guides are next to the English page; the other languages share them.
+  const guides = new URL("..", document.currentScript.src);
   const repository = "https://github.com/agentram/ovpn/blob/main/";
   const index = "README.md";
   // The menu is read from docs/README.md, so it lists whatever main lists. This copy
   // of the menu is used only when that file cannot be loaded.
   const backup = [
+    ["Set up", [["cli.md", "Command guide"], ["transports.md", "Transport profiles"]]],
     ["Share access", [["clients.md", "Client guide"], ["clients-ru.md", "Инструкция по подключению"], ["subscriptions.md", "Subscriptions"]]],
-    ["Run servers", [["cli.md", "Command guide"], ["transports.md", "Connection methods"], ["upgrades.md", "Upgrades, backup and recovery"], ["monitoring.md", "Monitoring"], ["ha.md", "High availability"], ["probes.md", "Traffic probes"], ["observation.md", "Automatic observation"], ["security.md", "Security model"]]],
+    ["Run", [["troubleshooting.md", "Troubleshooting"], ["upgrades.md", "Upgrades, backup and recovery"], ["monitoring.md", "Monitoring"], ["ha.md", "High availability"], ["probes.md", "Traffic probes"], ["observation.md", "Automatic observation"], ["security.md", "Security model"]]],
     ["For developers", [["github-workflow.md", "GitHub workflow"], ["testing.md", "Testing"], ["ci.md", "CI and releases"]]],
   ];
   const russian = new Set(["clients-ru.md"]);
@@ -29,13 +32,17 @@
     .replaceAll("'", "&#39;")
     .replaceAll("`", "&#96;");
 
-  // Paths are relative to docs/. Guides open here, other files of the repository on GitHub.
+  // Paths are relative to docs/. What this site has opens here, however the link is written;
+  // other files of the repository open on GitHub.
   function routeHref(raw) {
-    const href = raw.trim();
+    const href = raw.trim().replace(repository, "/");
+    const here = "https://agentram.github.io/ovpn/";
+    if (href.startsWith(here)) return href.slice(here.length) || "./";
     if (/^(https?:|mailto:|#)/i.test(href)) return href;
     if (/^[a-z][a-z0-9+.-]*:/i.test(href)) return "#";
     const { pathname, hash } = new URL(href, "http://repository/docs/");
     const name = pathname.replace(/^\/docs\//, "");
+    if (pathname === "/README.md" && hash === "#quick-start") return "./#quick-start";
     if (pathname.startsWith("/docs/") && known(name)) return `doc.html?doc=${encodeURIComponent(name)}${hash}`;
     return repository + pathname.slice(1) + hash;
   }
@@ -55,7 +62,7 @@
       const text = emphasis(escapeHtml(label));
       result += emphasis(escapeHtml(marked.slice(last, match.index)));
       // Pictures only from docs/; a repository that is not public yet is named, not linked.
-      if (picture) result += /^[\w-]+(\/[\w.-]+)+$/.test(target) ? `<img src="${escapeHtml(target)}" alt="${escapeHtml(label)}" loading="lazy">` : text;
+      if (picture) result += /^[\w-]+(\/[\w.-]+)+$/.test(target) ? `<img src="${escapeHtml(new URL(target, guides).pathname)}" alt="${escapeHtml(label)}" loading="lazy">` : text;
       else if (hiddenLinks.some((link) => target.startsWith(link))) result += text;
       else result += `<a href="${escapeHtml(routeHref(target))}">${text}</a>`;
       last = match.index + match[0].length;
@@ -71,13 +78,19 @@
     .replace(/<[^>]+>/g, "")
     .trim();
 
+  // The same anchors as on GitHub, so one link works in both places.
   const slugify = (text) => plain(text)
     .toLowerCase()
-    .normalize("NFKD")
-    .replace(/[^\p{Letter}\p{Number}]+/gu, "-")
-    .replace(/^-+|-+$/g, "") || "section";
+    .replace(/[^\p{Letter}\p{Mark}\p{Number}\s_-]/gu, "")
+    .replace(/\s/g, "-") || "section";
+  // Older links have single hyphens only.
+  function find(hash) {
+    const wanted = decodeURIComponent(hash.slice(1));
+    const short = (id) => id.replace(/-+/g, "-").replace(/^-|-$/g, "");
+    return document.getElementById(wanted) || [...content.querySelectorAll("[id]")].find(({ id }) => short(id) === short(wanted));
+  }
 
-  const cells = (line) => line.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((cell) => cell.trim());
+  const cells = (line) => line.trim().replace(/^\|/, "").replace(/(?<!\\)\|$/, "").split(/(?<!\\)\|/).map((cell) => cell.trim().replaceAll("\\|", "|"));
   const delimiter = /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$/;
 
   function render(markdown) {
@@ -89,7 +102,7 @@
     function id(base) {
       const count = used.get(base) || 0;
       used.set(base, count + 1);
-      return count ? `${base}-${count + 1}` : base;
+      return count ? `${base}-${count}` : base;
     }
 
     const indent = (line) => line.match(/^ */)[0].length;
@@ -138,7 +151,7 @@
           const body = [];
           for (i += 2; i < rows.length && rows[i].includes("|"); i += 1) body.push(cells(rows[i]));
           i -= 1;
-          html.push(`<div class="table" tabindex="0" role="region" aria-label="Table"><table><thead><tr>${head.map((cell) => `<th>${inline(cell)}</th>`).join("")}</tr></thead><tbody>${body.map((row) => `<tr>${row.map((cell) => `<td>${inline(cell)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`);
+          html.push(`<div class="table" tabindex="0" role="region" aria-label="${t("Table")}"><table><thead><tr>${head.map((cell) => `<th>${inline(cell)}</th>`).join("")}</tr></thead><tbody>${body.map((row) => `<tr>${row.map((cell) => `<td>${inline(cell)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`);
           continue;
         }
         const heading = line.match(/^(#{1,6})\s+(.+)$/);
@@ -218,15 +231,15 @@
 
   function navigation(headings = []) {
     const sections = headings.filter(({ level }) => level === 2);
-    const home = `<ul><li><a href="doc.html"${current === index ? ' aria-current="page"' : ""}>All guides</a></li></ul>`;
-    document.getElementById("doc-nav").innerHTML = home + groups.map(([name, guides]) => `<h2>${escapeHtml(name)}</h2><ul>${
+    const home = `<ul><li><a href="doc.html"${current === index ? ' aria-current="page"' : ""}>${t("All guides")}</a></li></ul>`;
+    document.getElementById("doc-nav").innerHTML = home + groups.map(([name, guides]) => `<h2>${escapeHtml(window.OVPN_TEXT?.[`menu: ${name}`] ?? name)}</h2><ul>${
       guides.map(([file, title]) => {
         const here = file === current;
         const lang = russian.has(file) ? ' lang="ru"' : "";
         const inside = here && sections.length > 1
           ? `<ul>${sections.map((part) => `<li><a href="#${escapeHtml(part.name)}">${escapeHtml(part.title)}</a></li>`).join("")}</ul>`
           : "";
-        return `<li${lang}><a href="${escapeHtml(routeHref(file))}"${here ? ' aria-current="page"' : ""}>${escapeHtml(title)}</a>${inside}</li>`;
+        return `<li${lang}><a href="${escapeHtml(routeHref(file))}"${here ? ' aria-current="page"' : ""}>${escapeHtml(t(title))}</a>${inside}</li>`;
       }).join("")
     }</ul>`).join("");
   }
@@ -235,16 +248,16 @@
     content.querySelectorAll("pre").forEach((block) => {
       const button = document.createElement("button");
       button.type = "button";
-      button.textContent = "Copy";
+      button.textContent = t("Copy");
       button.addEventListener("click", async () => {
         try {
           await navigator.clipboard.writeText(block.textContent);
-          button.textContent = "Copied";
+          button.textContent = t("Copied");
         } catch {
-          button.textContent = "Select it";
+          button.textContent = t("Select it");
           getSelection().selectAllChildren(block);
         }
-        setTimeout(() => { button.textContent = "Copy"; }, 2000);
+        setTimeout(() => { button.textContent = t("Copy"); }, 2000);
       });
       const box = document.createElement("div");
       box.className = "code";
@@ -254,11 +267,11 @@
   }
 
   function fail(message) {
-    content.innerHTML = `<h1>${message}</h1><p>Pick a guide from the list, or <a href="https://github.com/agentram/ovpn/tree/main/docs">read them on GitHub</a>.</p>`;
+    content.innerHTML = `<h1>${message}</h1><p><a href="https://github.com/agentram/ovpn/tree/main/docs">${t("Read the guides on GitHub")}</a></p>`;
   }
 
   const get = async (name) => {
-    const response = await fetch(name, { cache: "no-cache" });
+    const response = await fetch(new URL(name, guides), { cache: "no-cache" });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     return response.text();
   };
@@ -266,7 +279,7 @@
   async function load() {
     if (matchMedia("(max-width: 940px)").matches) document.querySelector(".doc-nav details").open = false;
     navigation();
-    if (!known(current)) return fail("There is no such guide");
+    if (!known(current)) return fail(t("There is no such guide"));
     source.href = `${repository}docs/${current}`;
     changes.href = `https://github.com/agentram/ovpn/commits/main/docs/${current}`;
     const list = get(index).catch(() => "");
@@ -282,14 +295,17 @@
       const { html, headings } = render(markdown);
       content.innerHTML = html;
       content.lang = russian.has(current) ? "ru" : "en";
-      document.title = current === index ? "OVPN documentation" : `${headings[0]?.title || current} – OVPN`;
+      document.title = current === index ? t("OVPN documentation") : `${headings[0]?.title || current} – OVPN`;
+      content.querySelectorAll("pre code").forEach((code) => {
+        if (/[─│]/.test(code.textContent)) code.replaceChildren(boxes(code.textContent));
+      });
       copyButtons();
       if (current === index && !(await list)) source.href = "https://github.com/agentram/ovpn/tree/main/docs";
-      if (location.hash) document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView();
+      if (location.hash) find(location.hash)?.scrollIntoView();
       await list;
       navigation(headings);
     } catch {
-      fail("The guide did not load");
+      fail(t("The guide did not load"));
     }
   }
   load();
