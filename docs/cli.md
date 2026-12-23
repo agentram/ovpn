@@ -1,10 +1,9 @@
-# CLI operations guide
+# Command guide
 
-This guide is the operator-focused command map for `ovpn`.
-It complements the README quick start with practical flows for normal maintenance, user support, and connection diagnostics.
+This guide covers daily work with the `ovpn` command: servers, users, statistics and diagnostics.
+For the first installation, follow the [quick start](../README.md#quick-start). When something does not work, start with [troubleshooting](troubleshooting.md). `./ovpn <command> --help` shows every flag.
 
-All examples assume the release binary is named `./ovpn`.
-For a system-installed binary, replace `./ovpn` with `ovpn`.
+The examples run `./ovpn` from the source folder. If you installed the binary in your `PATH`, use `ovpn`.
 
 ## Operating model
 
@@ -221,8 +220,6 @@ Use `--fingerprint` when you need a specific supported client fingerprint. Use `
 Use `--legacy-reality` to reproduce the older REALITY client shape (`fp=chrome`, no `spx`) while troubleshooting client compatibility.
 The self-SNI profile uses normal TLS SNI and fallback routing, so `--spider-x` is rejected for `vless-tcp-tls-selfsni-web`.
 
-Transport profiles are server-side opt-in. See [`docs/transports.md`](transports.md) for the profile list, client compatibility notes, and rollout workflow.
-
 Enable, disable, or remove:
 
 ```bash
@@ -264,90 +261,21 @@ You should not need a separate sync command for normal multi-server operation.
 
 ## Transport Profiles
 
-List the profiles known to a server:
+A profile is a connection method. Every server starts with `vless-reality-tcp-vision`.
 
 ```bash
 ./ovpn server profile list <server>
-```
-
-Enable an extra profile and redeploy:
-
-```bash
 ./ovpn server profile enable <server> vless-xhttp-plain
-./ovpn deploy <server>
-./ovpn doctor <server>
+./ovpn server profile switch <server> <profile>
+./ovpn server profile disable <server> <profile>
 ```
 
-The `vless-xhttp-vlessenc` fallback profile listens on `13180/tcp`. Before enabling it, add `13180` to `ovpn_firewall_extra_tcp_ports` in the host's Ansible inventory and apply `playbooks/host-maintenance.yml`. Then enable, deploy, and validate it in the same way:
+- These commands change only the saved configuration. Run `./ovpn deploy <server>` and `./ovpn doctor <server>` after them.
+- `switch` selects the primary profile, which `user link` uses without `--profile`. Links that you already sent do not change.
+- `disable` refuses the primary profile. Old links of a disabled profile stop working after the next deploy.
+- `user link`, `user qr` and `user export` refuse a profile that is not enabled and print the commands that enable it.
 
-```bash
-./ovpn server profile enable <server> vless-xhttp-vlessenc
-./ovpn deploy <server>
-./ovpn doctor <server>
-./ovpn user link --server <server> --username alice --profile vless-xhttp-vlessenc
-```
-
-This profile is confirmed with O Tunnel and Mihomo. Its link contains a client `encryption` value; the matching server `decryption` value is never included in output. The first enable generates the cluster pair on the selected server through SSH with its pinned Xray Docker image, so Docker is not required on the operator workstation. See [`docs/transports.md`](transports.md) before distributing it.
-
-Profiles removed in a release are no longer shown or rendered. If older local state contains a removed profile name, normal state normalization drops it; no separate cleanup command is required. Links for removed profiles cannot be generated after the profile is removed from the server.
-
-The `vless-tcp-tls-selfsni-web` profile uses `443/tcp`, so it conflicts with `vless-reality-tcp-vision`.
-Prepare its certificate/fallback site through Ansible first, then switch the server profile instead of enabling both:
-
-```bash
-cd ansible
-ANSIBLE_CONFIG=ansible.cfg ansible-playbook -i inventories/production/hosts.yml playbooks/security.yml --limit <server-hostname>
-cd ..
-
-./ovpn server profile switch <server> vless-tcp-tls-selfsni-web
-./ovpn deploy <server>
-./ovpn doctor <server>
-curl --fail --show-error https://<domain>/
-```
-
-The required Ansible variables are:
-
-```yaml
-ovpn_camouflage_enabled: true
-ovpn_camouflage_domain: vpn-a.example.net
-ovpn_camouflage_cert_email: ops@example.net
-```
-
-Change the primary profile used by `user link` when `--profile` is omitted:
-
-```bash
-./ovpn server profile switch <server> vless-xhttp-plain
-./ovpn deploy <server>
-```
-
-Plain XHTTP is a fallback profile without Xray REALITY/TLS transport security. It can still be useful on degraded paths, but switch it to primary only deliberately. Already issued links are not changed by `switch`.
-
-Disable a non-primary profile after users have moved away from it:
-
-```bash
-./ovpn server profile disable <server> vless-reality-tcp-vision
-./ovpn deploy <server>
-./ovpn doctor <server>
-```
-
-The CLI refuses to disable the current primary profile.
-Switch the primary first, deploy, verify users have a working replacement link, and only then disable the old profile:
-
-```bash
-./ovpn server profile switch <server> vless-xhttp-plain
-./ovpn deploy <server>
-./ovpn doctor <server>
-./ovpn server profile disable <server> vless-reality-tcp-vision
-./ovpn deploy <server>
-./ovpn doctor <server>
-```
-
-Profile commands change local desired state.
-Old links keep working until the next successful deploy removes that profile's inbound from Xray.
-
-`user link`, `user qr`, and `user export --profile` validate that the requested profile exists, is deployable, and is enabled on that server before printing or writing credentials.
-If you request a disabled profile, the CLI prints the enable/deploy commands to run instead of emitting a broken link.
-Use profile-specific links for A/B testing before switching the primary profile.
+Some profiles need an open port or a certificate first. Read [transport profiles](transports.md) before you enable one.
 
 ## Traffic stats
 
@@ -520,35 +448,7 @@ The freedom outbound prefers IPv4 for domain resolution.
 The minimal security profile blocks IPv6-literal destinations by default.
 This keeps IPv4-only VPS hosts from accepting client-preferred IPv6 targets that cannot be routed and would otherwise look like a connected-but-stalled VPN.
 
-### Practical support flow
-
-When a user says "the VPN is connected but nothing opens":
-
-```bash
-./ovpn doctor <server>
-./ovpn server logs <server> --service xray --tail 100
-./ovpn user diagnose --server <server> --username <user> --since 24h
-```
-
-If the user is not seen:
-
-- confirm the selected client profile
-- generate a fresh QR/link if the profile may be wrong
-- ask whether the issue happens on Wi-Fi, mobile network, or both
-- check whether other users from the same region/operator are affected
-
-If the user is seen and accepted:
-
-```bash
-./ovpn user debug start --server <server> --username <user> --duration 15m
-./ovpn user debug list --server <server>
-# ask the user to open the failing app for 2-3 minutes
-./ovpn user debug show --server <server> --username <user> --since 15m
-./ovpn user debug stop --server <server> --username <user>
-```
-
-If many approximate source networks appear for one user, treat that as a shared-profile signal, not proof of exact device count.
-The operational fix is to create separate users/profiles and retire the shared profile after migration.
+For step-by-step support, see [troubleshooting](troubleshooting.md).
 
 ## Monitoring commands
 
@@ -616,19 +516,14 @@ A detached backend keeps the pool service user until the proxy is deployed witho
 
 ## Config validation
 
-Render Xray JSON for inspection:
-
 ```bash
 ./ovpn config render --server <server>
-```
-
-Validate rendered config locally and, when Docker is available, with the pinned Xray image:
-
-```bash
 ./ovpn config validate --server <server>
 ```
 
-Use config validation before a risky deploy or when changing Xray-related defaults.
+`render` prints the Xray JSON. `validate` checks it on your computer and, when Docker is running, with the pinned Xray image. The expected result is `config valid`. Use it before a risky deploy.
+
+Validation reads local geodata with your own user and group. If access is denied, check the owner and permissions of the files. `OVPN_PROXY_GEOSITE_PATH` and `OVPN_PROXY_GEOIP_PATH` select other geodata files.
 
 ## Advanced local-state repair
 
@@ -649,65 +544,3 @@ It copies local user rows from one server record to another server record, is dr
 ./ovpn user reconcile --from-server <known-good-server> --to-server <target-server> --apply
 ./ovpn deploy <target-server>
 ```
-
-Prefer normal commands whenever possible:
-
-```bash
-./ovpn user add --username <user>
-./ovpn user disable --username <user>
-./ovpn deploy <server>
-```
-
-## Safe troubleshooting checklist
-
-For a newly bootstrapped host:
-
-```bash
-./ovpn server status <server>
-./ovpn doctor <server>
-./ovpn server logs <server> --service ovpn-agent --tail 100
-./ovpn server logs <server> --service xray --tail 100
-```
-
-For a user who cannot connect:
-
-```bash
-./ovpn user show --server <server> --username <user>
-./ovpn user diagnose --server <server> --username <user> --since 24h
-./ovpn user link --server <server> --username <user> --qr-file ~/Desktop/<user>.png
-```
-
-For high traffic:
-
-```bash
-./ovpn user top --server <server> --limit 20
-./ovpn user diagnose --server <server> --username <user> --since 24h
-./ovpn user quota-set --username <user> --monthly-gb <gb>
-```
-
-For a shared profile:
-
-```bash
-./ovpn user add --username <person-or-device>
-./ovpn user link --server <server> --username <person-or-device> --qr-file ~/Desktop/<person-or-device>.png
-./ovpn user disable --username <old-shared-profile>
-```
-
-Do not leave targeted debug running longer than needed.
-Use `debug list` during support and `debug stop` when finished.
-
-## Local config validation
-
-Validation uses local geodata and the CLI user's UID/GID. Files with owner-only
-permissions remain readable without changing their permissions. Custom geodata
-paths use `OVPN_PROXY_GEOSITE_PATH` and `OVPN_PROXY_GEOIP_PATH`.
-
-With Docker running and CLI version `1.10.0` or later, replace `<server>` with
-the existing local proxy name:
-
-```bash
-OVPN_SECURITY_PROFILE=minimal ./ovpn config validate --server <server>
-```
-
-Expected result: `config valid`. If access is denied, check local file ownership
-and read permissions; keep the security profile enabled.

@@ -1,6 +1,8 @@
 # Руководство по подключению VPN (iOS, Android, Windows, macOS)
 
-Документ описывает подключение по персональной ссылке `vless://` для сервиса `ovpn`.
+Здесь показано, как подключиться по персональной ссылке `vless://` или QR-коду, которые дал администратор.
+
+У проекта есть своё приложение O Tunnel для [Android](https://github.com/agentram/ovpn-android-client) и [iOS](https://github.com/agentram/ovpn-ios-client). Оно принимает те же ссылки и QR-коды, а также коды подключения, которые начинаются с `OT1:`. В магазинах приложений его пока нет, поэтому ниже описаны приложения, которые можно поставить уже сегодня.
 
 ## Оглавление русской версии
 
@@ -12,8 +14,7 @@
 - [6. Windows: v2rayN или Hiddify](#section-6)
 - [7. macOS: Hiddify](#section-7)
 - [8. Частые вопросы](#section-8)
-- [9. Практические заметки из сообществ](#section-9)
-- [10. Официальные источники](#section-10)
+- [9. Официальные источники](#section-9)
 
 <a id="section-1"></a>
 ## 1. Безопасность: используйте только официальные клиенты
@@ -29,7 +30,7 @@
   `https://github.com/hiddify/hiddify-app`
 - iOS / macOS: Hiddify (App Store)
   `https://apps.apple.com/us/app/hiddify-proxy-vpn/id6596777532`
-- Android / iOS / Windows / macOS: Hiddify (Google Play)
+- Android: Hiddify (Google Play)
   `https://play.google.com/store/apps/details?id=app.hiddify.com`
 - Android / iOS / Windows / macOS: Hiddify (GitHub Releases)
   `https://github.com/hiddify/hiddify-app/releases`
@@ -134,21 +135,6 @@
 - State: `<2-буквенный код штата, например CA>`
 - ZIP: `<5 цифр, например 10001>`
 - Phone: `+1` + `<10 цифр>`
-
-Примеры формата, если выбран способ оплаты `None` (`No Payment Method`):
-
-1. New York, NY
-   - Street: `123 Main St`
-   - City: `New York`
-   - State: `NY`
-   - ZIP: `10001`
-   - Phone: `+1 212 555 0137`
-2. Los Angeles, CA
-   - Street: `742 Evergreen Terrace`
-   - City: `Los Angeles`
-   - State: `CA`
-   - ZIP: `90001`
-   - Phone: `+1 213 555 0142`
 
 <a id="section-5"></a>
 ## 5. Android: v2rayNG или Hiddify
@@ -319,18 +305,7 @@ Google указывает, что доступ зависит от страны 
 Подробный чеклист: `docs/troubleshooting-v2rayn-youtube-instagram-ru.md`.
 
 <a id="section-9"></a>
-## 9. Практические заметки из сообществ
-
-По обсуждениям в Apple Community и Reddit чаще всего встречаются такие причины проблем:
-
-1. Не удаётся сменить регион App Store из-за активных подписок или остатка баланса.
-2. Ошибка `payment method is not valid in this store` при несовпадении страны карты/адреса.
-3. Смена страны в Google Play недоступна сразу и может потребовать ожидания.
-
-Это не официальные правила, но типовые кейсы пользователей совпадают с ограничениями из официальных справок Apple/Google.
-
-<a id="section-10"></a>
-## 10. Официальные источники
+## 9. Официальные источники
 
 - Apple: Change your Apple Account country or region
   `https://support.apple.com/en-us/118283`

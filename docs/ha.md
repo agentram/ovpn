@@ -1,6 +1,6 @@
 # High Availability Proxy Topology
 
-This document describes the additive HA extension for `ovpn`.
+Put one entry server in front of several VPN servers. If one of them fails, new connections go to another.
 
 ## Goal
 
@@ -48,14 +48,13 @@ Ansible owns only:
 - monitoring bundle
 - deploy / doctor / user state
 
-Recommended bootstrap order:
+Recommended order ([commands](#step-by-step-rollout)):
 
 1. Add the proxy host to Ansible inventory under `proxy_servers`.
 2. Run Ansible bootstrap and security playbooks.
 3. Register the host in local `ovpn` state with `--role proxy --proxy-preset <preset>`.
-4. Initialize and deploy it with `ovpn`.
-5. Attach foreign backends.
-6. Redeploy and validate.
+4. Attach at least one backend and deploy that backend.
+5. Initialize the proxy and validate it.
 
 ## What runs on the proxy host
 
@@ -236,8 +235,7 @@ The HA design does not require Docker Hub specifically; it only requires that th
 
 ```bash
 ./ovpn server backend attach --proxy <proxy> --backend <vpn-backend-2>
-./ovpn deploy <vpn-backend-2>
-./ovpn deploy <proxy>
+./ovpn server ha-apply <proxy>
 ./ovpn doctor <proxy>
 ```
 
@@ -247,7 +245,7 @@ The HA design does not require Docker Hub specifically; it only requires that th
 
 ## Monitoring expectations on the proxy
 
-Proxy monitoring now adds:
+Proxy monitoring adds:
 
 - HAProxy scrape target in Prometheus
 - backend pool alerts
@@ -257,9 +255,7 @@ Proxy monitoring now adds:
 
 ## Failure model
 
-This phase covers backend HA only.
-
-The proxy host itself is still a single point of failure.
+HA covers the backends only. The proxy host itself is a single point of failure.
 
 If the proxy host dies:
 
@@ -312,7 +308,7 @@ Redeploy the backend first, then redeploy the proxy if needed.
 ./ovpn doctor <vpn-backend>
 ```
 
-The backend doctor now verifies that the live runtime config contains `proxy-service@cluster` when that backend is attached to a proxy.
+The backend doctor verifies that the live runtime config contains `proxy-service@cluster` when that backend is attached to a proxy.
 
 ## Commands you will use most
 

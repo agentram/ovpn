@@ -1,22 +1,80 @@
-# ovpn
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="docs/images/hero-light.svg">
+    <img src="docs/images/hero-dark.svg" width="100%" alt="OVPN: your own VPN on your own server">
+  </picture>
+</h1>
 
-[![Go Quality](https://github.com/agentram/ovpn/actions/workflows/ci.yml/badge.svg?event=pull_request)](https://github.com/agentram/ovpn/actions/workflows/ci.yml)
-[![Security](https://github.com/agentram/ovpn/actions/workflows/security.yml/badge.svg)](https://github.com/agentram/ovpn/actions/workflows/security.yml)
-[![Release](https://github.com/agentram/ovpn/actions/workflows/release.yml/badge.svg)](https://github.com/agentram/ovpn/actions/workflows/release.yml)
+<p align="center">
+  <a href="https://github.com/agentram/ovpn/stargazers"><img src="https://img.shields.io/github/stars/agentram/ovpn?style=flat&logo=github&color=4c7dff" alt="GitHub stars"></a>
+  <a href="https://github.com/agentram/ovpn/actions/workflows/ci.yml"><img src="https://github.com/agentram/ovpn/actions/workflows/ci.yml/badge.svg?event=pull_request" alt="Go Quality"></a>
+  <a href="https://github.com/agentram/ovpn/actions/workflows/security.yml"><img src="https://github.com/agentram/ovpn/actions/workflows/security.yml/badge.svg" alt="Security"></a>
+  <a href="https://github.com/agentram/ovpn/releases/latest"><img src="https://img.shields.io/github/v/release/agentram/ovpn?color=4c7dff" alt="Latest release"></a>
+  <a href="https://x.com/OVPN_project"><img src="https://img.shields.io/badge/news-@OVPN__project-111a30?logo=x" alt="News on X"></a>
+  <a href="https://github.com/agentram/ovpn/commits/main"><img src="https://img.shields.io/github/last-commit/agentram/ovpn?color=2fd98b" alt="Last commit"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-4c7dff" alt="License: Apache-2.0"></a>
+</p>
 
-`ovpn` deploys and operates self-hosted Xray (`VLESS + REALITY`) servers from a local Go CLI over SSH: provision servers, issue client access, check the runtime, and recover from backups.
+**Run your own VPN on your own server.** OVPN installs [Xray](https://github.com/XTLS/Xray-core) (VLESS + REALITY) on a Linux host over SSH, gives each person a link or QR code, and helps you check, back up and restore the server.
 
-The CLI keeps server and user state in `~/.ovpn`, renders Docker Compose runtime files, and pushes them to Linux hosts. Optional HAProxy support can route traffic to a VPN backend pool.
+Xray is the VPN server program. VLESS is its protocol, and REALITY makes the traffic look like a visit to an ordinary HTTPS site.
 
-Manage your own servers locally with the CLI. OVPN generates standard VLESS profiles for compatible clients.
+There is no web panel to expose and no account to create: servers, users and keys are kept on your computer.
 
-[Core 1.21.0 source release](https://github.com/agentram/ovpn/releases/tag/1.21.0) · [Project site](https://agentram.github.io/ovpn/) · [Client setup](docs/clients.md)
+[Quick start](#quick-start) · [Documentation](docs/README.md) · [Client setup](docs/clients.md) · [Project site](https://agentram.github.io/ovpn/) · [Release 1.21.0](https://github.com/agentram/ovpn/releases/tag/1.21.0)
+
+## How it works
+
+```mermaid
+flowchart LR
+  you["Your computer<br/>OVPN Core or OVPN Desk"] -->|"1. installs over SSH"| server["Your server"]
+  you -.->|"2. QR code or link"| phone["Phone or computer<br/>with a VPN app"]
+  phone -->|"3. VPN"| server
+  server --> net["Internet"]
+```
+
+The list of servers, users and keys stays on your computer in `~/.ovpn`.
+
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/images/quick-start-light.svg">
+  <img src="docs/images/quick-start-dark.svg" alt="Terminal: add a server, install it, check it, add a user and get a link with a QR code">
+</picture>
+
+*From an empty server to a QR code, with sample names and shortened output.*
+
+## Is it for you?
+
+**Choose OVPN if** you want Xray without a web panel on the server, several servers managed from one computer, and checks that test a real person's access.
+
+**Choose something else if** you want a panel in the browser ([3x-ui](https://github.com/MHSanaei/3x-ui)), WireGuard ([wg-easy](https://github.com/wg-easy/wg-easy)) or ready-made store apps that set up the server ([Amnezia](https://github.com/amnezia-vpn/amnezia-client)).
+
+**Not available yet:** a ready-made download of Core, O Tunnel in the app stores, and a speed limit per person.
+
+## The OVPN projects
+
+| Project | What it is for |
+| --- | --- |
+| **OVPN Core** (this repository) | The command line and everything that runs on the server |
+| [OVPN Desk](https://github.com/agentram/ovpn-desktop-manager) | The same work in a desktop app, with Core built in |
+| [O Tunnel for Android](https://github.com/agentram/ovpn-android-client) | Phone app: scan a code and connect |
+| [O Tunnel for iOS](https://github.com/agentram/ovpn-ios-client) | The same app for iPhone |
+
+You need only Core and any compatible client; the other projects make daily use easier. O Tunnel is not in the app stores yet, so most people should use an app from the [client guide](docs/clients.md).
+
+![OVPN Desk overview with demo servers and users](docs/images/desk-overview.png)
+
+*OVPN Desk with demo data. It uses the same servers and users as the command line.*
+
+## What you need
+
+- A computer with Linux or macOS, Git, Make and Go `1.27.5+`. Core ships as source.
+- A clean server with Debian `12+` or Ubuntu `22.04+` and SSH key access. The user must be `root` or have passwordless `sudo`.
+- Port `443/tcp` free on the server and open in the firewall: allow incoming TCP 443 in the provider's panel, and run `sudo ufw allow 443/tcp` if the server uses `ufw`.
+- A domain name that points to the server. No domain yet? Use the IP address of the server in its place for a first try; [subscriptions](docs/subscriptions.md) and the [TLS profile](docs/transports.md) need a domain.
 
 ## Quick start
 
-### 1. Build the CLI
-
-OVPN Core ships as source. You need Git, Make and Go `1.27.5+` on a Linux or macOS workstation:
+### 1. Build the command line
 
 ```bash
 git clone --branch 1.21.0 --depth 1 https://github.com/agentram/ovpn.git
@@ -25,534 +83,106 @@ make build
 ./ovpn version
 ```
 
-`make build` creates one executable, `ovpn`, with the Linux runtime assets embedded. Docker is not required on the workstation. See [Development](DEVELOPMENT.md) for the project layout.
+The last command prints `1.21.0`. The result is one file, `ovpn`; Docker is not needed on your computer.
 
-### 2. Prepare a server
-
-Use a clean Debian `12+` or Ubuntu `22.04+` host with:
-
-- SSH key access; the example uses `root` and port `22`.
-- A domain name that resolves to the host.
-- Port `443/tcp` free and allowed through the host and provider firewalls.
-
-Before continuing, connect once with `ssh -i <ssh-private-key> root@<server-ip>` and verify the host key. Replace all placeholders below with your own values, including the SSH private key path.
-For host hardening before a production deployment, follow the [Ansible bootstrap](README.ansible.md).
-
-### 3. Deploy and create access
+### 2. Check that you can reach the server
 
 ```bash
-./ovpn version
+ssh -i <ssh-private-key> root@<server-ip>
+```
 
+No key yet? Run `ssh-keygen -t ed25519` and add the contents of `~/.ssh/id_ed25519.pub` in your provider's console; the private key is `~/.ssh/id_ed25519`. If the key has a passphrase, run `ssh-add ~/.ssh/id_ed25519` first, because OVPN cannot ask for it.
+
+On the first connection, compare the fingerprint with the one in your provider's console, accept it and log out. OVPN refuses servers whose key is not known.
+
+### 3. Install the server
+
+Replace the values in angle brackets, for example `--name home --host 203.0.113.10 --domain vpn.example.com --ssh-identity ~/.ssh/id_ed25519`. The name is yours to choose; use the same one wherever you see `<server>`.
+
+```bash
 ./ovpn server add \
   --name <server> \
   --host <server-ip> \
   --domain <domain> \
   --ssh-user root \
-  --ssh-port 22 \
   --ssh-identity <ssh-private-key>
 
 ./ovpn server init <server>
 ./ovpn doctor <server>
-./ovpn user add --username <user>
-./ovpn user link \
-  --server <server> \
-  --username <user>
 ```
 
-`server init` installs Docker/Compose if needed and performs the first runtime deployment. Use `./ovpn deploy <server>` for later runtime changes.
-On an existing installation, `user add` provisions the user across all enabled servers.
+`server add` only saves the server on your computer. `server init` installs Docker if it is missing and starts the VPN. `doctor` checks the result: no line should say `FAIL`.
 
-### 4. Connect a client
-
-`user link` prints a personal VLESS link and terminal QR code. Import either into your client, connect, and load an HTTPS page while checking that the client's traffic counter increases. Follow the [client guide](docs/clients.md) for platform-specific instructions. Treat the link and QR code as credentials.
-
-`doctor` checks the server runtime; a successful request through the client confirms the client path. If it fails, keep the default REALITY profile and follow the [REALITY troubleshooting steps](docs/transports.md#xray-version-and-reality-failures) before changing transports.
-Use `--qr=false` for link-only output in scripts.
-
-For an optional HTTPS check from the operator machine, run `./ovpn user probe --server <server> --username <user>`. See [traffic probes and Xray Checker](docs/probes.md) for JSON results and continuous monitoring.
-
-## Fast navigation
-
-- [Project site](https://agentram.github.io/ovpn/)
-- [X / updates](https://x.com/OVPN_project)
-- [Architecture](#architecture)
-- [Design points](#design-points)
-- [Security and quota defaults](#security-and-quota-defaults)
-- [Quick start](#quick-start)
-- [Production flow](#production-flow)
-- [HA proxy rollout](#4a-optional-ha-proxy-rollout)
-- [User operations](#6-add-users-and-deliver-links)
-- [CLI guide](docs/cli.md)
-- [Transport profiles](docs/transports.md)
-- [Monitoring](#7-optional-monitoring)
-- [Traffic probes and Xray Checker](docs/probes.md)
-- [Client subscriptions](docs/subscriptions.md)
-- [Automatic observation and Checker/Knife](docs/observation.md)
-- [Documentation map](#documentation-map)
-
-## Production model
-
-- Ansible prepares the host baseline: packages, Docker, SSH, firewall, unattended upgrades, and hardening.
-- `ovpn` owns the VPN runtime: Xray config, users, quotas, monitoring, backups, and cleanup.
-- Desired state stays local under `~/.ovpn`; deploys render runtime files and push them over SSH.
-- Remote services run as Docker Compose under `/opt/ovpn`, which keeps maintenance and recovery predictable.
-- Xray REALITY listens on `443/tcp`; internal agent and monitoring endpoints stay private by default.
-- Real inventory, hostnames, IPs, tokens, and private keys stay outside the public repository.
-
-## Architecture
-
-```mermaid
-flowchart LR
-  classDef operator fill:#e8f5ef,stroke:#167054,stroke-width:2px,color:#17231d
-  classDef host fill:#eef4fb,stroke:#225b8d,stroke-width:2px,color:#17231d
-  classDef runtime fill:#fff7e8,stroke:#8f4f23,stroke-width:2px,color:#17231d
-  classDef optional fill:#f7f0ff,stroke:#7050a8,stroke-width:2px,color:#17231d
-  classDef client fill:#f2f2ec,stroke:#6a6f68,stroke-width:1.5px,color:#17231d
-
-  subgraph local["Operator machine"]
-    cli["ovpn CLI"]
-    state["~/.ovpn\nservers, users, quotas"]
-    ansible["Ansible inventory\nhost hardening"]
-    ci["GitHub Actions\nCI, security, release"]
-  end
-
-  subgraph vpn["VPN host(s)"]
-    hostA["VPN host A\n/opt/ovpn\nXray 443 + agent"]
-    hostN["VPN host B..N\nsame runtime model"]
-    monitoring["optional monitoring\nPrometheus/Grafana\nTelegram bot"]
-    backups["backup + cleanup\nsnapshots"]
-  end
-
-  subgraph ha["Optional HA entrypoint"]
-    proxy["HAProxy proxy\ncountry preset routing"]
-    backends["VPN backend pool\nhost A..N"]
-  end
-
-  clients["Clients\nmobile / desktop\nVLESS link or QR"]
-
-  state --> cli
-  ansible -->|bootstrap| hostA
-  ansible -->|bootstrap| hostN
-  ci -->|validated source release| cli
-  cli -->|SSH deploy| hostA
-  cli -->|SSH deploy| hostN
-  hostA --> monitoring
-  hostN --> monitoring
-  hostA --> backups
-  hostN --> backups
-  proxy -->|foreign relay| backends
-  backends --> hostA
-  backends --> hostN
-  clients -->|443/tcp| proxy
-  clients -->|direct 443/tcp| hostA
-  clients -->|direct 443/tcp| hostN
-
-  class cli,state,ansible,ci operator
-  class hostA,hostN host
-  class backups runtime
-  class monitoring,proxy,backends optional
-  class clients client
-```
-
-## Design points
-
-- Local state: `~/.ovpn` stores servers, users, quotas, and metadata used for rendering.
-- SSH deploy path: commands render files locally and apply them through normal server access.
-- Docker runtime: Xray, `ovpn-agent`, optional proxy, and monitoring run under `/opt/ovpn`.
-- Multi-host user operations: user add/remove/enable/disable/quota commands apply to all enabled VPN servers by default.
-- Transport profiles: keep the default TCP/REALITY baseline for compatibility and use opt-in fallback profiles for degraded networks; plain XHTTP is available when operators accept its lack of transport security, self-SNI TCP/TLS can serve a normal HTTPS fallback page on the same domain, and experimental VLESS Encryption + XHTTP is available for supported clients.
-- Optional proxy role: HAProxy can front a backend pool and use country presets for split routing.
-- Security defaults: Xray routing blocks BitTorrent and public tracker domains; Ansible can add host-level Tor exit filtering. The rendered Xray config (REALITY private key + client UUIDs) is stored `0640 root:<xray-gid>`, and `ovpn-agent` mutating endpoints require a bearer token (`OVPN_AGENT_TOKEN`, auto-provisioned on deploy).
-- Maintenance commands: `doctor`, `status`, logs, backups, restore, cleanup, monitoring, and release checks are part of the CLI.
-
-## Key features
-
-- Local desired state in `~/.ovpn`
-- Remote Docker Compose runtime in `/opt/ovpn`
-- User lifecycle commands and VLESS link generation
-- Global-by-default user provisioning across enabled servers
-- Profile-aware VLESS link, QR, and export commands
-- HTTPS traffic probes and private Xray Checker configuration exports
-- Multi-server client subscriptions with stable URLs, delivery-token rotation and a separate read-only delivery service
-- Optional self-SNI HTTPS camouflage profile with an internal static fallback site
-- Rolling `30d` traffic quota enforcement
-- Lightweight per-user connection diagnostics and short targeted debug windows (`basic` mode is on by default; see `docs/cli.md`)
-- Optional Prometheus, Alertmanager, Grafana, and Telegram bot monitoring
-- Optional HA proxy entrypoint with backend failover
-- Backup, restore, and decommission commands
-
-## Versioning
-
-- Current pinned version: `1.21.0`
-- Check locally: `./ovpn version`
-- Release source of truth:
-  - `VERSION`
-  - top entry in `CHANGELOG.md`
-- Runtime image defaults source of truth:
-  - [`internal/defaults/images.go`](internal/defaults/images.go)
-- Versioning policy:
-  - major: breaking CLI, API, or operator workflow changes
-  - minor: new commands, monitoring surfaces, or operator features
-  - patch: fixes and small UX improvements
-
-## Community
-
-- X / updates: https://x.com/OVPN_project
-- Issues: confirmed bugs and concrete feature requests
-- Discussions: questions, usage help, design ideas, and announcements
-- Security: use private vulnerability reporting, not public issues
-
-## Requirements
-
-- Git, Make and Go `1.27.5+` to build the CLI
-- SSH key access to the target host
-- Target host running Debian `12+` or Ubuntu `22.04+`
-- Clean Linux host recommended
-- Root SSH access is the simplest supported setup
-- Docker/Compose on the host, usually installed by the Ansible bootstrap
-
-## Security and quota defaults
-
-- Default security profile: `OVPN_SECURITY_PROFILE=minimal`
-- Minimal profile blocks BitTorrent protocol traffic and public tracker domains in Xray routing.
-- Threat DNS defaults to `9.9.9.9,149.112.112.112`.
-- If the selected Xray image cannot validate geosite resources, temporarily roll back with:
-
-```bash
-export OVPN_SECURITY_PROFILE=off
-./ovpn deploy <server>
-```
-
-- Default quota: rolling `30d`, `300 GB` per user when no per-user limit is set.
-- Optional host-level Tor exit-node blocking exists in Ansible and is off by default.
-- Ansible tunes host conntrack for VPN/NAT workloads and monitoring alerts on missing/high/critical conntrack usage.
-
-See [`docs/security.md`](docs/security.md) for the full security model.
-See [`docs/transports.md`](docs/transports.md) for profile rollout, including the optional self-SNI HTTPS fallback profile.
-
-For experimental VLESS Encryption + XHTTP, allow `13180/tcp` in the target host's Ansible inventory, apply `playbooks/host-maintenance.yml`, then enable `vless-xhttp-vlessenc`, deploy, and generate a profile-specific link. The first enable uses the target server's pinned Xray image over SSH, so Docker is not required on the operator workstation. The profile is currently confirmed with Mihomo only; see [`docs/transports.md`](docs/transports.md) before sending it to users.
-
-## Optional camouflage
-
-`vless-tcp-tls-selfsni-web` is off by default. It uses a real certificate for the VPN domain, keeps Xray as the public `443/tcp` listener, and sends ordinary HTTPS traffic to an internal static site.
-Keep `ovpn_camouflage_cert_email` set in production so certificate expiry and renewal failures can reach an operator.
-
-```yaml
-# 1. Enable the Ansible prerequisites in host_vars/<server-hostname>.yml.
-# Do this before switching the server profile.
-ovpn_camouflage_enabled: true
-ovpn_camouflage_domain: vpn.example.net
-ovpn_camouflage_cert_email: ops@example.net
-```
-
-```bash
-cd ansible
-ANSIBLE_CONFIG=ansible.cfg ansible-playbook -i inventories/production/hosts.yml playbooks/security.yml --limit vpn.example.net
-cd ..
-
-# 2. Switch the 443/tcp profile and deploy.
-./ovpn server profile switch <server> vless-tcp-tls-selfsni-web
-./ovpn deploy <server>
-./ovpn doctor <server>
-curl -vk https://vpn.example.net/
-```
-
-Users need new links only if they switch to this profile. See [`docs/security.md`](docs/security.md) for certificate and firewall details.
-
-## Capacity defaults
-
-- Remote server backups: keep latest `7`
-- Local backups: keep latest `7`
-- Remote pre-deploy snapshots: keep latest `7`
-- Monitoring defaults are sized for small hosts:
-  - Prometheus scrape/evaluation interval: `60s`
-  - Prometheus retention: `10d` with a `512MB` size cap
-  - Prometheus WAL compression: enabled
-  - cAdvisor housekeeping: `60s` (max `5m`)
-  - Critical host memory guard: `MemAvailable < 64MiB` for `2m`
-  - Container OOM events: alerted from cAdvisor
-  - Grafana background reporting and update checks: disabled
-  - Memory and transient collector warnings use longer windows before firing, but still send resolved Telegram notifications.
-
-## Production flow
-
-Recommended order:
-
-1. Prepare the host with Ansible.
-2. Register the server in local `ovpn` state.
-3. Initialize and validate the runtime.
-4. Add users and share client links.
-5. Enable monitoring if you need it.
-6. Back up before risky changes.
-
-### 1. Pre-flight checks
-
-Before changing a host, confirm SSH, listening ports, and Docker state:
-
-```bash
-ssh root@<server-ip> 'hostnamectl'
-ssh root@<server-ip> 'sudo ss -lntup'
-ssh root@<server-ip> 'sudo docker ps --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"'
-```
-
-### 2. Host bootstrap with Ansible
-
-Start from the example inventory and keep your real inventory private.
-
-```bash
-cd ansible
-mkdir -p inventories/production
-cp -R inventories/example/. inventories/production/
-```
-
-Edit `inventories/production/hosts.yml`, then validate and apply:
-
-```bash
-ANSIBLE_CONFIG=ansible.cfg ansible-playbook -i inventories/production/hosts.yml playbooks/bootstrap.yml --syntax-check
-ANSIBLE_CONFIG=ansible.cfg ansible-playbook -i inventories/production/hosts.yml playbooks/bootstrap.yml --limit <host> --check --diff
-ANSIBLE_CONFIG=ansible.cfg ansible-playbook -i inventories/production/hosts.yml playbooks/bootstrap.yml --limit <host>
-```
-
-For already deployed hosts, use the maintenance playbook instead:
-
-```bash
-ANSIBLE_CONFIG=ansible.cfg ansible-playbook -i inventories/production/hosts.yml playbooks/host-maintenance.yml --limit <host> --check --diff
-ANSIBLE_CONFIG=ansible.cfg ansible-playbook -i inventories/production/hosts.yml playbooks/host-maintenance.yml --limit <host>
-```
-
-See [`README.ansible.md`](README.ansible.md) for inventory and hardening details.
-
-### 3. Register server in local state
-
-```bash
-./ovpn server add \
-  --name <server> \
-  --host <server-ip> \
-  --domain <domain> \
-  --ssh-user root \
-  --ssh-port 22 \
-  --xray-version 26.7.28
-```
-
-### 4. Initialize and deploy runtime
-
-```bash
-./ovpn server init <server>
-./ovpn doctor <server>
-./ovpn server status <server>
-```
-
-Use `deploy` after config or code changes:
-
-```bash
-./ovpn deploy <server>
-./ovpn doctor <server>
-```
-
-`make build` embeds the Linux `ovpn-agent` and `ovpn-telegram-bot` runtime binaries used by deploys in the `ovpn` executable. After the build, `ovpn` does not need Go, the source checkout, or sidecar binaries in the same directory. Use `OVPN_REPO_ROOT` only for development builds without embedded runtime assets, or when you intentionally deploy an unsupported runtime architecture through source fallback:
-
-```bash
-export OVPN_REPO_ROOT=/absolute/path/to/ovpn
-ovpn deploy <server>
-```
-
-### 4a. Optional HA proxy rollout
-
-Use a proxy only when you want one entrypoint in front of existing VPN backends.
-Available proxy presets are `ru` and `cn` (`china` is accepted as an alias for `cn`).
-
-```bash
-./ovpn server add \
-  --name <proxy> \
-  --role proxy \
-  --proxy-preset ru \
-  --host <proxy-ip> \
-  --domain <proxy-domain> \
-  --ssh-user root \
-  --ssh-port 22
-
-./ovpn server backend attach --proxy <proxy> --backend <vpn-backend>
-./ovpn deploy <vpn-backend>
-./ovpn server init <proxy>
-./ovpn config validate --server <proxy>
-./ovpn deploy <proxy>
-./ovpn doctor <proxy>
-```
-
-Attach and deploy the backend before initializing the proxy.
-The proxy render requires at least one backend, and the backend deploy makes the relay identity live before proxy traffic arrives.
-
-See [`docs/ha.md`](docs/ha.md) for the full HA design and troubleshooting guide.
-
-### 5. Validate runtime
-
-```bash
-./ovpn doctor <server>
-./ovpn server status <server>
-./ovpn server logs <server> --service xray --tail 200
-./ovpn server logs <server> --service ovpn-agent --tail 200
-```
-
-### 6. Add users and deliver links
+### 4. Create access for a person
 
 ```bash
 ./ovpn user add --username <user>
-./ovpn user add --username <user> --expiry 2026-05-01
-./ovpn user quota-set --username <user> --monthly-gb 400
-./ovpn user quota-set --username <user> --monthly-bytes <bytes>
-./ovpn user enable --username <user>
-./ovpn user rm --username <user>
-
 ./ovpn user link --server <server> --username <user>
-./ovpn user link --server <server> --username <user> --qr=false
-./ovpn user link --server <server> --username <user> --qr-file ~/Desktop/<user>.png
-./ovpn user show --server <server> --username <user>
-./ovpn user list --server <server>
 ```
 
-Mutating user commands apply to all enabled servers by default. Link and read commands stay server-scoped. QR output is enabled by default and contains the same full client credential as the `vless://` link; treat saved QR files as secrets.
+You get a personal `vless://` link and a QR code in the terminal. Both are secrets: anyone who has them can use the VPN as this person.
 
-Use `--monthly-gb` for human-sized quota changes. `ovpn` stores quota internally as bytes; `--monthly-gb 400` means `400 * 1024^3` bytes. `--monthly-bytes` remains available for exact automation.
+### 5. Connect
 
-When `--email` is omitted, new users get stable identity `username@global`. User expiry is cluster-wide and uses UTC end-of-day semantics.
+Scan the QR code or paste the link in a client app, connect and open any website. The [client guide](docs/clients.md) ([Russian](docs/clients-ru.md)) shows each step for iOS, Android, Windows and macOS.
 
-For per-user support, start with:
+You can also test the same access from your computer, without a client app:
 
 ```bash
-./ovpn user diagnose --server <server> --username <user> --since 24h
-./ovpn user debug start --server <server> --username <user> --duration 15m
-./ovpn user debug list --server <server>
-./ovpn user debug show --server <server> --username <user> --since 15m
-./ovpn user debug stop --server <server> --username <user>
+./ovpn user probe --server <server> --username <user>
 ```
 
-See [`docs/cli.md`](docs/cli.md) for the full CLI command map and targeted debug workflow.
+Something does not work? See [troubleshooting](docs/troubleshooting.md).
 
-### 7. Optional monitoring
+## What you can do
 
-Start monitoring:
+| Task | Start with | Details |
+| --- | --- | --- |
+| Limit traffic or set an end date | `ovpn user quota-set`, `ovpn user expiry-set` | [Users](docs/cli.md#user-lifecycle) |
+| Give one link or code that keeps profiles up to date | `ovpn user subscription create` | [Subscriptions](docs/subscriptions.md) |
+| Add a second way to connect for difficult networks | `ovpn server profile enable` | [Transport profiles](docs/transports.md) |
+| Put one entry address in front of several servers | `ovpn server backend attach` | [High availability](docs/ha.md) |
+| See graphs and get Telegram alerts | `ovpn server monitor up` | [Monitoring](docs/monitoring.md) |
+| Find out why a person cannot connect | `ovpn user diagnose` | [Troubleshooting](docs/troubleshooting.md) |
+| Back up, restore, upgrade or remove a server | `ovpn server backup` | [Upgrades and recovery](docs/upgrades.md) |
+| Move a server to a new address | `ovpn server set-host` | [Server lifecycle](docs/cli.md#move-a-server-to-a-new-address) |
+| Harden a production host | Ansible playbooks | [Host setup](README.ansible.md) |
 
-```bash
-./ovpn deploy <server>
-./ovpn server monitor up <server>
-./ovpn server monitor status <server>
-```
+Many commands, such as `deploy` and user changes, accept `--dry-run` and show what they would do. A command without a preview stops and changes nothing.
 
-Telegram setup can be done in one command:
+## Good to know
 
-```bash
-OVPN_TELEGRAM_BOT_TOKEN=<token> \
-./ovpn server monitor telegram-setup <server> \
-  --owner-user-id <your-numeric-user-id>
-```
+- **Limits.** Each person gets 300 GB per server in a rolling 30-day window unless you set another limit.
+- **Users are shared between servers.** `user add` creates the person on every enabled server. Links are made per server.
+- **Blocked by default.** BitTorrent and public trackers do not work through the VPN. See the [security model](docs/security.md).
+- **Back up your computer too.** `~/.ovpn` holds the keys and the user list. Without it you cannot manage your servers.
+- **No profile is unblockable.** Keep a second profile ready if your network interferes with VPN traffic.
 
-- Get `<token>` from [@BotFather](https://t.me/BotFather) → `/newbot` (one bot per server).
-- Get `<your-numeric-user-id>` by sending any message to [@RawDataBot](https://t.me/RawDataBot) — your ID is `message.from.id` in the reply.
+## Documentation
 
-The Telegram bot is read-only by default. Owner-only recovery actions require `OVPN_TELEGRAM_ADMIN_TOKEN`.
+The [documentation index](docs/README.md) lists every guide, for operators and for developers. To work on the code, start with [development](DEVELOPMENT.md) and [contributing](CONTRIBUTING.md).
 
-See [`docs/monitoring.md`](docs/monitoring.md) for full setup instructions, dashboards, alerts, and Telegram behavior.
+## Help and news
 
-### 8. Backups
+- Questions and ideas: [Discussions](https://github.com/agentram/ovpn/discussions)
+- Bugs and feature requests: [Issues](https://github.com/agentram/ovpn/issues)
+- Security problems: [report privately](SECURITY.md), not in a public Issue
+- News: [@OVPN_project on X](https://x.com/OVPN_project)
+- Support the project: [donation page](https://agentram.github.io/ovpn/donate/)
 
-```bash
-./ovpn server backup <server>
-ls -lah ~/.ovpn/backups
-```
+Remove links, QR codes, addresses and keys from anything you post.
 
-### 9. Decommission old runtime
+## Stars
 
-Preview first:
+<a href="https://www.star-history.com/#agentram/ovpn&Date">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=agentram/ovpn&type=date&theme=dark">
+    <img src="https://api.star-history.com/chart?repos=agentram/ovpn&type=date" width="600" alt="Star history of agentram/ovpn">
+  </picture>
+</a>
 
-```bash
-./ovpn --dry-run server cleanup <server>
-```
-
-Then run cleanup with explicit confirmation:
-
-```bash
-./ovpn server cleanup <server> --confirm CLEANUP
-```
-
-By default, cleanup removes remote runtime files and disables local server metadata. To remove the server from local state afterwards, or when the host is no longer reachable, use `./ovpn server remove <server> --confirm <server>`.
-
-## Minimal operational commands
-
-```bash
-./ovpn version
-./ovpn deploy <server>
-./ovpn restart <server>
-./ovpn doctor <server>
-./ovpn server status <server>
-./ovpn server logs <server> --service xray --tail 200
-./ovpn stats --server <server>
-./ovpn user list --server <server>
-./ovpn user add --username <user>
-./ovpn user quota-set --username <user> --monthly-gb 400
-./ovpn user link --server <server> --username <user>
-./ovpn server monitor up <server>
-./ovpn server backup <server>
-./ovpn server restore <server> --remote-path /opt/ovpn-backups/<archive>.tgz
-./ovpn server cleanup <server> --confirm CLEANUP
-```
-
-## VPN clients
-
-
-End-user setup instructions cover iOS, Android, Windows, and macOS:
-
-- [`docs/clients.md`](docs/clients.md): English
-- [`docs/clients-ru.md`](docs/clients-ru.md): Russian
-
-Generate the optional PDF guides locally when you need them for Telegram `/guide`:
-
-```bash
-make docs-pdf
-```
-
-## Documentation map
-
-- [`README.md`](README.md): main operator entrypoint
-- [`README.ansible.md`](README.ansible.md): host bootstrap and hardening
-- [`DEVELOPMENT.md`](DEVELOPMENT.md): contributor and architecture guide
-- [`docs/cli.md`](docs/cli.md): CLI command map and practical operator workflows
-- [`docs/transports.md`](docs/transports.md): transport profiles, fallback links, and rollout notes
-- [`docs/clients.md`](docs/clients.md): English client guide
-- [`docs/clients-ru.md`](docs/clients-ru.md): Russian client guide
-- [`docs/security.md`](docs/security.md): security and hardening model
-- [`docs/ha.md`](docs/ha.md): HA proxy topology and rollout
-- [`docs/monitoring.md`](docs/monitoring.md): monitoring operations
-- [`docs/ci.md`](docs/ci.md): GitHub Actions workflows
-- [`docs/testing.md`](docs/testing.md): testing strategy
-- [`docs/upgrades.md`](docs/upgrades.md): upgrades, rollback, and cleanup
-
-## Release process
-
-1. Update `VERSION`.
-2. Prepend the matching version entry to `CHANGELOG.md`.
-3. Merge to `main`.
-4. GitHub Actions validates both files, creates the semver tag if needed, and publishes the release.
-
-## Protected main
-
-Recommended required checks:
-
-- `Go Quality`
-- `Ansible Quality`
-- `Gitleaks Tree Scan`
-- `Trivy FS Scan`
-
-Release tags matching `*.*.*` should be protected from update and deletion.
-
-## Support
-
-This repository includes an optional sponsor button and public donation page:
-
-- X / updates: `https://x.com/OVPN_project`
-- sponsor button config: [`.github/FUNDING.yml`](.github/FUNDING.yml)
-- donation page source: [`docs/donate/index.html`](docs/donate/index.html)
-- project page URL: `https://agentram.github.io/ovpn/donate/`
+If OVPN is useful to you, a star helps other people find it.
 
 ## License
 
-OVPN Core is licensed under the [Apache License 2.0](LICENSE), which permits commercial use under its terms. Third-party components retain their own licenses. Core ships as source only. Versions before 1.13.2 retain their original licensing terms.
+OVPN Core is licensed under the [Apache License 2.0](LICENSE), which permits commercial use under its terms. Third-party components keep their own licenses. Versions before 1.13.2 keep their original license. OVPN Desk and O Tunnel use the same license.
