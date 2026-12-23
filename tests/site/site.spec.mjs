@@ -46,9 +46,11 @@ test.describe("layout", () => {
         await scrollThrough(page);
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
         // Text must not leave its button or label either.
-        const cut = await page.$$eval("button, .button, .pool-node, .phone, h1, h2, h3", (list) =>
+        const cut = await page.$$eval("button, .button, .pool-node, .phone-status, .phone-profile, h1, h2, h3", (list) =>
           list.filter((element) => element.clientWidth && element.scrollWidth > element.clientWidth + 1).map((element) => element.textContent.trim()));
         expect(cut).toEqual([]);
+        const tight = await page.$$eval(".sites li", (list) => list.filter((item) => item.scrollHeight > item.clientHeight + 1).length);
+        expect(tight).toBe(0);
       });
     }
   }
@@ -220,6 +222,7 @@ test.describe("companion apps", () => {
     await open(page, "");
     for (const name of repositories) await expect(page.locator(`a[href="https://github.com/agentram/${name}"]`)).toBeVisible();
     for (const note of await page.locator('[data-apps="soon"]').all()) await expect(note).toBeHidden();
+    await expect(page.locator(".site-footer")).toContainText("OVPN Core, OVPN Desk and O Tunnel are licensed");
   });
 });
 
