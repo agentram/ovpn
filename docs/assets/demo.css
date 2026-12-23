@@ -31,6 +31,8 @@ h3 { font-size: 1.5rem; font-weight: 750; }
 .missions li, .demo-phones li { padding-left: 20px; border-left: 5px solid var(--cobalt); }
 .missions strong { color: var(--text); }
 
+.demo-licenses { margin-top: 32px; font-size: 0.9375rem; color: var(--soft); }
+
 .demo-cli { padding: 128px 0; }
 .terminal { margin-top: 40px; border: 1px solid var(--line-strong); border-radius: 14px; background: var(--ink); font-family: var(--mono); font-size: 0.9375rem; line-height: 1.5; }
 .terminal pre { margin: 0; padding: 24px 26px; overflow-x: auto; }

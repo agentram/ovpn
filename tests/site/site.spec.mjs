@@ -429,6 +429,15 @@ test.describe("demo", () => {
     await expect(page).toHaveURL(/\/ovpn\/#quick-start$/);
   });
 
+  test("the desktop app comes with the licenses of its libraries", async ({ page }) => {
+    await open(page, "demo/");
+    const link = page.getByRole("link", { name: "Licenses of the libraries in this demo" });
+    await expect(link).toHaveAttribute("href", "desk/licenses.md");
+    const text = read("demo/desk/licenses.md");
+    expect(text).toContain("## react-dom");
+    expect(text).toContain("Permission is hereby granted, free of charge");
+  });
+
   test("the desktop app carries nothing from the computer that built it", () => {
     const files = readdirSync(`${docs}demo/desk`, { recursive: true, withFileTypes: true }).filter((file) => file.isFile() && !file.name.endsWith(".png"));
     expect(files.length).toBeGreaterThan(4);
