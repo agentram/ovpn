@@ -24,10 +24,13 @@
     <meta name="twitter:site" content="@OVPN_project">
     <link rel="preload" href="assets/fonts/overpass-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="assets/site.css">
+    <link rel="stylesheet" href="assets/phone.css">
     <link rel="stylesheet" href="assets/home.css">
     <script src="assets/site-config.js" defer></script>
     <script src="assets/site.js" defer></script>
+    <script src="assets/phone.js" defer></script>
     <script src="assets/home.js" defer></script>
+    <script src="assets/motion.js" defer></script>
   </head>
   <body>
     <a class="skip" href="#main">Skip to content</a>
@@ -46,10 +49,10 @@
         <a class="brand" href="./" aria-label="OVPN, home"><svg aria-hidden="true"><use href="#mark"/></svg><span>OVPN</span></a>
         <button class="menu-button" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
         <nav class="site-nav" id="site-nav" aria-label="Main">
-          <a href="#how">How it works</a>
-          <a href="#desk">Desktop app</a>
-          <a href="#quick-start">Quick start</a>
-          <a href="#docs">Docs</a>
+          <a href="./" aria-current="page">Product</a>
+          <a href="demo/">Demo</a>
+          <a href="doc.html">Docs</a>
+          <a href="support/">Support</a>
           <a href="donate/">Donate</a>
           <a href="https://github.com/agentram/ovpn">GitHub</a>
         </nav>
@@ -59,13 +62,14 @@
     <main id="main" tabindex="-1">
       <!-- Hero: the mark is the tunnel. Its ring is the server, its legs reach the phone. -->
       <section class="hero">
+        <div class="hero-stage"><div class="hero-flight">
         <div class="wrap hero-copy">
           <h1>Run your own&nbsp;VPN</h1>
           <div class="hero-lede">
             <p>OVPN sets up a private VPN on a server you rent and gives each person their own link or QR code. You look after it from your computer, in a desktop app or in the terminal.</p>
             <p class="actions">
               <a class="button primary" href="#quick-start">Set up a server</a>
-              <a class="button" href="https://github.com/agentram/ovpn">Source on GitHub</a>
+              <a class="button" href="demo/">Try the demo</a>
             </p>
           </div>
         </div>
@@ -104,6 +108,7 @@
             <li><strong>video.example</strong><span data-on>sees your server’s address</span><span data-off>sees your home address</span></li>
           </ul>
         </div>
+        </div></div>
       </section>
 
       <!-- Scroll-linked: every step adds one piece to the map and one command. -->
@@ -111,7 +116,7 @@
         <div class="wrap">
           <div class="section-head">
             <h2>From an empty server to a phone that works</h2>
-            <p>This is the whole job in the terminal. Each command connects to your server over SSH, does its part and tells you how it went.</p>
+            <p>This is the whole job in the terminal. Each command connects to your server over SSH, does its part and tells you how it went. You can <a href="demo/#cli">type the commands yourself</a> in a sample terminal.</p>
           </div>
           <ol class="steps">
             <li>
@@ -226,8 +231,11 @@
             </figure>
           </div>
 
-          <p class="get-app" data-apps="soon">OVPN Desk is not public yet. The source and downloads will be linked here when it is. The terminal version is ready today.</p>
-          <p class="get-app" data-apps="public" hidden><a class="button primary" data-app="desk">Get OVPN Desk</a></p>
+          <div class="get-app">
+            <p>The same window runs in your browser, connected to pretend servers. Click anything.</p>
+            <p class="actions"><a class="button primary" href="demo/#desk">Try OVPN Desk</a><a class="button" data-apps="public" data-app="desk" hidden>Get OVPN Desk</a></p>
+            <p data-apps="soon">The app itself is not public yet. Its source and downloads will be linked here. The terminal version is ready today.</p>
+          </div>
         </div>
       </section>
 
@@ -269,13 +277,13 @@
           <div class="tunnel-app">
             <div class="tunnel-copy">
               <h3>O Tunnel, the app for the other end</h3>
-              <p>One big button. It says the VPN is on only after a page has loaded through it. Built for Android 10 and iOS 16 or later.</p>
+              <p>One big button. It says the VPN is on only after a page has loaded through it. Built for Android 10 and iOS 16 or later. Go on, press it.</p>
               <p data-apps="soon"><strong>Not public yet.</strong> Until then, use one of the apps in the <a href="doc.html?doc=clients.md">client guide</a>, also <a href="doc.html?doc=clients-ru.md" hreflang="ru">in Russian</a>.</p>
               <p class="actions" data-apps="public" hidden><a class="button" data-app="android">O Tunnel for Android</a><a class="button" data-app="ios">O Tunnel for iOS</a></p>
             </div>
             <div class="phones">
-              <img src="assets/phone/ios.webp" width="600" height="1245" loading="lazy" alt="O Tunnel on an iPhone. The ring is green and it says VPN is on, internet works, checked just now.">
-              <img src="assets/phone/android.webp" width="600" height="1231" loading="lazy" alt="O Tunnel on an Android phone. It says VPN is on and shows the route from this phone to the Frankfurt server.">
+              <div data-phone="ios"><img src="assets/phone/ios.webp" width="600" height="1245" loading="lazy" alt="O Tunnel on an iPhone. The ring is green and it says VPN is on, internet works, checked just now."></div>
+              <div data-phone="android"><img src="assets/phone/android.webp" width="600" height="1231" loading="lazy" alt="O Tunnel on an Android phone. It says VPN is on and shows the route from this phone to the Frankfurt server."></div>
             </div>
           </div>
         </div>
@@ -313,10 +321,10 @@
           </figure>
 
           <dl class="duties">
-            <div><dt>Backups</dt><dd>Desk saves a copy of a server before it changes it. <code>ovpn server backup</code> makes one whenever you want and <code>ovpn server restore</code> puts it back.</dd></div>
-            <div><dt>Monitoring</dt><dd>Turn on Prometheus and Grafana dashboards with one command, and get alerts in Telegram. It is optional and stays closed to the internet. <a href="doc.html?doc=monitoring.md">Monitoring guide</a></dd></div>
-            <div><dt>Moving house</dt><dd>Got a new server or a new address? <code>ovpn server set-host</code> keeps your people and their keys. <a href="doc.html?doc=upgrades.md">Upgrades and moves</a></dd></div>
-            <div><dt>Bad networks</dt><dd>The default connection, REALITY, looks like ordinary HTTPS. TLS on your own domain and XHTTP are there as spares. <a href="doc.html?doc=transports.md">Connection methods</a></dd></div>
+            <div><dt><b class="lamp" aria-hidden="true"></b>Backups</dt><dd>Desk saves a copy of a server before it changes it. <code>ovpn server backup</code> makes one whenever you want and <code>ovpn server restore</code> puts it back.</dd></div>
+            <div><dt><b class="lamp" aria-hidden="true"></b>Monitoring</dt><dd>Turn on Prometheus and Grafana dashboards with one command, and get alerts in Telegram. It is optional and stays closed to the internet. <a href="doc.html?doc=monitoring.md">Monitoring guide</a></dd></div>
+            <div><dt><b class="lamp" aria-hidden="true"></b>Moving house</dt><dd>Got a new server or a new address? <code>ovpn server set-host</code> keeps your people and their keys. <a href="doc.html?doc=upgrades.md">Upgrades and moves</a></dd></div>
+            <div><dt><b class="lamp" aria-hidden="true"></b>Bad networks</dt><dd>The default connection, REALITY, looks like ordinary HTTPS. TLS on your own domain and XHTTP are there as spares. <a href="doc.html?doc=transports.md">Connection methods</a></dd></div>
           </dl>
         </div>
       </section>
@@ -386,7 +394,7 @@ make build</code></pre></div>
             </li>
             <li>
               <h3>Connect your phone</h3>
-              <p>Scan the QR code in the terminal with an app from the <a href="doc.html?doc=clients.md">client guide</a>, connect, and open a website. If it loads, you are done. If not, start with the <a href="https://github.com/agentram/ovpn#quick-start">notes in the README</a>.</p>
+              <p>Scan the QR code in the terminal with an app from the <a href="doc.html?doc=clients.md">client guide</a>, connect, and open a website. If it loads, you are done. If not, see <a href="support/">what to check</a>.</p>
             </li>
           </ol>
         </div>
@@ -418,7 +426,7 @@ make build</code></pre></div>
 
       <section class="docs" id="docs">
         <div class="wrap">
-          <h2>Documentation</h2>
+          <h2><a href="doc.html">Documentation</a></h2>
           <div class="doc-groups">
             <div><h3>For the people you share with</h3><ul>
               <li><a href="doc.html?doc=clients.md">Client guide</a></li>
@@ -450,7 +458,7 @@ make build</code></pre></div>
       <div class="wrap">
         <p data-apps="soon">OVPN Core is licensed under the <a href="https://github.com/agentram/ovpn/blob/main/LICENSE">Apache License 2.0</a>.</p>
         <p data-apps="public" hidden>OVPN Core, OVPN Desk and O Tunnel are licensed under the <a href="https://github.com/agentram/ovpn/blob/main/LICENSE">Apache License 2.0</a>.</p>
-        <nav aria-label="Footer"><a href="https://github.com/agentram/ovpn">GitHub</a><a href="https://x.com/OVPN_project">X</a><a href="donate/">Donate</a></nav>
+        <nav aria-label="Footer"><a href="demo/">Demo</a><a href="doc.html">Docs</a><a href="support/">Support</a><a href="donate/">Donate</a><a href="https://github.com/agentram/ovpn">GitHub</a><a href="https://x.com/OVPN_project">X</a></nav>
       </div>
     </footer>
   </body>

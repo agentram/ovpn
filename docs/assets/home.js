@@ -38,6 +38,15 @@
     if (route.dataset.state === "off") connect();
     else show("off");
   });
+  // During the flight through the server the VPN is on; afterwards it is as it was left.
+  let left = "";
+  route.addEventListener("flight", ({ detail: flying }) => {
+    touched = true;
+    if (flying) {
+      left = route.dataset.state;
+      show("on");
+    } else if (left === "off") show("off");
+  });
   if (!still.matches) {
     // Tell the story once: start open, then connect when the scene is on screen.
     show("off");

@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'">
+    <title>OVPN support: find a problem and get help</title>
+    <meta name="description" content="What to check when an OVPN connection does not work, where to ask, and how to report a security problem privately.">
+    <link rel="canonical" href="https://agentram.github.io/ovpn/support/">
+    <meta name="theme-color" content="#0c1222">
+    <link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+    <link rel="icon" href="../assets/icon-48.png" sizes="48x48" type="image/png">
+    <link rel="apple-touch-icon" href="../assets/icon-180.png">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="OVPN">
+    <meta property="og:url" content="https://agentram.github.io/ovpn/support/">
+    <meta property="og:title" content="OVPN support: find a problem and get help">
+    <meta property="og:description" content="What to check when an OVPN connection does not work, where to ask, and how to report a security problem privately.">
+    <meta property="og:image" content="https://agentram.github.io/ovpn/assets/social.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="The OVPN mark stretched into a tunnel from a phone to a server.">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:site" content="@OVPN_project">
+    <link rel="preload" href="../assets/fonts/overpass-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="../assets/site.css">
+    <link rel="stylesheet" href="../assets/support.css">
+    <script src="../assets/site-config.js" defer></script>
+    <script src="../assets/site.js" defer></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <svg width="0" height="0" class="visually-hidden" aria-hidden="true"><symbol id="mark" viewBox="0 0 100 116"><path fill="currentColor" d="M40 114V71.2a28 28 0 1 1 20 0V114h13V81a42 42 0 1 0-46 0v33Z"/></symbol></svg>
+    <header class="site-header">
+      <div class="wrap">
+        <a class="brand" href="../" aria-label="OVPN, home"><svg aria-hidden="true"><use href="#mark"/></svg><span>OVPN</span></a>
+        <button class="menu-button" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
+        <nav class="site-nav" id="site-nav" aria-label="Main">
+          <a href="../">Product</a>
+          <a href="../demo/">Demo</a>
+          <a href="../doc.html">Docs</a>
+          <a href="../support/" aria-current="page">Support</a>
+          <a href="../donate/">Donate</a>
+          <a href="https://github.com/agentram/ovpn">GitHub</a>
+        </nav>
+      </div>
+    </header>
+    <main id="main" tabindex="-1">
+      <section class="support-top">
+        <div class="wrap">
+          <h1>Something is not working</h1>
+          <p>Start with the side you are on.</p>
+        </div>
+      </section>
+
+      <section class="sides">
+        <div class="wrap">
+          <div class="side side-phone">
+            <h2>I was given access</h2>
+            <ol>
+              <li><strong>Turn the VPN off.</strong> If websites still do not open, the problem is your own internet connection.</li>
+              <li><strong>Choose another profile,</strong> if your app shows more than one, and connect again.</li>
+              <li><strong>Import the link again.</strong> The person who runs the server may have changed something.</li>
+              <li><strong>Ask that person.</strong> Only they can see whether your access has ended or reached its limit.</li>
+            </ol>
+            <p><a href="../doc.html?doc=clients.md">Client guide</a>, also <a href="../doc.html?doc=clients-ru.md" hreflang="ru">in Russian</a></p>
+          </div>
+          <div class="side side-server">
+            <h2>I run the server</h2>
+            <ol>
+              <li><strong>Check the server.</strong> Look for a line that says WARN or FAIL; it comes with a hint. <code>ovpn doctor &lt;server&gt;</code></li>
+              <li><strong>Check the person:</strong> limit, end date and recent connections. <code>ovpn user diagnose <span>--server &lt;server&gt;</span> <span>--username &lt;user&gt;</span></code></li>
+              <li><strong>Test their access</strong> from your own computer. <code>ovpn user probe <span>--server &lt;server&gt;</span> <span>--username &lt;user&gt;</span></code></li>
+              <li><strong>Try a second way to connect,</strong> if it fails only on some networks. <a href="../doc.html?doc=transports.md">Connection methods</a></li>
+            </ol>
+            <p><a href="../doc.html?doc=troubleshooting.md">Troubleshooting guide</a></p>
+          </div>
+        </div>
+      </section>
+
+      <section class="ask">
+        <div class="wrap">
+          <h2>Ask the project</h2>
+          <div class="ask-list">
+            <p class="ask-first"><strong>Before you post,</strong> remove links, QR codes, addresses, keys and names. Everything on GitHub is public.</p>
+            <dl>
+              <div><dt><a href="https://github.com/agentram/ovpn/discussions">Discussions</a></dt><dd>Questions, ideas, “how do I”.</dd></div>
+              <div><dt><a href="https://github.com/agentram/ovpn/issues">Issues</a></dt><dd>Something is broken, or a feature is missing. Say which version you use: <code>ovpn version</code>.</dd></div>
+              <div><dt><a href="https://github.com/agentram/ovpn/security/policy">Security problems</a></dt><dd>Please report these privately, not in an issue.</dd></div>
+              <div><dt><a href="https://github.com/agentram/ovpn/releases">Releases</a></dt><dd>What changed in each version. News also goes to <a href="https://x.com/OVPN_project">X</a>.</dd></div>
+            </dl>
+          </div>
+        </div>
+      </section>
+
+      <section class="back">
+        <div class="wrap">
+          <h2>Support goes both ways</h2>
+          <p>OVPN is a small open-source project. If it is useful to you, you can help pay for its upkeep.</p>
+          <p class="actions"><a class="button" href="../donate/">Donate with crypto</a></p>
+        </div>
+      </section>
+    </main>
+    <footer class="site-footer">
+      <div class="wrap">
+        <p data-apps="soon">OVPN Core is licensed under the <a href="https://github.com/agentram/ovpn/blob/main/LICENSE">Apache License 2.0</a>.</p>
+        <p data-apps="public" hidden>OVPN Core, OVPN Desk and O Tunnel are licensed under the <a href="https://github.com/agentram/ovpn/blob/main/LICENSE">Apache License 2.0</a>.</p>
+        <nav aria-label="Footer"><a href="../demo/">Demo</a><a href="../doc.html">Docs</a><a href="../support/">Support</a><a href="../donate/">Donate</a><a href="https://github.com/agentram/ovpn">GitHub</a><a href="https://x.com/OVPN_project">X</a></nav>
+      </div>
+    </footer>
+  </body>
+</html>

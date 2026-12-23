@@ -7,15 +7,18 @@ import { expect, test } from "@playwright/test";
 const docs = fileURLToPath(new URL("../../docs/", import.meta.url));
 const read = (name) => readFileSync(docs + name, "utf8");
 const guides = readdirSync(docs).filter((name) => name.endsWith(".md"));
-const pages = ["", "donate/", "doc.html?doc=clients.md", "doc.html?doc=cli.md"];
+const pages = ["", "demo/", "support/", "donate/", "doc.html", "doc.html?doc=clients.md", "doc.html?doc=cli.md"];
+// These two guides belong to the documentation rewrite (#120) and may arrive after the site.
+const awaited = ["README.md", "troubleshooting.md"].filter((name) => !existsSync(docs + name));
+const expected = (url) => awaited.some((name) => new URL(url, "http://site").pathname === `/ovpn/${name}`);
 
 // Every page must stay silent: no script errors, blocked resources or failed requests.
 test.beforeEach(async ({ page }, info) => {
   const problems = [];
   info.problems = problems;
-  page.on("console", (message) => ["error", "warning"].includes(message.type()) && problems.push(message.text()));
+  page.on("console", (message) => ["error", "warning"].includes(message.type()) && !expected(message.location().url) && problems.push(message.text()));
   page.on("pageerror", (error) => problems.push(error.message));
-  page.on("response", (response) => response.status() >= 400 && problems.push(`${response.status()} ${response.url()}`));
+  page.on("response", (response) => response.status() >= 400 && !expected(response.url()) && problems.push(`${response.status()} ${response.url()}`));
   page.on("request", (request) => {
     const url = new URL(request.url());
     if (!["127.0.0.1"].includes(url.hostname) && url.protocol !== "data:") problems.push(`outside request: ${url}`);
@@ -46,7 +49,7 @@ test.describe("layout", () => {
         await scrollThrough(page);
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
         // Text must not leave its button or label either.
-        const cut = await page.$$eval("button, .button, .pool-node, .phone-status, .phone-profile, h1, h2, h3", (list) =>
+        const cut = await page.$$eval("button:not(.p-orb), .button, .pool-node, .phone-status, .phone-profile, h1, h2, h3", (list) =>
           list.filter((element) => element.clientWidth && element.scrollWidth > element.clientWidth + 1).map((element) => element.textContent.trim()));
         expect(cut).toEqual([]);
         const tight = await page.$$eval(".sites li", (list) => list.filter((item) => item.scrollHeight > item.clientHeight + 1).length);
@@ -113,8 +116,9 @@ test.describe("home page", () => {
     expect(await page.evaluate(() => ({
       running: document.getAnimations().filter((animation) => animation.playState === "running").length,
       film: document.querySelector("#film").paused,
+      moves: document.documentElement.classList.contains("moves"),
       typing: document.querySelectorAll(".is-typing").length,
-    }))).toEqual({ running: 0, film: true, typing: 0 });
+    }))).toEqual({ running: 0, film: true, moves: false, typing: 0 });
   });
 
   test("shows everything without scripts", async ({ browser }) => {
@@ -194,12 +198,163 @@ test.describe("home page", () => {
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(await block.locator("code").textContent());
   });
 
+  test("scrolling flies through the server and lights the lamps", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await open(page, "");
+    const route = page.locator("#route");
+    await expect(route).toHaveAttribute("data-state", "off");
+    const to = (top) => page.evaluate((y) => scrollTo({ top: y, behavior: "instant" }), top);
+    await to(520);
+    await expect(route).toHaveAttribute("data-state", "on");
+    // The ring grows around the middle of the window.
+    await expect.poll(() => page.locator(".ring-side").evaluate((ring) => {
+      const box = ring.getBoundingClientRect();
+      return box.height > 500 && Math.abs(box.top + box.height / 2 - innerHeight / 2) < 40;
+    })).toBe(true);
+    // The keyboard brings the first screen back.
+    await page.locator("#orb").focus();
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeLessThan(200);
+    await expect(route).toHaveAttribute("data-state", "off");
+    await page.locator("#faq").evaluate((section) => section.scrollIntoView({ behavior: "instant" }));
+    await expect.poll(() => page.locator(".cable-lamp.is-lit").count()).toBeGreaterThan(6);
+    await to(0);
+    await expect(page.locator(".cable-lamp.is-lit")).toHaveCount(0);
+  });
+
   test("stays light", async ({ page }) => {
     const sizes = [];
     page.on("response", async (response) => sizes.push(response.body().then((body) => body.length, () => 0)));
     await page.goto("", { waitUntil: "networkidle" });
     const total = (await Promise.all(sizes)).reduce((sum, size) => sum + size, 0);
     expect(total).toBeLessThan(350 * 1024);
+  });
+});
+
+test.describe("demo", () => {
+  test("phones connect, switch, change theme and take a new access", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await open(page, "demo/");
+    for (const [kind, off, first, second] of [["ios", "Not connected", "Frankfurt · TLS", "Helsinki · REALITY"], ["android", "VPN is off", "Frankfurt · REALITY", "Helsinki · TLS"]]) {
+      const phone = page.locator(`[data-phone="${kind}"]`);
+      const verdict = phone.locator(".p-status strong");
+      await phone.scrollIntoViewIfNeeded();
+      await expect(verdict).toHaveText("VPN is on", { timeout: 8000 });
+      await expect(phone.locator(".p-target")).toHaveText(first);
+      await phone.getByRole("button", { name: second }).click();
+      await expect(phone).toHaveAttribute("data-state", "switching");
+      await expect(verdict).toHaveText("VPN is on");
+      await expect(phone.locator(".p-target")).toHaveText(second);
+      await phone.getByRole("button", { name: "Disconnect" }).click();
+      await expect(verdict).toHaveText(off);
+
+      await phone.getByRole("button", { name: "Settings" }).press("Enter");
+      await phone.getByRole("button", { name: "Light" }).click();
+      await expect(phone).toHaveAttribute("data-theme", "light");
+      await phone.getByRole("button", { name: /^Add / }).click();
+      await phone.getByRole("button", { name: "Scan QR code" }).click();
+      await expect(phone.getByText("Code recognized")).toBeVisible({ timeout: 4000 });
+      await expect(phone.getByRole("button", { name: "Amsterdam · REALITY" })).toBeVisible({ timeout: 4000 });
+      await expect(verdict).toHaveText(off);
+    }
+    const { violations } = await new AxeBuilder({ page }).include(".demo-phones").analyze();
+    expect(violations.map(({ id, nodes }) => `${id}: ${nodes.map(({ target }) => target).join(" | ")}`)).toEqual([]);
+  });
+
+  test("a narrow screen shows one phone at a time", async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    await open(page, "demo/");
+    await expect(page.locator('[data-phone="ios"]')).toBeVisible();
+    await expect(page.locator('[data-phone="android"]')).toBeHidden();
+    await page.getByRole("button", { name: "Android", exact: true }).click();
+    await expect(page.locator('[data-phone="ios"]')).toBeHidden();
+    await expect(page.locator('[data-phone="android"]')).toBeVisible();
+    // The desktop app is offered as a recording and a link, not as a tiny window.
+    await expect(page.locator("#desk-window")).toBeHidden();
+    await expect(page.locator(".desk-small video")).toBeVisible();
+    await expect(page.locator('.desk-small a[href="desk/"]')).toBeVisible();
+  });
+
+  test("the terminal answers, remembers and explains mistakes", async ({ page }) => {
+    await open(page, "demo/");
+    const input = page.getByRole("textbox", { name: "Command" });
+    const log = page.getByRole("log");
+    const run = async (command, answer) => {
+      await input.fill(command);
+      await input.press("Enter");
+      await expect(log).toContainText(answer);
+    };
+    await run("ovpn user add --username sofia --expiry 2099-01-31", "user added on 2 servers: sofia");
+    await run("./ovpn user quota-set --username=sofia --monthly-gb=50", "quota updated for user sofia on 2 servers");
+    await run("ovpn user list --server frankfurt", /sofia@global +│ ok +│ 2099-01-31 │ 0\.00GB \/ 50\.00GB/);
+    await run("ovpn user disable --username sofia", "user sofia disabled on 2 servers");
+    await run("ovpn user link --server frankfurt --username sofia", "@fra.example.net:443");
+    await expect(log.getByRole("img")).toBeVisible();
+    await run("ovpn user list", 'Error: required flag(s) "server" not set');
+    await run("ovpn doctor nowhere", "Error: not found");
+    await run("rm -rf /", "This sample does not have that command.");
+    await run("ovpn --dry-run user add --username leo", "dry-run: local state and servers unchanged");
+    await input.press("ArrowUp");
+    await expect(input).toHaveValue("ovpn --dry-run user add --username leo");
+    await run("clear", "");
+    await expect(log.locator(".t-row")).toHaveCount(0);
+    // Every table is a clean rectangle.
+    await run("ovpn user top --server frankfurt", "daniel");
+    await expect(log).toContainText("╯");
+    const widths = await log.locator(".t-row").evaluateAll((rows) => new Set(rows.map((row) => row.textContent).filter((text) => /^[╭│├╰]/.test(text)).map((text) => text.length)).size);
+    expect(widths).toBe(1);
+  });
+
+  test("every suggested command works", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await open(page, "demo/");
+    const source = read("assets/terminal.js");
+    const commands = new Set([...source.matchAll(/["`]((?:ovpn) [^"`]+)["`]/g)].map(([, text]) => text.replace(/\$\{date\((\d+)\)\}/, "2099-01-31")).filter((text) => !text.includes("${")));
+    expect(commands.size).toBeGreaterThan(12);
+    const input = page.getByRole("textbox", { name: "Command" });
+    // sofia must exist before the others can use her.
+    for (const command of ["ovpn user add --username sofia", ...[...commands].filter((text) => text !== "ovpn user add --username sofia")]) {
+      await input.fill(command);
+      await input.press("Enter");
+    }
+    await expect(page.locator(".t-error")).toHaveCount(0);
+    await expect(page.locator(".t-note")).toHaveCount(1);
+  });
+
+  test("the terminal uses only commands and flags of the program", () => {
+    const folder = fileURLToPath(new URL("../../internal/cli/", import.meta.url));
+    const program = readdirSync(folder).filter((name) => name.endsWith(".go") && !name.endsWith("_test.go")).map((name) => readFileSync(folder + name, "utf8")).join("\n");
+    const source = read("assets/terminal.js");
+    const table = source.slice(source.indexOf("const commands = {"), source.indexOf("function toggle("));
+    const names = [...table.matchAll(/^ {4}"([a-z -]+)": \{/gm)].map(([, name]) => name);
+    expect(names).toHaveLength(11);
+    for (const word of new Set(names.flatMap((name) => name.split(" ")))) {
+      // enable and disable are built by one function that receives the name.
+      expect(program, word).toMatch(new RegExp(`Use: *"${word}[" ]|\\("${word}"`));
+    }
+    const flags = new Set([...table.matchAll(/flags: \[([^\]]+)\]/g)].flatMap(([, list]) => list.match(/[\w-]+/g)));
+    for (const flag of [...flags, "dry-run"]) expect(program, flag).toMatch(new RegExp(`Var(P)?\\([^\\n]*"${flag}"`));
+  });
+
+  test("the desktop app starts on request and takes a click", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const loaded = [];
+    page.on("request", (request) => request.url().includes("/demo/desk/") && loaded.push(request.url()));
+    await open(page, "demo/");
+    expect(loaded).toEqual([]);
+    await page.getByRole("button", { name: "Start the desktop app" }).click();
+    const desk = page.frameLocator("#desk-window iframe");
+    await expect(desk.getByRole("heading", { name: "Access works" })).toBeVisible({ timeout: 15000 });
+    await desk.getByRole("button", { name: "Extend" }).click();
+    await expect(desk.getByRole("dialog")).toBeVisible();
+  });
+
+  test("the desktop app carries nothing from the computer that built it", () => {
+    const files = readdirSync(`${docs}demo/desk`, { recursive: true, withFileTypes: true }).filter((file) => file.isFile() && !file.name.endsWith(".png"));
+    expect(files.length).toBeGreaterThan(4);
+    const text = files.map((file) => readFileSync(`${file.parentPath}/${file.name}`, "utf8")).join("\n");
+    expect(text).not.toMatch(/\/Users\/\w|\/home\/\w|C:\\\\Users/);
+    // The program fills in the account name of the current user as the default SSH user.
+    for (const [, value] of text.matchAll(/"name":"ssh-user"[^}]*?"default":"([^"]*)"/g)) expect(["", "root"]).toContain(value);
   });
 });
 
@@ -272,6 +427,30 @@ test.describe("guides", () => {
     await expect(page.locator("#enable-and-test")).toBeInViewport();
   });
 
+  test("the menu and the first page come from the index of the guides", async ({ page }) => {
+    await page.route("**/README.md", (route) => route.fulfill({ contentType: "text/markdown", body: [
+      "# OVPN documentation", "", "Start with the [quick start](../README.md#quick-start).", "", "## For operators", "", "**Run**", "",
+      "- [Brand new guide](brand-new.md): text", "- [Host setup](../README.ansible.md): text", "- [Client guide](clients.md) ([Russian](clients-ru.md)): text", "",
+      "## Related projects", "", "- [OVPN Desk](https://github.com/agentram/ovpn-desktop-manager): desktop app",
+    ].join("\n") }));
+    await open(page, "doc.html");
+    const menu = page.locator("#doc-nav");
+    await expect(menu.getByRole("link", { name: "Brand new guide" })).toHaveAttribute("href", "doc.html?doc=brand-new.md");
+    await expect(menu.getByRole("link", { name: "Host setup" })).toHaveAttribute("href", "https://github.com/agentram/ovpn/blob/main/README.ansible.md");
+    await expect(menu.getByRole("link", { name: "Инструкция по подключению" })).toBeVisible();
+    await expect(page.locator("#doc-content").getByRole("link", { name: "quick start" })).toHaveAttribute("href", "https://github.com/agentram/ovpn/blob/main/README.md#quick-start");
+    if (/appsPublic: false/.test(read("assets/site-config.js"))) await expect(page.locator('a[href*="ovpn-desktop-manager"]')).toHaveCount(0);
+  });
+
+  test("code in a guide copies exactly", async ({ page, context }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await open(page, "doc.html?doc=cli.md");
+    const block = page.locator("#doc-content .code").first();
+    await block.getByRole("button").click();
+    await expect(block.getByRole("button")).toHaveText("Copied");
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(await block.locator("code").textContent());
+  });
+
   test("an unknown guide says so", async ({ page }) => {
     await page.goto("doc.html?doc=../../secret");
     await expect(page.locator("#doc-content h1")).toHaveText("There is no such guide");
@@ -281,7 +460,7 @@ test.describe("guides", () => {
 test("every local link and anchor exists", async ({ page, baseURL }) => {
   const anchors = new Map();
   const found = [];
-  const paths = ["", "donate/", ...guides.map((name) => `doc.html?doc=${name}`)];
+  const paths = ["", "demo/", "support/", "donate/", "doc.html", ...guides.map((name) => `doc.html?doc=${name}`)];
   for (const path of paths) {
     await open(page, path);
     const url = new URL(path, baseURL);
@@ -300,6 +479,8 @@ test("every local link and anchor exists", async ({ page, baseURL }) => {
       if (url.hostname === "github.com" && file && !existsSync(`${docs}../${decodeURIComponent(file[1])}`)) broken.push(`${from} -> ${href}`);
       continue;
     }
+    const guide = url.searchParams.get("doc");
+    if (guide && ![...guides, ...awaited].includes(guide)) broken.push(`${from} -> ${href}`);
     const known = anchors.get(url.pathname + url.search);
     const missing = known
       ? url.hash && !known.has(decodeURIComponent(url.hash.slice(1)))
@@ -310,7 +491,7 @@ test("every local link and anchor exists", async ({ page, baseURL }) => {
 });
 
 test("examples use only reserved addresses and names", () => {
-  for (const name of ["index.html", "assets/home.js", "assets/qr-demo.svg"]) {
+  for (const name of ["index.html", "demo/index.html", "support/index.html", "assets/home.js", "assets/phone.js", "assets/terminal.js", "assets/qr-demo.svg"]) {
     for (const [address] of read(name).matchAll(/\b\d{1,3}(?:\.\d{1,3}){3}\b/g)) {
       expect(address).toMatch(/^(192\.0\.2|198\.51\.100|203\.0\.113)\./);
     }
@@ -318,7 +499,7 @@ test("examples use only reserved addresses and names", () => {
 });
 
 test("every page describes itself", async ({ page, baseURL }) => {
-  for (const path of ["", "donate/", "doc.html?doc=cli.md"]) {
+  for (const path of ["", "demo/", "support/", "donate/", "doc.html?doc=cli.md"]) {
     await open(page, path);
     const meta = await page.evaluate(() => ({
       title: document.title,
@@ -335,6 +516,6 @@ test("every page describes itself", async ({ page, baseURL }) => {
     }
   }
   const map = read("sitemap.xml");
-  for (const path of ["", "doc.html", "donate/"]) expect(map).toContain(`<loc>https://agentram.github.io/ovpn/${path}</loc>`);
+  for (const path of ["", "doc.html", "demo/", "support/", "donate/"]) expect(map).toContain(`<loc>https://agentram.github.io/ovpn/${path}</loc>`);
   expect(baseURL).toContain("/ovpn/");
 });

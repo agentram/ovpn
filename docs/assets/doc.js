@@ -2,35 +2,24 @@
 // Links keep the form doc.html?doc=<file>.md#<heading>.
 (() => {
   const repository = "https://github.com/agentram/ovpn/blob/main/";
-  const groups = [
-    ["For the people you share with", {
-      "clients.md": "Client guide",
-      "clients-ru.md": "Инструкция по подключению",
-    }],
-    ["For running servers", {
-      "cli.md": "Commands",
-      "subscriptions.md": "Subscriptions",
-      "transports.md": "Connection methods",
-      "ha.md": "High availability",
-      "monitoring.md": "Monitoring",
-      "probes.md": "Traffic probes",
-      "observation.md": "Automatic checks",
-      "upgrades.md": "Upgrades and recovery",
-      "security.md": "Security model",
-    }],
-    ["For contributors", {
-      "testing.md": "Testing",
-      "ci.md": "Build and release",
-      "github-workflow.md": "GitHub workflow",
-    }],
+  const index = "README.md";
+  // The menu is read from docs/README.md, so it lists whatever main lists. This copy
+  // of the menu is used only when that file cannot be loaded.
+  const backup = [
+    ["Share access", [["clients.md", "Client guide"], ["clients-ru.md", "Инструкция по подключению"], ["subscriptions.md", "Subscriptions"]]],
+    ["Run servers", [["cli.md", "Command guide"], ["transports.md", "Connection methods"], ["upgrades.md", "Upgrades, backup and recovery"], ["monitoring.md", "Monitoring"], ["ha.md", "High availability"], ["probes.md", "Traffic probes"], ["observation.md", "Automatic observation"], ["security.md", "Security model"]]],
+    ["For developers", [["github-workflow.md", "GitHub workflow"], ["testing.md", "Testing"], ["ci.md", "CI and releases"]]],
   ];
   const russian = new Set(["clients-ru.md"]);
-  const titles = Object.assign({}, ...groups.map(([, guides]) => guides));
-  const known = (name) => Object.hasOwn(titles, name);
+  const known = (name) => /^[\w-]+(\.[\w-]+)*\.md$/.test(name);
+  const site = window.OVPN_SITE;
+  const hiddenLinks = site?.appsPublic ? [] : Object.values(site?.links || {});
+  let groups = backup;
 
   const content = document.getElementById("doc-content");
   const source = document.getElementById("doc-source");
-  const current = new URLSearchParams(location.search).get("doc") || "monitoring.md";
+  const changes = document.getElementById("doc-changes");
+  const current = new URLSearchParams(location.search).get("doc") || index;
 
   const escapeHtml = (value) => String(value)
     .replaceAll("&", "&amp;")
@@ -40,16 +29,15 @@
     .replaceAll("'", "&#39;")
     .replaceAll("`", "&#96;");
 
+  // Paths are relative to docs/. Guides open here, other files of the repository on GitHub.
   function routeHref(raw) {
     const href = raw.trim();
     if (/^(https?:|mailto:|#)/i.test(href)) return href;
-    const [, path, hash] = href.match(/^([^#]*)(#.*)?$/);
-    const clean = path.replace(/^(\.{0,2}\/)+/, "");
-    const name = clean.replace(/^docs\//, "");
-    if (known(name)) return `doc.html?doc=${encodeURIComponent(name)}${hash || ""}`;
-    // Anything with another scheme is dropped; other paths are files of the repository.
-    if (/^[a-z][a-z0-9+.-]*:/i.test(clean)) return "#";
-    return repository + clean.split("/").map(encodeURIComponent).join("/") + (hash || "");
+    if (/^[a-z][a-z0-9+.-]*:/i.test(href)) return "#";
+    const { pathname, hash } = new URL(href, "http://repository/docs/");
+    const name = pathname.replace(/^\/docs\//, "");
+    if (pathname.startsWith("/docs/") && known(name)) return `doc.html?doc=${encodeURIComponent(name)}${hash}`;
+    return repository + pathname.slice(1) + hash;
   }
 
   const emphasis = (html) => html
@@ -62,9 +50,14 @@
     const marked = text.replace(/`([^`]+)`/g, (_, code) => `\u0000${codes.push(code) - 1}\u0000`);
     let result = "";
     let last = 0;
-    for (const match of marked.matchAll(/\[([^\]]+)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g)) {
+    for (const match of marked.matchAll(/(!?)\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g)) {
+      const [, picture, label, target] = match;
+      const text = emphasis(escapeHtml(label));
       result += emphasis(escapeHtml(marked.slice(last, match.index)));
-      result += `<a href="${escapeHtml(routeHref(match[2]))}">${emphasis(escapeHtml(match[1]))}</a>`;
+      // Pictures only from docs/; a repository that is not public yet is named, not linked.
+      if (picture) result += /^[\w-]+(\/[\w.-]+)+$/.test(target) ? `<img src="${escapeHtml(target)}" alt="${escapeHtml(label)}" loading="lazy">` : text;
+      else if (hiddenLinks.some((link) => target.startsWith(link))) result += text;
+      else result += `<a href="${escapeHtml(routeHref(target))}">${text}</a>`;
       last = match.index + match[0].length;
     }
     result += emphasis(escapeHtml(marked.slice(last)));
@@ -163,6 +156,8 @@
           const quote = [];
           for (; i < rows.length && /^\s*>/.test(rows[i]); i += 1) quote.push(rows[i].replace(/^\s*>\s?/, ""));
           i -= 1;
+          const kind = quote[0]?.match(/^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]$/);
+          if (kind) quote[0] = `**${kind[1][0]}${kind[1].slice(1).toLowerCase()}**`;
           html.push(`<blockquote>${blocks(quote)}</blockquote>`);
           continue;
         }
@@ -205,38 +200,94 @@
     return { html: blocks(lines), headings };
   }
 
+  // Reads the index: headings and bold lines name the groups, the first link of a row is a guide.
+  function readIndex(markdown) {
+    const found = [];
+    let group = null;
+    for (const line of markdown.split("\n")) {
+      const name = line.match(/^## (.+)$/)?.[1] || line.match(/^\*\*(.+)\*\*$/)?.[1];
+      if (name) found.push(group = [plain(name), []]);
+      else if (group && /^\s*[-*] /.test(line)) {
+        for (const [, title, target] of line.split(": ")[0].matchAll(/\[([^\]]+)\]\(([^)]+)\)/g)) {
+          if (!/^https?:/.test(target)) group[1].push([target, russian.has(target) ? "Инструкция по подключению" : title]);
+        }
+      }
+    }
+    return found.filter(([, guides]) => guides.length);
+  }
+
   function navigation(headings = []) {
     const sections = headings.filter(({ level }) => level === 2);
-    document.getElementById("doc-nav").innerHTML = groups.map(([name, guides]) => `<h2>${name}</h2><ul>${
-      Object.entries(guides).map(([file, title]) => {
+    const home = `<ul><li><a href="doc.html"${current === index ? ' aria-current="page"' : ""}>All guides</a></li></ul>`;
+    document.getElementById("doc-nav").innerHTML = home + groups.map(([name, guides]) => `<h2>${escapeHtml(name)}</h2><ul>${
+      guides.map(([file, title]) => {
         const here = file === current;
         const lang = russian.has(file) ? ' lang="ru"' : "";
         const inside = here && sections.length > 1
           ? `<ul>${sections.map((part) => `<li><a href="#${escapeHtml(part.name)}">${escapeHtml(part.title)}</a></li>`).join("")}</ul>`
           : "";
-        return `<li${lang}><a href="doc.html?doc=${file}"${here ? ' aria-current="page"' : ""}>${title}</a>${inside}</li>`;
+        return `<li${lang}><a href="${escapeHtml(routeHref(file))}"${here ? ' aria-current="page"' : ""}>${escapeHtml(title)}</a>${inside}</li>`;
       }).join("")
     }</ul>`).join("");
+  }
+
+  function copyButtons() {
+    content.querySelectorAll("pre").forEach((block) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = "Copy";
+      button.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(block.textContent);
+          button.textContent = "Copied";
+        } catch {
+          button.textContent = "Select it";
+          getSelection().selectAllChildren(block);
+        }
+        setTimeout(() => { button.textContent = "Copy"; }, 2000);
+      });
+      const box = document.createElement("div");
+      box.className = "code";
+      block.replaceWith(box);
+      box.append(button, block);
+    });
   }
 
   function fail(message) {
     content.innerHTML = `<h1>${message}</h1><p>Pick a guide from the list, or <a href="https://github.com/agentram/ovpn/tree/main/docs">read them on GitHub</a>.</p>`;
   }
 
+  const get = async (name) => {
+    const response = await fetch(name, { cache: "no-cache" });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return response.text();
+  };
+
   async function load() {
     if (matchMedia("(max-width: 940px)").matches) document.querySelector(".doc-nav details").open = false;
     navigation();
     if (!known(current)) return fail("There is no such guide");
     source.href = `${repository}docs/${current}`;
+    changes.href = `https://github.com/agentram/ovpn/commits/main/docs/${current}`;
+    const list = get(index).catch(() => "");
+    list.then((markdown) => {
+      const found = readIndex(markdown);
+      if (found.length) groups = found;
+    });
     try {
-      const response = await fetch(current, { cache: "no-cache" });
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      const { html, headings } = render(await response.text());
+      // Without the index file, the menu itself is the index.
+      const markdown = current === index
+        ? (await list) || `# Documentation\n\n${backup.map(([name, guides]) => `## ${name}\n\n${guides.map(([file, title]) => `- [${title}](${file})`).join("\n")}`).join("\n\n")}`
+        : await get(current);
+      const { html, headings } = render(markdown);
       content.innerHTML = html;
       content.lang = russian.has(current) ? "ru" : "en";
-      document.title = `${headings[0]?.title || titles[current]} – OVPN`;
-      navigation(headings);
+      document.title = current === index ? "OVPN documentation" : `${headings[0]?.title || current} – OVPN`;
+      copyButtons();
+      if (current === index && !(await list)) source.href = "https://github.com/agentram/ovpn/tree/main/docs";
       if (location.hash) document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView();
+      await list;
+      navigation(headings);
     } catch {
       fail("The guide did not load");
     }

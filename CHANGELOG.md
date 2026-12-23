@@ -7,10 +7,13 @@ The format is based on Keep a Changelog and this repository uses plain semantic 
 ## 1.21.1
 
 - The project site is new (#119). The first screen shows what an internet provider and a website can see before and after a phone connects; the page then walks from an empty server to a working phone with real commands and output, and shows OVPN Desk and O Tunnel with synthetic data. The documentation viewer and the donation page use the same design. Donation addresses, QR files and public URLs are unchanged, and old `doc.html?doc=` links keep working.
+- Motion follows the scroll position: the first screen flies through the ring of the server, one lit cable with a lamp per section runs down the page, and packets in the server pool take another way when a server is switched off. Nothing moves when reduced motion is asked for.
+- A demo page lets visitors try everything without installing it: OVPN Desk with sample data, which loads only on request; a sample terminal with commands and table formats of this version; and O Tunnel on an iPhone and an Android phone. The phones also work on the first page.
+- The site has separate areas for the product, demo, documentation, support and donations. The documentation menu is read from `docs/README.md`, so it lists what `main` lists, and every guide links to its history.
 - The site stays static: no build step, trackers or outside requests, self-hosted fonts and scripts, and a strict Content Security Policy. It works from 360 px, with a keyboard, with reduced motion and, except for the documentation viewer, without scripts.
 - Links to the companion apps sit behind one switch in `docs/assets/site-config.js`, so nothing points at a repository that is not public yet.
 - The documentation viewer also lists the automatic checks and GitHub workflow guides, and renders nested lists, multi-line list items and numbered lists that are interrupted by a code block.
-- `make site-serve` shows the site locally the way GitHub Pages serves it. `make site-test` checks links, layout, keyboard use, accessibility, motion, page weight and donation details in Chromium; the new Site workflow runs the same checks when the site changes.
+- `make site-serve` shows the site locally the way GitHub Pages serves it. `make site-test` checks the demos, that the sample terminal uses only commands and flags of the program, links, layout, keyboard use, accessibility, motion, page weight and donation details in Chromium; the new Site workflow runs the same checks when the site changes.
 - The commands, the agent and the workspace database are unchanged.
 
 ## 1.21.0
