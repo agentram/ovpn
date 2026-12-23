@@ -187,7 +187,11 @@ function build(language, page, words) {
     return relative(here, mine.has(path) ? dir + path : path) + query + target.hash;
   };
   // A dash does not begin a line, and a name does not break.
-  const whole = (text) => text.replace(/ – /g, "&nbsp;– ").replaceAll("O Tunnel", "O&nbsp;Tunnel");
+  const whole = (text) => {
+    const joined = text.replace(/ – /g, "&nbsp;– ").replaceAll("O Tunnel", "O&nbsp;Tunnel");
+    // Chinese headings break only between words; Safari does not count the comma as such a place.
+    return language === "zh" && text.length < 40 ? joined.replace(/([，：])(?=[^\s&<])/g, "$1&#8203;") : joined;
+  };
   let html = walk(reveal(source[page]), (text) => whole(words[text] || text))
     .replace(/\s(href|src|poster)="([^"]*)"/g, (_, name, url) => ` ${name}="${move(url.replaceAll("&amp;", "&"))}"`)
     .replace(/\ssrcset="([^"]*)"/g, (_, list) => ` srcset="${list.split(", ").map((item) => item.replace(/^\S+/, move)).join(", ")}"`)

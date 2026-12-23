@@ -21,10 +21,14 @@ test.beforeEach(async ({ page }, info) => {
   page.on("response", (response) => response.status() >= 400 && problems.push(`${response.status()} ${response.url()}`));
   page.on("request", (request) => {
     const url = new URL(request.url());
-    if (!["127.0.0.1"].includes(url.hostname) && url.protocol !== "data:") problems.push(`outside request: ${url}`);
+    // WebKit draws the buttons of its video player from blob: pictures of the page itself.
+    if (new URL(url.origin === "null" ? "data:" : url.origin).hostname !== "127.0.0.1" && url.protocol !== "data:") problems.push(`outside request: ${url}`);
   });
 });
 test.afterEach(({}, info) => expect(info.problems).toEqual([]));
+
+// WebKit knows no permission to write: a click is enough there.
+const allowClipboard = (context) => context.grantPermissions(context.browser().browserType().name() === "webkit" ? ["clipboard-read"] : ["clipboard-read", "clipboard-write"]);
 
 async function open(page, path) {
   await page.goto(path);
@@ -116,6 +120,14 @@ test.describe("home page", () => {
     await expect(page.locator("#route").getByRole("button", { name: "Disconnect" })).toBeVisible();
     await page.keyboard.press("ArrowLeft");
     await expect(page.locator("#route").getByRole("button", { name: "Connect", exact: true })).toBeVisible();
+  });
+
+  test("the whole picture fits on the first screen of a laptop", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    for (const folder of Object.keys(languages)) {
+      await open(page, folder);
+      expect(await page.locator(".sites").evaluate((list) => list.getBoundingClientRect().bottom), folder).toBeLessThan(900);
+    }
   });
 
   test("a visitor who was faster is left alone", async ({ page }) => {
@@ -248,7 +260,7 @@ test.describe("home page", () => {
   });
 
   test("commands copy exactly", async ({ page, context }) => {
-    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await allowClipboard(context);
     await open(page, "");
     const block = page.locator(".copy").first();
     await block.getByRole("button").click();
@@ -676,7 +688,7 @@ test.describe("donations", () => {
   };
 
   test("addresses and QR codes are the known ones", async ({ page, context }) => {
-    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await allowClipboard(context);
     await open(page, "donate/");
     await expect(page.locator(".coins > li")).toHaveCount(Object.keys(wallets).length);
     for (const [id, [address, image, hash]] of Object.entries(wallets)) {
@@ -748,7 +760,7 @@ test.describe("guides", () => {
   });
 
   test("code in a guide copies exactly", async ({ page, context }) => {
-    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await allowClipboard(context);
     await open(page, "doc.html?doc=cli.md");
     const block = page.locator("#doc-content .code").first();
     await block.getByRole("button").click();
