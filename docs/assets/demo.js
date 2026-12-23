@@ -4,7 +4,7 @@
   start.hidden = false;
   start.addEventListener("click", () => {
     const frame = document.createElement("iframe");
-    frame.src = "desk/";
+    frame.src = "desk/?theme=dark&lang=en";
     frame.title = "OVPN Desk with sample data";
     start.textContent = "Starting…";
     frame.addEventListener("load", () => {
@@ -14,5 +14,12 @@
       frame.focus();
     }, { once: true });
     start.parentElement.append(frame);
+    // The app is laid out for a computer window: on a smaller one the whole picture shrinks.
+    new ResizeObserver(([{ contentRect: { width, height } }]) => {
+      const scale = Math.min(1, width / 1100);
+      frame.style.width = `${width / scale}px`;
+      frame.style.height = `${height / scale}px`;
+      frame.style.transform = `scale(${scale})`;
+    }).observe(start.parentElement);
   });
 })();

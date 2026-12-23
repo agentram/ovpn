@@ -7,18 +7,15 @@ import { expect, test } from "@playwright/test";
 const docs = fileURLToPath(new URL("../../docs/", import.meta.url));
 const read = (name) => readFileSync(docs + name, "utf8");
 const guides = readdirSync(docs).filter((name) => name.endsWith(".md"));
-const pages = ["", "demo/", "support/", "donate/", "doc.html", "doc.html?doc=clients.md", "doc.html?doc=cli.md"];
-// These two guides belong to the documentation rewrite (#120) and may arrive after the site.
-const awaited = ["README.md", "troubleshooting.md"].filter((name) => !existsSync(docs + name));
-const expected = (url) => awaited.some((name) => new URL(url, "http://site").pathname === `/ovpn/${name}`);
+const pages = ["", "demo/", "demo/code/", "support/", "donate/", "doc.html", "doc.html?doc=clients.md", "doc.html?doc=cli.md"];
 
 // Every page must stay silent: no script errors, blocked resources or failed requests.
 test.beforeEach(async ({ page }, info) => {
   const problems = [];
   info.problems = problems;
-  page.on("console", (message) => ["error", "warning"].includes(message.type()) && !expected(message.location().url) && problems.push(message.text()));
+  page.on("console", (message) => ["error", "warning"].includes(message.type()) && problems.push(message.text()));
   page.on("pageerror", (error) => problems.push(error.message));
-  page.on("response", (response) => response.status() >= 400 && !expected(response.url()) && problems.push(`${response.status()} ${response.url()}`));
+  page.on("response", (response) => response.status() >= 400 && problems.push(`${response.status()} ${response.url()}`));
   page.on("request", (request) => {
     const url = new URL(request.url());
     if (!["127.0.0.1"].includes(url.hostname) && url.protocol !== "data:") problems.push(`outside request: ${url}`);
@@ -271,7 +268,7 @@ test.describe("demo", () => {
     // The desktop app is offered as a recording and a link, not as a tiny window.
     await expect(page.locator("#desk-window")).toBeHidden();
     await expect(page.locator(".desk-small video")).toBeVisible();
-    await expect(page.locator('.desk-small a[href="desk/"]')).toBeVisible();
+    await expect(page.locator('.desk-small a[href^="desk/"]')).toBeVisible();
   });
 
   test("the terminal answers, remembers and explains mistakes", async ({ page }) => {
@@ -287,14 +284,14 @@ test.describe("demo", () => {
     await run("./ovpn user quota-set --username=sofia --monthly-gb=50", "quota updated for user sofia on 2 servers");
     await run("ovpn user list --server frankfurt", /sofia@global +│ ok +│ 2099-01-31 │ 0\.00GB \/ 50\.00GB/);
     await run("ovpn user disable --username sofia", "user sofia disabled on 2 servers");
-    await run("ovpn user link --server frankfurt --username sofia", "@fra.example.net:443");
+    await run("ovpn user link --server frankfurt --username sofia", "@fra.example.com:443");
     await expect(log.getByRole("img")).toBeVisible();
     await run("ovpn user list", 'Error: required flag(s) "server" not set');
     await run("ovpn doctor nowhere", "Error: not found");
     await run("rm -rf /", "This sample does not have that command.");
-    await run("ovpn --dry-run user add --username leo", "dry-run: local state and servers unchanged");
+    await run("ovpn --dry-run user add --username lucas", "dry-run: local state and servers unchanged");
     await input.press("ArrowUp");
-    await expect(input).toHaveValue("ovpn --dry-run user add --username leo");
+    await expect(input).toHaveValue("ovpn --dry-run user add --username lucas");
     await run("clear", "");
     await expect(log.locator(".t-row")).toHaveCount(0);
     // Every table is a clean rectangle.
@@ -317,7 +314,8 @@ test.describe("demo", () => {
       await input.press("Enter");
     }
     await expect(page.locator(".t-error")).toHaveCount(0);
-    await expect(page.locator(".t-note")).toHaveCount(1);
+    // The greeting and the remark next to the demo code.
+    await expect(page.locator(".t-note")).toHaveCount(2);
   });
 
   test("the terminal uses only commands and flags of the program", () => {
@@ -346,6 +344,89 @@ test.describe("demo", () => {
     await expect(desk.getByRole("heading", { name: "Access works" })).toBeVisible({ timeout: 15000 });
     await desk.getByRole("button", { name: "Extend" }).click();
     await expect(desk.getByRole("dialog")).toBeVisible();
+  });
+
+  test("the desktop app shrinks to fit a smaller window", async ({ page }) => {
+    await page.setViewportSize({ width: 1000, height: 800 });
+    await open(page, "demo/");
+    await page.getByRole("button", { name: "Start the desktop app" }).click();
+    await expect(page.locator("#desk-window")).toHaveClass(/is-live/, { timeout: 15000 });
+    const sizes = await page.evaluate(() => {
+      const [frame, body] = ["iframe", ".window-body"].map((name) => document.querySelector(`#desk-window ${name}`));
+      return { inside: frame.contentWindow.innerWidth, gap: Math.abs(frame.getBoundingClientRect().width - body.getBoundingClientRect().width) };
+    });
+    expect(sizes.inside).toBeGreaterThanOrEqual(1099);
+    expect(sizes.gap).toBeLessThan(2);
+  });
+
+  test("what a visitor does in a sandbox stays in the page", async ({ page, context }) => {
+    test.setTimeout(90000);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    // The outside requests themselves are caught for every test above.
+    const sent = [];
+    page.on("request", (request) => (request.method() !== "GET" || /visitor/.test(decodeURIComponent(request.url()))) && sent.push(`${request.method()} ${request.url()}`));
+    page.on("websocket", (socket) => sent.push(socket.url()));
+    await open(page, "demo/");
+
+    await page.getByRole("textbox", { name: "Command" }).fill("ovpn user add --username visitor-one");
+    await page.getByRole("button", { name: "Run" }).click();
+    await expect(page.getByRole("log")).toContainText("user added on 2 servers: visitor-one");
+    await page.getByRole("textbox", { name: "Command" }).fill("ovpn user link --server helsinki --username visitor-one");
+    await page.getByRole("button", { name: "Run" }).click();
+    await expect(page.getByRole("log").getByRole("img", { name: "Demo QR code, no access" })).toHaveAttribute("src", "../assets/qr-demo.svg");
+
+    for (const kind of ["ios", "android"]) {
+      const phone = page.locator(`[data-phone="${kind}"]`);
+      await phone.getByRole("button", { name: "Settings" }).click();
+      await phone.getByRole("button", { name: /^Add / }).click();
+      await phone.getByRole("button", { name: "Paste code or link" }).click();
+      await phone.getByRole("button", { name: "Amsterdam · REALITY" }).click();
+    }
+
+    await page.getByRole("button", { name: "Start the desktop app" }).click();
+    const desk = page.frameLocator("#desk-window iframe");
+    await expect(desk.getByRole("heading", { name: "Access works" })).toBeVisible({ timeout: 15000 });
+    for (const view of ["Servers", "Activity", "Users"]) await desk.getByRole("button", { name: view, exact: true }).first().click();
+    await desk.getByRole("button", { name: /Create and share/ }).click();
+    const dialog = desk.getByRole("dialog");
+    await dialog.getByLabel("User", { exact: true }).fill("visitor-two");
+    await dialog.getByRole("button", { name: "Review changes" }).click();
+    await dialog.getByRole("button", { name: "Apply changes" }).click();
+    await expect(dialog.getByRole("img").first()).toBeVisible({ timeout: 40000 });
+    // The code is one fixed picture, never made from what somebody typed.
+    expect(await dialog.getByRole("img").first().getAttribute("src")).toMatch(/\/assets\/qr-[\w-]+\.png$/);
+    await expect(dialog.getByRole("textbox").last()).toHaveValue("https://agentram.github.io/ovpn/demo/code/");
+
+    expect(sent).toEqual([]);
+    expect(await context.cookies()).toEqual([]);
+    const kept = await page.evaluate(async () => ({ local: Object.keys(localStorage), session: Object.keys(sessionStorage), databases: (await indexedDB.databases()).length }));
+    expect(kept.local.filter((key) => !["ovpn-desk.theme", "ovpn-desk.language"].includes(key))).toEqual([]);
+    expect({ ...kept, local: 0 }).toEqual({ local: 0, session: [], databases: 0 });
+  });
+
+  test("sandbox pages may not connect anywhere", () => {
+    for (const name of ["index.html", "demo/index.html", "demo/code/index.html", "demo/desk/index.html"]) {
+      const policy = /Content-Security-Policy" content="([^"]+)"/.exec(read(name))[1];
+      for (const rule of ["default-src 'none'", "script-src 'self'", "connect-src 'none'", "form-action 'none'"]) {
+        if (rule.startsWith("script") && name === "demo/code/index.html") expect(policy).not.toContain("script-src");
+        else expect(policy, name).toContain(rule);
+      }
+    }
+  });
+
+  test("the demo code leads to a page that says so", async ({ page }) => {
+    // The code was decoded once by hand; the hash keeps it from changing unnoticed.
+    expect(createHash("sha256").update(read("assets/qr-demo.svg")).digest("hex")).toBe("22ae1829581f2ae2448d970997753d94e034b7716fa6753eaacdf46aa1de16f9");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await open(page, "demo/code/");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("You scanned a\u00a0demo\u00a0code");
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex");
+    expect(read("sitemap.xml")).not.toContain("demo/code");
+    await page.getByRole("link", { name: "Back to the demo" }).click();
+    await expect(page).toHaveURL(/\/ovpn\/demo\/$/);
+    await page.goBack();
+    await page.getByRole("link", { name: "Set up your own server" }).click();
+    await expect(page).toHaveURL(/\/ovpn\/#quick-start$/);
   });
 
   test("the desktop app carries nothing from the computer that built it", () => {
@@ -460,7 +541,7 @@ test.describe("guides", () => {
 test("every local link and anchor exists", async ({ page, baseURL }) => {
   const anchors = new Map();
   const found = [];
-  const paths = ["", "demo/", "support/", "donate/", "doc.html", ...guides.map((name) => `doc.html?doc=${name}`)];
+  const paths = ["", "demo/", "demo/code/", "support/", "donate/", "doc.html", ...guides.map((name) => `doc.html?doc=${name}`)];
   for (const path of paths) {
     await open(page, path);
     const url = new URL(path, baseURL);
@@ -480,7 +561,7 @@ test("every local link and anchor exists", async ({ page, baseURL }) => {
       continue;
     }
     const guide = url.searchParams.get("doc");
-    if (guide && ![...guides, ...awaited].includes(guide)) broken.push(`${from} -> ${href}`);
+    if (guide && !guides.includes(guide)) broken.push(`${from} -> ${href}`);
     const known = anchors.get(url.pathname + url.search);
     const missing = known
       ? url.hash && !known.has(decodeURIComponent(url.hash.slice(1)))
@@ -493,7 +574,7 @@ test("every local link and anchor exists", async ({ page, baseURL }) => {
 test("examples use only reserved addresses and names", () => {
   for (const name of ["index.html", "demo/index.html", "support/index.html", "assets/home.js", "assets/phone.js", "assets/terminal.js", "assets/qr-demo.svg"]) {
     for (const [address] of read(name).matchAll(/\b\d{1,3}(?:\.\d{1,3}){3}\b/g)) {
-      expect(address).toMatch(/^(192\.0\.2|198\.51\.100|203\.0\.113)\./);
+      expect(address).toMatch(/^203\.0\.113\./);
     }
   }
 });

@@ -151,12 +151,9 @@
   const toggle = $(".film-toggle");
   const chapters = $$(".chapters button");
   const narrow = window.matchMedia("(max-width: 620px)");
-  const cut = 1.8; // seconds removed from the start of the narrow recording
   let paused = still.matches; // the viewer's choice, or no autoplay with reduced motion
-  let offset = 0;
   function source() {
     const name = narrow.matches ? "add-person-narrow" : "add-person";
-    offset = narrow.matches ? cut : 0;
     const [mp4, webm] = $$("source", film);
     if (mp4.src.endsWith(`/${name}.mp4`)) return;
     mp4.src = `assets/desk/${name}.mp4`;
@@ -168,7 +165,7 @@
   }
   const play = () => film.play().catch(() => {});
   function mark() {
-    const now = film.currentTime + offset + 0.05;
+    const now = film.currentTime + 0.05;
     const current = chapters.findLastIndex((button) => Number(button.dataset.at) <= now);
     chapters.forEach((button, i) => button.setAttribute("aria-current", String(i === current && film.currentTime > 0)));
   }
@@ -186,7 +183,7 @@
   });
   chapters.forEach((button) => button.addEventListener("click", () => {
     paused = false;
-    const at = Math.max(0, Number(button.dataset.at) - offset);
+    const at = Number(button.dataset.at);
     const go = () => {
       film.currentTime = at;
       play();

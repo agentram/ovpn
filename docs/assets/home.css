@@ -454,6 +454,14 @@ button.pool-node:hover { border-color: var(--soft); }
 }
 
 /* ---------- Questions, donation, documentation ---------- */
+.fit { padding: 32px 0 112px; }
+.fit .wrap { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 32px 72px; align-items: start; }
+.fit-list { display: grid; gap: 30px; margin: 0; }
+.fit-list dt { font-size: 1.1875rem; font-weight: 750; }
+.fit-list dd { margin: 6px 0 0; color: var(--soft); }
+.fit-yes { padding: 26px 30px 22px; border-radius: 0 28px 28px 0; border-left: 6px solid var(--green); background: var(--raised); }
+.fit-yes dt { font-size: 1.5rem; }
+.fit-yes dd { font-size: 1.3125rem; line-height: 1.5; color: var(--text); }
 .faq { padding: 104px 0; }
 .faq .wrap, .give .wrap { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 32px 72px; align-items: start; }
 details { border-top: 2px solid var(--line); }
@@ -480,7 +488,8 @@ details p code, details p a { color: var(--text); }
 @media (max-width: 940px) {
   .faq { padding: 72px 0; }
   .give { padding: 0 0 72px; }
-  .faq .wrap, .give .wrap, .doc-groups { grid-template-columns: minmax(0, 1fr); }
+  .fit { padding: 8px 0 80px; }
+  .fit .wrap, .faq .wrap, .give .wrap, .doc-groups { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 480px) {
   .doc-groups > div:nth-child(2) ul { columns: 1; }

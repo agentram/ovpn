@@ -1,0 +1,9 @@
+/* Page behind the demo QR code. People arrive here with a phone camera. */
+.code-page { display: flex; flex-direction: column; align-items: flex-start; gap: 24px; min-height: 100vh; min-height: 100svh; max-width: 40rem; margin: 0 auto; padding: 28px 24px 40px; }
+.code-page .brand { margin-bottom: auto; }
+.code-page h1 { font-size: clamp(2.75rem, 13vw, 5rem); font-weight: 800; line-height: 0.98; letter-spacing: -0.03em; }
+.code-page > p { font-size: 1.3125rem; line-height: 1.5; color: var(--soft); }
+.code-page > .code-note { padding-left: 20px; border-left: 5px solid var(--cobalt); color: var(--text); }
+.code-links { display: flex; flex-wrap: wrap; gap: 12px; width: 100%; }
+.code-tunnel { width: 100%; max-width: 400px; height: auto; margin-top: auto; fill: none; stroke: var(--cobalt-deep); stroke-width: 13; }
+@media (max-width: 480px) { .code-links .button { width: 100%; justify-content: center; text-align: center; } }

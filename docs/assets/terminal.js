@@ -10,11 +10,11 @@
 
   // ---- Made-up workspace. Reloading the page brings it back.
   const servers = [
-    { id: 1, name: "frankfurt", country: "DE", host: "198.51.100.10", domain: "fra.example.net" },
-    { id: 2, name: "helsinki", country: "FI", host: "203.0.113.20", domain: "hel.example.net" },
+    { id: 1, name: "frankfurt", country: "DE", host: "203.0.113.10", domain: "fra.example.com" },
+    { id: 2, name: "helsinki", country: "FI", host: "203.0.113.20", domain: "hel.example.com" },
   ];
   const users = [
-    { name: "maria", uuid: "c041496d-8e1f-4dcb-a057-052e449003fd", expiry: date(189), quota: 300, used: { frankfurt: [1.62, 16.78], helsinki: [0.31, 4.05] }, enabled: true },
+    { name: "emma", uuid: "c041496d-8e1f-4dcb-a057-052e449003fd", expiry: date(189), quota: 300, used: { frankfurt: [1.62, 16.78], helsinki: [0.31, 4.05] }, enabled: true },
     { name: "daniel", uuid: "6f1c2a90-52d7-4b1e-9c34-7be0a1d2f358", expiry: date(2), quota: 300, used: { frankfurt: [3.9, 37.3], helsinki: [0, 0] }, enabled: true },
     { name: "alex", uuid: "b27d90e4-1a6c-4f08-8d53-90c4e7f1a2b6", expiry: "", quota: 100, used: { frankfurt: [6.05, 81.4], helsinki: [1.1, 9.72] }, enabled: true },
   ];
@@ -101,7 +101,7 @@
       flags: ["server", "username"], need: ["server", "username"],
       run: ({ server: name, username }) => {
         const { domain } = server(name);
-        return [`vless://${user(username).uuid}@${domain}:443?…`, { qr: true }];
+        return [`vless://${user(username).uuid}@${domain}:443?…`, { qr: true }, { note: "The link is made up, and the code is the same for everybody: it only opens a page of this site." }];
       },
     },
     "user quota-set": {
@@ -144,10 +144,10 @@
     "doctor": ["ovpn user list --server frankfurt", "ovpn user add --username sofia", "ovpn user top --server frankfurt"],
     "user list": ["ovpn user add --username sofia", `ovpn user expiry-set --username daniel --date ${date(90)}`, "ovpn user quota-set --username alex --monthly-gb 200"],
     "user add": ["ovpn user link --server frankfurt --username sofia", "ovpn user list --server frankfurt", "ovpn user disable --username sofia"],
-    "user link": ["ovpn user list --server frankfurt", "ovpn user disable --username maria", "ovpn doctor helsinki"],
-    "user disable": ["ovpn user list --server frankfurt", "ovpn user enable --username maria", "ovpn server list"],
+    "user link": ["ovpn user list --server frankfurt", "ovpn user disable --username emma", "ovpn doctor helsinki"],
+    "user disable": ["ovpn user list --server frankfurt", "ovpn user enable --username emma", "ovpn server list"],
   };
-  const fallback = ["ovpn user list --server frankfurt", "ovpn user top --server frankfurt", "ovpn --dry-run user add --username leo"];
+  const fallback = ["ovpn user list --server frankfurt", "ovpn user top --server frankfurt", "ovpn --dry-run user add --username lucas"];
 
   function answer(line) {
     const words = line.trim().split(/\s+/);
@@ -196,9 +196,9 @@
     const row = document.createElement("div");
     row.className = `t-row ${kind}`;
     if (text.qr) {
-      const image = new Image(180, 180);
+      const image = new Image(180, 198);
       image.src = "../assets/qr-demo.svg";
-      image.alt = "Example QR code printed in the terminal";
+      image.alt = "Demo QR code, no access";
       row.append(image);
     } else if (typeof text === "string" && text.startsWith("[PASS]")) {
       const word = document.createElement("b");

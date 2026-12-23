@@ -21,7 +21,7 @@ Xray is the VPN server program. VLESS is its protocol, and REALITY makes the tra
 
 There is no web panel to expose and no account to create: servers, users and keys are kept on your computer.
 
-[Quick start](#quick-start) · [Documentation](docs/README.md) · [Client setup](docs/clients.md) · [Project site](https://agentram.github.io/ovpn/) · [Release 1.21.0](https://github.com/agentram/ovpn/releases/tag/1.21.0)
+[Quick start](#quick-start) · [Documentation](docs/README.md) · [Client setup](docs/clients.md) · [Project site](https://agentram.github.io/ovpn/) · [Release 1.21.1](https://github.com/agentram/ovpn/releases/tag/1.21.1)
 
 ## How it works
 
@@ -77,13 +77,13 @@ You need only Core and any compatible client; the other projects make daily use 
 ### 1. Build the command line
 
 ```bash
-git clone --branch 1.21.0 --depth 1 https://github.com/agentram/ovpn.git
+git clone --branch 1.21.1 --depth 1 https://github.com/agentram/ovpn.git
 cd ovpn
 make build
 ./ovpn version
 ```
 
-The last command prints `1.21.0`. The result is one file, `ovpn`; Docker is not needed on your computer.
+The last command prints `1.21.1`. The result is one file, `ovpn`; Docker is not needed on your computer.
 
 ### 2. Check that you can reach the server
 

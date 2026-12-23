@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; frame-src 'self'; media-src 'self'; base-uri 'none'; form-action 'none'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'none'; frame-src 'self'; media-src 'self'; base-uri 'none'; form-action 'none'">
     <title>OVPN demo: try the apps in your browser</title>
     <meta name="description" content="Click through OVPN Desk, a sample terminal and the O Tunnel phone app. Made-up servers and people, nothing to install.">
     <link rel="canonical" href="https://agentram.github.io/ovpn/demo/">
@@ -66,10 +66,10 @@
         <div class="wrap">
           <div class="demo-head">
             <h2>OVPN Desk</h2>
-            <p>This is the real window of the desktop app, connected to pretend servers. Click anything.</p>
+            <p>This is the real window of the desktop app, with made-up servers and people. Click anything.</p>
           </div>
           <div class="window" id="desk-window">
-            <div class="window-bar"><svg aria-hidden="true"><use href="#mark"/></svg><span>OVPN Desk, sample data</span><a href="desk/" target="_blank" rel="noopener">Open full screen</a></div>
+            <div class="window-bar"><svg aria-hidden="true"><use href="#mark"/></svg><span>OVPN Desk, sample data</span><a href="desk/?theme=dark&amp;lang=en" target="_blank" rel="noopener">Open full screen</a></div>
             <div class="window-body">
               <img src="../assets/desk/overview-960.webp" width="960" height="600" alt="">
               <button class="button primary window-start" type="button" hidden>Start the desktop app</button>
@@ -81,7 +81,7 @@
               <source src="../assets/desk/add-person-narrow.mp4" type="video/mp4">
               <source src="../assets/desk/add-person-narrow.webm" type="video/webm">
             </video>
-            <p>The app is made for a computer screen. You can still <a href="desk/">open it on this one</a>, but it will be cramped.</p>
+            <p>The app is made for a computer screen. You can still <a href="desk/?theme=dark&amp;lang=en">open it on this one</a>, but it will be cramped.</p>
           </div>
           <div class="missions">
             <h3>Three things to try</h3>
@@ -98,7 +98,7 @@
         <div class="wrap">
           <div class="demo-head">
             <h2>The terminal</h2>
-            <p>The same work as text. The commands are real; the answers are samples in the format of OVPN 1.21.0.</p>
+            <p>The same work as text. The commands are real; the answers are made up, in the format of OVPN 1.21.0.</p>
           </div>
           <div class="terminal" id="terminal">
             <pre tabindex="0"><code>$ ovpn user add --username sofia
@@ -113,7 +113,7 @@ user added on 2 servers: sofia</code></pre>
         <div class="wrap">
           <div class="demo-head">
             <h2>O Tunnel</h2>
-            <p>What the people you share with see. These phones are drawn after the real apps.</p>
+            <p>What the people you share with see. These phones are drawn after the real apps, with made-up servers. They connect to nothing.</p>
             <ul>
               <li>Turn the VPN off and on with the big button.</li>
               <li>Change the profile while it is connected.</li>

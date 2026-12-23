@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; media-src 'self'; base-uri 'none'; form-action 'none'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'none'; media-src 'self'; base-uri 'none'; form-action 'none'">
     <title>OVPN: run your own VPN server</title>
     <meta name="description" content="Open-source tools that set up a private VPN on a server you rent and give each person their own link or QR code. Run it from a desktop app or the terminal.">
     <link rel="canonical" href="https://agentram.github.io/ovpn/">
@@ -123,14 +123,15 @@
               <div class="step">
                 <h3>Install it on your server</h3>
                 <p>Tell OVPN where the server is. It installs Docker if it is missing, starts the VPN and finds out which country the server is in, so people see its flag in their app.</p>
+                <p class="fine">Xray is the VPN server program. VLESS is its protocol, and REALITY makes the traffic look like a visit to an ordinary HTTPS site.</p>
               </div>
               <figure class="stage">
                 <div class="map" data-step="1" aria-hidden="true">
-                  <span class="node"><svg><use href="#i-laptop"/></svg>Your computer</span><i class="link">SSH</i><span class="node ring-node"><svg><use href="#mark"/></svg><b><svg class="flag"><use href="#flag-de"/></svg>frankfurt</b></span><i class="link"></i><span class="node"><svg><use href="#i-phone"/></svg>maria</span>
+                  <span class="node"><svg><use href="#i-laptop"/></svg>Your computer</span><i class="link">SSH</i><span class="node ring-node"><svg><use href="#mark"/></svg><b><svg class="flag"><use href="#flag-de"/></svg>frankfurt</b></span><i class="link"></i><span class="node"><svg><use href="#i-phone"/></svg>emma</span>
                 </div>
                 <pre class="term" tabindex="0" aria-label="Terminal: add and install a server"><code><span class="cmd">ovpn server add --name frankfurt \
-    --host 198.51.100.10 \
-    --domain fra.example.net \
+    --host 203.0.113.10 \
+    --domain fra.example.com \
     --ssh-user root \
     --ssh-identity ~/.ssh/id_ed25519</span>
 <span class="out">server added: frankfurt (id=1 role=vpn)</span>
@@ -146,7 +147,7 @@
               </div>
               <figure class="stage">
                 <div class="map" data-step="2" aria-hidden="true">
-                  <span class="node"><svg><use href="#i-laptop"/></svg>Your computer</span><i class="link">SSH</i><span class="node ring-node"><svg><use href="#mark"/></svg><b><svg class="flag"><use href="#flag-de"/></svg>frankfurt</b></span><i class="link"></i><span class="node"><svg><use href="#i-phone"/></svg>maria</span>
+                  <span class="node"><svg><use href="#i-laptop"/></svg>Your computer</span><i class="link">SSH</i><span class="node ring-node"><svg><use href="#mark"/></svg><b><svg class="flag"><use href="#flag-de"/></svg>frankfurt</b></span><i class="link"></i><span class="node"><svg><use href="#i-phone"/></svg>emma</span>
                 </div>
                 <pre class="term" tabindex="0" aria-label="Terminal: check a server"><code><span class="cmd">ovpn doctor frankfurt</span>
 <span class="out">Server: frankfurt</span>
@@ -168,11 +169,11 @@
               </div>
               <figure class="stage">
                 <div class="map" data-step="3" aria-hidden="true">
-                  <span class="node"><svg><use href="#i-laptop"/></svg>Your computer</span><i class="link">SSH</i><span class="node ring-node"><svg><use href="#mark"/></svg><b><svg class="flag"><use href="#flag-de"/></svg>frankfurt</b></span><i class="link"></i><span class="node"><svg><use href="#i-phone"/></svg>maria</span>
+                  <span class="node"><svg><use href="#i-laptop"/></svg>Your computer</span><i class="link">SSH</i><span class="node ring-node"><svg><use href="#mark"/></svg><b><svg class="flag"><use href="#flag-de"/></svg>frankfurt</b></span><i class="link"></i><span class="node"><svg><use href="#i-phone"/></svg>emma</span>
                 </div>
-                <pre class="term" tabindex="0" aria-label="Terminal: add a person"><code><span class="cmd">ovpn user add --username maria \
+                <pre class="term" tabindex="0" aria-label="Terminal: add a person"><code><span class="cmd">ovpn user add --username emma \
     --expiry 2027-06-30</span>
-<span class="out ok">user added: maria</span></code></pre>
+<span class="out ok">user added: emma</span></code></pre>
               </figure>
             </li>
             <li>
@@ -182,14 +183,15 @@
               </div>
               <figure class="stage">
                 <div class="map" data-step="4" aria-hidden="true">
-                  <span class="node"><svg><use href="#i-laptop"/></svg>Your computer</span><i class="link">SSH</i><span class="node ring-node"><svg><use href="#mark"/></svg><b><svg class="flag"><use href="#flag-de"/></svg>frankfurt</b></span><i class="link"></i><span class="node"><svg><use href="#i-phone"/></svg>maria</span>
+                  <span class="node"><svg><use href="#i-laptop"/></svg>Your computer</span><i class="link">SSH</i><span class="node ring-node"><svg><use href="#mark"/></svg><b><svg class="flag"><use href="#flag-de"/></svg>frankfurt</b></span><i class="link"></i><span class="node"><svg><use href="#i-phone"/></svg>emma</span>
                 </div>
                 <div class="term" role="group" aria-label="Terminal: get a link and a QR code">
                   <code><span class="cmd">ovpn user link --server frankfurt \
-    --username maria</span>
-<span class="out clip">vless://c041496d-8e1f-4dcb-a057-052e449003fd@fra.example.net:443</span></code>
-                  <img class="out" src="assets/qr-demo.svg" width="190" height="190" loading="lazy" alt="Example QR code printed in the terminal">
+    --username emma</span>
+<span class="out clip">vless://c041496d-8e1f-4dcb-a057-052e449003fd@fra.example.com:443</span></code>
+                  <img class="out" src="assets/qr-demo.svg" width="190" height="209" loading="lazy" alt="Demo QR code, no access">
                 </div>
+                <figcaption>Names, addresses and the link are made up. The code is a demo that gives no access.</figcaption>
               </figure>
             </li>
             <li class="rail" aria-hidden="true"><i></i></li>
@@ -210,13 +212,13 @@
                 <source src="assets/desk/add-person.mp4" type="video/mp4">
                 <source src="assets/desk/add-person.webm" type="video/webm">
               </video>
-              <div class="film-note"><button class="film-toggle" type="button" hidden>Play</button><p>Recorded in OVPN Desk 0.14.0 with demo servers and made-up people, slightly sped up.</p></div>
+              <div class="film-note"><button class="film-toggle" type="button" hidden>Play</button><p>Recorded in the demo of OVPN Desk 0.14.2: made-up servers and people, slightly sped up. The code gives no access.</p></div>
             </div>
             <ol class="chapters" aria-label="Parts of the recording">
               <li><button type="button" data-at="1.8"><strong>Fill in a name</strong><span>Pick a traffic limit and an end date, or keep the defaults.</span></button></li>
-              <li><button type="button" data-at="4.4"><strong>Review the change</strong><span>Desk lists every server it is about to touch.</span></button></li>
-              <li><button type="button" data-at="6.4"><strong>Watch it happen</strong><span>Lock, backup, change, check: each server reports its step live.</span></button></li>
-              <li><button type="button" data-at="15.3"><strong>Share the code</strong><span>The QR code and the link are ready to send.</span></button></li>
+              <li><button type="button" data-at="5.8"><strong>Review the change</strong><span>Desk lists every server it is about to touch.</span></button></li>
+              <li><button type="button" data-at="7.8"><strong>Watch it happen</strong><span>Lock, backup, change, check: each server reports its step live.</span></button></li>
+              <li><button type="button" data-at="14.3"><strong>Share the code</strong><span>The QR code and the link are ready to send.</span></button></li>
             </ol>
           </div>
 
@@ -232,7 +234,7 @@
           </div>
 
           <div class="get-app">
-            <p>The same window runs in your browser, connected to pretend servers. Click anything.</p>
+            <p>The same window runs in your browser, with made-up servers and people. Click anything.</p>
             <p class="actions"><a class="button primary" href="demo/#desk">Try OVPN Desk</a><a class="button" data-apps="public" data-app="desk" hidden>Get OVPN Desk</a></p>
             <p data-apps="soon">The app itself is not public yet. Its source and downloads will be linked here. The terminal version is ready today.</p>
           </div>
@@ -253,15 +255,15 @@
           </div>
           <div class="handover">
             <div role="tabpanel" id="panel-qr" aria-labelledby="way-qr" tabindex="0">
-              <img src="assets/qr-site.svg" width="300" height="300" loading="lazy" alt="QR code that opens this page">
-              <p>They point the camera of their VPN app at your screen. This one only opens this page.</p>
+              <img src="assets/qr-demo.svg" width="300" height="329" loading="lazy" alt="Demo QR code, no access">
+              <p>They point the camera of their VPN app at your screen. This code is only a demo: it opens a short note.</p>
             </div>
             <div role="tabpanel" id="panel-link" aria-labelledby="way-link" tabindex="0" hidden>
-              <div class="chat"><p>Here is your VPN. Tap, import, connect.</p><p class="mono">vless://c041496d-8e1f…@fra.example.net:443</p></div>
+              <div class="chat"><p>Here is your VPN. Tap, import, connect.</p><p class="mono">vless://c041496d-8e1f…@fra.example.com:443</p></div>
               <p>A standard VLESS link. Compatible apps such as Hiddify, v2rayNG, v2rayN and Streisand import it as it is.</p>
             </div>
             <div role="tabpanel" id="panel-sub" aria-labelledby="way-sub" tabindex="0" hidden>
-              <div class="chat"><p class="mono">https://fra.example.net/sub/…</p>
+              <div class="chat"><p class="mono">https://fra.example.com/sub/…</p>
                 <ul class="profiles">
                   <li><svg class="flag" aria-hidden="true"><use href="#flag-de"/></svg>frankfurt</li>
                   <li><svg class="flag" aria-hidden="true"><use href="#flag-fi"/></svg>helsinki</li>
@@ -271,14 +273,14 @@
             </div>
             <div role="tabpanel" id="panel-code" aria-labelledby="way-code" tabindex="0" hidden>
               <div class="chat"><p class="mono">OT1:…</p></div>
-              <p>For the O Tunnel app. A code sets up one phone and expires after 30 minutes unless you choose longer. Later changes reach the phone on their own.</p>
+              <p>Works only in O Tunnel. A code sets up one phone and expires after 30 minutes unless you choose longer. Later changes reach the phone on their own.</p>
             </div>
           </div>
           <div class="tunnel-app">
             <div class="tunnel-copy">
               <h3>O Tunnel, the app for the other end</h3>
-              <p>One big button. It says the VPN is on only after a page has loaded through it. Built for Android 10 and iOS 16 or later. Go on, press it.</p>
-              <p data-apps="soon"><strong>Not public yet.</strong> Until then, use one of the apps in the <a href="doc.html?doc=clients.md">client guide</a>, also <a href="doc.html?doc=clients-ru.md" hreflang="ru">in Russian</a>.</p>
+              <p>One big button. It says the VPN is on only after a page has loaded through it. Built for Android 10 and iOS 16 or later. Go on, press it: this one is drawn, with made-up servers.</p>
+              <p><strong>It is in no app store yet.</strong> If you have a QR code today, install v2rayNG or Hiddify on Android, or Streisand on iPhone. The <a href="doc.html?doc=clients.md">client guide</a>, also <a href="doc.html?doc=clients-ru.md" hreflang="ru">in Russian</a>, has the official links. A code that starts with <code>OT1:</code> works only in O Tunnel.</p>
               <p class="actions" data-apps="public" hidden><a class="button" data-app="android">O Tunnel for Android</a><a class="button" data-app="ios">O Tunnel for iOS</a></p>
             </div>
             <div class="phones">
@@ -354,6 +356,17 @@
         </div>
       </section>
 
+      <section class="fit" id="fit">
+        <div class="wrap">
+          <h2>Is it for you?</h2>
+          <dl class="fit-list">
+            <div class="fit-yes"><dt>Choose OVPN if</dt><dd>you want Xray without a web panel on the server, several servers managed from one computer, and checks that test a real person’s access.</dd></div>
+            <div><dt>Choose something else if</dt><dd>you want a panel in the browser (<a href="https://github.com/MHSanaei/3x-ui">3x-ui</a>), WireGuard (<a href="https://github.com/wg-easy/wg-easy">wg-easy</a>) or ready-made store apps that set up the server (<a href="https://github.com/amnezia-vpn/amnezia-client">Amnezia</a>).</dd></div>
+            <div><dt>Not available yet</dt><dd>a ready-made download of Core, O Tunnel in the app stores, and a speed limit per person.</dd></div>
+          </dl>
+        </div>
+      </section>
+
       <section class="start" id="quick-start">
         <div class="wrap">
           <div class="start-need">
@@ -361,7 +374,7 @@
             <p>You need three things before you begin.</p>
             <ul>
               <li><strong>A clean server</strong> with Debian 12 or Ubuntu 22.04, or later, that you can reach with an SSH key. Port 443 must be free and open.</li>
-              <li><strong>A domain name</strong> that points to it.</li>
+              <li><strong>A domain name</strong> that points to it. No domain yet? Use the IP address of the server in its place for a first try.</li>
               <li><strong>A Mac or Linux computer</strong> with Git, Make and Go 1.27.5 or later, to build the program.</li>
             </ul>
             <p>Connect to the server once with <code>ssh</code> first and check its host key. For a server you will rely on, harden it with the <a href="https://github.com/agentram/ovpn/blob/main/README.ansible.md">Ansible playbooks</a>.</p>
@@ -369,7 +382,7 @@
           <ol class="commands">
             <li>
               <h3>Build the program</h3>
-              <div class="copy"><pre tabindex="0"><code>git clone --branch 1.21.0 --depth 1 https://github.com/agentram/ovpn.git
+              <div class="copy"><pre tabindex="0"><code>git clone --branch 1.21.1 --depth 1 https://github.com/agentram/ovpn.git
 cd ovpn
 make build</code></pre></div>
             </li>
@@ -394,7 +407,7 @@ make build</code></pre></div>
             </li>
             <li>
               <h3>Connect your phone</h3>
-              <p>Scan the QR code in the terminal with an app from the <a href="doc.html?doc=clients.md">client guide</a>, connect, and open a website. If it loads, you are done. If not, see <a href="support/">what to check</a>.</p>
+              <p>Scan the QR code in the terminal with v2rayNG or Hiddify on Android, or Streisand on iPhone. The <a href="doc.html?doc=clients.md">client guide</a> has the official links. Connect and open a website. If it loads, you are done. If not, see <a href="support/">what to check</a>.</p>
             </li>
           </ol>
         </div>
@@ -438,6 +451,7 @@ make build</code></pre></div>
               <li><a href="doc.html?doc=transports.md">Connection methods</a></li>
               <li><a href="doc.html?doc=ha.md">High availability</a></li>
               <li><a href="doc.html?doc=monitoring.md">Monitoring</a></li>
+              <li><a href="doc.html?doc=troubleshooting.md">Troubleshooting</a></li>
               <li><a href="doc.html?doc=probes.md">Traffic probes</a></li>
               <li><a href="doc.html?doc=observation.md">Automatic checks</a></li>
               <li><a href="doc.html?doc=upgrades.md">Upgrades and recovery</a></li>
