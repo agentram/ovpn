@@ -1,6 +1,6 @@
-# Development Guide
+# Development guide
 
-Contributor reference for `ovpn`.
+How OVPN Core is built, for people who change its code. To install and run a server, start with the [README](README.md).
 
 ## Architecture summary
 
@@ -14,6 +14,29 @@ Core model:
 - runtime sidecar: `ovpn-agent` for health, stats, quota, and runtime operations
 - optional monitoring stack: Prometheus, Alertmanager, Grafana, node_exporter, cAdvisor, `ovpn-telegram-bot`
 
+```mermaid
+flowchart LR
+  subgraph local["Operator's computer"]
+    cli["ovpn CLI<br/>cmd/ovpn"]
+    db[("SQLite<br/>~/.ovpn/ovpn.db")]
+    ansible["Ansible<br/>optional host setup"]
+  end
+  subgraph host["VPN host: Docker Compose in /opt/ovpn"]
+    xray["Xray<br/>443/tcp"]
+    agent["ovpn-agent<br/>loopback only"]
+    monitoring["Monitoring<br/>optional"]
+  end
+  clients["Clients"]
+  cli --- db
+  cli -->|"SSH: render, upload, apply"| host
+  ansible -->|"packages, firewall, SSH"| host
+  agent -->|"users, quotas, statistics"| xray
+  monitoring -->|metrics| agent
+  clients -->|VLESS| xray
+```
+
+An optional entry server adds HAProxy in front of several VPN hosts. See [high availability](docs/ha.md).
+
 ## Responsibility split
 
 - `ansible/`: host bootstrap and security baseline
@@ -24,33 +47,16 @@ Core model:
 ## Repository map
 
 ```text
-cmd/
-  ovpn/
-  ovpn-agent/
-  ovpn-telegram-bot/
-internal/
-  backup/
-  cli/
-  deploy/
-  doctor/
-  model/
-  ssh/
-  stats/
-  store/local/
-  store/remote/
-  util/
-  xrayapi/
-  xraycfg/
-ansible/
-  inventories/
-  playbooks/
-  roles/
-docs/
-  ci.md
-  monitoring.md
-  security.md
-  testing.md
-  upgrades.md
+cmd/ovpn, cmd/ovpn-agent, cmd/ovpn-telegram-bot   programs
+internal/cli                                      commands
+internal/deploy, ssh, backup, doctor              work on a server
+internal/xraycfg, xrayapi, haproxy, ha            Xray and HAProxy configuration
+internal/model, store, stats, subscription        users, state, quotas, subscriptions
+internal/machine, operations, deskmonitor         protocol and background work for Desk
+internal/probe, observation, integrations         connection checks
+ansible/                                          optional host setup
+docs/                                             documentation and the project site
+tests/                                            end-to-end and CI checks
 ```
 
 Runtime image defaults are centralized in `internal/defaults/images.go`.
@@ -103,15 +109,18 @@ ANSIBLE_CONFIG=ansible.cfg ansible-playbook -i inventories/example/hosts.yml pla
 ANSIBLE_CONFIG=ansible.cfg ansible-playbook -i inventories/example/hosts.yml playbooks/security.yml --syntax-check
 ```
 
-## Documentation map
+## Embedded runtime files
 
-- operator entrypoint: `README.md`
-- host bootstrap: `README.ansible.md`
-- security model: `docs/security.md`
-- monitoring: `docs/monitoring.md`
-- public CI/release automation: `docs/ci.md`
-- testing strategy: `docs/testing.md`
-- upgrades and cleanup: `docs/upgrades.md`
+`make build` puts the Linux `ovpn-agent` and `ovpn-telegram-bot` binaries inside the `ovpn` executable. After the build, `ovpn` needs neither Go nor the source folder. Set `OVPN_REPO_ROOT` only for a development build without these files, or to deploy to an architecture that is not embedded:
+
+```bash
+export OVPN_REPO_ROOT=/absolute/path/to/ovpn
+ovpn deploy <server>
+```
+
+## Documentation
+
+The [documentation index](docs/README.md) lists all pages. The project site shows some files from `docs/`, so keep their names when you edit them. Put reference material in `docs/`, not in the README.
 
 ## Release format
 

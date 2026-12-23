@@ -1,6 +1,8 @@
 # VPN client guide (iOS, Android, Windows, macOS)
 
-This guide describes client setup with a personal `vless://` link for the `ovpn` service.
+This guide shows how to connect with the personal `vless://` link or QR code that your administrator gave you.
+
+The project also has its own phone app, O Tunnel, for [Android](https://github.com/agentram/ovpn-android-client) and [iOS](https://github.com/agentram/ovpn-ios-client). It accepts the same links and QR codes, and setup codes that start with `OT1:`. The steps below are for other common apps.
 
 ## Table of contents
 
@@ -29,7 +31,7 @@ Install clients only from official links:
   `https://github.com/hiddify/hiddify-app`
 - iOS / macOS: Hiddify (App Store)
   `https://apps.apple.com/us/app/hiddify-proxy-vpn/id6596777532`
-- Android / iOS / Windows / macOS: Hiddify (Google Play)
+- Android: Hiddify (Google Play)
   `https://play.google.com/store/apps/details?id=app.hiddify.com`
 - Android / iOS / Windows / macOS: Hiddify (GitHub Releases)
   `https://github.com/hiddify/hiddify-app/releases`

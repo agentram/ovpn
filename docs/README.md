@@ -1,0 +1,39 @@
+# OVPN documentation
+
+New here? Follow the [quick start](../README.md#quick-start). It goes from a clean server to a connected client.
+
+## For operators
+
+**Set up**
+
+- [Host setup with Ansible](../README.ansible.md): firewall, SSH hardening and updates for a production server
+- [Command guide](cli.md): servers, users, statistics and diagnostics
+- [Transport profiles](transports.md): connection methods, when to add a second one, client support
+
+**Share access**
+
+- [Client guide](clients.md) ([Russian](clients-ru.md)): what to send to the people who connect
+- [Subscriptions](subscriptions.md): one link or setup code that keeps profiles up to date
+
+**Run**
+
+- [Troubleshooting](troubleshooting.md): start here when something does not work
+- [Upgrades, backup and recovery](upgrades.md): change, roll back, restore and remove a server
+- [Monitoring](monitoring.md): dashboards, alerts and the Telegram bot
+- [High availability](ha.md): one entry server in front of several VPN servers
+- [Traffic probes](probes.md): check real HTTPS traffic through a user's access
+- [Automatic observation](observation.md): scheduled checks from your computer
+- [Security model](security.md): what is open, what is stored, what is blocked
+
+## For developers
+
+- [Development guide](../DEVELOPMENT.md): architecture, code layout and invariants
+- [Contributing](../CONTRIBUTING.md) and the [GitHub workflow](github-workflow.md)
+- [Testing](testing.md)
+- [CI and releases](ci.md)
+- [Changelog](../CHANGELOG.md)
+
+## Related projects
+
+- [OVPN Desk](https://github.com/agentram/ovpn-desktop-manager): desktop app for operators
+- [O Tunnel for Android](https://github.com/agentram/ovpn-android-client) and [for iOS](https://github.com/agentram/ovpn-ios-client): phone apps

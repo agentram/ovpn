@@ -1,6 +1,8 @@
 # Руководство по подключению VPN (iOS, Android, Windows, macOS)
 
-Документ описывает подключение по персональной ссылке `vless://` для сервиса `ovpn`.
+Здесь показано, как подключиться по персональной ссылке `vless://` или QR-коду, которые дал администратор.
+
+У проекта есть своё приложение O Tunnel для [Android](https://github.com/agentram/ovpn-android-client) и [iOS](https://github.com/agentram/ovpn-ios-client). Оно принимает те же ссылки и QR-коды, а также коды подключения, которые начинаются с `OT1:`. Ниже описаны другие распространённые приложения.
 
 ## Оглавление русской версии
 
@@ -29,7 +31,7 @@
   `https://github.com/hiddify/hiddify-app`
 - iOS / macOS: Hiddify (App Store)
   `https://apps.apple.com/us/app/hiddify-proxy-vpn/id6596777532`
-- Android / iOS / Windows / macOS: Hiddify (Google Play)
+- Android: Hiddify (Google Play)
   `https://play.google.com/store/apps/details?id=app.hiddify.com`
 - Android / iOS / Windows / macOS: Hiddify (GitHub Releases)
   `https://github.com/hiddify/hiddify-app/releases`
