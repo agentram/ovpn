@@ -141,6 +141,8 @@ h3 { font-size: 1.5rem; font-weight: 750; line-height: 1.15; }
 /* Longer and denser scripts. */
 :lang(ru) .orb { font-size: 0.875rem; }
 :lang(ru) .ways button { grid-template-columns: 12.5rem minmax(0, 1fr); }
+/* Three lines in Russian: the picture still fits on the first screen. */
+@media (min-width: 1021px) { :lang(ru) .hero h1 { font-size: clamp(3.25rem, 6.2vw, 5.75rem); } }
 :lang(zh) .hero h1 { font-size: clamp(2.5rem, 7.2vw, 6.5rem); }
 :lang(zh) .section-head h2 { font-size: clamp(1.875rem, 4vw, 3.5rem); }
 @media (max-width: 1020px) { :lang(ru) .orb { font-size: 0.75rem; } }

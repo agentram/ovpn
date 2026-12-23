@@ -126,7 +126,7 @@ main:focus-visible { outline: none; }
 .menu-button { display: none; order: 3; flex: none; white-space: nowrap; }
 
 /* Links that leave this site. */
-a[href^="https://"]::after { content: "\2060"; padding-left: 0.95em; background: currentColor; -webkit-mask: url("external.svg") right 45% / 0.62em 0.62em no-repeat; mask: url("external.svg") right 45% / 0.62em 0.62em no-repeat; }
+a[href^="https://"]::after { content: "\2060"; padding-left: 0.95em; background: url("external.svg") right 45% / 0.62em 0.62em no-repeat; }
 
 /* Tables drawn with characters: see boxes() in site.js. */
 .box { display: inline-block; height: 1lh; overflow: hidden; vertical-align: top; color: transparent; font-style: normal;
@@ -156,7 +156,7 @@ a[href^="https://"]::after { content: "\2060"; padding-left: 0.95em; background:
 
 /* Chinese: larger signs, so smaller headings, and no line break inside a word. */
 :lang(zh) :is(h1, h2, h3) { letter-spacing: 0 !important; line-height: 1.18 !important; }
-:lang(zh) :is(h1, h2, h3, button, .button, summary, .pool-node) { word-break: keep-all; }
+:lang(zh) :is(h1, h2, h3, .button, summary, .pool-node) { word-break: keep-all; }
 
 /* Buttons */
 .button {
