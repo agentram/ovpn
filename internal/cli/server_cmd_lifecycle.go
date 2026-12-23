@@ -294,7 +294,7 @@ func validateRealityServerName(raw string) error {
 
 // newServerInitCmd builds the `server init` command that bootstraps Docker and deploys the stack.
 func (a *App) newServerInitCmd() *cobra.Command {
-	return &cobra.Command{
+	cmd := &cobra.Command{
 		Use:   "init <server>",
 		Short: "Bootstrap docker/compose and deploy stack to remote server",
 		Args:  cobra.ExactArgs(1),
@@ -307,6 +307,8 @@ func (a *App) newServerInitCmd() *cobra.Command {
 			return a.initOrDeployServer(*srv, true)
 		},
 	}
+	cmd.Flags().BoolVar(&a.allowEmptyDelivery, "allow-empty-delivery", false, "Install even when the saved subscriptions cannot be copied to a host that has none")
+	return cmd
 }
 
 // newServerListCmd builds the `server list` command.

@@ -1,15 +1,18 @@
 package cli
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
 	"strings"
+	"sync"
 
 	"github.com/spf13/cobra"
 
 	"ovpn/internal/doctor"
 	"ovpn/internal/model"
+	"ovpn/internal/ssh"
 )
 
 type doctorOptions struct {
@@ -95,39 +98,48 @@ func (a *App) runDoctor(serverName string, opts doctorOptions) (doctor.Report, e
 		return report, nil
 	}
 
-	report.Add(a.checkSudo(runner, cfg))
-	report.Add(a.checkDocker(runner, cfg))
-	report.Add(a.checkDeployFiles(runner, cfg, *srv))
+	add := func(check func(*ssh.Runner, ssh.Config) doctor.Check) func() doctor.Check {
+		return func() doctor.Check { return check(runner, cfg) }
+	}
+	addServer := func(check func(*ssh.Runner, ssh.Config, model.Server) doctor.Check) func() doctor.Check {
+		return func() doctor.Check { return check(runner, cfg, *srv) }
+	}
+	checks := []func() doctor.Check{add(a.checkSudo), add(a.checkDocker), addServer(a.checkDeployFiles)}
 	serviceUsers, err := a.vpnServiceUsers(*srv)
 	if err != nil {
-		report.Add(doctor.Check{
+		identity := doctor.Check{
 			Name:    "Proxy backend service identity",
 			Status:  doctor.StatusFail,
 			Message: "backend proxy relay identity is misconfigured in local state",
 			Details: []string{err.Error()},
 			Hint:    "Re-attach the backend to a proxy or set proxy_service_uuid before deploying HA.",
-		})
+		}
+		checks = append(checks, func() doctor.Check { return identity })
 	} else if len(serviceUsers) > 0 {
-		report.Add(a.checkProxyServiceRuntimeIdentity(runner, cfg, *srv))
+		checks = append(checks, addServer(a.checkProxyServiceRuntimeIdentity))
 	}
-	report.Add(a.checkComposeState(runner, cfg, *srv))
+	checks = append(checks, addServer(a.checkComposeState))
 	if srv.IsTransportProfileEnabled(model.TransportProfileVLESSEncXHTTP) {
-		report.Add(a.checkVLESSEncryptionProfilePort(runner, cfg))
+		checks = append(checks, add(a.checkVLESSEncryptionProfilePort))
 	}
-	report.Add(a.checkXrayConfig(runner, cfg))
-	report.Add(a.checkAgentHealth(runner, cfg, *srv))
+	checks = append(checks, add(a.checkXrayConfig), addServer(a.checkAgentHealth))
 	switch {
 	case deliveryErr != nil:
-		report.Add(doctor.Check{
-			Name:    deliveryCheckName,
-			Status:  doctor.StatusFail,
-			Message: "subscription delivery state could not be read from local state",
-			Details: []string{deliveryErr.Error()},
+		checks = append(checks, func() doctor.Check {
+			return doctor.Check{
+				Name:    deliveryCheckName,
+				Status:  doctor.StatusFail,
+				Message: "subscription delivery state could not be read from local state",
+				Details: []string{deliveryErr.Error()},
+			}
 		})
 	case delivery:
-		report.Add(a.checkSubscriptionDelivery(runner, cfg, *srv))
+		checks = append(checks, addServer(a.checkSubscriptionDelivery))
 	}
-	report.Add(a.checkDisk(runner, cfg))
+	checks = append(checks, add(a.checkDisk))
+	for _, check := range runReadOnly(a.ctx, checks) {
+		report.Add(check)
+	}
 
 	if opts.includeLogs {
 		logs := a.collectDoctorLogs(*srv, opts.tail)
@@ -138,6 +150,34 @@ func (a *App) runDoctor(serverName string, opts doctorOptions) (doctor.Report, e
 
 	report.Finalize()
 	return report, nil
+}
+
+// maxParallelChecks stays below the default sshd limit of 10 sessions per connection and
+// keeps the load on a small server low.
+const maxParallelChecks = 4
+
+// runReadOnly runs checks that change nothing and returns their results in order. They run
+// at the same time only as sessions of one shared connection, which the caller has already
+// opened; without connection reuse each would log in on its own, so they run in turn.
+func runReadOnly[T any](ctx context.Context, checks []func() T) []T {
+	results := make([]T, len(checks))
+	if ssh.MuxFrom(ctx) == nil {
+		for i, check := range checks {
+			results[i] = check()
+		}
+		return results
+	}
+	var wg sync.WaitGroup
+	slots := make(chan struct{}, maxParallelChecks)
+	for i, check := range checks {
+		wg.Go(func() {
+			slots <- struct{}{}
+			defer func() { <-slots }()
+			results[i] = check()
+		})
+	}
+	wg.Wait()
+	return results
 }
 
 func (a *App) checkProxyTopology(srv model.Server) doctor.Check {

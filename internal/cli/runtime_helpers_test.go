@@ -157,7 +157,7 @@ func TestRuntimePolicySyncRetriesReturnActionableErrors(t *testing.T) {
 	app.remoteHTTPHook = func(model.Server, string, string, any) ([]byte, error) {
 		return nil, errors.New("agent down")
 	}
-	if err := app.syncUserPolicies(*srv); err == nil || !strings.Contains(err.Error(), "user policy sync failed after retries") {
+	if err := app.pushUserPolicies(*srv); err == nil || !strings.Contains(err.Error(), "user policy sync failed after retries") {
 		t.Fatalf("expected user sync retry error, got %v", err)
 	}
 	if sleepCalls != 15 {

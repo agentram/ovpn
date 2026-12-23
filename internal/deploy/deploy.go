@@ -45,7 +45,7 @@ var (
 // CLI code provides an SSH-backed implementation; tests use fakes.
 type Runner interface {
 	Exec(ctx context.Context, cfg ssh.Config, remoteCmd string) (ssh.Result, error)
-	CopyFile(ctx context.Context, cfg ssh.Config, localPath, remotePath string) error
+	ExecFile(ctx context.Context, cfg ssh.Config, localPath, script string) (ssh.Result, error)
 }
 
 type CleanupOptions struct {
@@ -111,14 +111,14 @@ func BootstrapRemote(ctx context.Context, runner Runner, cfg ssh.Config) error {
 }
 
 // buildExtractCommand renders the script that unpacks the uploaded bundle into the staging directory and locks down its secret files.
-func buildExtractCommand(remoteTar string) string {
+func buildExtractCommand() string {
 	// --no-same-owner makes extracted files owned by the deploying account instead of the
 	// operator's local UID/GID baked into the tar header (which maps to a phantom user on the host).
 	// .env is left owned by that account at 0600 so deploy/doctor/CLI steps that read it as the SSH
 	// user (config validation, the agent-token lookup) work for non-root deployers; root still reads
 	// it via sudo for `docker compose`. config.json instead targets the xray runtime group because
 	// only the xray container needs to read it.
-	return fmt.Sprintf("set -e; sudo rm -rf %[1]s; sudo install -d -m 755 -o \"$USER\" -g \"$(id -gn)\" %[1]s; tar --no-same-owner -xzf %[2]s -C %[1]s; rm -f %[2]s; mkdir -p %[1]s/logs; sudo chown %[3]d:%[3]d %[1]s/logs; sudo chmod 770 %[1]s/logs; if [ -f %[1]s/.env ]; then chmod 600 %[1]s/.env; fi; if [ -f %[1]s/xray/config.json ]; then sudo chown 0:%[3]d %[1]s/xray/config.json; sudo chmod 640 %[1]s/xray/config.json; fi", RemoteStageDir, remoteTar, XrayRuntimeGID)
+	return fmt.Sprintf("set -e; sudo rm -rf %[1]s; sudo install -d -m 755 -o \"$USER\" -g \"$(id -gn)\" %[1]s; tar --no-same-owner -xzf \"$%[2]s\" -C %[1]s; mkdir -p %[1]s/logs; sudo chown %[3]d:%[3]d %[1]s/logs; sudo chmod 770 %[1]s/logs; if [ -f %[1]s/.env ]; then chmod 600 %[1]s/.env; fi; if [ -f %[1]s/xray/config.json ]; then sudo chown 0:%[3]d %[1]s/xray/config.json; sudo chmod 640 %[1]s/xray/config.json; fi", RemoteStageDir, ssh.UploadVar, XrayRuntimeGID)
 }
 
 func shellQuote(v string) string {
@@ -135,25 +135,17 @@ func withRemoteTimeout(timeout time.Duration, cmd string) string {
 	return fmt.Sprintf("if command -v timeout >/dev/null 2>&1; then timeout %d sh -c %s; else sh -c %s; fi", seconds, quoted, quoted)
 }
 
-// UploadBundle archives the local bundle, copies it to the host, and extracts it into the staging directory.
+// UploadBundle archives the local bundle, then sends it and extracts it into the staging directory in one session.
 func UploadBundle(ctx context.Context, runner Runner, cfg ssh.Config, bundleDir string) error {
 	tarPath := filepath.Join(os.TempDir(), fmt.Sprintf("ovpn-%d.tar.gz", time.Now().UnixNano()))
 	defer os.Remove(tarPath)
 	if err := createTarGz(tarPath, bundleDir); err != nil {
 		return fmt.Errorf("create bundle archive: %w", err)
 	}
-	remoteTar := filepath.Join("/tmp", filepath.Base(tarPath))
-	copyCtx, cancelCopy := ssh.TimeoutCtx(ctx, uploadCopyTimeout)
-	defer cancelCopy()
-	if err := runner.CopyFile(copyCtx, cfg, tarPath, remoteTar); err != nil {
-		return fmt.Errorf("copy bundle to %s:%s: %w", cfg.Host, remoteTar, err)
-	}
-	extractCmd := buildExtractCommand(remoteTar)
-	extractCtx, cancelExtract := ssh.TimeoutCtx(ctx, uploadExtractTimeout)
-	defer cancelExtract()
-	_, err := runner.Exec(extractCtx, cfg, withRemoteTimeout(uploadExtractTimeout, extractCmd))
-	if err != nil {
-		return fmt.Errorf("extract bundle on %s: %w", cfg.Host, err)
+	uploadCtx, cancel := ssh.TimeoutCtx(ctx, uploadCopyTimeout+uploadExtractTimeout)
+	defer cancel()
+	if _, err := runner.ExecFile(uploadCtx, cfg, tarPath, withRemoteTimeout(uploadExtractTimeout, buildExtractCommand())); err != nil {
+		return fmt.Errorf("upload and extract bundle on %s: %w", cfg.Host, err)
 	}
 	return nil
 }

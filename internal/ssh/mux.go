@@ -18,7 +18,7 @@ const MultiplexEnv = "OVPN_SSH_MULTIPLEX"
 // muxPersist bounds how long an idle master outlives a command that could not close it.
 const muxPersist = "60"
 
-// Mux shares one OpenSSH connection per server across the SSH and SCP calls of one
+// Mux shares one OpenSSH connection per server across the SSH calls of one
 // command. Sessions reuse the master through a control socket in a private directory;
 // the master still verifies the host key with the configured policy.
 type Mux struct {
@@ -112,7 +112,7 @@ func (m *Mux) Close() {
 			continue
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		args := append(baseArgs(cfg, "-p"), "-o", "ControlPath="+path, "-O", "exit", target(cfg))
+		args := append(sshArgs(cfg), "-o", "ControlPath="+path, "-O", "exit", target(cfg))
 		_ = exec.CommandContext(ctx, "ssh", args...).Run()
 		cancel()
 	}

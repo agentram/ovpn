@@ -28,10 +28,14 @@ func TestMuxSharesOneConnectionPerServerAndCleansUp(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := r.ExecInput(ctx, main, "cat > /tmp/x", strings.NewReader("config")); err != nil {
+	file := filepath.Join(t.TempDir(), "file")
+	if err := os.WriteFile(file, []byte("config"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := r.CopyFile(ctx, main, stdin, "/tmp/y"); err != nil {
+	if _, err := r.ExecInput(ctx, main, "true", strings.NewReader("other")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.ExecFile(ctx, main, file, "true"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := r.Exec(ctx, other, "true"); err != nil {

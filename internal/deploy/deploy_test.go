@@ -76,7 +76,7 @@ func TestAnsibleCamouflageCertsReadableByXrayRuntimeGroup(t *testing.T) {
 
 type fakeRunner struct {
 	execCmds []string
-	copyOps  [][2]string
+	uploads  []string
 	status   string
 }
 
@@ -109,12 +109,12 @@ func (f *fakeRunner) Exec(_ context.Context, _ ssh.Config, remoteCmd string) (ss
 	return ssh.Result{}, nil
 }
 
-func (f *fakeRunner) CopyFile(_ context.Context, _ ssh.Config, localPath, remotePath string) error {
+func (f *fakeRunner) ExecFile(ctx context.Context, cfg ssh.Config, localPath, script string) (ssh.Result, error) {
 	if _, err := os.Stat(localPath); err != nil {
-		return err
+		return ssh.Result{}, err
 	}
-	f.copyOps = append(f.copyOps, [2]string{localPath, remotePath})
-	return nil
+	f.uploads = append(f.uploads, localPath)
+	return f.Exec(ctx, cfg, script)
 }
 
 func (b *blockingRunner) Exec(ctx context.Context, _ ssh.Config, remoteCmd string) (ssh.Result, error) {
@@ -123,13 +123,11 @@ func (b *blockingRunner) Exec(ctx context.Context, _ ssh.Config, remoteCmd strin
 	return ssh.Result{}, ctx.Err()
 }
 
-func (b *blockingRunner) CopyFile(ctx context.Context, _ ssh.Config, localPath, remotePath string) error {
+func (b *blockingRunner) ExecFile(ctx context.Context, cfg ssh.Config, localPath, script string) (ssh.Result, error) {
 	if _, err := os.Stat(localPath); err != nil {
-		return err
+		return ssh.Result{}, err
 	}
-	b.copyOps = append(b.copyOps, [2]string{localPath, remotePath})
-	<-ctx.Done()
-	return ctx.Err()
+	return b.Exec(ctx, cfg, script)
 }
 
 func TestRenderBundleWithOverride(t *testing.T) {
@@ -1012,8 +1010,8 @@ func TestUploadBundleCopiesAndExtracts(t *testing.T) {
 	if err := UploadBundle(context.Background(), r, ssh.Config{}, bundleDir); err != nil {
 		t.Fatalf("upload bundle: %v", err)
 	}
-	if len(r.copyOps) != 1 {
-		t.Fatalf("expected one scp call, got %d", len(r.copyOps))
+	if len(r.uploads) != 1 {
+		t.Fatalf("expected one upload, got %d", len(r.uploads))
 	}
 	if len(r.execCmds) != 1 || !strings.Contains(r.execCmds[0], "tar --no-same-owner -xzf") {
 		t.Fatalf("expected extract command, got %#v", r.execCmds)
@@ -1058,9 +1056,9 @@ func TestDeployRemoteReturnsTimeoutContextWhenRemoteStepHangs(t *testing.T) {
 }
 
 func TestUploadBundleReturnsTimeoutContextWhenCopyHangs(t *testing.T) {
-	prev := uploadCopyTimeout
-	uploadCopyTimeout = 10 * time.Millisecond
-	t.Cleanup(func() { uploadCopyTimeout = prev })
+	prevCopy, prevExtract := uploadCopyTimeout, uploadExtractTimeout
+	uploadCopyTimeout, uploadExtractTimeout = 5*time.Millisecond, 5*time.Millisecond
+	t.Cleanup(func() { uploadCopyTimeout, uploadExtractTimeout = prevCopy, prevExtract })
 
 	bundleDir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(bundleDir, "a.txt"), []byte("x"), 0o644); err != nil {
@@ -1071,8 +1069,8 @@ func TestUploadBundleReturnsTimeoutContextWhenCopyHangs(t *testing.T) {
 	if err == nil {
 		t.Fatalf("expected upload timeout error")
 	}
-	if !strings.Contains(err.Error(), "copy bundle") {
-		t.Fatalf("expected copy timeout context, got %v", err)
+	if !strings.Contains(err.Error(), "upload and extract bundle") {
+		t.Fatalf("expected upload timeout context, got %v", err)
 	}
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("expected deadline exceeded, got %v", err)

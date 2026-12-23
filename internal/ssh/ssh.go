@@ -4,10 +4,13 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
 	"log/slog"
+	"os"
 	"os/exec"
 	"regexp"
 	"strings"
@@ -27,7 +30,7 @@ type Config struct {
 	ConnectTimeoutS int
 }
 
-// Runner executes SSH/SCP operations with optional dry-run logging.
+// Runner executes SSH operations with optional dry-run logging.
 type Runner struct {
 	DryRun bool
 	Logger *slog.Logger
@@ -92,37 +95,36 @@ func (r *Runner) run(ctx context.Context, cfg Config, log *slog.Logger, args []s
 	return res, nil
 }
 
-// CopyFile uploads a local file to the remote host via scp.
-func (r *Runner) CopyFile(ctx context.Context, cfg Config, localPath, remotePath string) error {
-	args := scpArgs(cfg)
-	args = append(args, localPath, fmt.Sprintf("%s:%s", target(cfg), remotePath))
-	log := r.logger().With(
-		"component", "ssh",
-		"operation", "copy_file",
-		"host", cfg.Host,
-		"user", cfg.User,
-		"local_path", localPath,
-		"remote_path", remotePath,
-	)
-	log.Debug("copying file", "dry_run", r.DryRun)
-	if r.DryRun {
-		return nil
+// UploadVar names the shell variable that holds the uploaded file in an ExecFile script.
+const UploadVar = "OVPN_UPLOAD"
+
+// ExecFile sends a local file and runs script with it on the host in one session. The
+// script finds the file at "$OVPN_UPLOAD": a private temporary file that is removed when
+// the script ends, fails or loses its connection.
+func (r *Runner) ExecFile(ctx context.Context, cfg Config, localPath, script string) (Result, error) {
+	file, err := os.Open(localPath)
+	if err != nil {
+		return Result{}, err
 	}
-	args = append(withMux(ctx, cfg, scpArgs(cfg)), args[len(scpArgs(cfg)):]...)
-	cmd := exec.CommandContext(ctx, "scp", args...)
-	cmd.WaitDelay = pipeWaitDelay
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-	if err := ignoreWaitDelay(cmd.Run()); err != nil {
-		errOut := trimForError(stderr.String())
-		log.Error("scp failed", "stderr", errOut)
-		if strings.Contains(errOut, `stat local "22"`) {
-			return fmt.Errorf("scp to %s failed: %w (stderr=%q); hint: this usually indicates an outdated ovpn binary with incorrect scp port handling, rebuild ovpn and retry", cfg.Host, err, errOut)
-		}
-		return fmt.Errorf("scp to %s failed: %w (stderr=%q)", cfg.Host, err, errOut)
+	defer file.Close()
+	sum := sha256.New()
+	if _, err := io.Copy(sum, file); err != nil {
+		return Result{}, err
 	}
-	log.Debug("file copied")
-	return nil
+	if _, err := file.Seek(0, io.SeekStart); err != nil {
+		return Result{}, err
+	}
+	return r.ExecInput(ctx, cfg, UploadScript(hex.EncodeToString(sum.Sum(nil)), script), file)
+}
+
+// UploadScript wraps script so that it runs only after its input arrived whole: input cut
+// short by a dropped link ends like a complete one, so the checksum decides. The script
+// runs in a subshell because it may set its own exit trap, and a signal must also run the
+// trap here: dash skips it on HUP and TERM unless they exit through it.
+func UploadScript(sum, script string) string {
+	return "set -e; " + UploadVar + "=$(mktemp /tmp/ovpn-upload.XXXXXX); export " + UploadVar +
+		"; trap 'rm -f \"$" + UploadVar + "\"' EXIT; trap 'exit 1' HUP INT TERM; cat > \"$" + UploadVar +
+		"\"; printf '%s  %s\\n' " + sum + " \"$" + UploadVar + "\" | sha256sum -c - >/dev/null\n(\n" + script + "\n)"
 }
 
 // ExecStream runs a remote command over SSH, streaming its output to the given writers.
@@ -161,8 +163,8 @@ func (r *Runner) ExecStream(ctx context.Context, cfg Config, remoteCmd string, s
 	return nil
 }
 
-// baseArgs builds the shared ssh/scp argument list (port, timeout, identity, host-key policy, batch mode).
-func baseArgs(cfg Config, portFlag string) []string {
+// sshArgs builds the ssh argument list: port, timeout, identity, host-key policy, batch mode.
+func sshArgs(cfg Config) []string {
 	port := cfg.Port
 	if port == 0 {
 		port = 22
@@ -171,7 +173,7 @@ func baseArgs(cfg Config, portFlag string) []string {
 	if timeout == 0 {
 		timeout = 10
 	}
-	args := []string{portFlag, fmt.Sprint(port), "-o", fmt.Sprintf("ConnectTimeout=%d", timeout)}
+	args := []string{"-p", fmt.Sprint(port), "-o", fmt.Sprintf("ConnectTimeout=%d", timeout)}
 	if cfg.IdentityFile != "" {
 		args = append(args, "-i", cfg.IdentityFile)
 	}
@@ -186,17 +188,6 @@ func baseArgs(cfg Config, portFlag string) []string {
 	// BatchMode prevents hanging on interactive password prompts in automation/CI runs.
 	args = append(args, "-o", "BatchMode=yes")
 	return args
-}
-
-// sshArgs builds the ssh argument list for cfg.
-func sshArgs(cfg Config) []string {
-	return baseArgs(cfg, "-p")
-}
-
-// scpArgs builds the scp argument list for cfg (note scp uses uppercase -P for the port).
-func scpArgs(cfg Config) []string {
-	// scp uses uppercase -P for port; lowercase -p means "preserve file attributes".
-	return baseArgs(cfg, "-P")
 }
 
 // pipeWaitDelay bounds how long a finished ssh may hold its output open: a connection
@@ -259,7 +250,7 @@ func trimForError(v string) string {
 func sanitizeRemoteCmd(cmd string) string {
 	trimmed := strings.TrimSpace(cmd)
 	// Redact heredoc payload commands because they often embed full config JSON.
-	if strings.Contains(trimmed, "cat <<'JSON'") {
+	if strings.Contains(trimmed, "<<'JSON'") {
 		return "JSON payload command (redacted)"
 	}
 	trimmed = vlessCmdPattern.ReplaceAllString(trimmed, "vless://[REDACTED]")

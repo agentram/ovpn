@@ -30,19 +30,21 @@ type App struct {
 	writer          io.Writer
 	operationTarget int64
 	// haApply lets an HA entry deploy with no backends; only ha-apply stops routing that way.
-	haApply        bool
-	ctx            context.Context
-	store          *local.Store
-	dataDir        string
-	dryRun         bool
-	repoRoot       string
-	logger         *slog.Logger
-	logLevel       string
-	debug          bool
-	verbose        bool
-	remoteHTTPHook func(model.Server, string, string, any) ([]byte, error)
-	remoteExecHook func(ssh.Config, time.Duration, string) (ssh.Result, error)
-	remoteCopyHook func(cfg ssh.Config, localPath, remotePath string) error
+	haApply bool
+	// allowEmptyDelivery lets server init finish when subscriptions were not copied.
+	allowEmptyDelivery bool
+	ctx                context.Context
+	store              *local.Store
+	dataDir            string
+	dryRun             bool
+	repoRoot           string
+	logger             *slog.Logger
+	logLevel           string
+	debug              bool
+	verbose            bool
+	remoteHTTPHook     func(model.Server, string, string, any) ([]byte, error)
+	remoteExecHook     func(ssh.Config, time.Duration, string) (ssh.Result, error)
+	remoteFileHook     func(cfg ssh.Config, localPath, script string) error
 	// ownedMux is the SSH connection sharer this App opened for a top-level command.
 	ownedMux *ssh.Mux
 	// dryRunAgentToken is the unsaved agent token a preview renders with.

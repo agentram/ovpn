@@ -32,13 +32,14 @@ func (a *App) statsCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			body, err := a.fetchRemoteAgent(*srv, "GET", a.agentURL("/stats/total"), nil)
-			if err != nil {
-				return err
+			replies := a.getRemoteAgentAll(*srv, 10, a.agentURL("/stats/total"), a.agentURL("/stats/profiles"))
+			totals, usage := replies[0], replies[1]
+			if totals.err != nil {
+				return totals.err
 			}
-			a.log().Debug("stats total fetched", "server", srv.Name, "bytes", len(body))
+			a.log().Debug("stats total fetched", "server", srv.Name, "bytes", len(totals.body))
 			var rows []model.UserTraffic
-			if err := json.Unmarshal(body, &rows); err != nil {
+			if err := json.Unmarshal(totals.body, &rows); err != nil {
 				return err
 			}
 			report := statsReport{Server: srv.Name, Users: rows}
@@ -46,9 +47,9 @@ func (a *App) statsCmd() *cobra.Command {
 				report.Users = []model.UserTraffic{}
 			}
 			var profiles model.ProfileUsageReport
-			raw, profilesErr := a.fetchRemoteAgent(*srv, "GET", a.agentURL("/stats/profiles"), nil)
+			profilesErr := usage.err
 			if profilesErr == nil {
-				profilesErr = json.Unmarshal(raw, &profiles)
+				profilesErr = json.Unmarshal(usage.body, &profiles)
 			}
 			if profilesErr != nil {
 				report.ProfilesCode = profileUsageCode(profilesErr)

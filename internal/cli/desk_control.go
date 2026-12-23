@@ -430,7 +430,7 @@ func (d *deskControl) instance(ctx context.Context, target operations.Target, ac
 	if d.template != nil {
 		a.remoteHTTPHook = d.template.remoteHTTPHook
 		a.remoteExecHook = d.template.remoteExecHook
-		a.remoteCopyHook = d.template.remoteCopyHook
+		a.remoteFileHook = d.template.remoteFileHook
 		a.sleepHook = d.template.sleepHook
 		a.deliveryCheckHook = d.template.deliveryCheckHook
 		a.offlineSSH = d.template.offlineSSH
@@ -971,13 +971,21 @@ func (a *App) verifyHAOperation() error {
 	if err != nil {
 		return errors.New("APPLY_UNVERIFIED")
 	}
-	ctx, cancel := context.WithTimeout(a.ctx, 30*time.Second)
+	return a.verifyHAEntry(*server, backends)
+}
+
+// haVerifyTimeout bounds the wait for an entry to report its backends.
+var haVerifyTimeout = 30 * time.Second
+
+// verifyHAEntry waits until the entry reports exactly the given backends, all available.
+func (a *App) verifyHAEntry(server model.Server, backends []model.Server) error {
+	ctx, cancel := context.WithTimeout(a.ctx, haVerifyTimeout)
 	defer cancel()
 	previous := a.ctx
 	a.ctx = ctx
 	defer func() { a.ctx = previous }()
 	for {
-		body, e := a.fetchRemoteAgent(*server, "GET", a.agentURL("/ha/status"), nil)
+		body, e := a.fetchRemoteAgent(server, "GET", a.agentURL("/ha/status"), nil)
 		var status haproxy.Status
 		// An entry without backends reads its HAProxy metrics, which list no pool server.
 		if e == nil && json.Unmarshal(body, &status) == nil && len(backends) == 0 && status.Supported &&

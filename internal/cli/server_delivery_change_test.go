@@ -361,3 +361,51 @@ func TestServerSetHostSavesActivationsFromTheOldDeliveryHost(t *testing.T) {
 		})
 	}
 }
+
+func TestServerInitStopsWhenSubscriptionsAreNotCopiedToANewHost(t *testing.T) {
+	for _, tc := range []struct {
+		name            string
+		bundles, onHost bool
+		init, allow     bool
+		wantErr         bool
+	}{
+		{name: "new host", bundles: true, init: true, wantErr: true},
+		{name: "explicit choice", bundles: true, init: true, allow: true},
+		{name: "host already has a copy", bundles: true, onHost: true, init: true},
+		{name: "nothing to deliver yet", init: true},
+		{name: "plain deploy", bundles: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			clearRenderEnv(t)
+			app, srv := openUpgradeFixture(t)
+			app.dryRun = false
+			fakeRemote(t, app)
+			if tc.bundles {
+				writeDeliveryFixture(t, app.dataDir)
+			}
+			if err := app.store.SetSubscriptionDelivery(app.ctx, srv.ID, true); err != nil {
+				t.Fatal(err)
+			}
+			app.allowEmptyDelivery = tc.allow
+			app.remoteFileHook = func(ssh.Config, string, string) error { return errors.New("link lost") }
+			app.remoteExecHook = func(_ ssh.Config, _ time.Duration, cmd string) (ssh.Result, error) {
+				if cmd != deliveryPresentScript() {
+					return ssh.Result{}, nil
+				}
+				if tc.onHost {
+					return ssh.Result{Stdout: "present\n"}, nil
+				}
+				return ssh.Result{Stdout: "absent\n"}, nil
+			}
+			var out strings.Builder
+			app.writer = &out
+			_, _, err := captureStdoutStderr(t, func() error { return app.initOrDeployServer(srv, tc.init) })
+			if (err != nil) != tc.wantErr || err != nil && !strings.Contains(err.Error(), "--allow-empty-delivery") {
+				t.Fatalf("init: %v", err)
+			}
+			if err == nil && !strings.Contains(out.String(), "subscriptions were not copied") {
+				t.Fatalf("no warning about the failed copy: %s", out.String())
+			}
+		})
+	}
+}

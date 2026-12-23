@@ -9,6 +9,7 @@ import (
 	"fmt"
 	neturl "net/url"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -91,8 +92,14 @@ func (a *App) deployServer(srv model.Server, bootstrap bool) (err error) {
 	}
 	if deployInput.SubscriptionDelivery {
 		// Copy subscriptions before the delivery routes go live. A failed copy is retried by the
-		// next subscription sync and does not block the runtime deploy.
+		// next subscription sync and does not block the runtime deploy, but a new host must
+		// not start serving an empty delivery directory.
 		if err := a.pushSubscriptionDelivery(); err != nil {
+			if bootstrap && !a.allowEmptyDelivery {
+				if err := a.requireDeliveredSubscriptions(srv, err); err != nil {
+					return err
+				}
+			}
 			fmt.Fprintln(a.output(), "warning: subscriptions were not copied to the server; run `ovpn subscription sync` after the deploy")
 		}
 	}
@@ -111,11 +118,8 @@ func (a *App) deployServer(srv model.Server, bootstrap bool) (err error) {
 	if err := deploy.DeployRemote(a.ctx, runner, sshCfg); err != nil {
 		return fmt.Errorf("deploy remote stack on %s for server %s: %w", srv.Host, srv.Name, err)
 	}
-	if err := a.syncUserPolicies(srv); err != nil {
-		return fmt.Errorf("sync user policies on %s for server %s: %w", srv.Host, srv.Name, err)
-	}
-	if err := a.syncQuotaPolicy(srv); err != nil {
-		return fmt.Errorf("sync quota policy on %s for server %s: %w", srv.Host, srv.Name, err)
+	if err := a.syncPolicies(srv); err != nil {
+		return fmt.Errorf("%w (host %s, server %s)", err, srv.Host, srv.Name)
 	}
 	if a.dryRun {
 		// A preview changes nothing remotely, so it must not record a deploy either.
@@ -129,7 +133,7 @@ func (a *App) deployServer(srv model.Server, bootstrap bool) (err error) {
 		// The operation shrinks the routes after it verifies the entry: a detached backend
 		// stays routed, and keeps its pool service user, while the entry may still use it.
 		a.verifiedProxyRoutes = serverIDs(deployInput.BackendServers)
-	} else if err := a.recordProxyRoutes(srv, deployInput.BackendServers); err != nil {
+	} else if err := a.recordDirectProxyRoutes(srv, deployInput.BackendServers); err != nil {
 		return err
 	}
 	rev := &model.DeployRevision{
@@ -400,10 +404,49 @@ func (a *App) persistAndSyncPolicies(srv model.Server) error {
 	if err := a.persistConfigOnly(srv); err != nil {
 		return err
 	}
-	if err := a.syncUserPolicies(srv); err != nil {
-		return err
+	return a.syncPolicies(srv)
+}
+
+// policyRetryDelay is the pause between attempts to reach an agent that may still be starting.
+const policyRetryDelay = 3 * time.Second
+
+// syncPolicies mirrors the user state and then the quota policies to the agent. Both travel
+// in one session; a call that failed or was not reached goes through its own retry loop.
+func (a *App) syncPolicies(srv model.Server) error {
+	if a.dryRun {
+		a.log().Info("dry-run: skipping remote policy sync", "server", srv.Name)
+		return nil
 	}
-	return a.syncQuotaPolicy(srv)
+	synced := 0
+	if err := progress.Step(a.ctx, srv.Name, "policy.users", func() error {
+		users, err := a.userPolicies(srv)
+		if err != nil {
+			return err
+		}
+		quotas, err := a.quotaPolicies(srv)
+		if err != nil {
+			return err
+		}
+		if synced, err = a.postRemoteAgentAll(srv, agentPost{"/users/sync", users}, agentPost{"/quota/sync", quotas}); err != nil {
+			progress.Retry(a.ctx, srv.Name, "policy.users", 1, err)
+		}
+		if synced == 0 {
+			a.sleep(policyRetryDelay)
+			return a.pushUserPolicies(srv)
+		}
+		return nil
+	}); err != nil {
+		return fmt.Errorf("sync user policies: %w", err)
+	}
+	if err := progress.Step(a.ctx, srv.Name, "policy.quota", func() error {
+		if synced == 2 {
+			return nil
+		}
+		return a.pushQuotaPolicy(srv)
+	}); err != nil {
+		return fmt.Errorf("sync quota policy: %w", err)
+	}
+	return nil
 }
 
 // persistConfigOnly installs the rendered runtime config on the host without restarting the runtime.
@@ -464,16 +507,13 @@ func (a *App) syncQuotaPolicy(srv model.Server) error {
 	return progress.Step(a.ctx, srv.Name, "policy.quota", func() error { return a.pushQuotaPolicy(srv) })
 }
 
-func (a *App) pushQuotaPolicy(srv model.Server) error {
-	if a.dryRun {
-		a.log().Info("dry-run: skipping remote quota policy sync", "server", srv.Name)
-		return nil
-	}
+// quotaPolicies is the /quota/sync payload for srv.
+func (a *App) quotaPolicies(srv model.Server) (map[string]any, error) {
 	// Only effectively enabled users are synced to quota policy so expired/manual-disabled users
 	// stay disabled even after automatic rolling-window quota unblocks.
 	users, err := a.store.ListUsers(a.ctx, srv.ID)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	inboundTags := runtimeInboundTagsForServer(srv)
 	policies := make([]model.QuotaUserPolicy, 0, len(users)*len(inboundTags))
@@ -491,15 +531,23 @@ func (a *App) pushQuotaPolicy(srv model.Server) error {
 			})
 		}
 	}
+	return map[string]any{"users": policies}, nil
+}
+
+func (a *App) pushQuotaPolicy(srv model.Server) error {
+	payload, err := a.quotaPolicies(srv)
+	if err != nil {
+		return err
+	}
 	var lastErr error
 	for attempt := 1; attempt <= 15; attempt++ {
-		if _, err := a.fetchRemoteAgent(srv, "POST", a.agentURL("/quota/sync"), map[string]any{"users": policies}); err != nil {
+		if _, err := a.fetchRemoteAgent(srv, "POST", a.agentURL("/quota/sync"), payload); err != nil {
 			lastErr = err
 			progress.Retry(a.ctx, srv.Name, "policy.quota", attempt, err)
-			a.sleep(3 * time.Second)
+			a.sleep(policyRetryDelay)
 			continue
 		}
-		a.log().Info("quota policy synced", "server", srv.Name, "enabled_users", len(policies), "attempt", attempt)
+		a.log().Info("quota policy synced", "server", srv.Name, "attempt", attempt)
 		return nil
 	}
 	if lastErr == nil {
@@ -512,23 +560,12 @@ func (a *App) pushQuotaPolicy(srv model.Server) error {
 	return fmt.Errorf("quota sync failed after retries: %w", lastErr)
 }
 
-// syncUserPolicies mirrors full user state to ovpn-agent for expiry enforcement and bot views.
-func (a *App) syncUserPolicies(srv model.Server) error {
-	if a.dryRun {
-		a.log().Info("dry-run: skipping remote user policy sync", "server", srv.Name)
-		return nil
-	}
-	return progress.Step(a.ctx, srv.Name, "policy.users", func() error { return a.pushUserPolicies(srv) })
-}
-
-func (a *App) pushUserPolicies(srv model.Server) error {
-	if a.dryRun {
-		a.log().Info("dry-run: skipping remote user policy sync", "server", srv.Name)
-		return nil
-	}
+// userPolicies is the /users/sync payload for srv: the full user state, which the agent
+// uses for expiry enforcement and bot views.
+func (a *App) userPolicies(srv model.Server) (map[string]any, error) {
 	users, err := a.store.ListUsers(a.ctx, srv.ID)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	inboundTags := runtimeInboundTagsForServer(srv)
 	policies := make([]model.UserPolicy, 0, len(users)*len(inboundTags))
@@ -544,15 +581,23 @@ func (a *App) pushUserPolicies(srv model.Server) error {
 			})
 		}
 	}
+	return map[string]any{"users": policies}, nil
+}
+
+func (a *App) pushUserPolicies(srv model.Server) error {
+	payload, err := a.userPolicies(srv)
+	if err != nil {
+		return err
+	}
 	var lastErr error
 	for attempt := 1; attempt <= 15; attempt++ {
-		if _, err := a.fetchRemoteAgent(srv, "POST", a.agentURL("/users/sync"), map[string]any{"users": policies}); err != nil {
+		if _, err := a.fetchRemoteAgent(srv, "POST", a.agentURL("/users/sync"), payload); err != nil {
 			lastErr = err
 			progress.Retry(a.ctx, srv.Name, "policy.users", attempt, err)
-			a.sleep(3 * time.Second)
+			a.sleep(policyRetryDelay)
 			continue
 		}
-		a.log().Info("user policy synced", "server", srv.Name, "users", len(policies), "attempt", attempt)
+		a.log().Info("user policy synced", "server", srv.Name, "attempt", attempt)
 		return nil
 	}
 	if lastErr == nil {
@@ -690,21 +735,38 @@ func (a *App) applyRuntimeUserNow(srv model.Server, user model.User, enable bool
 		}
 		path = "/runtime/user/add"
 	}
-	payload := map[string]string{
-		"email": user.Email,
-		"uuid":  user.UUID,
-	}
+	calls := make([]agentPost, 0, len(inboundTags))
 	for _, inboundTag := range inboundTags {
-		payload["inbound_tag"] = inboundTag
-		a.log().Debug("applying runtime user operation", "server", srv.Name, "host", srv.Host, "username", user.Username, "email", user.Email, "inbound_tag", inboundTag, "operation", path)
-		// Runtime operations are a best-effort fast path. If one inbound fails after earlier inbounds changed,
-		// callers fall back to a full deploy to reconcile live Xray state from local policy.
-		if _, err := a.fetchRemoteAgent(srv, "POST", a.agentURL(path), payload); err != nil {
-			return err
-		}
+		calls = append(calls, agentPost{path, map[string]string{"email": user.Email, "uuid": user.UUID, "inbound_tag": inboundTag}})
+	}
+	a.log().Debug("applying runtime user operation", "server", srv.Name, "host", srv.Host, "username", user.Username, "email", user.Email, "inbounds", strings.Join(inboundTags, ","), "operation", path)
+	// Runtime operations are a best-effort fast path. If one inbound fails after earlier inbounds changed,
+	// callers fall back to a full deploy to reconcile live Xray state from local policy.
+	if _, err := a.postRemoteAgentAll(srv, calls...); err != nil {
+		return err
 	}
 	a.log().Info("runtime user operation applied", "server", srv.Name, "username", user.Username, "email", user.Email, "inbounds", strings.Join(inboundTags, ","), "operation", path)
 	return nil
+}
+
+// recordDirectProxyRoutes records the routes after a deploy outside of ha-apply. Routes
+// shrink only when the live entry is verified to use exactly the new backends; until then
+// a detached backend stays routed and keeps its pool service user.
+func (a *App) recordDirectProxyRoutes(srv model.Server, backends []model.Server) error {
+	if !srv.IsProxy() {
+		return nil
+	}
+	routed, err := a.store.ProxyRoutes(a.ctx, srv.ID)
+	if err != nil {
+		return err
+	}
+	ids := serverIDs(backends)
+	shrinks := slices.ContainsFunc(routed, func(id int64) bool { return !slices.Contains(ids, id) })
+	if shrinks && a.verifyHAEntry(srv, backends) != nil {
+		fmt.Fprintf(a.output(), "warning: %s could not be verified with its new backends; removed backends keep serving it until `ovpn server ha-apply %s` succeeds\n", srv.Name, srv.Name)
+		return nil
+	}
+	return a.recordProxyRoutes(srv, backends)
 }
 
 // recordProxyRoutes saves the backends that a deployed entry routes to. Backends it

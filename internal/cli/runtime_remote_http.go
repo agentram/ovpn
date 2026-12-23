@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -14,6 +13,7 @@ import (
 	"ovpn/internal/deploy"
 	"ovpn/internal/model"
 	"ovpn/internal/progress"
+	"ovpn/internal/ssh"
 	"ovpn/internal/telegrambot"
 	"ovpn/internal/util"
 )
@@ -44,18 +44,23 @@ func (a *App) fetchRemoteHTTP(srv model.Server, method, url string, payload any)
 		return nil, fmt.Errorf("remote http call %s %s on %s returned invalid response: %w", method, url, srv.Host, err)
 	}
 	if status < 200 || status >= 300 {
-		msg := strings.TrimSpace(body)
-		if msg == "" {
-			msg = httpStatusText(status)
-		}
-		if status == http.StatusUnauthorized {
-			// A 401 is always an agent auth-token mismatch, not a transient runtime error. Spell out
-			// the likely cause so the operator fixes the token/version skew instead of assuming a flake.
-			return nil, fmt.Errorf("remote http call %s %s on %s returned 401: %s; the ovpn-agent rejected the auth token — ensure this CLI and the deployed agent are the same ovpn version and run `ovpn deploy %s` to re-sync OVPN_AGENT_TOKEN", method, url, srv.Host, msg, srv.Name)
-		}
-		return nil, fmt.Errorf("remote http call %s %s on %s returned %d: %s", method, url, srv.Host, status, msg)
+		return nil, agentStatusError(srv, method, url, status, body)
 	}
 	return []byte(strings.TrimSpace(body)), nil
+}
+
+// agentStatusError describes an answer that is not a success.
+func agentStatusError(srv model.Server, method, url string, status int, body string) error {
+	msg := strings.TrimSpace(body)
+	if msg == "" {
+		msg = httpStatusText(status)
+	}
+	if status == http.StatusUnauthorized {
+		// A 401 is always an agent auth-token mismatch, not a transient runtime error. Spell out
+		// the likely cause so the operator fixes the token/version skew instead of assuming a flake.
+		return fmt.Errorf("remote http call %s %s on %s returned 401: %s; the ovpn-agent rejected the auth token — ensure this CLI and the deployed agent are the same ovpn version and run `ovpn deploy %s` to re-sync OVPN_AGENT_TOKEN", method, url, srv.Host, msg, srv.Name)
+	}
+	return fmt.Errorf("remote http call %s %s on %s returned %d: %s", method, url, srv.Host, status, msg)
 }
 
 // agentTokenPrelude reads the agent token on the host into a shell variable.
@@ -78,6 +83,64 @@ func buildAgentHTTPCommand(method, url string, payload any) string {
 	return tokenPrelude + fmt.Sprintf("cat <<'JSON' | curl --max-time 10 -sS -H \"Authorization: Bearer ${OVPN_AGENT_TOKEN}\" -w '\\nOVPN_HTTP_STATUS:%%{http_code}' -X %s -H 'Content-Type: application/json' -d @- '%s'\n%s\nJSON", method, url, string(b))
 }
 
+// agentPost is one call of postRemoteAgentAll.
+type agentPost struct {
+	path    string
+	payload any
+}
+
+// postRemoteAgentAll makes several agent calls in one SSH session, one after another. It
+// stops at the first call that fails, as separate calls would, and returns the number of
+// calls that succeeded.
+func (a *App) postRemoteAgentAll(srv model.Server, calls ...agentPost) (int, error) {
+	if len(calls) == 1 || a.remoteHTTPHook != nil {
+		for i, call := range calls {
+			if _, err := a.fetchRemoteAgent(srv, http.MethodPost, a.agentURL(call.path), call.payload); err != nil {
+				return i, err
+			}
+		}
+		return len(calls), nil
+	}
+	urls := make([]string, len(calls))
+	for i, call := range calls {
+		urls[i] = a.agentURL(call.path)
+	}
+	cmd, err := buildAgentPostAllCommand(urls, calls)
+	if err != nil {
+		return 0, err
+	}
+	res, execErr := a.newRunner("agent_http").Exec(a.ctx, sshFromServer(srv), cmd)
+	for i, part := range splitRemoteHTTPResponses(res.Stdout, len(calls)) {
+		body, status, err := parseRemoteHTTPResponse(part)
+		if err != nil {
+			if execErr != nil {
+				err = execErr
+			}
+			return i, fmt.Errorf("remote http call POST %s on %s failed: %w", urls[i], srv.Host, err)
+		}
+		if status < 200 || status >= 300 {
+			return i, agentStatusError(srv, http.MethodPost, urls[i], status, body)
+		}
+	}
+	return len(calls), nil
+}
+
+// buildAgentPostAllCommand posts each payload in turn and ends after the first answer that
+// is not a success. Payloads travel in here-documents, as in buildAgentHTTPCommand.
+func buildAgentPostAllCommand(urls []string, calls []agentPost) (string, error) {
+	var b strings.Builder
+	b.WriteString(agentTokenPrelude())
+	b.WriteString(`ovpn_post() { answer=$(curl --max-time 10 -sS -H "Authorization: Bearer ${OVPN_AGENT_TOKEN}" -w '\nOVPN_HTTP_STATUS:%{http_code}' -X POST -H 'Content-Type: application/json' -d @- "$1") || exit 1; printf '%s\n' "$answer"; case "$answer" in *OVPN_HTTP_STATUS:2[0-9][0-9]) ;; *) exit 0;; esac; }`)
+	for i, call := range calls {
+		raw, err := json.Marshal(call.payload)
+		if err != nil {
+			return "", err
+		}
+		fmt.Fprintf(&b, "\novpn_post '%s' <<'JSON'\n%s\nJSON", urls[i], raw)
+	}
+	return b.String(), nil
+}
+
 // agentReply is the answer of one agent endpoint read by getRemoteAgentAll.
 type agentReply struct {
 	body []byte
@@ -87,7 +150,7 @@ type agentReply struct {
 // getRemoteAgentAll reads several ovpn-agent endpoints over one SSH connection, because a
 // connection can take seconds on a slow link. Replies follow the order of urls, and an
 // endpoint that fails does not affect the others.
-func (a *App) getRemoteAgentAll(srv model.Server, urls ...string) []agentReply {
+func (a *App) getRemoteAgentAll(srv model.Server, maxTime int, urls ...string) []agentReply {
 	replies := make([]agentReply, len(urls))
 	if a.remoteHTTPHook != nil {
 		for i, url := range urls {
@@ -95,7 +158,7 @@ func (a *App) getRemoteAgentAll(srv model.Server, urls ...string) []agentReply {
 		}
 		return replies
 	}
-	res, err := a.newRunner("agent_http").Exec(a.ctx, sshFromServer(srv), buildAgentGetAllCommand(urls))
+	res, err := a.newRunner("agent_http").Exec(a.ctx, sshFromServer(srv), buildAgentGetAllCommand(maxTime, urls))
 	// Answers received before an interruption are still valid.
 	for i, part := range splitRemoteHTTPResponses(res.Stdout, len(urls)) {
 		body, status, parseErr := parseRemoteHTTPResponse(part)
@@ -103,9 +166,9 @@ func (a *App) getRemoteAgentAll(srv model.Server, urls ...string) []agentReply {
 		case parseErr != nil && err != nil:
 			replies[i].err = fmt.Errorf("remote http call GET %s failed: %w", urls[i], err)
 		case parseErr != nil:
-			replies[i].err = fmt.Errorf("remote http call GET %s returned invalid response: %w", urls[i], parseErr)
+			replies[i].err = fmt.Errorf("remote http call GET %s returned invalid response: %w (%s)", urls[i], parseErr, strings.TrimSpace(res.Stderr))
 		case status < 200 || status >= 300:
-			replies[i].err = fmt.Errorf("remote http call GET %s returned %d", urls[i], status)
+			replies[i].err = agentStatusError(srv, http.MethodGet, urls[i], status, body)
 		default:
 			replies[i].body = []byte(strings.TrimSpace(body))
 		}
@@ -114,9 +177,9 @@ func (a *App) getRemoteAgentAll(srv model.Server, urls ...string) []agentReply {
 }
 
 // buildAgentGetAllCommand requests every URL in turn with one curl process. The time limit
-// applies to each request. Failures are visible in the per-request status.
-func buildAgentGetAllCommand(urls []string) string {
-	return agentTokenPrelude() + fmt.Sprintf("curl --max-time 5 -sS -H \"Authorization: Bearer ${OVPN_AGENT_TOKEN}\" -w '\\nOVPN_HTTP_STATUS:%%{http_code}\\n' '%s' || true", strings.Join(urls, "' '"))
+// in seconds applies to each request. Failures are visible in the per-request status.
+func buildAgentGetAllCommand(maxTime int, urls []string) string {
+	return agentTokenPrelude() + fmt.Sprintf("curl --max-time %d -sS -H \"Authorization: Bearer ${OVPN_AGENT_TOKEN}\" -w '\\nOVPN_HTTP_STATUS:%%{http_code}\\n' '%s' || true", maxTime, strings.Join(urls, "' '"))
 }
 
 // splitRemoteHTTPResponses returns count responses, each ending with its status marker.
@@ -242,36 +305,18 @@ func (a *App) postRemoteNotifyBestEffort(srv model.Server, endpoint string, payl
 	return err
 }
 
-// uploadTelegramBotToken copies the Telegram bot token to the host and installs it with restrictive permissions.
+// uploadTelegramBotToken installs the Telegram bot token on the host with restrictive permissions.
 func (a *App) uploadTelegramBotToken(srv model.Server, token string) error {
 	token = strings.TrimSpace(token)
 	if token == "" {
 		return errors.New("telegram bot token is required")
 	}
-	tmp, err := os.CreateTemp("", "ovpn-telegram-token-*")
-	if err != nil {
-		return err
-	}
-	tmpPath := tmp.Name()
-	_ = tmp.Close()
-	defer os.Remove(tmpPath)
-
-	if err := os.WriteFile(tmpPath, []byte(token+"\n"), 0o600); err != nil {
-		return err
-	}
-
+	content := token + "\n"
+	// The token travels on stdin and never appears in a command line.
+	script := fmt.Sprintf("sudo install -m 700 -d %[1]s/monitoring/secrets; sudo install -m 600 -o \"$(id -u)\" -g \"$(id -g)\" \"$%[2]s\" %[1]s/monitoring/secrets/telegram_bot_token",
+		deploy.RemoteDir, ssh.UploadVar)
 	runner := a.newRunner("server.monitor.telegram_setup")
-	cfg := sshFromServer(srv)
-	remoteTmp := "/tmp/ovpn-telegram-bot-token"
-	if err := runner.CopyFile(a.ctx, cfg, tmpPath, remoteTmp); err != nil {
-		return fmt.Errorf("upload telegram bot token to %s: %w", srv.Host, err)
-	}
-	remoteSecret := deploy.RemoteDir + "/monitoring/secrets/telegram_bot_token"
-	remoteCmd := fmt.Sprintf(
-		"set -e; sudo install -m 700 -d %s/monitoring/secrets; sudo mv %s %s; sudo chmod 600 %s",
-		deploy.RemoteDir, remoteTmp, remoteSecret, remoteSecret,
-	)
-	if _, err := runner.Exec(a.ctx, cfg, remoteCmd); err != nil {
+	if _, err := runner.ExecInput(a.ctx, sshFromServer(srv), ssh.UploadScript(util.SHA256Bytes([]byte(content)), script), strings.NewReader(content)); err != nil {
 		return fmt.Errorf("install telegram bot token on %s: %w", srv.Host, err)
 	}
 	return nil

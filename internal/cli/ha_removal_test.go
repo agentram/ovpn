@@ -390,11 +390,30 @@ func TestEntryDeployRecordsRoutesAndKeepsThemWhenItFails(t *testing.T) {
 		t.Fatal(err)
 	}
 	failDeploy(false)
+	timeout := haVerifyTimeout
+	haVerifyTimeout = 50 * time.Millisecond
+	t.Cleanup(func() { haVerifyTimeout = timeout })
+	if err := deployEntry(); err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(f.routedBackends(t, f.first, f.second, third), ","); got != "relay-a,relay-b,relay-c" {
+		t.Fatal("a deploy dropped a route before the entry was verified:", got)
+	}
+	up := true
+	status := haproxy.Status{Supported: true, State: "online", Backends: []haproxy.Backend{
+		{ServerID: fmt.Sprintf("node-%d", f.first.ID), Available: &up}, {ServerID: fmt.Sprintf("node-%d", third.ID), Available: &up}}}
+	f.app.remoteHTTPHook = func(_ model.Server, _, url string, _ any) ([]byte, error) {
+		if strings.HasSuffix(url, "/ha/status") {
+			status.CheckedAt = time.Now().UTC().Format(time.RFC3339)
+			return json.Marshal(status)
+		}
+		return []byte(`{}`), nil
+	}
 	if err := deployEntry(); err != nil {
 		t.Fatal(err)
 	}
 	if got := strings.Join(f.routedBackends(t, f.first, f.second, third), ","); got != "relay-a,relay-c" {
-		t.Fatal("a successful entry deploy did not record its routes:", got)
+		t.Fatal("a verified entry deploy did not record its routes:", got)
 	}
 	// Cleanup of the entry removes its runtime, so nothing is routed any more.
 	f.detach(t, f.first)

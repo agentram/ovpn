@@ -70,7 +70,7 @@ func (d *deskControl) Telemetry(ctx context.Context, presenceOnly bool) ([]dto.S
 				urls[i] = a.agentURL(path)
 			}
 			replies := map[string]agentReply{}
-			for i, reply := range a.getRemoteAgentAll(server, urls...) {
+			for i, reply := range a.getRemoteAgentAll(server, 5, urls...) {
 				replies[paths[i]] = reply
 			}
 			if !presenceOnly {

@@ -160,7 +160,7 @@ func TestProxySelfSNISyncsUserAndQuotaPolicies(t *testing.T) {
 	if err := app.syncQuotaPolicy(*srv); err != nil {
 		t.Fatal(err)
 	}
-	if err := app.syncUserPolicies(*srv); err != nil {
+	if err := app.pushUserPolicies(*srv); err != nil {
 		t.Fatal(err)
 	}
 	want := model.TransportProfileTLSSelfSNIWeb + "," + model.TransportProfilePlainXHTTP

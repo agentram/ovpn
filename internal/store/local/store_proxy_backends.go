@@ -129,6 +129,24 @@ func (s *Store) SetProxyRoutes(ctx context.Context, proxyServerID int64, backend
 	return tx.Commit()
 }
 
+// ProxyRoutes lists the backends that the entry may route to.
+func (s *Store) ProxyRoutes(ctx context.Context, proxyServerID int64) ([]int64, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT backend_server_id FROM proxy_routes WHERE proxy_server_id=? ORDER BY backend_server_id`, proxyServerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var ids []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
+}
+
 // AddProxyRoutes adds backends that the entry is about to route to. A deploy that
 // fails after the entry went live then still counts them as routed.
 func (s *Store) AddProxyRoutes(ctx context.Context, proxyServerID int64, backendServerIDs []int64) error {

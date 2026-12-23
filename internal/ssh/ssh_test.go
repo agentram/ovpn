@@ -25,19 +25,6 @@ func TestBaseArgs(t *testing.T) {
 	}
 }
 
-func TestScpArgsUsesUppercasePortFlag(t *testing.T) {
-	t.Parallel()
-
-	args := scpArgs(Config{Port: 22, ConnectTimeoutS: 15})
-	joined := strings.Join(args, " ")
-	if !strings.Contains(joined, "-P 22") {
-		t.Fatalf("expected scp args to contain '-P 22', got %q", joined)
-	}
-	if strings.Contains(joined, "-p 22") {
-		t.Fatalf("did not expect ssh-style '-p 22' in scp args: %q", joined)
-	}
-}
-
 func TestTarget(t *testing.T) {
 	t.Parallel()
 
@@ -68,6 +55,15 @@ func TestSanitizeRemoteCmdRedactsJSONHeredoc(t *testing.T) {
 	raw := "cat <<'JSON' | curl -fsS -d @- http://127.0.0.1:9090/runtime/user/add\n{\"email\":\"alice@example.com\"}\nJSON"
 	if got := sanitizeRemoteCmd(raw); got != "JSON payload command (redacted)" {
 		t.Fatalf("expected redacted marker, got %q", got)
+	}
+}
+
+func TestSanitizeRemoteCmdRedactsBatchedPayloads(t *testing.T) {
+	t.Parallel()
+
+	raw := "ovpn_post 'http://127.0.0.1:9090/users/sync' <<'JSON'\n{\"uuid\":\"secret\"}\nJSON"
+	if got := sanitizeRemoteCmd(raw); strings.Contains(got, "secret") {
+		t.Fatalf("payload logged: %q", got)
 	}
 }
 
