@@ -12,7 +12,7 @@ import (
 // fakeSSH stands in for OpenSSH. A connection without a live control socket costs a
 // handshake; with ControlPath it leaves a marker that later sessions reuse, as a master
 // would. It logs each handshake, session and control command.
-// Script is the fake ssh and scp. FAKE_SSH_HANDSHAKE and FAKE_SSH_RTT set their delays.
+// Script is the fake ssh. FAKE_SSH_HANDSHAKE and FAKE_SSH_RTT set their delays.
 const Script = `#!/bin/sh
 cp=""; op=""; prev=""
 for a in "$@"; do
@@ -30,6 +30,8 @@ echo "session" >> "$FAKE_SSH_LOG"
 sleep "${FAKE_SSH_RTT:-0}"
 case "$prev" in
   *flock*) printf 'OVPN_LOCKED\n'; cat > /dev/null;;
+  *ovpn_post*)
+    printf '%s\n' "$prev" | grep '^ovpn_post ' | while read -r _; do printf '{}\nOVPN_HTTP_STATUS:200\n'; done;;
   *OVPN_HTTP_STATUS*)
     case "$prev" in *quota/status*) printf '{"users":[]}';; *) printf '{}';; esac
     printf '\nOVPN_HTTP_STATUS:200';;
@@ -38,14 +40,12 @@ esac
 exit 0
 `
 
-// Install puts fake ssh and scp first on PATH and returns the log path.
+// Install puts the fake ssh first on PATH and returns the log path.
 func Install(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
-	for _, name := range []string{"ssh", "scp"} {
-		if err := os.WriteFile(filepath.Join(dir, name), []byte(Script), 0o755); err != nil {
-			t.Fatal(err)
-		}
+	if err := os.WriteFile(filepath.Join(dir, "ssh"), []byte(Script), 0o755); err != nil {
+		t.Fatal(err)
 	}
 	log := filepath.Join(dir, "calls.log")
 	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))

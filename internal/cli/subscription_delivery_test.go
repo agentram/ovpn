@@ -154,11 +154,18 @@ type fakeDeliveryHost struct {
 }
 
 func (h *fakeDeliveryHost) install(t *testing.T, app *App, host string) {
-	app.remoteCopyHook = func(cfg ssh.Config, local, _ string) error {
+	app.remoteFileHook = func(cfg ssh.Config, local, script string) error {
+		if h.fail != nil {
+			return h.fail
+		}
 		if cfg.Host != host {
 			t.Errorf("copy to %q, want %q", cfg.Host, host)
 		}
 		h.copies = append(h.copies, strings.Join(archiveNames(t, local), " "))
+		if !strings.Contains(script, deploy.RemoteDeliveryDir) {
+			t.Errorf("apply script does not target %s", deploy.RemoteDeliveryDir)
+		}
+		h.applied++
 		return nil
 	}
 	app.remoteExecHook = func(_ ssh.Config, _ time.Duration, cmd string) (ssh.Result, error) {
@@ -168,14 +175,8 @@ func (h *fakeDeliveryHost) install(t *testing.T, app *App, host string) {
 		switch {
 		case strings.Contains(cmd, "-name '*.claim'"):
 			return ssh.Result{Stdout: h.claims}, nil
-		case strings.Contains(cmd, "mktemp"):
-			if !strings.Contains(cmd, deploy.RemoteDeliveryDir) {
-				t.Errorf("apply script does not target %s", deploy.RemoteDeliveryDir)
-			}
-			h.applied++
 		case strings.Contains(cmd, "-delete"):
 			h.wiped++
-		case strings.HasPrefix(cmd, "rm -f "):
 		default:
 			t.Errorf("unexpected remote command %q", cmd)
 		}
@@ -329,7 +330,8 @@ func TestDeliveryApplyScript(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	runDeliveryScript(t, deliveryApplyScript(archive), remote)
+	t.Setenv(ssh.UploadVar, archive)
+	runDeliveryScript(t, deliveryApplyScript(), remote)
 
 	read := func(path string) string {
 		raw, err := os.ReadFile(filepath.Join(remote, path))
@@ -360,15 +362,9 @@ func TestDeliveryApplyScript(t *testing.T) {
 			t.Errorf("unexpected entry %s in remote bundles", entry.Name())
 		}
 	}
-	if _, err := os.Stat(archive); !errors.Is(err, os.ErrNotExist) {
-		t.Error("uploaded archive was not removed")
-	}
 
 	// A second run with the same state changes nothing.
-	if err := writeDeliveryArchive(archive, filepath.Join(local, "delivery", "bundles"), filepath.Join(local, "delivery", "invites")); err != nil {
-		t.Fatal(err)
-	}
-	runDeliveryScript(t, deliveryApplyScript(archive), remote)
+	runDeliveryScript(t, deliveryApplyScript(), remote)
 	for path, want := range checks {
 		if got := read(path); got != want {
 			t.Errorf("second run: %s = %q, want %q", path, got, want)
@@ -385,10 +381,13 @@ func TestDeliveryApplyScript(t *testing.T) {
 
 	// Revoking every subscription empties the bundles but keeps activation records.
 	empty := t.TempDir()
+	if err := os.Remove(archive); err != nil {
+		t.Fatal(err)
+	}
 	if err := writeDeliveryArchive(archive, filepath.Join(empty, "bundles"), filepath.Join(empty, "invites")); err != nil {
 		t.Fatal(err)
 	}
-	runDeliveryScript(t, deliveryApplyScript(archive), remote)
+	runDeliveryScript(t, deliveryApplyScript(), remote)
 	if got := read("bundles/" + testBundleName); got != "<missing>" {
 		t.Errorf("revoked bundle still served: %q", got)
 	}

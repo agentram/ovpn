@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"log/slog"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -35,8 +37,12 @@ func TestRunnerDryRunExecCopyAndStream(t *testing.T) {
 			t.Fatalf("dry-run exec output missing %q: %s", want, res.Stdout)
 		}
 	}
-	if err := runner.CopyFile(context.Background(), cfg, "/tmp/local", "/tmp/remote"); err != nil {
-		t.Fatalf("dry-run copy: %v", err)
+	file := filepath.Join(t.TempDir(), "bundle")
+	if err := os.WriteFile(file, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := runner.ExecFile(context.Background(), cfg, file, "true"); err != nil {
+		t.Fatalf("dry-run upload: %v", err)
 	}
 
 	var stdout, stderr bytes.Buffer
@@ -54,9 +60,6 @@ func TestHelpersBuildDefaultsAndSanitizeErrors(t *testing.T) {
 	cfg := Config{Host: "host"}
 	if got := strings.Join(sshArgs(cfg), " "); !strings.Contains(got, "-p 22") || !strings.Contains(got, "ConnectTimeout=10") || !strings.Contains(got, "StrictHostKeyChecking=no") {
 		t.Fatalf("unexpected default ssh args: %s", got)
-	}
-	if got := strings.Join(scpArgs(cfg), " "); !strings.Contains(got, "-P 22") {
-		t.Fatalf("unexpected default scp args: %s", got)
 	}
 	if got := target(Config{Host: "host"}); got != "host" {
 		t.Fatalf("target without user = %q", got)

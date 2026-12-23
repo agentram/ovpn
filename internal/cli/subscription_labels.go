@@ -10,6 +10,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"ovpn/internal/clientprofile"
 	"ovpn/internal/model"
 )
 
@@ -63,7 +64,9 @@ func validSubscriptionLabel(value string) bool {
 		strings.IndexFunc(value, unicode.IsControl) == -1
 }
 
-func (labels subscriptionLabels) fragment(node, profile string) string {
+// fragment names a published profile: the country flag, if set, the server and the profile.
+func (labels subscriptionLabels) fragment(srv model.Server, profile string) string {
+	node := srv.Name
 	label := labels[node]
 	if name := label.Profiles[profile]; name != "" {
 		profile = name
@@ -73,5 +76,15 @@ func (labels subscriptionLabels) fragment(node, profile string) string {
 	if label.Name != "" {
 		node = label.Name
 	}
-	return node + " · " + profile
+	name := node + " · " + profile
+	// An operator may already have put a flag into the name.
+	if startsWithFlag(name) {
+		return name
+	}
+	return clientprofile.WithFlag(srv, name)
+}
+
+func startsWithFlag(name string) bool {
+	r, _ := utf8.DecodeRuneInString(name)
+	return unicode.Is(unicode.Regional_Indicator, r)
 }

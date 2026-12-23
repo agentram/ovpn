@@ -44,6 +44,12 @@ func TestRecoveryRefusesUnrelatedChangesAndPreservesTrafficPolicy(t *testing.T) 
 	if err = d.validateUserRecovery(a.ctx, p); err != nil {
 		t.Fatal("own fallback deployment prevented reconciliation", err)
 	}
+	if err = a.store.SetDetectedServerCountry(a.ctx, server.ID, "DE"); err != nil {
+		t.Fatal(err)
+	}
+	if err = d.validateUserRecovery(a.ctx, p); err != nil {
+		t.Fatal("the country detected by a fallback deployment prevented reconciliation", err)
+	}
 	user.Notes = "another operator changed this"
 	if err = a.store.UpdateUser(a.ctx, user); err != nil {
 		t.Fatal(err)

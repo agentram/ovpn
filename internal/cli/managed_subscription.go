@@ -104,6 +104,8 @@ func (a *App) loadSubscriptionNodes() ([]subscriptionNode, error) {
 		if err != nil {
 			return nil, err
 		}
+		// The country names profiles and changes nothing on the server, so it needs no deploy.
+		node.server.Country = live.Country
 		raw, err := a.fetchRemoteAgent(*live, "GET", a.agentURL("/users/status"), nil)
 		var report model.UserStatusResponse
 		if err == nil && json.Unmarshal(raw, &report) == nil && (report.Time != "" || report.Users != nil) {
@@ -163,7 +165,7 @@ func (a *App) managedEntries(bundle subscription.Bundle, nodes []subscriptionNod
 			if err != nil {
 				return nil, err
 			}
-			parsed.Fragment = labels.fragment(srv.Name, profile)
+			parsed.Fragment = labels.fragment(srv, profile)
 			entries = append(entries, subscription.Entry{Link: parsed.String(), ExpiresAt: user.ExpiryDate, NodeID: srv.ID})
 		}
 	}

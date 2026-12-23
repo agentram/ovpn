@@ -14,6 +14,7 @@ import (
 
 func normalizeServerForStorage(srv *model.Server) {
 	srv.RealityMinClientVersion = strings.TrimSpace(srv.RealityMinClientVersion)
+	srv.Country = model.NormalizeCountry(srv.Country)
 	srv.Role = model.NormalizeServerRole(srv.Role)
 	if srv.Role == "" {
 		srv.Role = model.ServerRoleVPN
@@ -50,13 +51,13 @@ func (s *Store) AddServer(ctx context.Context, srv *model.Server) error {
 			ssh_strict_host_key, xray_version, reality_private_key, reality_public_key,
 			reality_short_ids, reality_server_name, reality_target, reality_min_client_version, vless_client_encryption,
 			vless_server_decryption, primary_profile, enabled_profiles,
-			proxy_preset, proxy_service_uuid, enabled, created_at, updated_at
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			proxy_preset, proxy_service_uuid, enabled, created_at, updated_at, country, country_manual
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	`, srv.Name, srv.Role, srv.Host, srv.Domain, srv.SSHUser, srv.SSHPort, srv.SSHIdentityFile, srv.SSHKnownHostsFile,
 		boolToInt(srv.SSHStrictHostKey), srv.XrayVersion, realityPrivateKey, srv.RealityPublicKey,
 		srv.RealityShortIDs, srv.RealityServerName, srv.RealityTarget, srv.RealityMinClientVersion, vlessClientEncryption,
 		vlessServerDecryption, srv.PrimaryProfile, srv.EnabledProfiles,
-		srv.ProxyPreset, srv.ProxyServiceUUID, boolToInt(srv.Enabled), now, now)
+		srv.ProxyPreset, srv.ProxyServiceUUID, boolToInt(srv.Enabled), now, now, srv.Country, boolToInt(srv.CountryManual))
 	if err != nil {
 		return err
 	}
@@ -69,6 +70,7 @@ func (s *Store) AddServer(ctx context.Context, srv *model.Server) error {
 }
 
 // UpdateServer persists changes to an existing server record.
+// The country is saved only by its own setters, so a stale copy cannot undo it.
 func (s *Store) UpdateServer(ctx context.Context, srv *model.Server) error {
 	normalizeServerForStorage(srv)
 	if err := srv.Validate(); err != nil {
@@ -110,42 +112,59 @@ func (s *Store) SetServerLastDeploy(ctx context.Context, serverID int64) error {
 	return err
 }
 
+// SetServerCountry saves only the country, so it cannot overwrite a concurrent change of
+// other settings. A manual choice, also an empty one, is never replaced by detection.
+func (s *Store) SetServerCountry(ctx context.Context, serverID int64, country string, manual bool) error {
+	return s.saveCountry(ctx, country, manual, `id=?`, serverID)
+}
+
+// SetDetectedServerCountry saves a detected country unless the operator has chosen one.
+func (s *Store) SetDetectedServerCountry(ctx context.Context, serverID int64, country string) error {
+	return s.saveCountry(ctx, country, false, `id=? AND country_manual=0`, serverID)
+}
+
+func (s *Store) saveCountry(ctx context.Context, country string, manual bool, where string, serverID int64) error {
+	country = model.NormalizeCountry(country)
+	if err := model.ValidateCountry(country); err != nil {
+		return err
+	}
+	_, err := s.db.ExecContext(ctx, `UPDATE servers SET country=?, country_manual=?, updated_at=? WHERE `+where,
+		country, boolToInt(manual), util.NowUTC().Format(time.RFC3339), serverID)
+	return err
+}
+
+// selectServers is the column list that scanServer reads.
+func (s *Store) selectServers() string {
+	return `SELECT id, name, role, host, domain, ssh_user, ssh_port, ssh_identity_file, ssh_known_hosts_file,
+		ssh_strict_host_key, xray_version, reality_private_key, reality_public_key, reality_short_ids,
+		reality_server_name, reality_target, reality_min_client_version, vless_client_encryption, vless_server_decryption,
+		primary_profile, enabled_profiles,
+		proxy_preset, proxy_service_uuid, enabled, created_at, updated_at, last_deploy_at, ` + s.countryColumns() + ` FROM servers`
+}
+
+// countryColumns read as unset in a read-only workspace that an older version created.
+func (s *Store) countryColumns() string {
+	if s.noCountry {
+		return "'', 0"
+	}
+	return "country, country_manual"
+}
+
 // GetServerByName returns the server with the given name.
 func (s *Store) GetServerByName(ctx context.Context, name string) (*model.Server, error) {
-	row := s.db.QueryRowContext(ctx, `
-		SELECT id, name, role, host, domain, ssh_user, ssh_port, ssh_identity_file, ssh_known_hosts_file,
-				ssh_strict_host_key, xray_version, reality_private_key, reality_public_key, reality_short_ids,
-				reality_server_name, reality_target, reality_min_client_version, vless_client_encryption, vless_server_decryption,
-				primary_profile, enabled_profiles,
-			proxy_preset, proxy_service_uuid, enabled, created_at, updated_at, last_deploy_at
-		FROM servers WHERE name=?
-	`, name)
+	row := s.db.QueryRowContext(ctx, s.selectServers()+` WHERE name=?`, name)
 	return scanServer(row)
 }
 
 // GetServerByID returns the server with the given ID.
 func (s *Store) GetServerByID(ctx context.Context, id int64) (*model.Server, error) {
-	row := s.db.QueryRowContext(ctx, `
-		SELECT id, name, role, host, domain, ssh_user, ssh_port, ssh_identity_file, ssh_known_hosts_file,
-				ssh_strict_host_key, xray_version, reality_private_key, reality_public_key, reality_short_ids,
-				reality_server_name, reality_target, reality_min_client_version, vless_client_encryption, vless_server_decryption,
-				primary_profile, enabled_profiles,
-			proxy_preset, proxy_service_uuid, enabled, created_at, updated_at, last_deploy_at
-		FROM servers WHERE id=?
-	`, id)
+	row := s.db.QueryRowContext(ctx, s.selectServers()+` WHERE id=?`, id)
 	return scanServer(row)
 }
 
 // ListServers returns all server records.
 func (s *Store) ListServers(ctx context.Context) ([]model.Server, error) {
-	rows, err := s.db.QueryContext(ctx, `
-		SELECT id, name, role, host, domain, ssh_user, ssh_port, ssh_identity_file, ssh_known_hosts_file,
-				ssh_strict_host_key, xray_version, reality_private_key, reality_public_key, reality_short_ids,
-				reality_server_name, reality_target, reality_min_client_version, vless_client_encryption, vless_server_decryption,
-				primary_profile, enabled_profiles,
-			proxy_preset, proxy_service_uuid, enabled, created_at, updated_at, last_deploy_at
-		FROM servers ORDER BY id
-	`)
+	rows, err := s.db.QueryContext(ctx, s.selectServers()+` ORDER BY id`)
 	if err != nil {
 		return nil, err
 	}

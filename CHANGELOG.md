@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog and this repository uses plain semantic versions without a `v` prefix.
 
+## 1.21.0
+
+- Client profiles show the flag of the server's country (#117). The next deploy of a server whose country is unknown, also of an existing one, and every `server init` detect the country: the server asks a public service which country its own address belongs to (Cloudflare, then ipinfo.io and country.is), so the request carries no workspace data. Names of published profiles and new links then start with the flag, for example `🇩🇪 example-node · REALITY`; clients such as Happ use it as the server icon. A failed lookup never fails the deploy.
+- `ovpn server set-country <server> <auto|code|none>` detects the country now, sets an ISO 3166 code or removes the flag; `ovpn server add --country` sets it from the start. A manual choice is kept and turns the lookup off; to never look it up, run `set-country <server> none` before the next deploy. No deploy is needed: `ovpn subscription sync` updates published profiles, and existing links and device activations stay valid. A custom profile name that already starts with a flag is not changed.
+- Commands open fewer SSH sessions (#116). Files are uploaded and installed in one session that checks their SHA-256 checksum first and removes the upload when it ends, so `scp` is no longer used. A user change, a policy sync, `stats` and `user top` send their agent calls in one session, in the same order as before and stopping at the first failure; policy sync then falls back to the previous retries. `doctor` runs its read-only checks up to four at a time over the shared connection and prints them in the same order. Changes to a server still run one at a time.
+- A plain `deploy` of an HA entry keeps a detached backend routed, with its pool service user, until the live entry is verified without it (#115). When it cannot be verified, the deploy prints a warning that names `ovpn server ha-apply`.
+- `server init` stops before it installs the runtime when saved subscriptions cannot be copied to a host that has none (#115), because clients would lose their subscriptions once the domain points at it. `--allow-empty-delivery` installs anyway.
+- The local workspace database gets two country columns on the first start. Earlier versions keep working with the upgraded workspace.
+
 ## 1.20.2
 
 - The tests compile on Windows again (#113). One dry-run test used a Unix-only call and now builds on Unix only; CI vets the code for Windows on every pull request. The released commands do not change.

@@ -25,6 +25,7 @@ func (a *App) newServerAddCmd() *cobra.Command {
 		proxyPreset      string
 		host             string
 		domain           string
+		country          string
 		sshUser          string
 		sshPort          int
 		identityFile     string
@@ -57,6 +58,10 @@ func (a *App) newServerAddCmd() *cobra.Command {
 				return fmt.Errorf("role must be %q or %q", model.ServerRoleVPN, model.ServerRoleProxy)
 			}
 			minClientVersion, err := parseRealityMinClientVersion(add.minClientVersion)
+			if err != nil {
+				return err
+			}
+			country, err := parseCountry(add.country)
 			if err != nil {
 				return err
 			}
@@ -152,6 +157,8 @@ func (a *App) newServerAddCmd() *cobra.Command {
 				RealityServerName:       add.realitySNI,
 				RealityTarget:           add.realityTGT,
 				RealityMinClientVersion: minClientVersion,
+				Country:                 country,
+				CountryManual:           strings.TrimSpace(add.country) != "",
 				Enabled:                 true,
 			}
 			if add.role == model.ServerRoleVPN {
@@ -188,6 +195,7 @@ func (a *App) newServerAddCmd() *cobra.Command {
 	addCmd.Flags().StringVar(&add.role, "role", model.ServerRoleVPN, "Server role: vpn|proxy")
 	addCmd.Flags().StringVar(&add.proxyPreset, "proxy-preset", "", "Proxy routing preset for role=proxy: "+model.SupportedProxyPresetsText()+" (default: ru)")
 	addCmd.Flags().StringVar(&add.host, "host", "", "server IP or hostname")
+	addCmd.Flags().StringVar(&add.country, "country", "", "Two-letter country code whose flag client profiles show, or none (default: detected on the first deploy)")
 	addCmd.Flags().StringVar(&add.domain, "domain", "", "server domain for clients")
 	addCmd.Flags().StringVar(&add.sshUser, "ssh-user", os.Getenv("USER"), "SSH user")
 	addCmd.Flags().IntVar(&add.sshPort, "ssh-port", 22, "SSH port")
@@ -294,7 +302,7 @@ func validateRealityServerName(raw string) error {
 
 // newServerInitCmd builds the `server init` command that bootstraps Docker and deploys the stack.
 func (a *App) newServerInitCmd() *cobra.Command {
-	return &cobra.Command{
+	cmd := &cobra.Command{
 		Use:   "init <server>",
 		Short: "Bootstrap docker/compose and deploy stack to remote server",
 		Args:  cobra.ExactArgs(1),
@@ -307,6 +315,8 @@ func (a *App) newServerInitCmd() *cobra.Command {
 			return a.initOrDeployServer(*srv, true)
 		},
 	}
+	cmd.Flags().BoolVar(&a.allowEmptyDelivery, "allow-empty-delivery", false, "Install even when the saved subscriptions cannot be copied to a host that has none")
+	return cmd
 }
 
 // newServerListCmd builds the `server list` command.

@@ -37,12 +37,12 @@ func (a *App) newUserTopCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			body, err := a.fetchRemoteAgent(*srv, "GET", a.agentURL("/stats/total"), nil)
-			if err != nil {
-				return err
+			replies := a.getRemoteAgentAll(*srv, 10, a.agentURL("/stats/total"), a.agentURL("/quota/status"))
+			if replies[0].err != nil {
+				return replies[0].err
 			}
 			var totals []model.UserTraffic
-			if err := json.Unmarshal(body, &totals); err != nil {
+			if err := json.Unmarshal(replies[0].body, &totals); err != nil {
 				return err
 			}
 			users, err := a.store.ListUsers(a.ctx, srv.ID)
@@ -50,7 +50,8 @@ func (a *App) newUserTopCmd() *cobra.Command {
 				return err
 			}
 			quotaByEmail := map[string]model.QuotaUserStatus{}
-			if status, err := a.fetchQuotaStatus(*srv, ""); err == nil {
+			var status model.QuotaStatusResponse
+			if replies[1].err == nil && json.Unmarshal(replies[1].body, &status) == nil {
 				for _, row := range status.Users {
 					quotaByEmail[row.Email] = row
 				}

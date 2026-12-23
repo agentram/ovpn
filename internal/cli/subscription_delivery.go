@@ -253,6 +253,30 @@ func (a *App) pushSubscriptionDelivery() error {
 	return os.Remove(a.deliveryPendingPath())
 }
 
+// requireDeliveredSubscriptions stops an install after a failed copy when the host has no
+// subscriptions yet but the workspace does: users would lose theirs as soon as DNS points
+// at the host. A host that already has a copy keeps serving it until the next sync.
+func (a *App) requireDeliveredSubscriptions(srv model.Server, cause error) error {
+	local, err := filepath.Glob(filepath.Join(a.managedBundleDir(), "*.json"))
+	if err != nil {
+		return err
+	}
+	if len(local) == 0 {
+		return nil
+	}
+	res, err := a.execRemote(a.newRunner("subscription.delivery"), sshFromServer(srv), deliveryPushTimeout, deliveryPresentScript())
+	if err == nil && strings.TrimSpace(res.Stdout) == "present" {
+		return nil
+	}
+	return fmt.Errorf("subscriptions were not copied to %s, which has none yet: %w; the runtime was not installed, run `ovpn server init %s` again, or add --allow-empty-delivery to install without them and run `ovpn subscription sync` later", srv.Name, cause, srv.Name)
+}
+
+// deliveryPresentScript prints "present" when the host has a published subscription.
+func deliveryPresentScript() string {
+	return fmt.Sprintf(`set -e
+if sudo find %s/bundles -mindepth 1 -maxdepth 1 -type f -name '*.json' 2>/dev/null | grep -q .; then echo present; else echo absent; fi`, deploy.RemoteDeliveryDir)
+}
+
 // pullDeliveryClaims copies device claims recorded on a delivery host into the workspace,
 // so activated devices keep working when delivery moves to another host.
 func (a *App) pullDeliveryClaims(srv model.Server) error {
@@ -285,26 +309,13 @@ func (a *App) pullDeliveryClaims(srv model.Server) error {
 
 func (a *App) pushDeliveryArchive(srv model.Server, archive string) error {
 	cfg := sshFromServer(srv)
-	remote := fmt.Sprintf("/tmp/ovpn-delivery-%d.tar.gz", time.Now().UnixNano())
-	if a.remoteCopyHook != nil {
-		if err := a.remoteCopyHook(cfg, archive, remote); err != nil {
-			return err
-		}
-	} else {
-		ctx, cancel := ssh.TimeoutCtx(a.ctx, deliveryPushTimeout)
-		err := a.newRunner("subscription.delivery").CopyFile(ctx, cfg, archive, remote)
-		cancel()
-		if err != nil {
-			return err
-		}
+	if a.remoteFileHook != nil {
+		return a.remoteFileHook(cfg, archive, deliveryApplyScript())
 	}
-	runner := a.newRunner("subscription.delivery")
-	if _, err := a.execRemote(runner, cfg, deliveryPushTimeout, deliveryApplyScript(remote)); err != nil {
-		// The archive holds client links: do not leave it behind when the update did not run.
-		_, _ = a.execRemote(runner, cfg, 30*time.Second, "rm -f "+shellQuote(remote))
-		return err
-	}
-	return nil
+	ctx, cancel := ssh.TimeoutCtx(a.ctx, 2*deliveryPushTimeout)
+	defer cancel()
+	_, err := a.newRunner("subscription.delivery").ExecFile(ctx, cfg, archive, deliveryApplyScript())
+	return err
 }
 
 // deliveryClaimsScript prints "<name> <value>" for each claim recorded on the host.
@@ -327,13 +338,13 @@ exit 0`, deploy.RemoteDeliveryDir)
 
 // deliveryApplyScript updates files inside the existing directories: the delivery service keeps
 // handles to them, so the directories themselves are never replaced.
-func deliveryApplyScript(remoteArchive string) string {
+func deliveryApplyScript() string {
 	return fmt.Sprintf(`set -e
-a=%[1]s
 d=%[2]s
 w=$(mktemp -d)
-trap 'rm -rf "$w"; rm -f "$a"' EXIT
-tar --no-same-owner -xzf "$a" -C "$w"
+trap 'rm -rf "$w"' EXIT
+trap 'exit 1' HUP INT TERM
+tar --no-same-owner -xzf "$%[1]s" -C "$w"
 sudo install -d -m 700 "$d/bundles" "$d/invites"
 for f in "$w"/bundles/*.json; do
   [ -f "$f" ] || continue
@@ -351,7 +362,7 @@ for f in "$w"/invites/*.invite "$w"/invites/*.claim; do
   sudo install -m 600 "$f" "$d/invites/.push-$n"
   sudo ln "$d/invites/.push-$n" "$d/invites/$n" 2>/dev/null || sudo test -e "$d/invites/$n"
   sudo rm -f "$d/invites/.push-$n"
-done`, shellQuote(remoteArchive), deploy.RemoteDeliveryDir)
+done`, ssh.UploadVar, deploy.RemoteDeliveryDir)
 }
 
 func writeDeliveryArchive(path, bundleDir, inviteDir string) error {

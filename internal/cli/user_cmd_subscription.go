@@ -8,6 +8,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"ovpn/internal/clientprofile"
 	"ovpn/internal/model"
 	"ovpn/internal/subscription"
 )
@@ -66,7 +67,7 @@ func (a *App) subscriptionEntries(opts subscriptionSelection) ([]subscription.En
 			if err != nil {
 				return nil, fmt.Errorf("invalid subscription client link")
 			}
-			parsed.Fragment = "ovpn-" + username + "-" + srv.Name + "-" + profile
+			parsed.Fragment = clientprofile.WithFlag(srv, "ovpn-"+username+"-"+srv.Name+"-"+profile)
 			entries = append(entries, subscription.Entry{Link: parsed.String(), ExpiresAt: user.ExpiryDate})
 		}
 	}

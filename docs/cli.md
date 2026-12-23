@@ -10,7 +10,7 @@ For a system-installed binary, replace `./ovpn` with `ovpn`.
 
 - Local desired state lives under `~/.ovpn` by default.
 - `server add` changes only local state.
-- `server init` and `deploy` render runtime files and apply them to the remote host over SSH/SCP.
+- `server init` and `deploy` render runtime files and apply them to the remote host over SSH.
 - User mutations (`add`, `rm`, `enable`, `disable`, expiry, quota) apply to all enabled VPN servers by default.
 - Read/link/diagnostic commands are server-scoped because they inspect one deployed runtime.
 - Remote mutating endpoints on `ovpn-agent` require the deployed bearer token; the CLI reads it over SSH from the remote `.env` with `sudo -n`.
@@ -39,6 +39,7 @@ The SSH calls of one command share one connection per server through OpenSSH con
 | Register host | `./ovpn server add ...` |
 | First deploy | `./ovpn server init <server>` |
 | Set REALITY client policy | `./ovpn server set-reality-min-client-version <server> <x.y.z\|default>` |
+| Correct the country flag of client profiles | `./ovpn server set-country <server> <auto\|code\|none>` |
 | Normal deploy | `./ovpn deploy <server>` |
 | Full health check | `./ovpn doctor <server>` |
 | Check client HTTPS traffic | `./ovpn user probe --server <server> --username <user> --json` |
@@ -138,7 +139,7 @@ Cleanup defaults are conservative:
 ./ovpn server init <server>
 ```
 
-`server init` installs the runtime on the new host with the stored keys and users. Add `--ssh-port` to `set-host` when the new host uses another SSH port.
+`server init` installs the runtime on the new host with the stored keys and users. Add `--ssh-port` to `set-host` when the new host uses another SSH port. If the server delivers subscriptions and they cannot be copied to the new host, `init` stops before it installs the runtime there; repeat it, or add `--allow-empty-delivery`.
 
 If the domain is the old address itself, `--move-domain` is required and every user must refresh the subscription.
 

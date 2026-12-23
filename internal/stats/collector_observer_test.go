@@ -208,3 +208,171 @@ func TestCollectorStoresInboundTrafficPerProfile(t *testing.T) {
 		t.Fatalf("user totals changed: %+v %v", totals, err)
 	}
 }
+
+func inboundTotals(t *testing.T, store *remote.Store, tag string) (int64, int64) {
+	t.Helper()
+	usage, err := store.ListProfileUsage(context.Background(), time.Now(), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, u := range usage {
+		if u.InboundTag == tag {
+			return u.TotalUplinkBytes, u.TotalDownlinkBytes
+		}
+	}
+	t.Fatalf("no profile usage for %s: %+v", tag, usage)
+	return 0, 0
+}
+
+func TestCollectorInboundCounterResetAddsOnlyNewValue(t *testing.T) {
+	ctx := context.Background()
+	store, err := remote.Open(ctx, filepath.Join(t.TempDir(), "data"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	counters := map[string]int64{
+		"inbound>>>vless-reality>>>traffic>>>uplink":   100,
+		"inbound>>>vless-reality>>>traffic>>>downlink": 200,
+	}
+	restore := replaceXrayStatsClient(func(context.Context, string) (xrayStatsClient, error) {
+		return fakeXrayStatsClient{stats: counters}, nil
+	})
+	defer restore()
+	c := &Collector{Store: store, APIAddr: "fake"}
+	if err := c.CollectOnce(ctx); err != nil {
+		t.Fatal(err)
+	}
+	// Xray restarted: counters start again from zero and are lower than before.
+	counters["inbound>>>vless-reality>>>traffic>>>uplink"] = 30
+	counters["inbound>>>vless-reality>>>traffic>>>downlink"] = 5
+	if err := c.CollectOnce(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if up, down := inboundTotals(t, store, "vless-reality"); up != 130 || down != 205 {
+		t.Fatalf("totals after reset = %d/%d, want 130/205", up, down)
+	}
+	// Further growth after the restart counts only the difference.
+	counters["inbound>>>vless-reality>>>traffic>>>uplink"] = 50
+	if err := c.CollectOnce(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if up, down := inboundTotals(t, store, "vless-reality"); up != 150 || down != 205 {
+		t.Fatalf("totals after growth = %d/%d, want 150/205", up, down)
+	}
+}
+
+func TestCollectorInboundUnchangedCounterAddsNothingAfterReopen(t *testing.T) {
+	ctx := context.Background()
+	dir := filepath.Join(t.TempDir(), "data")
+	counters := map[string]int64{
+		"inbound>>>vless-reality>>>traffic>>>uplink":   40,
+		"inbound>>>vless-reality>>>traffic>>>downlink": 60,
+	}
+	restore := replaceXrayStatsClient(func(context.Context, string) (xrayStatsClient, error) {
+		return fakeXrayStatsClient{stats: counters}, nil
+	})
+	defer restore()
+
+	store, err := remote.Open(ctx, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := (&Collector{Store: store, APIAddr: "fake"}).CollectOnce(ctx); err != nil {
+		store.Close()
+		t.Fatal(err)
+	}
+	if err := store.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	store, err = remote.Open(ctx, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	if err := (&Collector{Store: store, APIAddr: "fake"}).CollectOnce(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if up, down := inboundTotals(t, store, "vless-reality"); up != 40 || down != 60 {
+		t.Fatalf("totals after reopen = %d/%d, want 40/60", up, down)
+	}
+}
+
+// inboundFailingStatsClient fails only the inbound counters query.
+type inboundFailingStatsClient struct {
+	stats map[string]int64
+}
+
+func (inboundFailingStatsClient) Close() error { return nil }
+
+func (f inboundFailingStatsClient) QueryStats(_ context.Context, prefix string, _ bool) (map[string]int64, error) {
+	if strings.HasPrefix(prefix, "inbound>>>") {
+		return nil, errors.New("inbound query failed")
+	}
+	return f.stats, nil
+}
+
+func TestCollectorInboundQueryFailureKeepsUserTotalsQuotaAndExpiry(t *testing.T) {
+	ctx := context.Background()
+	store, err := remote.Open(ctx, filepath.Join(t.TempDir(), "data"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+
+	quota := int64(100)
+	if err := store.ReplaceQuotaPolicies(ctx, []model.QuotaUserPolicy{{
+		Email:            "alice@global",
+		UUID:             "uuid-alice",
+		InboundTag:       "vless-reality",
+		QuotaEnabled:     true,
+		MonthlyQuotaByte: &quota,
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	expired := time.Now().UTC().Add(-time.Hour)
+	if err := store.ReplaceUserPolicies(ctx, []model.UserPolicy{{
+		Username:   "bob",
+		Email:      "bob@global",
+		UUID:       "uuid-bob",
+		Enabled:    true,
+		ExpiryAt:   &expired,
+		InboundTag: "vless-reality",
+	}}); err != nil {
+		t.Fatal(err)
+	}
+
+	restore := replaceXrayStatsClient(func(context.Context, string) (xrayStatsClient, error) {
+		return inboundFailingStatsClient{stats: map[string]int64{
+			"user>>>alice@global>>>traffic>>>uplink":   90,
+			"user>>>alice@global>>>traffic>>>downlink": 60,
+		}}, nil
+	})
+	defer restore()
+
+	rt := &fakeRuntimeManager{}
+	c := &Collector{
+		Store:   store,
+		APIAddr: "fake",
+		Quota:   &QuotaEnforcer{Store: store, Runtime: rt},
+		Expiry:  &ExpiryEnforcer{Store: store, Runtime: rt},
+	}
+	if err := c.CollectOnce(ctx); err != nil {
+		t.Fatalf("collect once: %v", err)
+	}
+	totals, err := store.ListTotals(ctx)
+	if err != nil || len(totals) != 1 || totals[0].UplinkBytes != 90 || totals[0].DownlinkBytes != 60 {
+		t.Fatalf("user totals = %+v %v", totals, err)
+	}
+	removed := map[string]bool{}
+	for _, email := range rt.removes {
+		removed[email] = true
+	}
+	if !removed["alice@global"] {
+		t.Fatalf("quota check did not run, removes = %v", rt.removes)
+	}
+	if !removed["bob@global"] {
+		t.Fatalf("expiry check did not run, removes = %v", rt.removes)
+	}
+}

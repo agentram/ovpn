@@ -61,9 +61,9 @@ func TestUserRemoveSharesOneSSHConnection(t *testing.T) {
 	if afterHandshakes != 1 {
 		t.Fatalf("handshakes with reuse: %d, want 1", afterHandshakes)
 	}
-	// Runtime remove, config install, user and quota policy: one session each.
-	if beforeHandshakes != 4 {
-		t.Fatalf("handshakes without reuse: %d, want 4", beforeHandshakes)
+	// Runtime remove, config install, both policies together: one session each.
+	if beforeHandshakes != 3 {
+		t.Fatalf("handshakes without reuse: %d, want 3", beforeHandshakes)
 	}
 	if after >= before {
 		t.Fatalf("reuse did not save time: %v >= %v", after, before)
@@ -110,10 +110,10 @@ func TestPolicySyncReportsRetries(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := app.syncUserPolicies(*srv); err != nil {
+	if err := app.syncPolicies(*srv); err != nil {
 		t.Fatal(err)
 	}
-	if len(events) != 3 || events[1].State != progress.Retrying || events[1].Attempt != 1 || events[2].State != progress.Succeeded {
+	if len(events) != 5 || events[1].State != progress.Retrying || events[1].Attempt != 1 || events[2].State != progress.Succeeded {
 		t.Fatalf("unexpected events %+v", events)
 	}
 }
