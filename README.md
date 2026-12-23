@@ -1,9 +1,23 @@
-# OVPN
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="docs/images/hero-light.svg">
+    <img src="docs/images/hero-dark.svg" width="100%" alt="OVPN: your own VPN on your own server">
+  </picture>
+</h1>
 
-[![Go Quality](https://github.com/agentram/ovpn/actions/workflows/ci.yml/badge.svg?event=pull_request)](https://github.com/agentram/ovpn/actions/workflows/ci.yml)
-[![Security](https://github.com/agentram/ovpn/actions/workflows/security.yml/badge.svg)](https://github.com/agentram/ovpn/actions/workflows/security.yml)
+<p align="center">
+  <a href="https://github.com/agentram/ovpn/stargazers"><img src="https://img.shields.io/github/stars/agentram/ovpn?style=flat&logo=github&color=4c7dff" alt="GitHub stars"></a>
+  <a href="https://github.com/agentram/ovpn/actions/workflows/ci.yml"><img src="https://github.com/agentram/ovpn/actions/workflows/ci.yml/badge.svg?event=pull_request" alt="Go Quality"></a>
+  <a href="https://github.com/agentram/ovpn/actions/workflows/security.yml"><img src="https://github.com/agentram/ovpn/actions/workflows/security.yml/badge.svg" alt="Security"></a>
+  <a href="https://github.com/agentram/ovpn/releases/latest"><img src="https://img.shields.io/github/v/release/agentram/ovpn?color=4c7dff" alt="Latest release"></a>
+  <a href="https://x.com/OVPN_project"><img src="https://img.shields.io/badge/news-@OVPN__project-111a30?logo=x" alt="News on X"></a>
+  <a href="https://github.com/agentram/ovpn/commits/main"><img src="https://img.shields.io/github/last-commit/agentram/ovpn?color=2fd98b" alt="Last commit"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-4c7dff" alt="License: Apache-2.0"></a>
+</p>
 
 **Run your own VPN on your own server.** OVPN installs [Xray](https://github.com/XTLS/Xray-core) (VLESS + REALITY) on a Linux host over SSH, gives each person a link or QR code, and helps you check, back up and restore the server.
+
+Xray is the VPN server program. VLESS is its protocol, and REALITY makes the traffic look like a visit to an ordinary HTTPS site.
 
 There is no web panel to expose and no account to create: servers, users and keys are kept on your computer.
 
@@ -13,23 +27,30 @@ There is no web panel to expose and no account to create: servers, users and key
 
 ```mermaid
 flowchart LR
-  subgraph you["Your computer"]
-    core["OVPN Core<br/>(command line)"]
-    desk["OVPN Desk<br/>(desktop app)"]
-    state[("~/.ovpn<br/>servers, users, keys")]
-  end
-  server["Your server<br/>Xray in Docker"]
-  subgraph people["People you share with"]
-    phone["O Tunnel<br/>Android, iOS"]
-    other["Other VLESS clients"]
-  end
-  core --- state
-  desk --- state
-  core -->|SSH| server
-  desk -->|SSH| server
-  phone -->|VPN| server
-  other -->|VPN| server
+  you["Your computer<br/>OVPN Core or OVPN Desk"] -->|"1. installs over SSH"| server["Your server"]
+  you -.->|"2. QR code or link"| phone["Phone or computer<br/>with a VPN app"]
+  phone -->|"3. VPN"| server
+  server --> net["Internet"]
 ```
+
+The list of servers, users and keys stays on your computer in `~/.ovpn`.
+
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/images/quick-start-light.svg">
+  <img src="docs/images/quick-start-dark.svg" alt="Terminal: add a server, install it, check it, add a user and get a link with a QR code">
+</picture>
+
+*From an empty server to a QR code, with sample names and shortened output.*
+
+## Is it for you?
+
+**Choose OVPN if** you want Xray without a web panel on the server, several servers managed from one computer, and checks that test a real person's access.
+
+**Choose something else if** you want a panel in the browser ([3x-ui](https://github.com/MHSanaei/3x-ui)), WireGuard ([wg-easy](https://github.com/wg-easy/wg-easy)) or ready-made store apps that set up the server ([Amnezia](https://github.com/amnezia-vpn/amnezia-client)).
+
+**Not available yet:** a ready-made download of Core, O Tunnel in the app stores, and a speed limit per person.
+
+## The OVPN projects
 
 | Project | What it is for |
 | --- | --- |
@@ -38,7 +59,7 @@ flowchart LR
 | [O Tunnel for Android](https://github.com/agentram/ovpn-android-client) | Phone app: scan a code and connect |
 | [O Tunnel for iOS](https://github.com/agentram/ovpn-ios-client) | The same app for iPhone |
 
-You need only Core and any compatible client. The other projects make daily use easier.
+You need only Core and any compatible client; the other projects make daily use easier. O Tunnel is not in the app stores yet, so most people should use an app from the [client guide](docs/clients.md).
 
 ![OVPN Desk overview with demo servers and users](docs/images/desk-overview.png)
 
@@ -48,8 +69,8 @@ You need only Core and any compatible client. The other projects make daily use 
 
 - A computer with Linux or macOS, Git, Make and Go `1.27.5+`. Core ships as source.
 - A clean server with Debian `12+` or Ubuntu `22.04+` and SSH key access. The user must be `root` or have passwordless `sudo`.
-- Port `443/tcp` free on the server and open in the firewall of the server and the provider.
-- A domain name that points to the server. An IP address is enough for a first try, but [subscriptions](docs/subscriptions.md) and the [TLS profile](docs/transports.md) need a domain.
+- Port `443/tcp` free on the server and open in the firewall: allow incoming TCP 443 in the provider's panel, and run `sudo ufw allow 443/tcp` if the server uses `ufw`.
+- A domain name that points to the server. No domain yet? Use the IP address of the server in its place for a first try; [subscriptions](docs/subscriptions.md) and the [TLS profile](docs/transports.md) need a domain.
 
 ## Quick start
 
@@ -70,9 +91,13 @@ The last command prints `1.21.0`. The result is one file, `ovpn`; Docker is not 
 ssh -i <ssh-private-key> root@<server-ip>
 ```
 
+No key yet? Run `ssh-keygen -t ed25519` and add the contents of `~/.ssh/id_ed25519.pub` in your provider's console; the private key is `~/.ssh/id_ed25519`. If the key has a passphrase, run `ssh-add ~/.ssh/id_ed25519` first, because OVPN cannot ask for it.
+
 On the first connection, compare the fingerprint with the one in your provider's console, accept it and log out. OVPN refuses servers whose key is not known.
 
 ### 3. Install the server
+
+Replace the values in angle brackets, for example `--name home --host 203.0.113.10 --domain vpn.example.com --ssh-identity ~/.ssh/id_ed25519`. The name is yours to choose; use the same one wherever you see `<server>`.
 
 ```bash
 ./ovpn server add \
@@ -123,7 +148,7 @@ Something does not work? See [troubleshooting](docs/troubleshooting.md).
 | Move a server to a new address | `ovpn server set-host` | [Server lifecycle](docs/cli.md#move-a-server-to-a-new-address) |
 | Harden a production host | Ansible playbooks | [Host setup](README.ansible.md) |
 
-Add `--dry-run` to see what a command would do before you run it.
+Many commands, such as `deploy` and user changes, accept `--dry-run` and show what they would do. A command without a preview stops and changes nothing.
 
 ## Good to know
 
@@ -135,12 +160,7 @@ Add `--dry-run` to see what a command would do before you run it.
 
 ## Documentation
 
-The [documentation index](docs/README.md) lists every guide, for operators and for developers. The most used ones:
-
-- [Command guide](docs/cli.md)
-- [Troubleshooting](docs/troubleshooting.md)
-- [Security model](docs/security.md)
-- [Development](DEVELOPMENT.md) and [contributing](CONTRIBUTING.md)
+The [documentation index](docs/README.md) lists every guide, for operators and for developers. To work on the code, start with [development](DEVELOPMENT.md) and [contributing](CONTRIBUTING.md).
 
 ## Help and news
 
@@ -152,6 +172,17 @@ The [documentation index](docs/README.md) lists every guide, for operators and f
 
 Remove links, QR codes, addresses and keys from anything you post.
 
+## Stars
+
+<a href="https://www.star-history.com/#agentram/ovpn&Date">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=agentram/ovpn&type=date&theme=dark">
+    <img src="https://api.star-history.com/chart?repos=agentram/ovpn&type=date" width="600" alt="Star history of agentram/ovpn">
+  </picture>
+</a>
+
+If OVPN is useful to you, a star helps other people find it.
+
 ## License
 
-OVPN Core is licensed under the [Apache License 2.0](LICENSE), which permits commercial use under its terms. Third-party components keep their own licenses. Versions before 1.13.2 keep their original license. OVPN Desk and O Tunnel have a different, non-commercial license; see their repositories.
+OVPN Core is licensed under the [Apache License 2.0](LICENSE), which permits commercial use under its terms. Third-party components keep their own licenses. Versions before 1.13.2 keep their original license. OVPN Desk and O Tunnel use the same license.

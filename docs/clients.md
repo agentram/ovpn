@@ -2,7 +2,7 @@
 
 This guide shows how to connect with the personal `vless://` link or QR code that your administrator gave you.
 
-The project also has its own phone app, O Tunnel, for [Android](https://github.com/agentram/ovpn-android-client) and [iOS](https://github.com/agentram/ovpn-ios-client). It accepts the same links and QR codes, and setup codes that start with `OT1:`. The steps below are for other common apps.
+The project also has its own phone app, O Tunnel, for [Android](https://github.com/agentram/ovpn-android-client) and [iOS](https://github.com/agentram/ovpn-ios-client). It accepts the same links and QR codes, and setup codes that start with `OT1:`. It is not in the app stores yet, so the steps below are for apps that you can install today.
 
 ## Table of contents
 
@@ -14,8 +14,7 @@ The project also has its own phone app, O Tunnel, for [Android](https://github.c
 - [6. Windows: v2rayN or Hiddify](#en-section-6)
 - [7. macOS: Hiddify](#en-section-7)
 - [8. FAQ](#en-section-8)
-- [9. Practical community notes](#en-section-9)
-- [10. Official sources](#en-section-10)
+- [9. Official sources](#en-section-9)
 
 <a id="en-section-1"></a>
 ## 1. Security: use official clients only
@@ -134,21 +133,6 @@ Field format:
 - State: `<2-letter state code, for example CA>`
 - ZIP: `<5 digits, for example 10001>`
 - Phone: `+1` + `<10 digits>`
-
-Examples of the expected field format when payment method `None` (`No Payment Method`) is available:
-
-1. New York, NY
-   - Street: `123 Main St`
-   - City: `New York`
-   - State: `NY`
-   - ZIP: `10001`
-   - Phone: `+1 212 555 0137`
-2. Los Angeles, CA
-   - Street: `742 Evergreen Terrace`
-   - City: `Los Angeles`
-   - State: `CA`
-   - ZIP: `90001`
-   - Phone: `+1 213 555 0142`
 
 <a id="en-section-5"></a>
 ## 5. Android: v2rayNG or Hiddify
@@ -318,18 +302,7 @@ The usual reason is routing mode or the system proxy setting in the client.
 For `v2rayN` on Windows, check `TUN` first, then switch `System Proxy` / `TUN` mode and test the IP again.
 
 <a id="en-section-9"></a>
-## 9. Practical community notes
-
-Based on common Apple Community and Reddit discussions, users most often hit these issues:
-
-1. App Store region cannot be changed because of active subscriptions or remaining account balance.
-2. Payment method is rejected because the card/address country does not match the selected store.
-3. Google Play country change is not immediately available and may require waiting.
-
-These are not official project rules, but they match the limitations described in Apple and Google help pages.
-
-<a id="en-section-10"></a>
-## 10. Official sources
+## 9. Official sources
 
 - Apple: Change your Apple Account country or region
   `https://support.apple.com/en-us/118283`
