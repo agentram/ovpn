@@ -58,8 +58,9 @@ Changing a label does not change the endpoint or profile identity. Clients
 still filter the list according to their transport support.
 
 Names start with the flag of the server's country, for example
-`🇩🇪 example-node · REALITY`. The first deploy detects the country: the server asks
-a public service (Cloudflare, ipinfo.io or country.is) where its own address is.
+`🇩🇪 example-node · REALITY`. A deploy of a server whose country is unknown
+detects it: the server asks a public service (Cloudflare, ipinfo.io or
+country.is) where its own address is. An HA entry shows its own country.
 Correct it with `ovpn server set-country <server> <code>`, or use `none` for no
 flag and no lookup, then run `ovpn subscription sync`; no deploy is needed and
 links stay valid. A custom server name that already starts with a flag is kept

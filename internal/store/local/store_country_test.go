@@ -57,6 +57,8 @@ func TestServerCountry(t *testing.T) {
 	if err := st.SetDetectedServerCountry(ctx, added.ID, "FR"); err != nil || read(st) != "DE" {
 		t.Fatalf("detection replaced a manual country: %v", err)
 	}
+	// A command that saves an older copy of the server keeps the country too.
+	current.Country, current.CountryManual = "", false
 	if err := st.UpdateServer(ctx, current); err != nil || read(st) != "DE" {
 		t.Fatalf("update dropped the country: %v", err)
 	}

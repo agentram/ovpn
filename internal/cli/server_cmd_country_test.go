@@ -108,13 +108,22 @@ func TestManagedSubscriptionNamesCarryTheCountryFlag(t *testing.T) {
 }
 
 func TestParseCountryLookup(t *testing.T) {
+	lookup := func(answers ...string) string {
+		var b strings.Builder
+		b.WriteString("Welcome\nNO\n") // a login banner
+		for i, answer := range answers {
+			b.WriteString("source " + countrySources[i] + "\n" + answer + "\n")
+		}
+		return b.String()
+	}
 	for name, tc := range map[string]struct{ out, want string }{
-		"trace":           {"source x\nfl=1\nip=203.0.113.5\nloc=DE\ntls=TLSv1.3\n", "DE"},
-		"bare code":       {"source x\n\nsource y\nNL\n\n", "NL"},
-		"json":            {"source x\n{\"ip\":\"203.0.113.5\",\"country\":\"FR\"}\n", "FR"},
-		"unknown is next": {"loc=XX\n\nsource y\nSE\n", "SE"},
-		"error page":      {"source x\n<html>DE is down</html>\n", ""},
-		"nothing":         {"source x\n\nsource y\n\n", ""},
+		"trace":           {lookup("fl=1\nip=203.0.113.5\nloc=DE\ntls=TLSv1.3\n", "NL\n"), "DE"},
+		"bare code":       {lookup("", "NL\n", ""), "NL"},
+		"json":            {lookup("", "", `{"ip":"203.0.113.5","country":"FR"}`), "FR"},
+		"unknown is next": {lookup("loc=XX\n", "SE\n"), "SE"},
+		"error page":      {lookup("<html>\nIT\n</html>\n", "<html>\nIT\n</html>\n", ""), ""},
+		"nothing":         {lookup("", "", ""), ""},
+		"interrupted":     {"NO\n", ""},
 	} {
 		if got := parseCountryLookup(tc.out); got != tc.want {
 			t.Errorf("%s: %q, want %q", name, got, tc.want)
@@ -127,11 +136,11 @@ func TestDeployDetectsTheCountryOnce(t *testing.T) {
 	app, srv := openUpgradeFixture(t)
 	app.dryRun = false
 	fakeRemote(t, app)
-	lookups, answer := 0, "loc=DE\n"
+	lookups, answer := 0, ""
 	app.remoteExecHook = func(_ ssh.Config, _ time.Duration, cmd string) (ssh.Result, error) {
 		if cmd == countryLookupScript() {
 			lookups++
-			return ssh.Result{Stdout: answer}, nil
+			return ssh.Result{Stdout: "source " + countrySources[0] + "\n" + answer}, nil
 		}
 		return ssh.Result{}, nil
 	}
@@ -152,7 +161,7 @@ func TestDeployDetectsTheCountryOnce(t *testing.T) {
 		return *current, out.String()
 	}
 
-	answer = "source x\n\n"
+	answer = "\n"
 	if got, out := deploy(false); got.Country != "" || !strings.Contains(out, "not detected") {
 		t.Fatalf("a failed lookup: %q, %s", got.Country, out)
 	}
@@ -167,6 +176,11 @@ func TestDeployDetectsTheCountryOnce(t *testing.T) {
 	if got, _ := deploy(true); got.Country != "NL" {
 		t.Fatalf("an install on a possibly new host kept %q", got.Country)
 	}
+	answer = "\n"
+	if got, _ := deploy(true); got.Country != "" {
+		t.Fatalf("a possibly new host kept the old country %q", got.Country)
+	}
+	answer = "loc=NL\n"
 	if _, err := serverCommand(t, app, "set-country", srv.Name, "none"); err != nil {
 		t.Fatal(err)
 	}

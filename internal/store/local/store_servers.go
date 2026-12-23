@@ -70,6 +70,7 @@ func (s *Store) AddServer(ctx context.Context, srv *model.Server) error {
 }
 
 // UpdateServer persists changes to an existing server record.
+// The country is saved only by its own setters, so a stale copy cannot undo it.
 func (s *Store) UpdateServer(ctx context.Context, srv *model.Server) error {
 	normalizeServerForStorage(srv)
 	if err := srv.Validate(); err != nil {
@@ -94,13 +95,13 @@ func (s *Store) UpdateServer(ctx context.Context, srv *model.Server) error {
 			ssh_strict_host_key=?, xray_version=?, reality_private_key=?, reality_public_key=?,
 			reality_short_ids=?, reality_server_name=?, reality_target=?, reality_min_client_version=?, vless_client_encryption=?,
 			vless_server_decryption=?, primary_profile=?, enabled_profiles=?,
-			proxy_preset=?, proxy_service_uuid=?, enabled=?, updated_at=?, country=?, country_manual=?
+			proxy_preset=?, proxy_service_uuid=?, enabled=?, updated_at=?
 		WHERE id=?
 	`, srv.Role, srv.Host, srv.Domain, srv.SSHUser, srv.SSHPort, srv.SSHIdentityFile, srv.SSHKnownHostsFile,
 		boolToInt(srv.SSHStrictHostKey), srv.XrayVersion, realityPrivateKey, srv.RealityPublicKey,
 		srv.RealityShortIDs, srv.RealityServerName, srv.RealityTarget, srv.RealityMinClientVersion, vlessClientEncryption,
 		vlessServerDecryption, srv.PrimaryProfile, srv.EnabledProfiles,
-		srv.ProxyPreset, srv.ProxyServiceUUID, boolToInt(srv.Enabled), now, srv.Country, boolToInt(srv.CountryManual), srv.ID)
+		srv.ProxyPreset, srv.ProxyServiceUUID, boolToInt(srv.Enabled), now, srv.ID)
 	return err
 }
 

@@ -10,6 +10,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"ovpn/internal/clientprofile"
 	"ovpn/internal/model"
 )
 
@@ -77,10 +78,10 @@ func (labels subscriptionLabels) fragment(srv model.Server, profile string) stri
 	}
 	name := node + " · " + profile
 	// An operator may already have put a flag into the name.
-	if flag := model.CountryFlag(srv.Country); flag != "" && !startsWithFlag(name) {
-		name = flag + " " + name
+	if startsWithFlag(name) {
+		return name
 	}
-	return name
+	return clientprofile.WithFlag(srv, name)
 }
 
 func startsWithFlag(name string) bool {

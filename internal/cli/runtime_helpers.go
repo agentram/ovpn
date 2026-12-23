@@ -129,14 +129,6 @@ func (a *App) deployServer(srv model.Server, bootstrap bool) (err error) {
 	if err := a.store.RecordDeploy(a.ctx, srv.ID, settingsHash); err != nil {
 		return err
 	}
-	if a.haApply && srv.IsProxy() {
-		// The operation shrinks the routes after it verifies the entry: a detached backend
-		// stays routed, and keeps its pool service user, while the entry may still use it.
-		a.verifiedProxyRoutes = serverIDs(deployInput.BackendServers)
-	} else if err := a.recordDirectProxyRoutes(srv, deployInput.BackendServers); err != nil {
-		return err
-	}
-	a.detectServerCountry(srv, bootstrap)
 	rev := &model.DeployRevision{
 		ServerID:    srv.ID,
 		Revision:    time.Now().UTC().Format("20060102T150405"),
@@ -149,6 +141,15 @@ func (a *App) deployServer(srv model.Server, bootstrap bool) (err error) {
 	if err := a.store.AddDeployRevision(a.ctx, rev); err != nil {
 		return err
 	}
+	// These may wait for the server; the deploy is recorded already.
+	if a.haApply && srv.IsProxy() {
+		// The operation shrinks the routes after it verifies the entry: a detached backend
+		// stays routed, and keeps its pool service user, while the entry may still use it.
+		a.verifiedProxyRoutes = serverIDs(deployInput.BackendServers)
+	} else if err := a.recordDirectProxyRoutes(srv, deployInput.BackendServers); err != nil {
+		return err
+	}
+	a.detectServerCountry(srv, bootstrap)
 	a.log().Info("deploy workflow completed", "server", srv.Name, "host", srv.Host, "config_hash", rev.ConfigHash, "build", rev.Description)
 	fmt.Fprintln(a.output(), "deploy complete")
 	return nil
@@ -419,6 +420,7 @@ func (a *App) syncPolicies(srv model.Server) error {
 		return nil
 	}
 	synced := 0
+	var batchErr error
 	if err := progress.Step(a.ctx, srv.Name, "policy.users", func() error {
 		users, err := a.userPolicies(srv)
 		if err != nil {
@@ -428,10 +430,9 @@ func (a *App) syncPolicies(srv model.Server) error {
 		if err != nil {
 			return err
 		}
-		if synced, err = a.postRemoteAgentAll(srv, agentPost{"/users/sync", users}, agentPost{"/quota/sync", quotas}); err != nil {
-			progress.Retry(a.ctx, srv.Name, "policy.users", 1, err)
-		}
+		synced, batchErr = a.postRemoteAgentAll(srv, agentPost{"/users/sync", users}, agentPost{"/quota/sync", quotas})
 		if synced == 0 {
+			progress.Retry(a.ctx, srv.Name, "policy.users", 1, batchErr)
 			a.sleep(policyRetryDelay)
 			return a.pushUserPolicies(srv)
 		}
@@ -440,8 +441,11 @@ func (a *App) syncPolicies(srv model.Server) error {
 		return fmt.Errorf("sync user policies: %w", err)
 	}
 	if err := progress.Step(a.ctx, srv.Name, "policy.quota", func() error {
-		if synced == 2 {
+		if batchErr == nil {
 			return nil
+		}
+		if synced == 1 {
+			progress.Retry(a.ctx, srv.Name, "policy.quota", 1, batchErr)
 		}
 		return a.pushQuotaPolicy(srv)
 	}); err != nil {

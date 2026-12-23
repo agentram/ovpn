@@ -139,7 +139,7 @@ Cleanup defaults are conservative:
 ./ovpn server init <server>
 ```
 
-`server init` installs the runtime on the new host with the stored keys and users. Add `--ssh-port` to `set-host` when the new host uses another SSH port. If the server delivers subscriptions and they cannot be copied to the new host, `init` stops before it installs anything there; repeat it, or add `--allow-empty-delivery`.
+`server init` installs the runtime on the new host with the stored keys and users. Add `--ssh-port` to `set-host` when the new host uses another SSH port. If the server delivers subscriptions and they cannot be copied to the new host, `init` stops before it installs the runtime there; repeat it, or add `--allow-empty-delivery`.
 
 If the domain is the old address itself, `--move-domain` is required and every user must refresh the subscription.
 

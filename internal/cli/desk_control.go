@@ -847,6 +847,9 @@ func (d *deskControl) validateUserRecovery(ctx context.Context, p operations.Pla
 					current.Servers[i].LastDeployAt = original.LastDeployAt
 				}
 			}
+			// The country only names profiles; a fallback deploy may have detected it.
+			current.Servers[i].Country = original.Country
+			current.Servers[i].CountryManual = original.CountryManual
 		}
 	}
 	left, _ := json.Marshal(before.Servers)

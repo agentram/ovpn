@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"ovpn/internal/progress"
 	"ovpn/internal/ssh"
 	"ovpn/internal/ssh/sshtest"
 )
@@ -116,5 +117,64 @@ func TestReadOnlyChecksShareOneConnectionAndKeepTheirOrder(t *testing.T) {
 	// Without a shared connection every check logs in, so they must not do it at once.
 	if _, peak := run(context.Background()); peak != 1 {
 		t.Fatalf("%d logins at the same time", peak)
+	}
+}
+
+func TestLargeAgentCallsAreNotBatched(t *testing.T) {
+	clearTelegramSetupEnv(t)
+	installLocalHost(t, "200")
+	app := newTestAppWithServer(t, false)
+	srv, err := app.store.GetServerByName(app.ctx, "main")
+	if err != nil {
+		t.Fatal(err)
+	}
+	half := map[string]string{"x": strings.Repeat("a", maxBatchCommand/2)}
+	log := sshtest.Install(t)
+	if done, err := app.postRemoteAgentAll(*srv, agentPost{"/a", half}, agentPost{"/b", half}); err != nil || done != 2 {
+		t.Fatalf("done %d, %v", done, err)
+	}
+	if got := sshtest.Count(t, log, "session"); got != 2 {
+		t.Fatalf("%d sessions for a batch that is too large for one", got)
+	}
+}
+
+func TestPolicySyncRetriesOnlyWhatTheBatchDidNotFinish(t *testing.T) {
+	clearTelegramSetupEnv(t)
+	for name, tc := range map[string]struct {
+		statuses string
+		paths    []string
+		retried  string
+	}{
+		"all in one session": {"200 200", []string{"/users/sync", "/quota/sync"}, ""},
+		"quota call fails":   {"200 500 200", []string{"/users/sync", "/quota/sync", "/quota/sync"}, "policy.quota"},
+		"users call fails":   {"500 200 200", []string{"/users/sync", "/users/sync", "/quota/sync"}, "policy.users"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			log := installLocalHost(t, tc.statuses)
+			app := newTestAppWithServer(t, false)
+			app.sleepHook = func(time.Duration) {}
+			srv, err := app.store.GetServerByName(app.ctx, "main")
+			if err != nil {
+				t.Fatal(err)
+			}
+			var retried []string
+			app.ctx = progress.With(app.ctx, func(e progress.Event) {
+				if e.State == progress.Retrying {
+					retried = append(retried, e.Step)
+				}
+			})
+			if err := app.syncPolicies(*srv); err != nil {
+				t.Fatal(err)
+			}
+			raw, _ := os.ReadFile(log)
+			var paths []string
+			for _, line := range strings.Split(strings.TrimSpace(string(raw)), "\n") {
+				url, _, _ := strings.Cut(line, " ")
+				paths = append(paths, url[strings.LastIndex(url[:strings.LastIndex(url, "/")], "/"):])
+			}
+			if strings.Join(paths, " ") != strings.Join(tc.paths, " ") || strings.Join(retried, " ") != tc.retried {
+				t.Fatalf("calls %v, retried %v", paths, retried)
+			}
+		})
 	}
 }

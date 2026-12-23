@@ -83,6 +83,9 @@ func buildAgentHTTPCommand(method, url string, payload any) string {
 	return tokenPrelude + fmt.Sprintf("cat <<'JSON' | curl --max-time 10 -sS -H \"Authorization: Bearer ${OVPN_AGENT_TOKEN}\" -w '\\nOVPN_HTTP_STATUS:%%{http_code}' -X %s -H 'Content-Type: application/json' -d @- '%s'\n%s\nJSON", method, url, string(b))
 }
 
+// maxBatchCommand keeps a batch below the 128 KiB that Linux allows for one argument.
+const maxBatchCommand = 100 << 10
+
 // agentPost is one call of postRemoteAgentAll.
 type agentPost struct {
 	path    string
@@ -93,13 +96,16 @@ type agentPost struct {
 // stops at the first call that fails, as separate calls would, and returns the number of
 // calls that succeeded.
 func (a *App) postRemoteAgentAll(srv model.Server, calls ...agentPost) (int, error) {
-	if len(calls) == 1 || a.remoteHTTPHook != nil {
+	oneByOne := func() (int, error) {
 		for i, call := range calls {
 			if _, err := a.fetchRemoteAgent(srv, http.MethodPost, a.agentURL(call.path), call.payload); err != nil {
 				return i, err
 			}
 		}
 		return len(calls), nil
+	}
+	if len(calls) == 1 || a.remoteHTTPHook != nil {
+		return oneByOne()
 	}
 	urls := make([]string, len(calls))
 	for i, call := range calls {
@@ -108,6 +114,9 @@ func (a *App) postRemoteAgentAll(srv model.Server, calls ...agentPost) (int, err
 	cmd, err := buildAgentPostAllCommand(urls, calls)
 	if err != nil {
 		return 0, err
+	}
+	if len(cmd) > maxBatchCommand {
+		return oneByOne()
 	}
 	res, execErr := a.newRunner("agent_http").Exec(a.ctx, sshFromServer(srv), cmd)
 	for i, part := range splitRemoteHTTPResponses(res.Stdout, len(calls)) {

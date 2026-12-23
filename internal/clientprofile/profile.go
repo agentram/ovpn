@@ -132,9 +132,6 @@ func Link(srv model.Server, u model.User, profile string, opts ...Options) (stri
 	if requestedProfile || profile != model.TransportProfileRealityTCPVision {
 		label += "-" + profile
 	}
-	if flag := model.CountryFlag(srv.Country); flag != "" {
-		label = flag + " " + label
-	}
 	return xraycfg.BuildVLESSLink(xraycfg.LinkInput{
 		Address:     address,
 		Port:        meta.Port,
@@ -143,11 +140,19 @@ func Link(srv model.Server, u model.User, profile string, opts ...Options) (stri
 		Password:    srv.RealityPublicKey,
 		ShortID:     shortID,
 		Profile:     profile,
-		Label:       label,
+		Label:       WithFlag(srv, label),
 		Fingerprint: fingerprint,
 		SpiderX:     spiderX,
 		Encryption:  encryption,
 	}), nil
+}
+
+// WithFlag puts the flag of the server's country, if known, before a profile name.
+func WithFlag(srv model.Server, name string) string {
+	if flag := model.CountryFlag(srv.Country); flag != "" {
+		return flag + " " + name
+	}
+	return name
 }
 
 func UsesClientFingerprint(profile string) bool {
