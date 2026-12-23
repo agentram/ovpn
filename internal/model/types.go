@@ -29,6 +29,8 @@ type Server struct {
 	Role                    string     `json:"role"`
 	Host                    string     `json:"host"`
 	Domain                  string     `json:"domain"`
+	Country                 string     `json:"country,omitempty"`
+	CountryManual           bool       `json:"country_manual,omitempty"` // the operator chose Country, also when empty
 	SSHUser                 string     `json:"ssh_user"`
 	SSHPort                 int        `json:"ssh_port"`
 	SSHIdentityFile         string     `json:"ssh_identity_file"`

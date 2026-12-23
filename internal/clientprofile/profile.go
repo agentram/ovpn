@@ -132,6 +132,9 @@ func Link(srv model.Server, u model.User, profile string, opts ...Options) (stri
 	if requestedProfile || profile != model.TransportProfileRealityTCPVision {
 		label += "-" + profile
 	}
+	if flag := model.CountryFlag(srv.Country); flag != "" {
+		label = flag + " " + label
+	}
 	return xraycfg.BuildVLESSLink(xraycfg.LinkInput{
 		Address:     address,
 		Port:        meta.Port,

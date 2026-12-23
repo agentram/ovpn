@@ -10,7 +10,7 @@ The CLI keeps server and user state in `~/.ovpn`, renders Docker Compose runtime
 
 Manage your own servers locally with the CLI. OVPN generates standard VLESS profiles for compatible clients.
 
-[Core 1.20.2 source release](https://github.com/agentram/ovpn/releases/tag/1.20.2) · [Project site](https://agentram.github.io/ovpn/) · [Client setup](docs/clients.md)
+[Core 1.21.0 source release](https://github.com/agentram/ovpn/releases/tag/1.21.0) · [Project site](https://agentram.github.io/ovpn/) · [Client setup](docs/clients.md)
 
 ## Quick start
 
@@ -19,7 +19,7 @@ Manage your own servers locally with the CLI. OVPN generates standard VLESS prof
 OVPN Core ships as source. You need Git, Make and Go `1.27.5+` on a Linux or macOS workstation:
 
 ```bash
-git clone --branch 1.20.2 --depth 1 https://github.com/agentram/ovpn.git
+git clone --branch 1.21.0 --depth 1 https://github.com/agentram/ovpn.git
 cd ovpn
 make build
 ./ovpn version
@@ -94,7 +94,7 @@ For an optional HTTPS check from the operator machine, run `./ovpn user probe --
 
 - Ansible prepares the host baseline: packages, Docker, SSH, firewall, unattended upgrades, and hardening.
 - `ovpn` owns the VPN runtime: Xray config, users, quotas, monitoring, backups, and cleanup.
-- Desired state stays local under `~/.ovpn`; deploys render runtime files and push them over SSH/SCP.
+- Desired state stays local under `~/.ovpn`; deploys render runtime files and push them over SSH.
 - Remote services run as Docker Compose under `/opt/ovpn`, which keeps maintenance and recovery predictable.
 - Xray REALITY listens on `443/tcp`; internal agent and monitoring endpoints stay private by default.
 - Real inventory, hostnames, IPs, tokens, and private keys stay outside the public repository.
@@ -134,8 +134,8 @@ flowchart LR
   ansible -->|bootstrap| hostA
   ansible -->|bootstrap| hostN
   ci -->|validated source release| cli
-  cli -->|SSH/SCP deploy| hostA
-  cli -->|SSH/SCP deploy| hostN
+  cli -->|SSH deploy| hostA
+  cli -->|SSH deploy| hostN
   hostA --> monitoring
   hostN --> monitoring
   hostA --> backups
@@ -157,7 +157,7 @@ flowchart LR
 ## Design points
 
 - Local state: `~/.ovpn` stores servers, users, quotas, and metadata used for rendering.
-- SSH/SCP deploy path: commands render files locally and apply them through normal server access.
+- SSH deploy path: commands render files locally and apply them through normal server access.
 - Docker runtime: Xray, `ovpn-agent`, optional proxy, and monitoring run under `/opt/ovpn`.
 - Multi-host user operations: user add/remove/enable/disable/quota commands apply to all enabled VPN servers by default.
 - Transport profiles: keep the default TCP/REALITY baseline for compatibility and use opt-in fallback profiles for degraded networks; plain XHTTP is available when operators accept its lack of transport security, self-SNI TCP/TLS can serve a normal HTTPS fallback page on the same domain, and experimental VLESS Encryption + XHTTP is available for supported clients.
@@ -183,7 +183,7 @@ flowchart LR
 
 ## Versioning
 
-- Current pinned version: `1.20.2`
+- Current pinned version: `1.21.0`
 - Check locally: `./ovpn version`
 - Release source of truth:
   - `VERSION`

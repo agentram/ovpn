@@ -16,16 +16,18 @@ type Backend struct {
 }
 
 type Server struct {
-	ProxyPreset    string    `json:"proxyPreset,omitempty"`
-	Backends       []Backend `json:"backends,omitempty"`
-	ID             string    `json:"id"`
-	Name           string    `json:"name"`
-	Role           string    `json:"role"`
-	Enabled        bool      `json:"enabled"`
-	PrimaryProfile string    `json:"primaryProfile"`
-	Profiles       []string  `json:"profiles"`
-	XrayVersion    string    `json:"xrayVersion"`
-	Runtime        string    `json:"runtime"`
+	ProxyPreset string    `json:"proxyPreset,omitempty"`
+	Backends    []Backend `json:"backends,omitempty"`
+	ID          string    `json:"id"`
+	Name        string    `json:"name"`
+	Role        string    `json:"role"`
+	// Country is an ISO 3166 code, or empty when the operator has not set it.
+	Country        string   `json:"country,omitempty"`
+	Enabled        bool     `json:"enabled"`
+	PrimaryProfile string   `json:"primaryProfile"`
+	Profiles       []string `json:"profiles"`
+	XrayVersion    string   `json:"xrayVersion"`
+	Runtime        string   `json:"runtime"`
 	// HasDomain reports a domain name without returning it.
 	HasDomain bool `json:"hasDomain"`
 	// Delivery reports that the server serves managed subscriptions.

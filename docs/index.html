@@ -644,7 +644,7 @@
         </div>
         <div class="stat">
           <strong>SSH deploy</strong>
-          <span>The CLI renders runtime bundles locally and applies them over SSH/SCP.</span>
+          <span>The CLI renders runtime bundles locally and applies them over SSH.</span>
         </div>
         <div class="stat">
           <strong>Docker runtime</strong>
@@ -745,7 +745,7 @@
           <div class="arch-header">
             <p class="arch-title">local control / remote runtime</p>
             <div class="arch-tags" aria-label="architecture properties">
-              <span>SSH/SCP</span>
+              <span>SSH</span>
               <span>Docker Compose</span>
               <span>Desired state</span>
               <span>Optional HA</span>
@@ -810,7 +810,7 @@
           The CLI is the operator surface for initial bootstrap, normal deploys, user lifecycle, quotas, monitoring, and recovery.
         </p>
         <ul class="tech-list">
-          <li><code>server init</code> and <code>deploy</code> render desired state and apply it through SSH/SCP.</li>
+          <li><code>server init</code> and <code>deploy</code> render desired state and apply it through SSH.</li>
           <li><code>user add</code>, <code>user rm</code>, <code>quota-set</code>, and expiry commands mirror users across enabled servers.</li>
           <li><code>doctor</code>, <code>status</code>, logs, backups, restore, cleanup, and monitoring are built-in workflows.</li>
           <li>GitHub Actions cover Go quality, Ansible quality, security scans, and self-contained release packaging.</li>

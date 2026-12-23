@@ -21,6 +21,7 @@ func (a *App) serverCmd() *cobra.Command {
 		a.newServerSetXrayVersionCmd(),
 		a.newServerSetRealityTargetCmd(),
 		a.newServerSetRealityMinClientVersionCmd(),
+		a.newServerSetCountryCmd(),
 		a.newServerStatusCmd(),
 		a.newServerBackupCmd(),
 		a.newServerRestoreCmd(),

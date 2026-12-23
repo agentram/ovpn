@@ -136,6 +136,7 @@ func (a *App) deployServer(srv model.Server, bootstrap bool) (err error) {
 	} else if err := a.recordDirectProxyRoutes(srv, deployInput.BackendServers); err != nil {
 		return err
 	}
+	a.detectServerCountry(srv, bootstrap)
 	rev := &model.DeployRevision{
 		ServerID:    srv.ID,
 		Revision:    time.Now().UTC().Format("20060102T150405"),

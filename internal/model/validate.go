@@ -66,6 +66,9 @@ func (s Server) Validate() error {
 	if err := ValidateRealityMinClientVersion(s.RealityMinClientVersion); err != nil {
 		errs = append(errs, err.Error())
 	}
+	if err := ValidateCountry(s.Country); err != nil {
+		errs = append(errs, err.Error())
+	}
 	hasVLESSClientEncryption := strings.TrimSpace(s.VLESSClientEncryption) != ""
 	hasVLESSServerDecryption := strings.TrimSpace(s.VLESSServerDecryption) != ""
 	if hasVLESSClientEncryption != hasVLESSServerDecryption {

@@ -18,6 +18,8 @@ type Store struct {
 	db *sql.DB
 	// cleanup removes a temporary copy the store was opened from.
 	cleanup func()
+	// noCountry marks a read-only workspace without the country columns of servers.
+	noCountry bool
 }
 
 // Open opens (creating and migrating as needed) the local SQLite state database under dataDir.

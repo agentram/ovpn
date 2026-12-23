@@ -689,6 +689,8 @@ func (a *App) updateSubscriptionsAfter(action string) error {
 		// A restore is a rollback of a running node. Keep the last verified profiles published:
 		// withdrawing them would empty subscriptions that rely on this node until the next deploy.
 		// The refresh still requires each user's identity in the restored runtime.
+	case "server.set-country":
+		// Only the published profile names change.
 	case "server.remove":
 		// The node is gone from local state; managed subscriptions drop it on refresh.
 	case "user.disable", "user.enable", "user.rm", "user.expiry-set", "user.expiry-clear", "user.quota-set", "user.quota-reset":

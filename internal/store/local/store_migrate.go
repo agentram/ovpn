@@ -38,7 +38,9 @@ func (s *Store) migrate(ctx context.Context) error {
 			created_at TEXT NOT NULL,
 			updated_at TEXT NOT NULL,
 			last_deploy_at TEXT,
-			deployed_settings TEXT NOT NULL DEFAULT ''
+			deployed_settings TEXT NOT NULL DEFAULT '',
+			country TEXT NOT NULL DEFAULT '',
+			country_manual INTEGER NOT NULL DEFAULT 0
 		);`,
 		`CREATE TABLE IF NOT EXISTS subscription_nodes (
 			server_id INTEGER PRIMARY KEY,
@@ -141,6 +143,8 @@ func (s *Store) migrate(ctx context.Context) error {
 		`ALTER TABLE servers ADD COLUMN vless_client_encryption TEXT NOT NULL DEFAULT '';`,
 		`ALTER TABLE servers ADD COLUMN vless_server_decryption TEXT NOT NULL DEFAULT '';`,
 		`ALTER TABLE servers ADD COLUMN deployed_settings TEXT NOT NULL DEFAULT '';`,
+		`ALTER TABLE servers ADD COLUMN country TEXT NOT NULL DEFAULT '';`,
+		`ALTER TABLE servers ADD COLUMN country_manual INTEGER NOT NULL DEFAULT 0;`,
 	}
 	for _, stmt := range optionalMigrations {
 		if _, err := s.db.ExecContext(ctx, stmt); err != nil && !strings.Contains(strings.ToLower(err.Error()), "duplicate column name") {

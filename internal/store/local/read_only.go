@@ -46,7 +46,14 @@ func OpenReadOnly(ctx context.Context, dataDir string) (*Store, error) {
 		_ = db.Close()
 		return nil, err
 	}
-	return &Store{db: db}, nil
+	s := &Store{db: db}
+	hasCountry, err := s.hasColumn(ctx, "servers", "country")
+	if err != nil {
+		_ = db.Close()
+		return nil, err
+	}
+	s.noCountry = !hasCountry
+	return s, nil
 }
 
 // InventorySummary does not select credentials or user identities.
@@ -58,7 +65,7 @@ func (s *Store) InventorySummary(ctx context.Context) (servers, enabled, users i
 
 // ListServerInventory projects only non-credential columns and supports keyset paging.
 func (s *Store) ListServerInventory(ctx context.Context, after int64, limit int) ([]model.Server, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT id,name,role,enabled,primary_profile,enabled_profiles,xray_version,proxy_preset
+	rows, err := s.db.QueryContext(ctx, `SELECT id,name,role,enabled,primary_profile,enabled_profiles,xray_version,proxy_preset,`+s.countryColumns()+`
 		FROM servers WHERE id>? ORDER BY id LIMIT ?`, after, limit)
 	if err != nil {
 		return nil, err
@@ -68,7 +75,7 @@ func (s *Store) ListServerInventory(ctx context.Context, after int64, limit int)
 	for rows.Next() {
 		var srv model.Server
 		var enabled int
-		if err := rows.Scan(&srv.ID, &srv.Name, &srv.Role, &enabled, &srv.PrimaryProfile, &srv.EnabledProfiles, &srv.XrayVersion, &srv.ProxyPreset); err != nil {
+		if err := rows.Scan(&srv.ID, &srv.Name, &srv.Role, &enabled, &srv.PrimaryProfile, &srv.EnabledProfiles, &srv.XrayVersion, &srv.ProxyPreset, &srv.Country, &srv.CountryManual); err != nil {
 			return nil, err
 		}
 		srv.Enabled = enabled == 1
@@ -82,9 +89,9 @@ func (s *Store) GetClientServer(ctx context.Context, id int64) (*model.Server, e
 	var srv model.Server
 	var enabled int
 	err := s.db.QueryRowContext(ctx, `SELECT id,name,role,host,domain,enabled,reality_public_key,reality_short_ids,
-		reality_server_name,primary_profile,enabled_profiles,vless_client_encryption FROM servers WHERE id=?`, id).Scan(
+		reality_server_name,primary_profile,enabled_profiles,vless_client_encryption,`+s.countryColumns()+` FROM servers WHERE id=?`, id).Scan(
 		&srv.ID, &srv.Name, &srv.Role, &srv.Host, &srv.Domain, &enabled, &srv.RealityPublicKey, &srv.RealityShortIDs,
-		&srv.RealityServerName, &srv.PrimaryProfile, &srv.EnabledProfiles, &srv.VLESSClientEncryption)
+		&srv.RealityServerName, &srv.PrimaryProfile, &srv.EnabledProfiles, &srv.VLESSClientEncryption, &srv.Country, &srv.CountryManual)
 	if err != nil {
 		return nil, err
 	}
