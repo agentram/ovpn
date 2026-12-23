@@ -3,439 +3,121 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Support ovpn</title>
-    <meta
-      name="description"
-      content="Support ovpn development with BTC, ETH, SOL, TON, USDT ERC20, or USDT TRC20."
-    >
-    <meta
-      http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests"
-    >
-    <style>
-      :root {
-        --bg: #030404;
-        --panel: #0b0d0e;
-        --panel-2: #111417;
-        --ink: #f3f4f1;
-        --muted: #a8aaa5;
-        --quiet: #757a78;
-        --line: #25292b;
-        --line-strong: #42474a;
-        --silver: #d8d9d4;
-        --accent: #8fb7c4;
-        --green: #8bb99a;
-        --warn: #d2a65f;
-      }
-
-      * { box-sizing: border-box; }
-
-      html {
-        width: 100%;
-        max-width: 100%;
-        overflow-x: hidden;
-      }
-
-      body {
-        width: 100%;
-        max-width: 100%;
-        margin: 0;
-        overflow-x: hidden;
-        color: var(--ink);
-        background:
-          linear-gradient(180deg, rgba(3, 4, 4, 0.7), var(--bg) 360px),
-          url("../assets/ovpn-hero.png") top center / 1680px auto no-repeat,
-          var(--bg);
-        font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      }
-
-      a { color: var(--silver); }
-
-      .wrap {
-        width: min(1120px, calc(100% - 32px));
-        margin: 0 auto;
-        padding: 24px 0 64px;
-      }
-
-      .topbar {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 18px;
-        margin-bottom: 34px;
-      }
-
-      .brand {
-        display: inline-flex;
-        align-items: center;
-        color: var(--ink);
-        font-size: 1rem;
-        font-weight: 900;
-        letter-spacing: 0.12em;
-        text-decoration: none;
-        text-transform: uppercase;
-      }
-
-      .nav {
-        display: flex;
-        flex-wrap: wrap;
-        justify-content: flex-end;
-        gap: 8px;
-      }
-
-      .nav a,
-      .button {
-        min-width: 0;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        min-height: 38px;
-        padding: 9px 13px;
-        border: 1px solid var(--line-strong);
-        border-radius: 8px;
-        background: rgba(12, 14, 15, 0.82);
-        color: var(--ink);
-        font-size: 0.9rem;
-        font-weight: 800;
-        line-height: 1;
-        text-decoration: none;
-        white-space: nowrap;
-      }
-
-      .button.primary {
-        border-color: rgba(216, 217, 212, 0.62);
-        background: var(--silver);
-        color: #080909;
-      }
-
-      .hero {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr);
-        align-items: center;
-        padding: 34px 0 18px;
-      }
-
-      h1, h2, h3, p { margin-top: 0; }
-
-      h1 {
-        max-width: 760px;
-        margin-bottom: 12px;
-        color: var(--ink);
-        font-size: clamp(2.3rem, 6vw, 5.2rem);
-        line-height: 0.98;
-        letter-spacing: 0;
-      }
-
-      .lede {
-        max-width: 760px;
-        margin-bottom: 0;
-        color: var(--muted);
-        font-size: 1.06rem;
-        line-height: 1.64;
-      }
-
-      .callout {
-        max-width: 100%;
-        margin-top: 22px;
-        padding: 14px 16px;
-        border: 1px solid rgba(210, 166, 95, 0.38);
-        border-left: 4px solid var(--warn);
-        border-radius: 8px;
-        background: rgba(210, 166, 95, 0.08);
-        color: #e2d4bf;
-        line-height: 1.5;
-      }
-
-      .grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
-        gap: 12px;
-        margin-top: 28px;
-      }
-
-      .card {
-        min-width: 0;
-        padding: 18px;
-        border: 1px solid var(--line);
-        border-radius: 8px;
-        background: rgba(11, 13, 14, 0.96);
-      }
-
-      .chain {
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-        padding: 6px 9px;
-        border: 1px solid var(--line-strong);
-        border-radius: 8px;
-        color: var(--accent);
-        font-size: 0.76rem;
-        font-weight: 900;
-        letter-spacing: 0.08em;
-        text-transform: uppercase;
-      }
-
-      .card h2 {
-        margin: 14px 0 8px;
-        color: var(--ink);
-        font-size: 1.55rem;
-      }
-
-      .card p {
-        margin-bottom: 0;
-        color: var(--muted);
-        line-height: 1.5;
-      }
-
-      .qr {
-        width: 100%;
-        max-width: 100%;
-        overflow: hidden;
-        display: grid;
-        place-items: center;
-        min-height: 238px;
-        margin-top: 16px;
-        padding: 16px;
-        border: 1px solid var(--line);
-        border-radius: 8px;
-        background: #f8f8f4;
-      }
-
-      .qr img {
-        width: min(100%, 204px);
-        max-width: 100%;
-        height: auto;
-        display: block;
-        image-rendering: pixelated;
-      }
-
-      .label {
-        display: block;
-        margin-top: 16px;
-        color: var(--quiet);
-        font-size: 0.76rem;
-        font-weight: 900;
-        letter-spacing: 0.08em;
-        text-transform: uppercase;
-      }
-
-      code {
-        display: block;
-        margin-top: 8px;
-        padding: 11px 12px;
-        overflow-wrap: anywhere;
-        word-break: break-all;
-        border: 1px solid var(--line);
-        border-radius: 8px;
-        background: #050606;
-        color: var(--silver);
-        font-family: "SFMono-Regular", Menlo, Monaco, Consolas, monospace;
-        font-size: 0.9rem;
-      }
-
-      .notes {
-        margin-top: 28px;
-        padding: 22px;
-        border: 1px solid var(--line);
-        border-radius: 8px;
-        background: rgba(17, 20, 23, 0.94);
-      }
-
-      .notes h2 { margin-bottom: 10px; }
-
-      .notes ul {
-        margin: 14px 0 0 20px;
-        padding: 0;
-        color: var(--muted);
-        line-height: 1.55;
-      }
-
-      .notes li + li { margin-top: 8px; }
-
-      .footer {
-        margin-top: 22px;
-        color: var(--quiet);
-        font-size: 0.92rem;
-      }
-
-      .footer code {
-        display: inline;
-        padding: 0;
-        border: 0;
-        background: transparent;
-      }
-
-      @media (max-width: 700px) {
-        .wrap {
-          width: calc(100% - 20px);
-          max-width: 1120px;
-          padding-top: 18px;
-        }
-
-        .topbar {
-          align-items: flex-start;
-          flex-direction: column;
-        }
-
-        .nav {
-          display: grid;
-          grid-template-columns: 1fr;
-          justify-content: stretch;
-          width: 100%;
-        }
-
-        .nav a { width: 100%; }
-
-        .nav a,
-        .button {
-          white-space: normal;
-          text-align: center;
-        }
-
-        code {
-          font-size: 0.84rem;
-        }
-
-        .grid {
-          grid-template-columns: minmax(0, 1fr);
-        }
-
-        .card,
-        .callout,
-        .notes,
-        .qr,
-        code {
-          max-width: 100%;
-        }
-
-        .hero {
-          grid-template-columns: 1fr;
-        }
-      }
-
-      @media (max-width: 460px) {
-        .qr {
-          padding: 10px;
-        }
-
-        .qr img {
-          width: min(100%, 184px);
-        }
-      }
-    </style>
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'">
+    <title>Donate to OVPN</title>
+    <meta name="description" content="Help pay for the upkeep of OVPN, the open-source tools for running your own VPN. BTC, ETH, SOL, TON and USDT.">
+    <link rel="canonical" href="https://agentram.github.io/ovpn/donate/">
+    <meta name="theme-color" content="#0c1222">
+    <link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+    <link rel="icon" href="../assets/icon-48.png" sizes="48x48" type="image/png">
+    <link rel="apple-touch-icon" href="../assets/icon-180.png">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="OVPN">
+    <meta property="og:url" content="https://agentram.github.io/ovpn/donate/">
+    <meta property="og:title" content="Donate to OVPN">
+    <meta property="og:description" content="Help pay for the upkeep of OVPN, the open-source tools for running your own VPN. BTC, ETH, SOL, TON and USDT.">
+    <meta property="og:image" content="https://agentram.github.io/ovpn/assets/social.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="The OVPN mark stretched into a tunnel from a phone to a server.">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:site" content="@OVPN_project">
+    <link rel="preload" href="../assets/fonts/overpass-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="../assets/site.css">
+    <link rel="stylesheet" href="../assets/donate.css">
+    <script src="../assets/site-config.js" defer></script>
+    <script src="../assets/site.js" defer></script>
+    <script src="../assets/donate.js" defer></script>
   </head>
   <body>
-    <main class="wrap">
-      <header class="topbar">
-        <a class="brand" href="../">ovpn</a>
-        <nav class="nav" aria-label="Donation navigation">
-          <a href="../">Project</a>
+    <a class="skip" href="#main">Skip to content</a>
+    <svg width="0" height="0" class="visually-hidden" aria-hidden="true"><symbol id="mark" viewBox="0 0 100 116"><path fill="currentColor" d="M40 114V71.2a28 28 0 1 1 20 0V114h13V81a42 42 0 1 0-46 0v33Z"/></symbol></svg>
+    <header class="site-header">
+      <div class="wrap">
+        <a class="brand" href="../" aria-label="OVPN, home"><svg aria-hidden="true"><use href="#mark"/></svg><span>OVPN</span></a>
+        <button class="menu-button" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
+        <nav class="site-nav" id="site-nav" aria-label="Main">
+          <a href="../#how">How it works</a>
+          <a href="../#desk">Desktop app</a>
+          <a href="../#quick-start">Quick start</a>
+          <a href="../#docs">Docs</a>
+          <a href="../donate/" aria-current="page">Donate</a>
           <a href="https://github.com/agentram/ovpn">GitHub</a>
-          <a href="https://x.com/OVPN_project">X</a>
         </nav>
-      </header>
-
-      <section class="hero">
-        <div>
-          <h1>Support ovpn</h1>
-          <p class="lede">
-            Donations help fund maintenance, bug fixes, documentation, release work, and operator tooling for the self-hosted Xray VPN management project.
-          </p>
-          <div class="callout">
-            Match the coin and network before sending funds. A transfer to the wrong network may be impossible to recover.
+      </div>
+    </header>
+    <main id="main" tabindex="-1">
+      <div class="wrap donate">
+        <div class="donate-intro">
+          <h1>Keep it running</h1>
+          <p class="lede">OVPN is free and open source. Donations pay for its upkeep: fixing bugs, preparing releases and writing the guides.</p>
+          <div class="before">
+            <h2>Before you send</h2>
+            <ul>
+              <li>The network in your wallet must be exactly the one named next to the coin. Money sent over the wrong network may be impossible to get back.</li>
+              <li>ETH and USDT ERC20 use the same Ethereum address. The coin you choose still matters.</li>
+              <li>USDT TRC20 has its own Tron address.</li>
+              <li>If your wallet or exchange allows it, send a small test amount first.</li>
+            </ul>
           </div>
         </div>
-      </section>
-
-      <section class="grid" aria-label="Donation methods">
-        <article class="card">
-          <span class="chain">Bitcoin</span>
-          <h2>BTC</h2>
-          <p>Send only BTC on the Bitcoin network.</p>
-          <div class="qr">
-            <img src="assets/btc-qr.png" alt="BTC donation QR code">
-          </div>
-          <span class="label">Address</span>
-          <code>bc1q3qmz2lhefkrtyvh2rhz20gm94u8cy595avzwrg</code>
-        </article>
-
-        <article class="card">
-          <span class="chain">Ethereum</span>
-          <h2>ETH</h2>
-          <p>Send only ETH on Ethereum mainnet.</p>
-          <div class="qr">
-            <img src="assets/eth-erc20-qr.png" alt="ETH donation QR code">
-          </div>
-          <span class="label">Network</span>
-          <code>Ethereum mainnet</code>
-          <span class="label">Address</span>
-          <code>0xd327c5bC86c49116398bb7E063564fc91F872650</code>
-        </article>
-
-        <article class="card">
-          <span class="chain">Solana</span>
-          <h2>SOL</h2>
-          <p>Send only SOL on Solana.</p>
-          <div class="qr">
-            <img src="assets/sol-qr.png" alt="SOL donation QR code">
-          </div>
-          <span class="label">Network</span>
-          <code>Solana</code>
-          <span class="label">Address</span>
-          <code>cxnECrtTpgBk4XL2Jy9DKBPu4kscrMTNPt1Nyr15sWQ</code>
-        </article>
-
-        <article class="card">
-          <span class="chain">TON</span>
-          <h2>TON</h2>
-          <p>Send only TON on The Open Network.</p>
-          <div class="qr">
-            <img src="assets/ton-qr.png" alt="TON donation QR code">
-          </div>
-          <span class="label">Address</span>
-          <code>UQAuILzH7xJDYZlMpO0XFvr1-FvmEH-c5VFRwqiZGME_JnsK</code>
-        </article>
-
-        <article class="card">
-          <span class="chain">Tether</span>
-          <h2>USDT ERC20</h2>
-          <p>Send only USDT on Ethereum / ERC20.</p>
-          <div class="qr">
-            <img src="assets/usdt-erc20-qr.png" alt="USDT ERC20 donation QR code">
-          </div>
-          <span class="label">Network</span>
-          <code>ERC20 / Ethereum</code>
-          <span class="label">Address</span>
-          <code>0xd327c5bC86c49116398bb7E063564fc91F872650</code>
-        </article>
-
-        <article class="card">
-          <span class="chain">Tether</span>
-          <h2>USDT TRC20</h2>
-          <p>Send only USDT on Tron / TRC20.</p>
-          <div class="qr">
-            <img src="assets/usdt-trc20-qr.png" alt="USDT TRC20 donation QR code">
-          </div>
-          <span class="label">Network</span>
-          <code>TRC20 / Tron</code>
-          <span class="label">Address</span>
-          <code>TXFGaN9tNkHsUjbLXv4AJCoZ9z3DdcF4J2</code>
-        </article>
-      </section>
-
-      <section class="notes">
-        <h2>Before sending</h2>
-        <ul>
-          <li>Check that the selected wallet network exactly matches the network label on this page.</li>
-          <li>USDT ERC20 and ETH share the same Ethereum address, but the selected asset/network still matters.</li>
-          <li>USDT TRC20 uses a separate Tron address.</li>
-          <li>Consider sending a small test transaction first if your wallet or exchange supports it.</li>
+        <ul class="coins">
+            <li id="btc">
+              <img src="assets/btc-qr.png" width="164" height="164" alt="QR code with the BTC donation address">
+              <div>
+                <h2>BTC <span>Bitcoin</span></h2>
+                <p>Send only BTC on the Bitcoin network.</p>
+                <p class="address"><code>bc1q3qmz2lhefkrtyvh2rhz20gm94u8cy595avzwrg</code></p>
+              </div>
+            </li>
+            <li id="eth">
+              <img src="assets/eth-erc20-qr.png" width="164" height="164" alt="QR code with the ETH donation address">
+              <div>
+                <h2>ETH <span>Ethereum mainnet</span></h2>
+                <p>Send only ETH on Ethereum mainnet.</p>
+                <p class="address"><code>0xd327c5bC86c49116398bb7E063564fc91F872650</code></p>
+              </div>
+            </li>
+            <li id="sol">
+              <img src="assets/sol-qr.png" width="164" height="164" alt="QR code with the SOL donation address">
+              <div>
+                <h2>SOL <span>Solana</span></h2>
+                <p>Send only SOL on Solana.</p>
+                <p class="address"><code>cxnECrtTpgBk4XL2Jy9DKBPu4kscrMTNPt1Nyr15sWQ</code></p>
+              </div>
+            </li>
+            <li id="ton">
+              <img src="assets/ton-qr.png" width="164" height="164" alt="QR code with the TON donation address">
+              <div>
+                <h2>TON <span>The Open Network</span></h2>
+                <p>Send only TON on The Open Network.</p>
+                <p class="address"><code>UQAuILzH7xJDYZlMpO0XFvr1-FvmEH-c5VFRwqiZGME_JnsK</code></p>
+              </div>
+            </li>
+            <li id="usdt-erc20">
+              <img src="assets/usdt-erc20-qr.png" width="164" height="164" alt="QR code with the USDT ERC20 donation address">
+              <div>
+                <h2>USDT ERC20 <span>Ethereum</span></h2>
+                <p>Send only USDT on Ethereum / ERC20.</p>
+                <p class="address"><code>0xd327c5bC86c49116398bb7E063564fc91F872650</code></p>
+              </div>
+            </li>
+            <li id="usdt-trc20">
+              <img src="assets/usdt-trc20-qr.png" width="164" height="164" alt="QR code with the USDT TRC20 donation address">
+              <div>
+                <h2>USDT TRC20 <span>Tron</span></h2>
+                <p>Send only USDT on Tron / TRC20.</p>
+                <p class="address"><code>TXFGaN9tNkHsUjbLXv4AJCoZ9z3DdcF4J2</code></p>
+              </div>
+            </li>
         </ul>
-      </section>
-
-      <p class="footer">
-        Sponsor button target: <code>https://agentram.github.io/ovpn/donate/</code>.
-      </p>
+      </div>
     </main>
+    <footer class="site-footer">
+      <div class="wrap">
+        <p>OVPN Core is licensed under the <a href="https://github.com/agentram/ovpn/blob/main/LICENSE">Apache License 2.0</a>.</p>
+        <nav aria-label="Footer"><a href="https://github.com/agentram/ovpn">GitHub</a><a href="https://x.com/OVPN_project">X</a><a href="../donate/">Donate</a></nav>
+      </div>
+    </footer>
   </body>
 </html>

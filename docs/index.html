@@ -3,860 +3,453 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>ovpn - self-hosted Xray operations</title>
-    <meta
-      name="description"
-      content="ovpn is a Go CLI and Docker Compose runtime for operating self-hosted Xray VLESS + REALITY servers over SSH."
-    >
-    <meta property="og:title" content="ovpn - self-hosted Xray operations">
-    <meta
-      property="og:description"
-      content="An open-source Go CLI for operating self-hosted Xray VLESS + REALITY servers over SSH, with users, quotas, monitoring, backups, and HA proxy support."
-    >
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; media-src 'self'; base-uri 'none'; form-action 'none'">
+    <title>OVPN: run your own VPN server</title>
+    <meta name="description" content="Open-source tools that set up a private VPN on a server you rent and give each person their own link or QR code. Run it from a desktop app or the terminal.">
+    <link rel="canonical" href="https://agentram.github.io/ovpn/">
+    <meta name="theme-color" content="#0c1222">
+    <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+    <link rel="icon" href="assets/icon-48.png" sizes="48x48" type="image/png">
+    <link rel="apple-touch-icon" href="assets/icon-180.png">
     <meta property="og:type" content="website">
+    <meta property="og:site_name" content="OVPN">
     <meta property="og:url" content="https://agentram.github.io/ovpn/">
-    <meta property="og:image" content="https://agentram.github.io/ovpn/assets/ovpn-hero.png">
+    <meta property="og:title" content="Run your own VPN">
+    <meta property="og:description" content="A private VPN on a server you rent. Everyone gets their own link or QR code. Open source.">
+    <meta property="og:image" content="https://agentram.github.io/ovpn/assets/social.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="The OVPN mark stretched into a tunnel from a phone to a server.">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:site" content="@OVPN_project">
-    <meta name="twitter:title" content="ovpn - self-hosted Xray operations">
-    <meta
-      name="twitter:description"
-      content="Operate self-hosted Xray VLESS + REALITY servers from a local Go CLI over SSH."
-    >
-    <meta name="twitter:image" content="https://agentram.github.io/ovpn/assets/ovpn-hero.png">
-    <meta
-      http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests"
-    >
-    <style>
-      :root {
-        --bg: #030404;
-        --panel: #0b0d0e;
-        --panel-2: #111417;
-        --ink: #f3f4f1;
-        --muted: #a8aaa5;
-        --quiet: #757a78;
-        --line: #25292b;
-        --line-strong: #42474a;
-        --silver: #d8d9d4;
-        --accent: #8fb7c4;
-        --green: #8bb99a;
-        --warn: #d2a65f;
-      }
-
-      * { box-sizing: border-box; }
-      html {
-        width: 100%;
-        max-width: 100%;
-        overflow-x: hidden;
-        scroll-behavior: smooth;
-      }
-
-      section[id] { scroll-margin-top: 88px; }
-
-      body {
-        width: 100%;
-        max-width: 100%;
-        margin: 0;
-        overflow-x: hidden;
-        color: var(--ink);
-        background: var(--bg);
-        font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      }
-
-      a { color: var(--silver); }
-
-      .wrap {
-        width: min(1160px, calc(100% - 32px));
-        margin: 0 auto;
-      }
-
-      .topbar {
-        position: sticky;
-        top: 0;
-        z-index: 10;
-        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-        background: rgba(3, 4, 4, 0.84);
-        backdrop-filter: blur(16px);
-      }
-
-      .topbar-inner {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 20px;
-        min-height: 72px;
-      }
-
-      .brand {
-        display: inline-flex;
-        align-items: center;
-        color: var(--ink);
-        font-weight: 900;
-        letter-spacing: 0.12em;
-        text-decoration: none;
-        text-transform: uppercase;
-      }
-
-      .nav {
-        display: flex;
-        flex-wrap: wrap;
-        justify-content: flex-end;
-        gap: 8px;
-      }
-
-      .nav a,
-      .button {
-        min-width: 0;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        min-height: 38px;
-        padding: 9px 13px;
-        border: 1px solid var(--line-strong);
-        border-radius: 8px;
-        background: rgba(12, 14, 15, 0.82);
-        color: var(--ink);
-        font-size: 0.9rem;
-        font-weight: 800;
-        line-height: 1;
-        text-decoration: none;
-        white-space: nowrap;
-      }
-
-      .button.primary {
-        border-color: rgba(216, 217, 212, 0.62);
-        background: var(--silver);
-        color: #080909;
-      }
-
-      .hero-shell {
-        position: relative;
-        min-height: calc(100vh - 72px);
-        overflow: hidden;
-        border-bottom: 1px solid var(--line);
-        background:
-          linear-gradient(90deg, rgba(3, 4, 4, 0.98) 0%, rgba(3, 4, 4, 0.72) 42%, rgba(3, 4, 4, 0.24) 100%),
-          linear-gradient(180deg, rgba(3, 4, 4, 0.12) 0%, rgba(3, 4, 4, 0.94) 100%),
-          url("assets/ovpn-hero.png") center center / cover no-repeat;
-      }
-
-      .hero {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr);
-        align-items: center;
-        min-height: calc(100vh - 72px);
-        padding: 64px 0 86px;
-      }
-
-      .eyebrow {
-        margin-bottom: 14px;
-        color: var(--accent);
-        font-size: 0.78rem;
-        font-weight: 900;
-        letter-spacing: 0.18em;
-        text-transform: uppercase;
-      }
-
-      h1, h2, h3, p { margin-top: 0; }
-
-      h1 {
-        max-width: 760px;
-        margin-bottom: 18px;
-        color: var(--ink);
-        font-size: clamp(4rem, 12vw, 9.6rem);
-        line-height: 0.86;
-        letter-spacing: 0;
-        text-transform: uppercase;
-      }
-
-      .lede {
-        max-width: 760px;
-        margin-bottom: 26px;
-        color: var(--muted);
-        font-size: clamp(1.04rem, 1.8vw, 1.22rem);
-        line-height: 1.62;
-      }
-
-      .actions,
-      .quick-nav {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 10px;
-        max-width: 100%;
-      }
-
-      .quick-nav {
-        margin-top: 24px;
-      }
-
-      .quick-nav a {
-        min-width: 0;
-        color: var(--muted);
-        font-size: 0.9rem;
-        font-weight: 800;
-        text-decoration: none;
-      }
-
-      .status-strip {
-        display: grid;
-        grid-template-columns: repeat(4, minmax(0, 1fr));
-        gap: 1px;
-        margin-top: -50px;
-        position: relative;
-        z-index: 2;
-        overflow: hidden;
-        border: 1px solid var(--line);
-        border-radius: 8px;
-        background: var(--line);
-      }
-
-      .stat {
-        min-height: 106px;
-        padding: 18px;
-        background: rgba(11, 13, 14, 0.94);
-      }
-
-      .stat strong {
-        display: block;
-        margin-bottom: 7px;
-        color: var(--ink);
-        font-size: 1rem;
-      }
-
-      .stat span {
-        color: var(--muted);
-        font-size: 0.9rem;
-        line-height: 1.46;
-        overflow-wrap: anywhere;
-      }
-
-      section {
-        padding: 66px 0;
-        border-top: 1px solid var(--line);
-      }
-
-      h2 {
-        max-width: 800px;
-        margin-bottom: 14px;
-        color: var(--ink);
-        font-size: clamp(1.75rem, 3.4vw, 3rem);
-        line-height: 1.06;
-      }
-
-      .section-lede {
-        max-width: 820px;
-        margin-bottom: 26px;
-        color: var(--muted);
-        font-size: 1.04rem;
-        line-height: 1.64;
-      }
-
-      .grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(min(245px, 100%), 1fr));
-        gap: 12px;
-      }
-
-      .card,
-      .arch-node,
-      .arch-note,
-      .doc-list a,
-      .support {
-        min-width: 0;
-        border: 1px solid var(--line);
-        border-radius: 8px;
-        background: var(--panel);
-      }
-
-      .card {
-        padding: 20px;
-      }
-
-      .card h3 {
-        margin-bottom: 8px;
-        color: var(--silver);
-        font-size: 1.08rem;
-      }
-
-      .card p,
-      .arch-node span,
-      .doc-list span,
-      .support p {
-        color: var(--muted);
-        line-height: 1.55;
-        overflow-wrap: anywhere;
-      }
-
-      code {
-        color: var(--silver);
-        font-family: "SFMono-Regular", Menlo, Monaco, Consolas, monospace;
-        overflow-wrap: anywhere;
-        word-break: break-all;
-      }
-
-      .arch-panel {
-        margin-top: 24px;
-        padding: 18px;
-        border: 1px solid var(--line);
-        border-radius: 8px;
-        background: #070809;
-      }
-
-      .arch-header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 14px;
-        margin-bottom: 18px;
-      }
-
-      .arch-title {
-        margin: 0;
-        color: var(--quiet);
-        font-size: 0.82rem;
-        font-weight: 900;
-        letter-spacing: 0.12em;
-        text-transform: uppercase;
-      }
-
-      .arch-tags {
-        display: flex;
-        flex-wrap: wrap;
-        justify-content: flex-end;
-        gap: 8px;
-      }
-
-      .arch-tags span {
-        padding: 6px 9px;
-        border: 1px solid var(--line);
-        border-radius: 8px;
-        color: var(--muted);
-        font-size: 0.78rem;
-        font-weight: 800;
-      }
-
-      .arch-grid {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) 48px minmax(0, 1.18fr) 48px minmax(0, 1fr);
-        gap: 12px;
-        align-items: stretch;
-      }
-
-      .arch-stack {
-        display: grid;
-        align-content: start;
-        gap: 12px;
-      }
-
-      .arch-lane {
-        color: var(--quiet);
-        font-size: 0.78rem;
-        font-weight: 900;
-        letter-spacing: 0.1em;
-        text-transform: uppercase;
-      }
-
-      .arch-node {
-        min-height: 96px;
-        padding: 14px;
-        border-left: 4px solid var(--green);
-      }
-
-      .arch-node.host { border-left-color: var(--accent); }
-      .arch-node.runtime { border-left-color: var(--warn); }
-      .arch-node.optional { border-left-color: #9b92cf; }
-      .arch-node.client { border-left-color: var(--silver); }
-
-      .arch-node strong {
-        display: block;
-        margin-bottom: 6px;
-        color: var(--ink);
-      }
-
-      .arch-arrow-column {
-        display: grid;
-        align-items: center;
-      }
-
-      .arch-arrow {
-        position: relative;
-        height: 2px;
-        background: var(--line-strong);
-      }
-
-      .arch-arrow::after {
-        content: "";
-        position: absolute;
-        top: 50%;
-        right: -1px;
-        width: 10px;
-        height: 10px;
-        border-top: 2px solid var(--line-strong);
-        border-right: 2px solid var(--line-strong);
-        transform: translateY(-50%) rotate(45deg);
-      }
-
-      .arch-notes {
-        display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 10px;
-        margin-top: 16px;
-      }
-
-      .arch-note {
-        padding: 12px;
-        color: var(--muted);
-        font-size: 0.9rem;
-        line-height: 1.45;
-        background: var(--panel-2);
-      }
-
-      .split {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) minmax(280px, 440px);
-        gap: 26px;
-        align-items: start;
-      }
-
-      #quick-start p:not(.section-lede) {
-        color: var(--muted);
-        line-height: 1.6;
-      }
-
-      .tech-list {
-        display: grid;
-        gap: 10px;
-        padding: 0;
-        margin: 0;
-        list-style: none;
-      }
-
-      .tech-list li {
-        padding: 12px 14px;
-        border: 1px solid var(--line);
-        border-radius: 8px;
-        background: var(--panel);
-        color: var(--muted);
-        line-height: 1.5;
-      }
-
-      .terminal {
-        max-width: 100%;
-        overflow: auto;
-        padding: 18px;
-        border: 1px solid var(--line-strong);
-        border-radius: 8px;
-        background: #050606;
-        color: #e7e8e3;
-        font-family: "SFMono-Regular", Menlo, Monaco, Consolas, monospace;
-        font-size: 0.86rem;
-        line-height: 1.65;
-      }
-
-      .terminal code { white-space: pre; }
-
-      .doc-list {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
-        gap: 12px;
-      }
-
-      .doc-list a {
-        display: block;
-        min-height: 78px;
-        padding: 16px;
-        color: var(--ink);
-        font-weight: 850;
-        text-decoration: none;
-      }
-
-      .doc-list span {
-        display: block;
-        margin-top: 5px;
-        font-size: 0.9rem;
-        font-weight: 500;
-      }
-
-      .support {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 24px;
-        padding: 28px;
-        background:
-          linear-gradient(90deg, rgba(143, 183, 196, 0.11), rgba(216, 217, 212, 0.04)),
-          var(--panel);
-      }
-
-      .support p {
-        max-width: 720px;
-        margin-bottom: 0;
-      }
-
-      footer {
-        padding: 26px 0 44px;
-        color: var(--quiet);
-        font-size: 0.92rem;
-      }
-
-      @media (max-width: 860px) {
-        .wrap {
-          width: calc(100% - 20px);
-          max-width: 1160px;
-        }
-
-        .topbar-inner {
-          align-items: flex-start;
-          flex-direction: column;
-          padding: 14px 0;
-        }
-
-        .topbar { position: static; }
-
-        .nav {
-          display: grid;
-          grid-template-columns: 1fr;
-          justify-content: stretch;
-          width: 100%;
-        }
-
-        .nav a { width: 100%; }
-
-        .actions {
-          display: grid;
-          grid-template-columns: 1fr;
-          width: 100%;
-        }
-
-        .quick-nav {
-          display: grid;
-          grid-template-columns: 1fr;
-          width: 100%;
-        }
-
-        .nav a,
-        .button {
-          white-space: normal;
-          text-align: center;
-        }
-
-        .hero {
-          grid-template-columns: 1fr;
-          min-height: auto;
-          padding-top: 48px;
-        }
-
-        .status-strip,
-        .arch-notes {
-          grid-template-columns: 1fr;
-        }
-
-        .split { grid-template-columns: 1fr; }
-
-        .arch-header {
-          align-items: flex-start;
-          flex-direction: column;
-        }
-
-        .arch-tags { justify-content: flex-start; }
-
-        .arch-grid { grid-template-columns: 1fr; }
-
-        .arch-arrow-column { min-height: 28px; }
-
-        .arch-arrow {
-          width: 2px;
-          height: 28px;
-          justify-self: center;
-        }
-
-        .arch-arrow::after {
-          top: auto;
-          right: 50%;
-          bottom: -1px;
-          transform: translateX(50%) rotate(135deg);
-        }
-
-        .support {
-          align-items: flex-start;
-          flex-direction: column;
-        }
-      }
-
-      @media (max-width: 460px) {
-        .actions {
-          grid-template-columns: 1fr;
-        }
-
-        .button { width: 100%; }
-
-        h1 { font-size: clamp(3.2rem, 23vw, 5.2rem); }
-      }
-    </style>
+    <link rel="preload" href="assets/fonts/overpass-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="assets/site.css">
+    <link rel="stylesheet" href="assets/home.css">
+    <script src="assets/site-config.js" defer></script>
+    <script src="assets/site.js" defer></script>
+    <script src="assets/home.js" defer></script>
   </head>
   <body>
-    <header class="topbar">
-      <div class="wrap topbar-inner">
-        <a class="brand" href="./">ovpn</a>
-        <nav class="nav" aria-label="Primary navigation">
-          <a href="https://github.com/agentram/ovpn">GitHub</a>
+    <a class="skip" href="#main">Skip to content</a>
+
+    <svg width="0" height="0" class="visually-hidden" aria-hidden="true">
+      <symbol id="mark" viewBox="0 0 100 116"><path fill="currentColor" d="M40 114V71.2a28 28 0 1 1 20 0V114h13V81a42 42 0 1 0-46 0v33Z"/></symbol>
+      <symbol id="flag-de" viewBox="0 0 24 16"><path fill="#1c1c1c" d="M0 0h24v6H0z"/><path fill="#d8232a" d="M0 5.3h24v5.4H0z"/><path fill="#ffce00" d="M0 10.7h24V16H0z"/></symbol>
+      <symbol id="flag-fi" viewBox="0 0 24 16"><path fill="#fff" d="M0 0h24v16H0z"/><path fill="#0b4ea2" d="M6.5 0H11v16H6.5zM0 5.8h24v4.4H0z"/></symbol>
+      <symbol id="flag-nl" viewBox="0 0 24 16"><path fill="#fff" d="M0 0h24v16H0z"/><path fill="#c8102e" d="M0 0h24v5.3H0z"/><path fill="#21468b" d="M0 10.7h24V16H0z"/></symbol>
+      <symbol id="i-laptop" viewBox="0 0 40 32"><path fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" d="M7 4h26v18H7zM3 27h34"/></symbol>
+      <symbol id="i-phone" viewBox="0 0 40 32"><path fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" d="M12 2h16v28H12zM18 25.5h4"/></symbol>
+    </svg>
+
+    <header class="site-header">
+      <div class="wrap">
+        <a class="brand" href="./" aria-label="OVPN, home"><svg aria-hidden="true"><use href="#mark"/></svg><span>OVPN</span></a>
+        <button class="menu-button" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
+        <nav class="site-nav" id="site-nav" aria-label="Main">
+          <a href="#how">How it works</a>
+          <a href="#desk">Desktop app</a>
           <a href="#quick-start">Quick start</a>
-          <a href="#design">Design</a>
-          <a href="#architecture">Architecture</a>
           <a href="#docs">Docs</a>
           <a href="donate/">Donate</a>
+          <a href="https://github.com/agentram/ovpn">GitHub</a>
         </nav>
       </div>
     </header>
 
-    <main>
-      <div class="hero-shell">
-        <section class="wrap hero">
-          <div>
-            <div class="eyebrow">For operators and engineers</div>
-            <h1>ovpn</h1>
-            <p class="lede">
-              Deploy Xray servers, issue client access, check the runtime, and recover from backups with a local Go CLI. State stays local and deployments go over SSH. Licensed under Apache 2.0.
-            </p>
-            <div class="actions">
-              <a class="button primary" href="https://github.com/agentram/ovpn/releases">Get the source</a>
-              <a class="button" href="#quick-start">First connection</a>
-              <a class="button" href="https://github.com/agentram/ovpn">View repository</a>
-            </div>
-            <div class="quick-nav" aria-label="Fast navigation">
-              <a href="#design">design</a>
-              <a href="#automation">automation</a>
-              <a href="doc.html?doc=ha.md">HA guide</a>
-              <a href="doc.html?doc=security.md">security</a>
-              <a href="doc.html?doc=cli.md">CLI guide</a>
-              <a href="doc.html?doc=transports.md">transports</a>
-              <a href="doc.html?doc=monitoring.md">monitoring</a>
-            </div>
-          </div>
-        </section>
-      </div>
-
-      <div class="wrap status-strip" aria-label="Project properties">
-        <div class="stat">
-          <strong>Local state</strong>
-          <span><code>~/.ovpn</code> stores servers, users, quotas, and deploy metadata.</span>
-        </div>
-        <div class="stat">
-          <strong>SSH deploy</strong>
-          <span>The CLI renders runtime bundles locally and applies them over SSH.</span>
-        </div>
-        <div class="stat">
-          <strong>Docker runtime</strong>
-          <span>Xray, agent, proxy, and monitoring run under Compose in <code>/opt/ovpn</code>.</span>
-        </div>
-        <div class="stat">
-          <strong>HA option</strong>
-          <span>HAProxy can front several VPN backends and apply country preset routing.</span>
-        </div>
-      </div>
-
-      <section class="wrap" id="quick-start">
-        <h2>Your first connection</h2>
-        <p class="section-lede">
-          Build the CLI, deploy a server, create a user, and import the link or QR code into a client.
-        </p>
-        <div class="split">
-          <div>
-            <h3>1. Build the CLI</h3>
-            <p>
-              OVPN Core ships as <a href="https://github.com/agentram/ovpn/releases">source releases</a>. On a Linux or macOS workstation with Git, Make and Go 1.27.5 or later, clone the repository and run <code>make build</code>. It creates one <code>ovpn</code> executable with the Linux runtime assets included; Docker is not required on your workstation.
-            </p>
-            <h3>2. Prepare a server</h3>
-            <p>
-              Use a clean Debian 12+ or Ubuntu 22.04+ host, a domain that resolves to it, and SSH key access. Port <code>443/tcp</code> must be free and allowed through the host and provider firewalls.
-              Connect once with <code>ssh -i &lt;ssh-private-key&gt; root@&lt;server-ip&gt;</code> and verify the host key. Replace all placeholders in the commands, including the SSH private key path.
-            </p>
-            <h3>3. Deploy and create access</h3>
-            <p>
-              Run the commands shown here. <code>server init</code> installs Docker/Compose if needed and performs the first runtime deployment. Use <code>deploy</code> for later runtime changes. On an existing installation, <code>user add</code> provisions the user across all enabled servers.
-            </p>
-            <h3>4. Connect a client</h3>
-            <p>
-              Import the personal VLESS link or terminal QR code, connect, and load an HTTPS page while checking the client's traffic counter. The <a href="doc.html?doc=clients.md">client guide</a> has platform-specific instructions. Treat the link and QR code as credentials.
-            </p>
-            <p>
-              <code>doctor</code> checks the server runtime; a successful request through the client confirms the client path. See the <a href="https://github.com/agentram/ovpn#quick-start">full quick start</a> for download choices and troubleshooting, and the <a href="https://github.com/agentram/ovpn/blob/main/README.ansible.md">Ansible bootstrap</a> for production host hardening.
+    <main id="main" tabindex="-1">
+      <!-- Hero: the mark is the tunnel. Its ring is the server, its legs reach the phone. -->
+      <section class="hero">
+        <div class="wrap hero-copy">
+          <h1>Run your own&nbsp;VPN</h1>
+          <div class="hero-lede">
+            <p>OVPN sets up a private VPN on a server you rent and gives each person their own link or QR code. You look after it from your computer, in a desktop app or in the terminal.</p>
+            <p class="actions">
+              <a class="button primary" href="#quick-start">Set up a server</a>
+              <a class="button" href="https://github.com/agentram/ovpn">Source on GitHub</a>
             </p>
           </div>
-          <pre class="terminal" id="quick-commands"><code>./ovpn version
+        </div>
 
-./ovpn server add \
+        <div class="wrap route" id="route" data-state="on" role="group" aria-label="What a VPN changes: press Connect on the phone">
+          <div class="phone">
+            <p class="phone-title">O Tunnel</p>
+            <button class="orb" id="orb" type="button"><svg aria-hidden="true"><use href="#mark"/></svg><span id="orb-label">Disconnect</span></button>
+            <div class="phone-status" role="status">
+              <strong id="phone-verdict">VPN is on</strong>
+              <span id="phone-detail">Internet works</span>
+            </div>
+            <p class="phone-profile"><svg class="flag" aria-hidden="true"><use href="#flag-de"/></svg>frankfurt</p>
+          </div>
+
+          <div class="wire" aria-hidden="true"><span>news.example</span><span>bank.example</span><span>video.example</span></div>
+          <div class="tube" aria-hidden="true"><i class="lane out"></i><i class="lane back"></i></div>
+
+          <div class="server">
+            <svg class="ring ring-side" viewBox="2 0 114 100" aria-hidden="true"><path fill="currentColor" transform="matrix(0 1 -1 0 116 0)" d="M40 114V71.2a28 28 0 1 1 20 0V114h13V81a42 42 0 1 0-46 0v33Z"/></svg>
+            <svg class="ring ring-up" viewBox="0 0 100 114" aria-hidden="true"><path fill="currentColor" d="M40 114V71.2a28 28 0 1 1 20 0V114h13V81a42 42 0 1 0-46 0v33Z"/></svg>
+            <p class="server-label"><svg class="flag" aria-hidden="true"><use href="#flag-de"/></svg>Your server</p>
+          </div>
+
+          <div class="watcher">
+            <p>Your internet provider sees</p>
+            <strong data-on>one encrypted connection to your server</strong>
+            <strong data-off>which sites you open, and when</strong>
+          </div>
+
+          <svg class="fan" viewBox="0 0 120 240" preserveAspectRatio="none" aria-hidden="true"><path d="M0 120C60 120 60 40 120 40"/><path d="M0 120H120"/><path d="M0 120C60 120 60 200 120 200"/></svg>
+          <ul class="sites">
+            <li><strong>news.example</strong><span data-on>sees your server’s address</span><span data-off>sees your home address</span></li>
+            <li><strong>bank.example</strong><span data-on>sees your server’s address</span><span data-off>sees your home address</span></li>
+            <li><strong>video.example</strong><span data-on>sees your server’s address</span><span data-off>sees your home address</span></li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- Scroll-linked: every step adds one piece to the map and one command. -->
+      <section class="how" id="how">
+        <div class="wrap">
+          <div class="section-head">
+            <h2>From an empty server to a phone that works</h2>
+            <p>This is the whole job in the terminal. Each command connects to your server over SSH, does its part and tells you how it went.</p>
+          </div>
+          <ol class="steps">
+            <li>
+              <div class="step">
+                <h3>Install it on your server</h3>
+                <p>Tell OVPN where the server is. It installs Docker if it is missing, starts the VPN and finds out which country the server is in, so people see its flag in their app.</p>
+              </div>
+              <figure class="stage">
+                <div class="map" data-step="1" aria-hidden="true">
+                  <span class="node"><svg><use href="#i-laptop"/></svg>Your computer</span><i class="link">SSH</i><span class="node ring-node"><svg><use href="#mark"/></svg><b><svg class="flag"><use href="#flag-de"/></svg>frankfurt</b></span><i class="link"></i><span class="node"><svg><use href="#i-phone"/></svg>maria</span>
+                </div>
+                <pre class="term" tabindex="0" aria-label="Terminal: add and install a server"><code><span class="cmd">ovpn server add --name frankfurt \
+    --host 198.51.100.10 \
+    --domain fra.example.net \
+    --ssh-user root \
+    --ssh-identity ~/.ssh/id_ed25519</span>
+<span class="out">server added: frankfurt (id=1 role=vpn)</span>
+<span class="cmd">ovpn server init frankfurt</span>
+<span class="out">country of frankfurt: DE</span>
+<span class="out ok">deploy complete</span></code></pre>
+              </figure>
+            </li>
+            <li>
+              <div class="step">
+                <h3>Check that it is healthy</h3>
+                <p>The doctor looks at SSH, Docker, the VPN configuration, the agent and the disk. When something is wrong it says what to do next.</p>
+              </div>
+              <figure class="stage">
+                <div class="map" data-step="2" aria-hidden="true">
+                  <span class="node"><svg><use href="#i-laptop"/></svg>Your computer</span><i class="link">SSH</i><span class="node ring-node"><svg><use href="#mark"/></svg><b><svg class="flag"><use href="#flag-de"/></svg>frankfurt</b></span><i class="link"></i><span class="node"><svg><use href="#i-phone"/></svg>maria</span>
+                </div>
+                <pre class="term" tabindex="0" aria-label="Terminal: check a server"><code><span class="cmd">ovpn doctor frankfurt</span>
+<span class="out">Server: frankfurt</span>
+<span class="out ok">Overall: PASS</span>
+<span class="out"> </span>
+<span class="out">[PASS] SSH connectivity</span>
+<span class="out">[PASS] Docker and Compose availability</span>
+<span class="out">[PASS] Compose stack state</span>
+<span class="out">[PASS] Xray config validation</span>
+<span class="out">[PASS] Xray API and ovpn-agent health</span>
+<span class="out">[PASS] Disk and filesystem health</span></code></pre>
+                <figcaption>Shortened: the real report adds a message to each line.</figcaption>
+              </figure>
+            </li>
+            <li>
+              <div class="step">
+                <h3>Add a person</h3>
+                <p>Everyone gets their own access, with a traffic limit and, if you like, an end date. With several servers, one command adds the person to all of them.</p>
+              </div>
+              <figure class="stage">
+                <div class="map" data-step="3" aria-hidden="true">
+                  <span class="node"><svg><use href="#i-laptop"/></svg>Your computer</span><i class="link">SSH</i><span class="node ring-node"><svg><use href="#mark"/></svg><b><svg class="flag"><use href="#flag-de"/></svg>frankfurt</b></span><i class="link"></i><span class="node"><svg><use href="#i-phone"/></svg>maria</span>
+                </div>
+                <pre class="term" tabindex="0" aria-label="Terminal: add a person"><code><span class="cmd">ovpn user add --username maria \
+    --expiry 2027-06-30</span>
+<span class="out ok">user added: maria</span></code></pre>
+              </figure>
+            </li>
+            <li>
+              <div class="step">
+                <h3>Send them the QR code</h3>
+                <p>They scan it, press Connect, and that is all they ever need to do. Treat the code like a password: whoever has it can connect.</p>
+              </div>
+              <figure class="stage">
+                <div class="map" data-step="4" aria-hidden="true">
+                  <span class="node"><svg><use href="#i-laptop"/></svg>Your computer</span><i class="link">SSH</i><span class="node ring-node"><svg><use href="#mark"/></svg><b><svg class="flag"><use href="#flag-de"/></svg>frankfurt</b></span><i class="link"></i><span class="node"><svg><use href="#i-phone"/></svg>maria</span>
+                </div>
+                <div class="term" role="group" aria-label="Terminal: get a link and a QR code">
+                  <code><span class="cmd">ovpn user link --server frankfurt \
+    --username maria</span>
+<span class="out clip">vless://c041496d-8e1f-4dcb-a057-052e449003fd@fra.example.net:443</span></code>
+                  <img class="out" src="assets/qr-demo.svg" width="190" height="190" loading="lazy" alt="Example QR code printed in the terminal">
+                </div>
+              </figure>
+            </li>
+            <li class="rail" aria-hidden="true"><i></i></li>
+          </ol>
+        </div>
+      </section>
+
+      <section class="desk" id="desk">
+        <div class="wrap">
+          <div class="section-head">
+            <h2>Or never open a terminal</h2>
+            <p>OVPN Desk is the same engine with a window, for macOS, Windows and Linux. It works on the same data folder as the terminal, so you can switch between them at any time. Every action even shows its command.</p>
+          </div>
+
+          <div class="film">
+            <div class="film-frame">
+              <video id="film" muted playsinline preload="none" width="1440" height="900" poster="assets/desk/add-person.webp" aria-label="Screen recording of OVPN Desk: a person is added to four demo servers, then their QR code appears. No sound.">
+                <source src="assets/desk/add-person.mp4" type="video/mp4">
+                <source src="assets/desk/add-person.webm" type="video/webm">
+              </video>
+              <div class="film-note"><button class="film-toggle" type="button" hidden>Play</button><p>Recorded in OVPN Desk 0.14.0 with demo servers and made-up people, slightly sped up.</p></div>
+            </div>
+            <ol class="chapters" aria-label="Parts of the recording">
+              <li><button type="button" data-at="1.8"><strong>Fill in a name</strong><span>Pick a traffic limit and an end date, or keep the defaults.</span></button></li>
+              <li><button type="button" data-at="4.4"><strong>Review the change</strong><span>Desk lists every server it is about to touch.</span></button></li>
+              <li><button type="button" data-at="6.4"><strong>Watch it happen</strong><span>Lock, backup, change, check: each server reports its step live.</span></button></li>
+              <li><button type="button" data-at="15.3"><strong>Share the code</strong><span>The QR code and the link are ready to send.</span></button></li>
+            </ol>
+          </div>
+
+          <div class="shots">
+            <figure class="shot-wide">
+              <a href="assets/desk/overview.webp"><img src="assets/desk/overview.webp" srcset="assets/desk/overview-960.webp 960w, assets/desk/overview.webp 1600w" sizes="(max-width: 900px) 92vw, 780px" width="1600" height="1000" loading="lazy" alt="Desk overview. It says Access works, shows a map from users through an entry server to two servers and directly to a third, and lists two people who need attention: one whose access ends in 4 days and one who is close to their traffic limit."></a>
+              <figcaption><strong>One answer first.</strong> Does access work right now? If not, Desk names the server or the person that needs you.</figcaption>
+            </figure>
+            <figure class="shot-side">
+              <a href="assets/desk/servers.webp"><img src="assets/desk/servers.webp" srcset="assets/desk/servers-960.webp 960w, assets/desk/servers.webp 1600w" sizes="(max-width: 900px) 92vw, 520px" width="1600" height="1000" loading="lazy" alt="Desk server list with country flags, traffic for 30 days and the state of each server."></a>
+              <figcaption><strong>Flags without the work.</strong> A server learns its own country when you install it. Desk has a light theme too.</figcaption>
+            </figure>
+          </div>
+
+          <p class="get-app" data-apps="soon">OVPN Desk is not public yet. The source and downloads will be linked here when it is. The terminal version is ready today.</p>
+          <p class="get-app" data-apps="public" hidden><a class="button primary" data-app="desk">Get OVPN Desk</a></p>
+        </div>
+      </section>
+
+      <section class="access" id="access">
+        <div class="wrap">
+          <div class="access-copy">
+            <h2>One scan and they are in</h2>
+            <p>The person you share with needs no account, no settings and no idea what a server is. Choose how to hand it over.</p>
+            <div class="ways" role="tablist" aria-label="Ways to share access" aria-orientation="vertical">
+              <button role="tab" id="way-qr" aria-controls="panel-qr" aria-selected="true" type="button"><strong>QR code</strong><span>When you are in the same room</span></button>
+              <button role="tab" id="way-link" aria-controls="panel-link" aria-selected="false" tabindex="-1" type="button"><strong>Link</strong><span>When you are writing to them</span></button>
+              <button role="tab" id="way-sub" aria-controls="panel-sub" aria-selected="false" tabindex="-1" type="button"><strong>Subscription</strong><span>When you have several servers or plan to change them</span></button>
+              <button role="tab" id="way-code" aria-controls="panel-code" aria-selected="false" tabindex="-1" type="button"><strong>Setup code</strong><span>When it should work on one phone only</span></button>
+            </div>
+          </div>
+          <div class="handover">
+            <div role="tabpanel" id="panel-qr" aria-labelledby="way-qr" tabindex="0">
+              <img src="assets/qr-site.svg" width="300" height="300" loading="lazy" alt="QR code that opens this page">
+              <p>They point the camera of their VPN app at your screen. This one only opens this page.</p>
+            </div>
+            <div role="tabpanel" id="panel-link" aria-labelledby="way-link" tabindex="0" hidden>
+              <div class="chat"><p>Here is your VPN. Tap, import, connect.</p><p class="mono">vless://c041496d-8e1f…@fra.example.net:443</p></div>
+              <p>A standard VLESS link. Compatible apps such as Hiddify, v2rayNG, v2rayN and Streisand import it as it is.</p>
+            </div>
+            <div role="tabpanel" id="panel-sub" aria-labelledby="way-sub" tabindex="0" hidden>
+              <div class="chat"><p class="mono">https://fra.example.net/sub/…</p>
+                <ul class="profiles">
+                  <li><svg class="flag" aria-hidden="true"><use href="#flag-de"/></svg>frankfurt</li>
+                  <li><svg class="flag" aria-hidden="true"><use href="#flag-fi"/></svg>helsinki</li>
+                  <li class="added"><svg class="flag" aria-hidden="true"><use href="#flag-nl"/></svg>amsterdam <em>added today</em></li>
+                </ul></div>
+              <p>One address for all your servers. Add or replace a server and their list updates by itself; the link stays the same.</p>
+            </div>
+            <div role="tabpanel" id="panel-code" aria-labelledby="way-code" tabindex="0" hidden>
+              <div class="chat"><p class="mono">OT1:…</p></div>
+              <p>For the O Tunnel app. A code sets up one phone and expires after 30 minutes unless you choose longer. Later changes reach the phone on their own.</p>
+            </div>
+          </div>
+          <div class="tunnel-app">
+            <div class="tunnel-copy">
+              <h3>O Tunnel, the app for the other end</h3>
+              <p>One big button. It says the VPN is on only after a page has loaded through it. Built for Android 10 and iOS 16 or later.</p>
+              <p data-apps="soon"><strong>Not public yet.</strong> Until then, use one of the apps in the <a href="doc.html?doc=clients.md">client guide</a>, also <a href="doc.html?doc=clients-ru.md" hreflang="ru">in Russian</a>.</p>
+              <p class="actions" data-apps="public" hidden><a class="button" data-app="android">O Tunnel for Android</a><a class="button" data-app="ios">O Tunnel for iOS</a></p>
+            </div>
+            <div class="phones">
+              <img src="assets/phone/ios.webp" width="600" height="950" loading="lazy" alt="O Tunnel on an iPhone. The ring is green and it says VPN is on, internet works, checked just now.">
+              <img src="assets/phone/android.webp" width="600" height="954" loading="lazy" alt="O Tunnel on an Android phone. It says VPN is on and shows the route from this phone to the Frankfurt server.">
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="running" id="automation">
+        <div class="wrap">
+          <div class="failover">
+            <div class="section-head">
+              <h2>Switch a server off. See who notices.</h2>
+              <p>Put an entry server in front of two or more others and it sends new connections to one that answers. Try it.</p>
+            </div>
+            <div class="pool" id="pool" data-de="on" data-fi="on">
+              <div class="pool-node people"><svg aria-hidden="true"><use href="#i-phone"/></svg>Your people</div>
+              <div class="pool-node entry">Entry server</div>
+              <svg class="pool-lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+                <path class="to-entry" d="M0 50H34"/><path class="to-de" d="M34 50C52 50 48 22 66 22"/><path class="to-fi" d="M34 50C52 50 48 78 66 78"/>
+              </svg>
+              <button class="pool-node de" type="button" role="switch" aria-checked="true" data-node="de"><svg class="flag" aria-hidden="true"><use href="#flag-de"/></svg><strong>frankfurt</strong><span class="switch" aria-hidden="true"></span></button>
+              <button class="pool-node fi" type="button" role="switch" aria-checked="true" data-node="fi"><svg class="flag" aria-hidden="true"><use href="#flag-fi"/></svg><strong>helsinki</strong><span class="switch" aria-hidden="true"></span></button>
+              <p class="pool-status" role="status">Both servers take connections.</p>
+            </div>
+            <p class="fine">The entry is still one machine. If it goes down, people who only have its link wait for it. <a href="doc.html?doc=ha.md">How the pool works</a></p>
+          </div>
+
+          <figure class="limits">
+            <figcaption>
+              <h3>Fair shares, and an end date if you want one</h3>
+              <p>Each person gets 300 GB per server in any 30 days unless you set another number. Access can end on a date you choose. Desk shows who is close to either.</p>
+            </figcaption>
+            <picture>
+              <source media="(max-width: 620px)" srcset="assets/desk/limits-narrow.webp" width="800" height="637">
+              <img src="assets/desk/limits.webp" width="1600" height="573" loading="lazy" alt="Part of the people list in Desk. Every person has traffic used, a bar with traffic remaining and an end date. Daniel’s access ends in 4 days and Mia has 7 GiB left.">
+            </picture>
+          </figure>
+
+          <dl class="duties">
+            <div><dt>Backups</dt><dd>Desk saves a copy of a server before it changes it. <code>ovpn server backup</code> makes one whenever you want and <code>ovpn server restore</code> puts it back.</dd></div>
+            <div><dt>Monitoring</dt><dd>Turn on Prometheus and Grafana dashboards with one command, and get alerts in Telegram. It is optional and stays closed to the internet. <a href="doc.html?doc=monitoring.md">Monitoring guide</a></dd></div>
+            <div><dt>Moving house</dt><dd>Got a new server or a new address? <code>ovpn server set-host</code> keeps your people and their keys. <a href="doc.html?doc=upgrades.md">Upgrades and moves</a></dd></div>
+            <div><dt>Bad networks</dt><dd>The default connection, REALITY, looks like ordinary HTTPS. TLS on your own domain and XHTTP are there as spares. <a href="doc.html?doc=transports.md">Connection methods</a></dd></div>
+          </dl>
+        </div>
+      </section>
+
+      <section class="where" id="architecture">
+        <a id="design"></a>
+        <div class="wrap">
+          <div class="section-head">
+            <h2>Nobody in the middle, including us</h2>
+            <p>There is no OVPN account and no OVPN cloud. The project runs no service that could see your people or their traffic.</p>
+          </div>
+          <div class="places">
+            <div class="place place-home">
+              <h3>On your computer</h3>
+              <p>The list of servers, people, limits and keys, in one folder: <code>~/.ovpn</code>. Set a secret key and OVPN encrypts the sensitive fields.</p>
+            </div>
+            <div class="place place-server">
+              <h3>On your server</h3>
+              <p>The VPN itself, in Docker, under <code>/opt/ovpn</code>. The internet sees the VPN port and SSH. The agent that applies changes listens privately and asks for a token.</p>
+            </div>
+            <div class="place place-web">
+              <h3>On the public internet</h3>
+              <p>No admin panel to find or to break into. To show a flag, a server asks a public service which country its own address is in; you can turn that off.</p>
+            </div>
+          </div>
+          <p class="fine">Read the <a href="doc.html?doc=security.md">security model</a>, or <a href="https://github.com/agentram/ovpn/security/policy">report a problem privately</a>.</p>
+        </div>
+      </section>
+
+      <section class="start" id="quick-start">
+        <div class="wrap">
+          <div class="start-need">
+            <h2>Set up a server</h2>
+            <p>You need three things before you begin.</p>
+            <ul>
+              <li><strong>A clean server</strong> with Debian 12 or Ubuntu 22.04, or later, that you can reach with an SSH key. Port 443 must be free and open.</li>
+              <li><strong>A domain name</strong> that points to it.</li>
+              <li><strong>A Mac or Linux computer</strong> with Git, Make and Go 1.27.5 or later, to build the program.</li>
+            </ul>
+            <p>Connect to the server once with <code>ssh</code> first and check its host key. For a server you will rely on, harden it with the <a href="https://github.com/agentram/ovpn/blob/main/README.ansible.md">Ansible playbooks</a>.</p>
+          </div>
+          <ol class="commands">
+            <li>
+              <h3>Build the program</h3>
+              <div class="copy"><pre tabindex="0"><code>git clone --branch 1.21.0 --depth 1 https://github.com/agentram/ovpn.git
+cd ovpn
+make build</code></pre></div>
+            </li>
+            <li>
+              <h3>Install the VPN on your server</h3>
+              <div class="copy"><pre tabindex="0"><code>./ovpn server add \
   --name &lt;server&gt; \
   --host &lt;server-ip&gt; \
   --domain &lt;domain&gt; \
   --ssh-user root \
   --ssh-port 22 \
   --ssh-identity &lt;ssh-private-key&gt;
-
 ./ovpn server init &lt;server&gt;
-./ovpn doctor &lt;server&gt;
-./ovpn user add --username &lt;user&gt;
+./ovpn doctor &lt;server&gt;</code></pre></div>
+            </li>
+            <li>
+              <h3>Add yourself and get your code</h3>
+              <div class="copy"><pre tabindex="0"><code>./ovpn user add --username &lt;user&gt;
 ./ovpn user link \
   --server &lt;server&gt; \
-  --username &lt;user&gt;</code></pre>
+  --username &lt;user&gt;</code></pre></div>
+            </li>
+            <li>
+              <h3>Connect your phone</h3>
+              <p>Scan the QR code in the terminal with an app from the <a href="doc.html?doc=clients.md">client guide</a>, connect, and open a website. If it loads, you are done. If not, start with the <a href="https://github.com/agentram/ovpn#quick-start">notes in the README</a>.</p>
+            </li>
+          </ol>
         </div>
       </section>
 
-      <section class="wrap" id="design">
-        <h2>Control plane without a public admin API</h2>
-        <p class="section-lede">
-          ovpn is built around files, SSH access, and reproducible deploys. The public repository contains the tool and templates; real inventory, hostnames, tokens, keys, and local state stay outside it.
-        </p>
-        <div class="grid">
-          <article class="card">
-            <h3>Desired state on the operator machine</h3>
-            <p>Servers, users, quotas, and deploy metadata live under <code>~/.ovpn</code>. Deploy renders that state into the remote runtime.</p>
-          </article>
-          <article class="card">
-            <h3>Go CLI, Linux runtime</h3>
-            <p>The operator uses one CLI. Release builds embed Linux runtime assets for <code>ovpn-agent</code> and the Telegram bot.</p>
-          </article>
-          <article class="card">
-            <h3>Docker Compose on hosts</h3>
-            <p>Xray, the agent, monitoring, optional proxy, and backups are kept under <code>/opt/ovpn</code> for predictable maintenance.</p>
-          </article>
-          <article class="card">
-            <h3>Multi-host operations</h3>
-            <p>User add/remove/enable/disable, expiry, and quota commands can apply to all enabled VPN hosts by default.</p>
-          </article>
-          <article class="card">
-            <h3>Security defaults</h3>
-            <p>The minimal Xray profile blocks BitTorrent and public tracker domains. Ansible can add host-level Tor exit filtering.</p>
-          </article>
-          <article class="card">
-            <h3>Operational checks</h3>
-            <p><code>doctor</code>, status, logs, backup, restore, cleanup, monitoring, and release smoke checks are first-class workflows.</p>
-          </article>
-        </div>
-      </section>
-
-      <section class="wrap" id="architecture">
-        <h2>Architecture</h2>
-        <p class="section-lede">
-          Operations start from the operator machine. VPN hosts receive rendered Compose bundles. Clients connect directly to one or more VPN hosts, or through an optional HA entrypoint.
-        </p>
-        <div class="arch-panel" aria-label="ovpn architecture diagram">
-          <div class="arch-header">
-            <p class="arch-title">local control / remote runtime</p>
-            <div class="arch-tags" aria-label="architecture properties">
-              <span>SSH</span>
-              <span>Docker Compose</span>
-              <span>Desired state</span>
-              <span>Optional HA</span>
-            </div>
-          </div>
-          <div class="arch-grid">
-            <div class="arch-stack">
-              <div class="arch-lane">Operator machine</div>
-              <div class="arch-node">
-                <strong>ovpn CLI</strong>
-                <span>Deploys, user changes, quotas, status checks, logs, backup, restore, cleanup, and monitoring setup.</span>
-              </div>
-              <div class="arch-node">
-                <strong>Local state</strong>
-                <span><code>~/.ovpn</code> stores desired state and metadata. Private operational data stays local.</span>
-              </div>
-              <div class="arch-node">
-                <strong>Ansible baseline</strong>
-                <span>Bootstrap and maintenance playbooks handle Docker, firewall, SSH, unattended upgrades, and host hardening.</span>
-              </div>
-            </div>
-            <div class="arch-arrow-column" aria-hidden="true"><div class="arch-arrow"></div></div>
-            <div class="arch-stack">
-              <div class="arch-lane">VPN hosts</div>
-              <div class="arch-node host">
-                <strong>VPN host A</strong>
-                <span><code>/opt/ovpn</code> contains Docker Compose, Xray on <code>443/tcp</code>, ovpn-agent, config, and snapshots.</span>
-              </div>
-              <div class="arch-node runtime">
-                <strong>VPN host B..N</strong>
-                <span>Additional hosts use the same runtime model for users, quotas, health, and metrics.</span>
-              </div>
-              <div class="arch-node optional">
-                <strong>Monitoring</strong>
-                <span>Optional Prometheus, Grafana, Alertmanager, cAdvisor, node-exporter, and Telegram operator bot.</span>
-              </div>
-            </div>
-            <div class="arch-arrow-column" aria-hidden="true"><div class="arch-arrow"></div></div>
-            <div class="arch-stack">
-              <div class="arch-lane">Traffic path</div>
-              <div class="arch-node optional">
-                <strong>HAProxy entrypoint</strong>
-                <span>Optional proxy node with country presets, local-destination bypass, foreign relay, and backend pool failover.</span>
-              </div>
-              <div class="arch-node client">
-                <strong>Clients</strong>
-                <span>Mobile and desktop clients import a VLESS link or QR and use the public <code>443/tcp</code> endpoint.</span>
-              </div>
-            </div>
-          </div>
-          <div class="arch-notes">
-            <div class="arch-note">Release archives contain only <code>ovpn</code>; embedded runtime assets are materialized during deploy.</div>
-            <div class="arch-note">Runtime mutations use the agent fast path and fall back to full deploy when needed.</div>
-            <div class="arch-note">The public workflows validate Go, Ansible, security scans, docs, and release packaging.</div>
+      <section class="faq" id="faq">
+        <div class="wrap">
+          <h2>Questions people ask</h2>
+          <div class="answers">
+            <details><summary>Is this OpenVPN?</summary><p>No, only the name is close. OVPN runs Xray with the VLESS protocol, so OpenVPN apps and <code>.ovpn</code> files do not work with it.</p></details>
+            <details><summary>What does it cost?</summary><p>OVPN is free and open source under the Apache 2.0 license. You pay a hosting company for the server and a registrar for the domain.</p></details>
+            <details><summary>Do I need to know Linux?</summary><p>You need to be able to rent a server, point a domain at it and log in with an SSH key. OVPN installs and configures the rest.</p></details>
+            <details><summary>Does it make me anonymous?</summary><p>No. It hides your traffic from the network you are on and hides your address from the sites you visit. The company that hosts your server knows who rents it, and can see where the server connects.</p></details>
+            <details><summary>What can the person who runs the server see?</summary><p>Who is connected, how much traffic they use, and simple connection counts that help with support. OVPN’s statistics do not store page addresses or content. The counts can be switched off. The <a href="doc.html?doc=monitoring.md#connection-diagnostics">monitoring guide</a> lists exactly what is kept.</p></details>
+            <details><summary>Can I share it with family or a small team?</summary><p>That is what it is for. Give each person their own access instead of passing one code around, and you can limit or remove one person without disturbing the others.</p></details>
           </div>
         </div>
       </section>
 
-      <section class="wrap" id="automation">
-        <h2>Automation surface</h2>
-        <p class="section-lede">
-          The CLI is the operator surface for initial bootstrap, normal deploys, user lifecycle, quotas, monitoring, and recovery.
-        </p>
-        <ul class="tech-list">
-          <li><code>server init</code> and <code>deploy</code> render desired state and apply it through SSH.</li>
-          <li><code>user add</code>, <code>user rm</code>, <code>quota-set</code>, and expiry commands mirror users across enabled servers.</li>
-          <li><code>doctor</code>, <code>status</code>, logs, backups, restore, cleanup, and monitoring are built-in workflows.</li>
-          <li>GitHub Actions cover Go quality, Ansible quality, security scans, and self-contained release packaging.</li>
-        </ul>
-      </section>
-
-      <section class="wrap" id="docs">
-        <h2>Documentation</h2>
-        <p class="section-lede">
-          Documentation links open in the GitHub Pages renderer so Markdown files remain readable outside GitHub.
-        </p>
-        <div class="doc-list">
-          <a href="https://github.com/agentram/ovpn#readme">README <span>Operator entrypoint and quick start.</span></a>
-          <a href="doc.html?doc=cli.md">CLI operations <span>Command map, user support flows, and targeted debug windows.</span></a>
-          <a href="doc.html?doc=transports.md">Transport profiles <span>Fallback profile workflow for TCP and XHTTP links.</span></a>
-          <a href="doc.html?doc=clients.md">Client guide EN <span>End-user VLESS setup for iOS, Android, Windows, and macOS.</span></a>
-          <a href="doc.html?doc=clients-ru.md">Client guide RU <span>Russian end-user VLESS setup for iOS, Android, Windows, and macOS.</span></a>
-          <a href="doc.html?doc=monitoring.md">Monitoring <span>Prometheus, Grafana, alerts, and Telegram bot operations.</span></a>
-          <a href="doc.html?doc=probes.md">Traffic probes <span>HTTPS client checks and private exports for Xray Checker.</span></a>
-          <a href="doc.html?doc=subscriptions.md">Client subscriptions <span>Stable multi-server URLs, prepared bundles, and delivery-token revocation.</span></a>
-          <a href="doc.html?doc=ha.md">HA topology <span>Proxy role, backend pools, split routing, and failure model.</span></a>
-          <a href="doc.html?doc=security.md">Security model <span>Threat surface, REALITY guidance, host hardening, and secrets handling.</span></a>
-          <a href="doc.html?doc=ci.md">CI/CD <span>Public workflow boundaries, release rules, and local parity checks.</span></a>
-          <a href="doc.html?doc=testing.md">Testing <span>Repository test strategy and validation commands.</span></a>
-          <a href="doc.html?doc=upgrades.md">Upgrades <span>Version bumps, rollback, cleanup, and operational recovery.</span></a>
-        </div>
-      </section>
-
-      <section class="wrap">
-        <div class="support">
+      <section class="give" id="donate">
+        <div class="wrap">
+          <h2>Help keep OVPN going</h2>
           <div>
-            <h2>Project updates and support</h2>
-            <p>
-              Follow development notes on X, or support maintenance through the donation page.
-            </p>
+            <p>OVPN is a small open-source project. There is no paid plan, and this site does not track you. If OVPN keeps you or your family connected, you can help pay for its upkeep.</p>
+            <p class="actions"><a class="button" href="donate/">Donate with crypto</a><a class="button" href="https://x.com/OVPN_project">Follow on X</a></p>
           </div>
-          <div class="actions">
-            <a class="button" href="https://x.com/OVPN_project">Follow on X</a>
-            <a class="button primary" href="donate/">Donate</a>
+        </div>
+      </section>
+
+      <section class="docs" id="docs">
+        <div class="wrap">
+          <h2>Documentation</h2>
+          <div class="doc-groups">
+            <div><h3>For the people you share with</h3><ul>
+              <li><a href="doc.html?doc=clients.md">Client guide</a></li>
+              <li><a href="doc.html?doc=clients-ru.md" hreflang="ru" lang="ru">Инструкция по подключению</a></li>
+            </ul></div>
+            <div><h3>For running servers</h3><ul>
+              <li><a href="doc.html?doc=cli.md">Commands</a></li>
+              <li><a href="doc.html?doc=subscriptions.md">Subscriptions</a></li>
+              <li><a href="doc.html?doc=transports.md">Connection methods</a></li>
+              <li><a href="doc.html?doc=ha.md">High availability</a></li>
+              <li><a href="doc.html?doc=monitoring.md">Monitoring</a></li>
+              <li><a href="doc.html?doc=probes.md">Traffic probes</a></li>
+              <li><a href="doc.html?doc=observation.md">Automatic checks</a></li>
+              <li><a href="doc.html?doc=upgrades.md">Upgrades and recovery</a></li>
+              <li><a href="doc.html?doc=security.md">Security model</a></li>
+            </ul></div>
+            <div><h3>For contributors</h3><ul>
+              <li><a href="https://github.com/agentram/ovpn/blob/main/CONTRIBUTING.md">Contributing</a></li>
+              <li><a href="doc.html?doc=testing.md">Testing</a></li>
+              <li><a href="doc.html?doc=ci.md">Build and release</a></li>
+              <li><a href="https://github.com/agentram/ovpn/releases">Releases</a></li>
+            </ul></div>
           </div>
         </div>
       </section>
     </main>
 
-    <footer class="wrap">
-      OVPN Core is licensed under the <a href="https://github.com/agentram/ovpn/blob/main/LICENSE">Apache License 2.0</a>.
+    <footer class="site-footer">
+      <div class="wrap">
+        <p>OVPN Core is licensed under the <a href="https://github.com/agentram/ovpn/blob/main/LICENSE">Apache License 2.0</a>.</p>
+        <nav aria-label="Footer"><a href="https://github.com/agentram/ovpn">GitHub</a><a href="https://x.com/OVPN_project">X</a><a href="donate/">Donate</a></nav>
+      </div>
     </footer>
   </body>
 </html>

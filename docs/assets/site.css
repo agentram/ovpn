@@ -1,0 +1,151 @@
+/* Shared by every page: fonts, colours, header, footer, buttons. */
+@font-face {
+  font-family: "Overpass";
+  src: url("fonts/overpass-latin-wght-normal.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Overpass";
+  src: url("fonts/overpass-cyrillic-wght-normal.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: "Overpass Mono";
+  src: url("fonts/overpass-mono-latin-wght-normal.woff2") format("woff2");
+  font-weight: 300 700;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+2000-206F, U+20AC, U+2122, U+2212, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Overpass Mono";
+  src: url("fonts/overpass-mono-cyrillic-wght-normal.woff2") format("woff2");
+  font-weight: 300 700;
+  font-display: swap;
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+
+:root {
+  /* The colours of OVPN Desk and O Tunnel. Green only ever means "working". */
+  --ink: #080c18;
+  --night: #0c1222;
+  --surface: #111a30;
+  --raised: #17223d;
+  --line: #1f2b4a;
+  --line-strong: #34456f;
+  --text: #e9edf8;
+  --soft: #a3adca;
+  --cobalt: #4c7dff;
+  --cobalt-deep: #2f5ee8;
+  --green: #2fd98b;
+  --amber: #ffb020;
+  --sans: "Overpass", "Segoe UI", system-ui, sans-serif;
+  --mono: "Overpass Mono", ui-monospace, Menlo, Consolas, monospace;
+  --ease: cubic-bezier(0.3, 0.7, 0.1, 1);
+  color-scheme: dark;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; scroll-padding-top: 88px; }
+
+body {
+  margin: 0;
+  background: var(--night);
+  color: var(--text);
+  font: 400 1.125rem/1.6 var(--sans);
+  font-kerning: normal;
+  overflow-wrap: break-word;
+}
+
+h1, h2, h3 { margin: 0; line-height: 1.04; text-wrap: balance; }
+p { margin: 0; text-wrap: pretty; }
+img, video, svg { display: block; max-width: 100%; }
+img, video { height: auto; }
+code, pre, kbd { font-family: var(--mono); font-size: 0.92em; }
+a { color: inherit; text-decoration-color: var(--cobalt); text-decoration-thickness: 2px; text-underline-offset: 0.22em; }
+a:hover { text-decoration-color: currentColor; }
+button { font: inherit; color: inherit; cursor: pointer; }
+[hidden] { display: none !important; }
+
+:focus-visible { outline: 3px solid #fff; outline-offset: 3px; border-radius: 4px; }
+main:focus-visible { outline: none; }
+
+.wrap { width: min(1240px, 100% - 48px); margin-inline: auto; }
+
+.skip {
+  position: absolute;
+  left: 16px;
+  top: -80px;
+  z-index: 30;
+  padding: 10px 16px;
+  background: #fff;
+  color: var(--ink);
+}
+.skip:focus { top: 12px; }
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Header */
+.site-header { position: sticky; top: 0; z-index: 20; background: var(--night); border-bottom: 1px solid transparent; }
+.site-header.is-stuck { border-bottom-color: var(--line); }
+.site-header .wrap { display: flex; align-items: center; justify-content: space-between; gap: 24px; min-height: 72px; }
+.brand { display: inline-flex; align-items: center; gap: 12px; font-size: 1.5rem; font-weight: 800; line-height: 1; letter-spacing: 0.06em; text-decoration: none; }
+.brand svg { width: 26px; height: 30px; }
+.brand span { padding-top: 0.2em; }
+.site-nav { display: flex; align-items: center; gap: 4px; }
+.site-nav a { padding: 12px 14px 8px; font-size: 1.0625rem; line-height: 1.4; text-decoration: none; }
+.site-nav a:hover, .site-nav a[aria-current] { text-decoration: underline; text-decoration-color: var(--cobalt); text-decoration-thickness: 3px; text-underline-offset: 0.4em; }
+.menu-button { display: none; }
+
+@media (max-width: 820px) {
+  .js .menu-button { display: inline-flex; align-items: center; min-height: 44px; padding: 4px 16px 0; background: none; border: 2px solid var(--line-strong); border-radius: 8px; }
+  .site-nav { flex-wrap: wrap; }
+  .js .site-nav { display: none; position: absolute; inset: 100% 0 auto; flex-direction: column; align-items: stretch; padding: 8px 10px 20px; background: var(--night); border-bottom: 1px solid var(--line); }
+  .js .site-nav.is-open { display: flex; }
+  .js .site-nav a { padding: 12px 14px 8px; font-size: 1.25rem; }
+}
+@media (max-width: 520px) {
+  .wrap { width: calc(100% - 36px); }
+}
+
+/* Buttons */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 54px;
+  padding: 14px 24px 10px;
+  border: 2px solid var(--line-strong);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+  transition: background-color 0.15s, border-color 0.15s;
+}
+.button:hover { border-color: var(--soft); }
+.button.primary { background: var(--cobalt-deep); border-color: var(--cobalt-deep); color: #fff; }
+.button.primary:hover { background: #2450d0; border-color: #2450d0; }
+
+/* Footer */
+.site-footer { padding: 40px 0 56px; color: var(--soft); font-size: 1rem; }
+.site-footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px 32px; }
+.site-footer nav { display: flex; flex-wrap: wrap; gap: 8px 24px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}

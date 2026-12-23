@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog and this repository uses plain semantic versions without a `v` prefix.
 
+## 1.21.1
+
+- The project site is new (#119). The first screen shows what an internet provider and a website can see before and after a phone connects; the page then walks from an empty server to a working phone with real commands and output, and shows OVPN Desk and O Tunnel with synthetic data. The documentation viewer and the donation page use the same design. Donation addresses, QR files and public URLs are unchanged, and old `doc.html?doc=` links keep working.
+- The site stays static: no build step, trackers or outside requests, self-hosted fonts and scripts, and a strict Content Security Policy. It works from 360 px, with a keyboard, with reduced motion and, except for the documentation viewer, without scripts.
+- Links to the companion apps sit behind one switch in `docs/assets/site-config.js`, so nothing points at a repository that is not public yet.
+- The documentation viewer also lists the automatic checks and GitHub workflow guides, and renders nested lists, multi-line list items and numbered lists that are interrupted by a code block.
+- `make site-serve` shows the site locally the way GitHub Pages serves it. `make site-test` checks links, layout, keyboard use, accessibility, motion, page weight and donation details in Chromium; the new Site workflow runs the same checks when the site changes.
+- The commands, the agent and the workspace database are unchanged.
+
 ## 1.21.0
 
 - Client profiles show the flag of the server's country (#117). The next deploy of a server whose country is unknown, also of an existing one, and every `server init` detect the country: the server asks a public service which country its own address belongs to (Cloudflare, then ipinfo.io and country.is), so the request carries no workspace data. Names of published profiles and new links then start with the flag, for example `🇩🇪 example-node · REALITY`; clients such as Happ use it as the server icon. A failed lookup never fails the deploy.
