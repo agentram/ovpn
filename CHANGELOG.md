@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog and this repository uses plain semantic versions without a `v` prefix.
 
+## 1.20.2
+
+- The tests compile on Windows again (#113). One dry-run test used a Unix-only call and now builds on Unix only; CI vets the code for Windows on every pull request. The released commands do not change.
+
 ## 1.20.1
 
 - `--dry-run` writes nothing under the data directory (#110). `deploy --dry-run` no longer creates `secrets/agent-token` when the workspace has none; it previews with a token that is not kept. A proxy dry run uses the cached geodata files when they are present and otherwise downloads them into a temporary directory that is removed when the command ends.

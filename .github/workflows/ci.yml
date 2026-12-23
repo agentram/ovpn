@@ -108,6 +108,11 @@ jobs:
         id: govet
         run: go vet ./...
 
+      - name: Go vet for Windows
+        id: govet_windows
+        # Vet compiles the tests too; Desk runs some of them on Windows.
+        run: GOOS=windows go vet ./...
+
       - name: Go test with coverage
         id: gotest
         run: |
