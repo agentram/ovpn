@@ -98,9 +98,11 @@ Client -> proxy Xray -> `foreign-pool` -> local HAProxy -> selected foreign back
 
 If one backend fails, HAProxy routes new connections to another healthy backend.
 
-HAProxy checks every backend each 5 seconds. Until it notices that one is gone, a new connection sent
-there waits up to 2 seconds and then goes to another backend, so it is slower but does not fail.
-Connections that were already open through the lost backend break, and the app opens them again.
+HAProxy checks every backend every 5 seconds. Until it notices that one is gone, a new connection sent
+there waits up to 2 seconds and then goes to another backend. With one backend lost and another one
+working, new connections are slower for a few seconds but do not fail.
+Connections that were already open through the lost backend are not moved. If the server vanished
+without closing them, an app can wait up to 2 minutes before it connects again.
 Entry servers installed by OVPN 1.23.0 or older get this with their next `ovpn deploy`.
 
 If all foreign backends fail, foreign traffic fails closed.

@@ -35,7 +35,7 @@ func TestHAProxyFailover(t *testing.T) {
 	if os.Getenv("OVPN_E2E_HA") != "1" {
 		t.Skip("run make e2e-ha for disposable Docker failover acceptance")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
 	run := func(args ...string) string {
 		t.Helper()
@@ -122,14 +122,12 @@ func TestHAProxyFailover(t *testing.T) {
 		t.Fatal("traffic did not reach both pool members")
 	}
 	// New connections must keep working while a backend is gone and HAProxy has not noticed yet.
-	survives := func(what string, lose func()) {
+	survives := func(what string, lose ...string) {
 		t.Helper()
 		patient := &http.Client{Timeout: 15 * time.Second, Transport: &http.Transport{DisableKeepAlives: true, Proxy: nil}}
 		defer patient.CloseIdleConnections()
 		var wg sync.WaitGroup
 		var total, failed, slowest atomic.Int64
-		began := time.Now()
-		var affected atomic.Int64
 		send := func() {
 			defer wg.Done()
 			start := time.Now()
@@ -143,9 +141,6 @@ func TestHAProxyFailover(t *testing.T) {
 			if err != nil {
 				failed.Add(1)
 			}
-			if err != nil || took > 500*time.Millisecond {
-				affected.Store(max(affected.Load(), int64(start.Sub(began))))
-			}
 			for {
 				seen := slowest.Load()
 				if int64(took) <= seen || slowest.CompareAndSwap(seen, int64(took)) {
@@ -153,24 +148,23 @@ func TestHAProxyFailover(t *testing.T) {
 				}
 			}
 		}
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			lose()
-		}()
+		// A connection that is already open cannot move, so requests start after the loss.
+		run(lose...)
 		for range 120 {
 			wg.Add(1)
 			go send()
 			time.Sleep(100 * time.Millisecond)
 		}
 		wg.Wait()
-		t.Logf("%s: %d of %d new connections failed, slowest %v, last affected after %v", what, failed.Load(), total.Load(),
-			time.Duration(slowest.Load()).Round(100*time.Millisecond), time.Duration(affected.Load()).Round(100*time.Millisecond))
+		t.Logf("%s: %d of %d new connections failed, slowest %v", what, failed.Load(), total.Load(), time.Duration(slowest.Load()).Round(100*time.Millisecond))
+		if limit := 4 * time.Second; time.Duration(slowest.Load()) > limit {
+			t.Fatalf("%s: a new connection waited longer than %v", what, limit)
+		}
 		if failed.Load() != 0 {
 			t.Fatalf("%s: %d new connections failed while another backend was healthy", what, failed.Load())
 		}
 	}
-	survives("backend stops", func() { run("stop", "--time", "1", first) })
+	survives("backend stops", "stop", "--time", "1", first)
 	until("degraded")
 	for range 3 {
 		body, err := request()
@@ -190,7 +184,7 @@ func TestHAProxyFailover(t *testing.T) {
 	}
 	run("start", second)
 	until("online")
-	survives("backend drops off the network", func() { run("network", "disconnect", name, second) })
+	survives("backend drops off the network", "network", "disconnect", name, second)
 	until("degraded")
 	t.Log("PASS: healthy pool, backend loss, all-down fail-closed, and backend recovery")
 }
