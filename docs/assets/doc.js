@@ -16,7 +16,7 @@
   const russian = new Set(["clients-ru.md"]);
   const known = (name) => /^[\w-]+(\.[\w-]+)*\.md$/.test(name);
   const site = window.OVPN_SITE;
-  const hiddenLinks = site?.appsPublic ? [] : Object.values(site?.links || {});
+  const hiddenLinks = Object.entries(site?.links || {}).filter(([app]) => !site.public?.[app]).map(([, link]) => link);
   let groups = backup;
 
   const content = document.getElementById("doc-content");
@@ -42,7 +42,7 @@
     if (/^[a-z][a-z0-9+.-]*:/i.test(href)) return "#";
     const { pathname, hash } = new URL(href, "http://repository/docs/");
     const name = pathname.replace(/^\/docs\//, "");
-    if (pathname === "/README.md" && hash === "#quick-start") return "./#quick-start";
+    if (pathname === "/README.md" && /^#(quick-start|\d-)/.test(hash)) return "./#quick-start";
     if (pathname.startsWith("/docs/") && known(name)) return `doc.html?doc=${encodeURIComponent(name)}${hash}`;
     return repository + pathname.slice(1) + hash;
   }
@@ -57,8 +57,8 @@
     const marked = text.replace(/`([^`]+)`/g, (_, code) => `\u0000${codes.push(code) - 1}\u0000`);
     let result = "";
     let last = 0;
-    for (const match of marked.matchAll(/(!?)\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g)) {
-      const [, picture, label, target] = match;
+    for (const match of marked.matchAll(/(!?)\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)|<(https:\/\/[^\s>]+)>/g)) {
+      const [, picture, label = match[4], target = match[4]] = match;
       const text = emphasis(escapeHtml(label));
       result += emphasis(escapeHtml(marked.slice(last, match.index)));
       // Pictures only from docs/; a repository that is not public yet is named, not linked.

@@ -74,3 +74,9 @@ h3 { font-size: 1.5rem; font-weight: 750; }
   .t-line { padding-left: 18px; }
   .t-row img { width: 150px; }
 }
+
+/* Two sizes of screen get two texts. Without scripts the live app cannot start. */
+.for-small { display: none; }
+html:not(.js) .needs-script { display: none; }
+@media (max-width: 940px) { .for-window { display: none; } .for-small { display: block; } }
+.terminal-next span { white-space: nowrap; }

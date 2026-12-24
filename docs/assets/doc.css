@@ -49,3 +49,6 @@ th, td { min-width: 8rem; padding: 12px 16px 8px 0; border-bottom: 1px solid var
   .doc-nav ul ul a { padding-block: 9px 5px; }
   #doc-content pre { padding-inline: 16px; font-size: 0.875rem; }
 }
+
+/* A wide table scrolls inside its frame: its columns stay wide enough to read. */
+@media (max-width: 700px) { .table :is(th, td) { min-width: 8.5rem; } .table code { overflow-wrap: normal; } }

@@ -24,12 +24,12 @@ window.boxes = (text) => {
 };
 
 (() => {
-  document.documentElement.classList.add("js");
-
   const button = document.querySelector(".menu-button");
   const nav = document.querySelector(".site-nav");
   if (button && nav) {
+    let openedAt = 0;
     const set = (open) => {
+      openedAt = window.scrollY;
       nav.classList.toggle("is-open", open);
       button.setAttribute("aria-expanded", String(open));
     };
@@ -41,6 +41,10 @@ window.boxes = (text) => {
         button.focus();
       }
     });
+    document.addEventListener("pointerdown", (event) => event.target.closest(".site-header") || set(false));
+    window.addEventListener("scroll", () => {
+      if (nav.classList.contains("is-open") && Math.abs(window.scrollY - openedAt) > 60) set(false);
+    }, { passive: true });
   }
 
   const header = document.querySelector(".site-header");
@@ -68,13 +72,11 @@ window.boxes = (text) => {
     }));
     place.hidden = !files.length;
   });
-  if (site?.appsPublic) {
-    document.querySelectorAll("[data-app]").forEach((link) => {
-      const href = site.links[link.dataset.app];
-      if (href) link.href = href;
-    });
-    document.querySelectorAll("[data-apps]").forEach((element) => {
-      element.hidden = element.dataset.apps !== "public";
-    });
-  }
+  // data-app="desk" is a link to a repository; data-soon="desk" is the note until it is public.
+  document.querySelectorAll("[data-app]").forEach((link) => {
+    const { dataset: { app } } = link;
+    link.hidden = !site?.public?.[app];
+    if (!link.hidden) link.href = site.links[app];
+  });
+  document.querySelectorAll("[data-soon]").forEach((note) => { note.hidden = Boolean(site?.public?.[note.dataset.soon]); });
 })();

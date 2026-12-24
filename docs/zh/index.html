@@ -5,8 +5,8 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'none'; media-src 'self'; base-uri 'none'; form-action 'none'">
-    <title>OVPN：&#8203;在自己的服务器上运行 VPN</title>
-    <meta name="description" content="开源工具：在你租用的服务器上搭建私人 VPN，并为每个人生成专属链接或二维码。用桌面应用或终端管理。">
+    <title>OVPN：&#8203;通过 SSH 管理 Xray 服务器</title>
+    <meta name="description" content="开源命令行和桌面应用，通过 SSH 安装、检查和更新 Xray（VLESS + REALITY）服务器。本地数据库、故障切换、监控、备份，无网页面板。">
     <link rel="canonical" href="https://agentram.github.io/ovpn/zh/">
     <link rel="alternate" hreflang="en" href="https://agentram.github.io/ovpn/">
     <link rel="alternate" hreflang="ru" href="https://agentram.github.io/ovpn/ru/">
@@ -20,8 +20,8 @@
     <meta property="og:site_name" content="OVPN">
     <meta property="og:url" content="https://agentram.github.io/ovpn/zh/">
     <meta property="og:locale" content="zh_CN">
-    <meta property="og:title" content="搭建你自己的 VPN">
-    <meta property="og:description" content="在你租用的服务器上运行私人 VPN。每个人都有自己的链接或二维码。开源。">
+    <meta property="og:title" content="通过 SSH 管理 Xray 服务器">
+    <meta property="og:description" content="用命令行或桌面应用安装、检查和更新你自己的 VPN 服务器。本地数据库、故障切换、无网页面板。开源。">
     <meta property="og:image" content="https://agentram.github.io/ovpn/assets/social.png">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
@@ -29,13 +29,12 @@
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:site" content="@OVPN_project">
     <link rel="preload" href="../assets/fonts/overpass-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="../assets/site.css">
-    <link rel="stylesheet" href="../assets/phone.css">
-    <link rel="stylesheet" href="../assets/home.css">
     <script src="../assets/lang/zh.js" defer></script>
+    <script src="../assets/early.js"></script>
+    <link rel="stylesheet" href="../assets/site.css">
+    <link rel="stylesheet" href="../assets/home.css">
     <script src="../assets/site-config.js" defer></script>
     <script src="../assets/site.js" defer></script>
-    <script src="../assets/phone.js" defer></script>
     <script src="../assets/home.js" defer></script>
     <script src="../assets/motion.js" defer></script>
   </head>
@@ -73,11 +72,11 @@
            only the connection between them changes. The first state is complete without scripts. -->
       <section class="hero">
         <div class="wrap hero-copy">
-          <h1>搭建你自己的 VPN</h1>
+          <h1>通过 SSH 管理 Xray 服务器</h1>
           <div class="hero-lede">
-            <p>OVPN 在你租用的服务器上搭建私人 VPN，并为每个人生成专属链接或二维码。你在自己的电脑上管理它，用桌面应用或终端都可以。</p>
+            <p>OVPN 从你的电脑安装、检查和更新你自己的 VPN 服务器。服务器、用户和密钥保存在本地数据库中，没有网页面板，也没有中控服务器。</p>
             <p class="actions">
-              <a class="button primary" href="#quick-start">搭建服务器</a>
+              <a class="button primary" href="#quick-start">快速开始</a>
               <a class="button" href="demo/">试用演示</a>
             </p>
           </div>
@@ -117,7 +116,7 @@
                 <use href="#flag-de" x="146" y="15" width="27" height="18"/><path class="vent" d="M146 73h27"/>
               </svg>
               <p>你的服务器</p>
-              <p class="both"><span data-off>未使用</span><span data-on>转发所有流量</span></p>
+              <p class="both"><span data-off>未使用</span><span data-on>Xray，&#8203;VLESS + REALITY</span></p>
             </div>
 
             <ul class="sites">
@@ -126,14 +125,64 @@
               <li><strong translate="no">video.example</strong><span class="both"><span data-off>看到你家的 IP</span><span data-on>看到服务器的 IP</span></span></li>
             </ul>
           </div>
+
+          <dl class="facts">
+            <div><dt>核心</dt><dd>Xray 26.7.28，&#8203;官方镜像</dd></div>
+            <div><dt>协议</dt><dd>VLESS，&#8203;搭配 REALITY、TLS 或 XHTTP</dd></div>
+            <div><dt>服务器</dt><dd>Debian 12+、Ubuntu 22.04+</dd></div>
+            <div><dt>访问</dt><dd>SSH 密钥，&#8203;无网页面板</dd></div>
+            <div><dt>故障切换</dt><dd>服务器池前置 HAProxy</dd></div>
+            <div><dt>源代码</dt><dd>Go，&#8203;Apache-2.0</dd></div>
+          </dl>
+        </div>
+      </section>
+
+      <section class="built" id="architecture">
+        <a id="design"></a>
+        <div class="wrap">
+          <div class="section-head">
+            <h2>整体结构</h2>
+            <p>状态保存在你的电脑上，服务器配置由它生成。服务器丢失后，可以用相同的用户和密钥重新安装。</p>
+          </div>
+          <div class="tiers">
+            <article class="tier">
+              <svg class="tier-icon" aria-hidden="true"><use href="#i-laptop"/></svg>
+              <h3>你的电脑</h3>
+              <dl>
+                <div><dt><code>~/.ovpn/ovpn.db</code></dt><dd>SQLite：&#8203;服务器、用户、密钥、配额、到期日</dd></div>
+                <div><dt><code>ovpn</code></dt><dd>命令行</dd></div>
+                <div><dt>OVPN Desk</dt><dd>桌面应用，&#8203;使用同一个数据库</dd></div>
+              </dl>
+            </article>
+            <p class="wire"><span>SSH，&#8203;仅限已知主机密钥</span></p>
+            <article class="tier">
+              <svg class="tier-icon" aria-hidden="true"><use href="#i-rack"/></svg>
+              <h3>你的服务器</h3>
+              <dl>
+                <div><dt><code>xray</code></dt><dd>VPN，&#8203;在 443 端口对公网开放</dd></div>
+                <div><dt><code>ovpn-agent</code></dt><dd>不对外开放；在运行中的 Xray 里增删用户，&#8203;统计流量，&#8203;执行配额</dd></div>
+                <div><dt>可选</dt><dd>HAProxy、订阅、Prometheus、Grafana、Telegram 机器人</dd></div>
+              </dl>
+            </article>
+            <p class="wire"><span>VLESS，&#8203;443 端口</span></p>
+            <article class="tier">
+              <svg class="tier-icon" aria-hidden="true"><use href="#i-phone"/></svg>
+              <h3>你的用户</h3>
+              <dl>
+                <div><dt>VLESS 客户端</dt><dd>v2rayNG、Hiddify、Streisand 等</dd></div>
+                <div><dt>O Tunnel</dt><dd>本项目的 Android 和 iOS 应用</dd></div>
+              </dl>
+            </article>
+          </div>
+          <p class="fine">各项服务通过 Docker Compose 运行在 <code>/opt/ovpn</code> 下。开放端口为 22 和 443；XHTTP 配置会增加自己的端口，TLS 配置申请证书时需要 80 端口。请设置密钥以加密数据库中的敏感字段，并备份 <code>~/.ovpn</code>。<a href="doc.html?doc=security.md">安全模型</a></p>
         </div>
       </section>
 
       <section class="ways3" id="ways">
         <div class="wrap">
           <div class="section-head">
-            <h2>三种使用方式</h2>
-            <p>命令行和桌面应用使用同一个数据文件夹，随时可以换着用。手机应用则供你分享访问的人连接。</p>
+            <h2>命令行、桌面、手机</h2>
+            <p>命令行和 OVPN Desk 内置同一套核心，&#8203;使用同一个数据库，&#8203;随时可以切换。</p>
           </div>
           <div class="trio">
             <article class="way-cli">
@@ -145,19 +194,20 @@
     --server frankfurt \
     --username emma</span></code></pre></div>
               <h3>命令行</h3>
-              <p>适合习惯终端的人，&#8203;也适合写脚本。</p>
+              <p>每个操作都是一条命令。<code>--dry-run</code> 可预览变更，探测命令可输出 JSON 供脚本使用。</p>
               <p><a href="demo/#cli">试用终端</a></p>
             </article>
             <article class="way-desk">
               <div class="way-picture"><img src="../assets/desk/overview-960.webp" width="960" height="600" alt="OVPN Desk。画面显示 Access works，以及从用户到四台演示服务器的示意图。"></div>
               <h3>OVPN Desk</h3>
-              <p>同样的功能，做成了 macOS、Windows 和 Linux 应用，适合更喜欢点鼠标的人。它运行在你的电脑上，服务器上依然没有网页面板。</p>
+              <p>同样的操作，做成 macOS、Windows 和 Linux 桌面应用。变更之前，它会显示计划、涉及的服务器和对应的命令。</p>
               <p><a href="demo/#desk">试用 OVPN Desk</a></p>
             </article>
             <article class="way-phone">
               <div class="way-picture"><img src="../assets/phone/ios.webp" width="600" height="1245" alt="iPhone 上的 O&nbsp;Tunnel，&#8203;显示 VPN 已开启。"><img src="../assets/phone/android.webp" width="600" height="1231" alt="Android 手机上的 O&nbsp;Tunnel，&#8203;显示 VPN 已开启。"></div>
               <h3>O Tunnel</h3>
-              <p>iPhone 和 Android 应用，给你分享访问的人使用。扫码，按一个按钮，就行了。</p>
+              <p>iPhone 和 Android 客户端。支持二维码、链接或一次性设置码，只有确实通过它加载了网页之后，才会显示 VPN 已开启。其他 VLESS 客户端同样可用。</p>
+              <p class="soon" data-soon="android">尚未上架应用商店。</p>
               <p><a href="demo/#phones">试用手机应用</a></p>
             </article>
           </div>
@@ -168,15 +218,15 @@
       <section class="how" id="how">
         <div class="wrap">
           <div class="section-head">
-            <h2>从空白服务器&#8203;到手机联网</h2>
-            <p>终端里的全部步骤就是这些。每条命令都通过 SSH 连接服务器，完成自己的工作并报告结果。你可以在示例终端里<a href="demo/#cli">亲手输入这些命令</a>。</p>
+            <h2>从全新主机&#8203;到客户端连接</h2>
+            <p>终端里的四个步骤。你可以先在示例终端里<a href="demo/#cli">亲手输入这些命令</a>。</p>
           </div>
           <ol class="steps">
             <li>
               <div class="step">
-                <h3>安装到服务器</h3>
-                <p>告诉 OVPN 服务器在哪里。它会在缺少 Docker 时自动安装，启动 VPN，并识别服务器所在的国家，让大家在应用里看到对应的国旗。</p>
-                <p class="fine">Xray 是 VPN 服务器程序，VLESS 是它使用的协议，REALITY 则让流量看起来像在访问普通的 HTTPS 网站。</p>
+                <h3>登记并安装</h3>
+                <p><code>server add</code> 把服务器写入本地数据库。<code>server init</code> 在缺少 Docker 时自动安装，部署各项服务并识别国家，方便客户端显示国旗。</p>
+                <p class="fine">VLESS 是 Xray 的协议。REALITY 让它的流量看起来像是到普通网站的 TLS 连接，无需自己的证书。</p>
               </div>
               <figure class="stage">
                 <div class="map" data-step="1" aria-hidden="true">
@@ -195,8 +245,8 @@
             </li>
             <li>
               <div class="step">
-                <h3>检查是否正常</h3>
-                <p>doctor 会检查 SSH、Docker、VPN 配置、代理程序和磁盘。发现问题时，它会告诉你下一步该做什么。</p>
+                <h3>检查服务器</h3>
+                <p><code>doctor</code> 会检查 SSH、sudo、Docker、容器、Xray 配置、代理程序和磁盘，发现问题时会给出提示。</p>
               </div>
               <figure class="stage">
                 <div class="map" data-step="2" aria-hidden="true">
@@ -217,22 +267,22 @@
             </li>
             <li>
               <div class="step">
-                <h3>添加一个人</h3>
-                <p>每个人都有自己的访问权限，带流量限额，也可以设定到期日。如果有多台服务器，一条命令就能把人加到所有服务器上。</p>
+                <h3>添加用户</h3>
+                <p>一条命令就能在所有服务器上添加用户，带配额，也可设定到期日。代理程序直接把用户加入运行中的 Xray，其他人不会断线。</p>
               </div>
               <figure class="stage">
                 <div class="map" data-step="3" aria-hidden="true">
                   <span class="node"><svg><use href="#i-laptop"/></svg>你的电脑</span><i class="link">SSH</i><span class="node rack-node"><svg><use href="#i-rack"/></svg><b><svg class="flag"><use href="#flag-de"/></svg>frankfurt</b></span><i class="link"></i><span class="node"><svg><use href="#i-phone"/></svg>emma</span>
                 </div>
-                <pre class="term" tabindex="0" aria-label="终端：&#8203;添加一个人"><code><span class="cmd">ovpn user add --username emma \
+                <pre class="term" tabindex="0" aria-label="终端：&#8203;添加用户"><code><span class="cmd">ovpn user add --username emma \
     --expiry 2027-06-30</span>
 <span class="out ok">user added: emma</span></code></pre>
               </figure>
             </li>
             <li>
               <div class="step">
-                <h3>把二维码发给对方</h3>
-                <p>对方扫码、点“连接”，就全部完成了。请像保管密码一样保管这个码：谁拿到它，谁就能连接。</p>
+                <h3>交付访问</h3>
+                <p>链接或二维码适用于任何兼容客户端。请像密码一样保管：&#8203;谁拿到它，&#8203;谁就能连接。</p>
               </div>
               <figure class="stage">
                 <div class="map" data-step="4" aria-hidden="true">
@@ -252,11 +302,66 @@
         </div>
       </section>
 
+      <section class="deploy" id="deploy">
+        <div class="wrap">
+          <div class="section-head">
+            <h2>部署的过程</h2>
+            <p><code>server init</code> 和 <code>deploy</code> 的步骤相同。只有新文件通过检查后，才会替换正在运行的版本。</p>
+          </div>
+          <ol class="phases">
+            <li><h3>生成</h3><p>你的电脑根据数据库生成 Xray 配置和 Compose 文件。</p></li>
+            <li><h3>上传</h3><p>文件通过 SSH 传到单独的目录，&#8203;并用 SHA-256 校验。</p></li>
+            <li><h3>快照</h3><p>复制正在运行的版本，&#8203;保留最近 7 份。</p></li>
+            <li><h3>验证</h3><p>Compose 检查自己的文件；Xray 用将要运行的同一镜像检查配置。</p></li>
+            <li><h3>替换</h3><p>切换文件并重启容器：&#8203;会有短暂中断。</p></li>
+            <li><h3>确认</h3><p>读回容器状态，&#8203;并把配额和到期日交给代理程序。</p></li>
+          </ol>
+          <p class="fine">如果检查失败，旧版本会继续运行。<code>--dry-run</code> 只显示计划，不写入任何内容。<a href="doc.html?doc=upgrades.md">升级、备份与恢复</a></p>
+        </div>
+      </section>
+
+      <section class="commands-list" id="commands">
+        <div class="wrap">
+          <div class="section-head">
+            <h2>主要命令</h2>
+            <p>所有命令都以 <code>ovpn</code> 开头。全部参数见<a href="doc.html?doc=cli.md">命令指南</a>。</p>
+          </div>
+          <div class="groups">
+            <div><h3>服务器</h3><dl>
+              <div><dt><code>server init</code></dt><dd>在新主机上安装服务</dd></div>
+              <div><dt><code>deploy</code></dt><dd>把本地状态应用到服务器</dd></div>
+              <div><dt><code>doctor</code></dt><dd>检查服务器，&#8203;从 SSH 到 Xray</dd></div>
+              <div><dt><code>server backup</code></dt><dd>在远端和本地各存一份备份</dd></div>
+              <div><dt><code>server set-host</code></dt><dd>迁移到新地址，&#8203;保留用户和密钥</dd></div>
+            </dl></div>
+            <div><h3>用户</h3><dl>
+              <div><dt><code>user add</code></dt><dd>在每台服务器上创建用户</dd></div>
+              <div><dt><code>user link</code></dt><dd>显示链接和二维码</dd></div>
+              <div><dt><code>user quota-set</code></dt><dd>设定 30 天流量限额</dd></div>
+              <div><dt><code>user expiry-set</code></dt><dd>设定访问到期日</dd></div>
+              <div><dt><code>user top</code></dt><dd>查看谁用的流量最多</dd></div>
+            </dl></div>
+            <div><h3>诊断</h3><dl>
+              <div><dt><code>user probe</code></dt><dd>通过某个用户的访问发送真实的 HTTPS 请求</dd></div>
+              <div><dt><code>user diagnose</code></dt><dd>查看某个用户最近的连接</dd></div>
+              <div><dt><code>observe run</code></dt><dd>按计划重复检查</dd></div>
+              <div><dt><code>server logs</code></dt><dd>读取某项服务的日志</dd></div>
+            </dl></div>
+            <div><h3>拓扑</h3><dl>
+              <div><dt><code>server profile enable</code></dt><dd>增加一种连接配置</dd></div>
+              <div><dt><code>server backend attach</code></dt><dd>把服务器放到入口服务器后面</dd></div>
+              <div><dt><code>server set-xray-version</code></dt><dd>为某台服务器选择 Xray 版本</dd></div>
+              <div><dt><code>server monitor up</code></dt><dd>启动 Prometheus 和 Grafana</dd></div>
+            </dl></div>
+          </div>
+        </div>
+      </section>
+
       <section class="desk" id="desk">
         <div class="wrap">
           <div class="section-head">
-            <h2>也可以完全不碰终端</h2>
-            <p>OVPN Desk 用的是同一套核心，只是多了窗口。每个操作还会显示它背后的命令。</p>
+            <h2>OVPN Desk</h2>
+            <p>桌面应用涵盖日常工作：服务器、用户、访问、备份和检查。它运行在你的电脑上，服务器上无需额外安装任何东西。</p>
           </div>
 
           <div class="film">
@@ -265,83 +370,20 @@
                 <source src="../assets/desk/add-person.mp4" type="video/mp4">
                 <source src="../assets/desk/add-person.webm" type="video/webm">
               </video>
-              <div class="film-note"><button class="film-toggle" type="button" hidden>播放</button><p>录制自 OVPN Desk 0.14.2 演示版：服务器和人物均为虚构，画面略有加速。二维码不提供任何访问。</p></div>
+              <div class="film-note"><button class="film-toggle" type="button" hidden>播放</button><p>使用示例数据录制，&#8203;画面略有加速。二维码不提供任何访问。</p></div>
             </div>
             <ol class="chapters" aria-label="录像章节">
-              <li><button type="button" data-at="1.8"><strong>填写名称</strong><span>设定流量限额和到期日，&#8203;或保留默认值。</span></button></li>
-              <li><button type="button" data-at="5.8"><strong>确认变更</strong><span>Desk 会列出将要改动的每台服务器。</span></button></li>
-              <li><button type="button" data-at="7.8"><strong>观看执行过程</strong><span>锁定、备份、变更、检查：&#8203;每台服务器实时报告进度。</span></button></li>
+              <li><button type="button" data-at="1.8"><strong>填写名称</strong><span>设定配额和到期日，&#8203;或保留默认值。</span></button></li>
+              <li><button type="button" data-at="5.8"><strong>确认变更</strong><span>Desk 会列出服务器和对应的命令。</span></button></li>
+              <li><button type="button" data-at="7.8"><strong>跟踪变更</strong><span>锁定、备份、变更、检查：&#8203;每台服务器都会报告进度。</span></button></li>
               <li><button type="button" data-at="14.3"><strong>分享二维码</strong><span>二维码和链接已经可以发送。</span></button></li>
             </ol>
           </div>
 
-          <div class="shots">
-            <figure class="shot-wide">
-              <a href="../assets/desk/overview.webp"><img src="../assets/desk/overview.webp" srcset="../assets/desk/overview-960.webp 960w, ../assets/desk/overview.webp 1600w" sizes="(max-width: 900px) 92vw, 780px" width="1600" height="1000" loading="lazy" alt="Desk 概览。画面显示 Access works，示意图中用户经入口服务器连到两台服务器，并直连第三台；另列出两位需要关注的人：一位 4 天后到期，一位流量即将用完。"></a>
-              <figcaption><strong>先给答案。</strong>现在访问正常吗？如果不正常，Desk 会指出是哪台服务器或哪个人需要你处理。</figcaption>
-            </figure>
-            <figure class="shot-side">
-              <a href="../assets/desk/servers.webp"><img src="../assets/desk/servers.webp" srcset="../assets/desk/servers-960.webp 960w, ../assets/desk/servers.webp 1600w" sizes="(max-width: 900px) 92vw, 520px" width="1600" height="1000" loading="lazy" alt="Desk 的服务器列表，&#8203;包含国旗、30 天流量和每台服务器的状态。"></a>
-              <figcaption><strong>国旗自动出现。</strong>安装时服务器会识别自己所在的国家。Desk 也有浅色主题。</figcaption>
-            </figure>
-          </div>
-
           <div class="get-app">
-            <p>同样的窗口可以直接在浏览器里运行，&#8203;服务器和人物都是虚构的，&#8203;随便点。</p>
             <p class="actions downloads" data-download="desk" hidden></p>
-            <p class="actions"><a class="button primary" href="demo/#desk">试用 OVPN Desk</a><a class="button" data-apps="public" data-app="desk" hidden>获取 OVPN Desk</a></p>
-            <p data-apps="soon">应用本身尚未公开，&#8203;源代码和下载链接以后会放在这里。终端版现在就能用。</p>
-          </div>
-        </div>
-      </section>
-
-      <section class="access" id="access">
-        <div class="wrap">
-          <div class="access-copy">
-            <h2>扫一下，&#8203;就连上了</h2>
-            <p>对方不需要账号，&#8203;不需要设置，&#8203;也不必知道什么是服务器。选一种方式交给对方就行。</p>
-            <div class="ways" role="tablist" aria-label="分享访问的方式" aria-orientation="vertical">
-              <button role="tab" id="way-qr" aria-controls="panel-qr" aria-selected="true" type="button"><strong>二维码</strong><span>你们在一起的时候</span></button>
-              <button role="tab" id="way-link" aria-controls="panel-link" aria-selected="false" tabindex="-1" type="button"><strong>链接</strong><span>给对方发消息的时候</span></button>
-              <button role="tab" id="way-sub" aria-controls="panel-sub" aria-selected="false" tabindex="-1" type="button"><strong>订阅</strong><span>有多台服务器，&#8203;或打算更换服务器时</span></button>
-              <button role="tab" id="way-code" aria-controls="panel-code" aria-selected="false" tabindex="-1" type="button"><strong>设置码</strong><span>只允许一部手机使用时</span></button>
-            </div>
-          </div>
-          <div class="handover">
-            <div role="tabpanel" id="panel-qr" aria-labelledby="way-qr" tabindex="0">
-              <img src="../assets/qr-demo.svg" width="300" height="329" loading="lazy" alt="演示二维码，&#8203;不提供访问">
-              <p>对方用 VPN 应用里的相机对准你的屏幕。这个码仅供演示：它只会打开一个简短的说明页。</p>
-            </div>
-            <div role="tabpanel" id="panel-link" aria-labelledby="way-link" tabindex="0" hidden>
-              <div class="chat"><p>这是你的 VPN。点开，&#8203;导入，&#8203;连接。</p><p class="mono" translate="no">vless://c041496d-8e1f…@fra.example.com:443</p></div>
-              <p>标准的 VLESS 链接。Hiddify、v2rayNG、v2rayN、Streisand 等兼容应用都能直接导入。</p>
-            </div>
-            <div role="tabpanel" id="panel-sub" aria-labelledby="way-sub" tabindex="0" hidden>
-              <div class="chat"><p class="mono" translate="no">https://fra.example.com/sub/…</p>
-                <ul class="profiles">
-                  <li><svg class="flag" aria-hidden="true"><use href="#flag-de"/></svg>frankfurt</li>
-                  <li><svg class="flag" aria-hidden="true"><use href="#flag-fi"/></svg>helsinki</li>
-                  <li class="added"><svg class="flag" aria-hidden="true"><use href="#flag-nl"/></svg>amsterdam <em>今天新增</em></li>
-                </ul></div>
-              <p>所有服务器共用一个地址。新增或更换服务器后，对方的列表会自动更新，链接保持不变。</p>
-            </div>
-            <div role="tabpanel" id="panel-code" aria-labelledby="way-code" tabindex="0" hidden>
-              <div class="chat"><p class="mono" translate="no">OT1:…</p></div>
-              <p>仅适用于 O&nbsp;Tunnel。一个码只能设置一部手机，默认 30 分钟后失效，也可以设得更长。之后的变更会自动同步到手机。</p>
-            </div>
-          </div>
-          <div class="tunnel-app">
-            <div class="tunnel-copy">
-              <h3>O&nbsp;Tunnel：&#8203;给连接的人用的应用</h3>
-              <p>只有一个大按钮。只有当网页真的通过 VPN 打开后，它才会显示 VPN 已开启。适用于 Android 10 和 iOS 16 及以上版本。来按一下吧：这是画出来的手机，服务器也是虚构的。</p>
-              <p><strong>它还没有上架应用商店。</strong>如果你现在就有二维码，Android 请安装 v2rayNG 或 Hiddify，iPhone 请安装 Streisand。官方链接见<a href="doc.html?doc=clients.md">客户端指南</a>（英文，另有<a href="doc.html?doc=clients-ru.md" hreflang="ru">俄文版</a>）。以 <code>OT1:</code> 开头的码只能在 O&nbsp;Tunnel 中使用。</p>
-              <p class="actions downloads" data-download="android" hidden></p>
-              <p class="actions" data-apps="public" hidden><a class="button" data-app="android">Android 版 O&nbsp;Tunnel</a><a class="button" data-app="ios">iOS 版 O&nbsp;Tunnel</a></p>
-            </div>
-            <div class="phones">
-              <div data-phone="ios"><img src="../assets/phone/ios.webp" width="600" height="1245" loading="lazy" alt="iPhone 上的 O&nbsp;Tunnel。圆环为绿色，显示 VPN 已开启、网络正常、刚刚检查。"></div>
-              <div data-phone="android"><img src="../assets/phone/android.webp" width="600" height="1231" loading="lazy" alt="Android 手机上的 O&nbsp;Tunnel。显示 VPN 已开启，以及从本机到法兰克福服务器的线路。"></div>
-            </div>
+            <p class="actions"><a class="button primary" href="demo/#desk">在浏览器中试用 OVPN Desk</a><a class="button" data-app="desk" hidden>OVPN Desk 源代码</a></p>
+            <p data-soon="desk">应用尚未公开，&#8203;源代码和下载链接以后会放在这里。</p>
           </div>
         </div>
       </section>
@@ -350,11 +392,11 @@
         <div class="wrap">
           <div class="failover">
             <div class="section-head">
-              <h2>关掉一台服务器，&#8203;看看谁会察觉</h2>
-              <p>在两台或更多服务器前面放一台入口服务器，&#8203;它会把新连接转给有响应的那台。试试看。</p>
+              <h2>故障切换</h2>
+              <p>入口服务器运行 HAProxy，后面是两台或更多 VPN 服务器，客户端始终使用同一个地址。关掉一台服务器，看看新连接会去哪里。</p>
             </div>
             <div class="pool" id="pool" data-de="on" data-fi="on">
-              <div class="pool-node people"><svg aria-hidden="true"><use href="#i-phone"/></svg>你的用户</div>
+              <div class="pool-node people"><svg aria-hidden="true"><use href="#i-phone"/></svg>客户端</div>
               <div class="pool-node entry">入口&#8203;服务器</div>
               <svg class="pool-lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
                 <path class="to-entry" d="M0 50H34"/><path class="to-de" d="M34 50C52 50 48 22 66 22"/><path class="to-fi" d="M34 50C52 50 48 78 66 78"/><path class="lights to-entry" d="M0 50H34"/><path class="lights to-de" d="M34 50C52 50 48 22 66 22"/><path class="lights to-fi" d="M34 50C52 50 48 78 66 78"/></svg>
@@ -362,51 +404,83 @@
               <button class="pool-node fi" type="button" role="switch" aria-checked="true" data-node="fi"><svg class="flag" aria-hidden="true"><use href="#flag-fi"/></svg><strong>helsinki</strong><span class="switch" aria-hidden="true"></span></button>
               <p class="pool-status" role="status">两台服务器都在接受连接。</p>
             </div>
-            <p class="fine">入口本身仍然只有一台机器。如果它出故障，只有它链接的人就得等它恢复。<a href="doc.html?doc=ha.md">服务器池的工作原理</a></p>
+            <p class="fine">入口服务器只有一台。它停机时，只知道它地址的客户端会断线。<a href="doc.html?doc=ha.md">高可用指南</a></p>
           </div>
-
-          <figure class="limits">
-            <figcaption>
-              <h3>流量公平分配，&#8203;还可以设定到期日</h3>
-              <p>默认每人在每台服务器上任意 30 天内可用 300 GB，你也可以改成别的数值。访问可以在你选定的日期结束。谁快到限额或到期日，Desk 会显示出来。</p>
-            </figcaption>
-            <picture>
-              <source media="(max-width: 620px)" srcset="../assets/desk/limits-narrow.webp" width="800" height="637">
-              <img src="../assets/desk/limits.webp" width="1600" height="573" loading="lazy" alt="Desk 用户列表的一部分。每个人都显示已用流量、剩余流量条和到期日。Daniel 的访问 4 天后到期，Mia 还剩 7 GiB。">
-            </picture>
-          </figure>
-
-          <dl class="duties">
-            <div><dt><b class="lamp" aria-hidden="true"></b>备份</dt><dd>Desk 在改动服务器之前会先保存副本。<code>ovpn server backup</code> 可随时创建备份，<code>ovpn server restore</code> 用来恢复。</dd></div>
-            <div><dt><b class="lamp" aria-hidden="true"></b>监控</dt><dd>一条命令即可启用 Prometheus 和 Grafana 仪表板，并在 Telegram 接收告警。这是可选功能，且不对互联网开放。<a href="doc.html?doc=monitoring.md">监控指南</a></dd></div>
-            <div><dt><b class="lamp" aria-hidden="true"></b>搬迁</dt><dd>换了新服务器或新地址？<code>ovpn server set-host</code> 会保留你的用户和他们的密钥。<a href="doc.html?doc=upgrades.md">升级与搬迁</a></dd></div>
-            <div><dt><b class="lamp" aria-hidden="true"></b>受限网络</dt><dd>默认的 REALITY 连接看起来就是普通的 HTTPS。备用方式有使用自有域名的 TLS 和 XHTTP。<a href="doc.html?doc=transports.md">连接方式</a></dd></div>
+          <dl class="measured">
+            <div><dt>5 s</dt><dd>每台服务器两次检查的间隔</dd></div>
+            <div><dt>1.4 s</dt><dd>Xray 停止后，&#8203;新连接失败的时长</dd></div>
+            <div><dt>6.9 s</dt><dd>服务器从网络消失后，&#8203;新连接失败的时长</dd></div>
           </dl>
+          <p class="fine measured-how">在 Docker 中按此版本的设置测得：每秒 10 个新连接，每种情况运行五次，结果一致。<code>make e2e-ha</code> 会测试服务器池能否切换、在所有服务器停机时停止服务，并在之后恢复。</p>
         </div>
       </section>
 
-      <section class="where" id="architecture">
-        <a id="design"></a>
+      <section class="profiles-section" id="profiles">
         <div class="wrap">
           <div class="section-head">
-            <h2>中间没有别人，&#8203;也没有我们</h2>
-            <p>没有 OVPN 账号，也没有 OVPN 云。本项目不运营任何能看到你的用户或其流量的服务。</p>
+            <h2>连接配置</h2>
+            <p>默认使用 REALITY。在它无法工作的网络中，可以添加另一种配置，并先让少数用户测试。没有任何配置能通过所有过滤。</p>
           </div>
-          <div class="places">
-            <div class="place place-home">
-              <h3>在你的电脑上</h3>
-              <p>服务器、用户、限额和密钥都在一个文件夹里：<code>~/.ovpn</code>。设置一个密钥后，OVPN 会加密其中的敏感字段。</p>
-            </div>
-            <div class="place place-server">
-              <h3>在你的服务器上</h3>
-              <p>VPN 本身运行在 Docker 中，位于 <code>/opt/ovpn</code>。互联网上只能看到 VPN 端口和 SSH。负责应用变更的代理程序只在内部监听，并要求令牌。</p>
-            </div>
-            <div class="place place-web">
-              <h3>在公共互联网上</h3>
-              <p>没有可以被发现或攻破的管理面板。为了显示国旗，服务器会向公共服务查询自己地址所在的国家；这项功能可以关闭。</p>
+          <ul class="profile-list">
+            <li><h3>REALITY</h3><p class="profile-id"><code>vless-reality-tcp-vision</code> <span>443/tcp</span></p><p>VLESS over TCP，搭配 Vision。借用普通网站的 TLS 握手，支持的客户端最多。</p><p class="tested">已用 Xray、sing-box 和 Mihomo 测试</p></li>
+            <li><h3>使用你自己域名的 TLS</h3><p class="profile-id"><code>vless-tcp-tls-selfsni-web</code> <span>443/tcp</span></p><p>为你的域名使用真实证书，其他访客看到的是普通网页。它会取代 443 端口上的 REALITY。</p><p class="tested">已用 Xray、sing-box 和 Mihomo 测试</p></li>
+            <li><h3>XHTTP，&#8203;加密</h3><p class="profile-id"><code>vless-xhttp-vlessenc</code> <span>13180/tcp</span></p><p>VLESS Encryption，采用 ML-KEM-768 和 X25519，这种密钥交换也能抵御量子计算机。</p><p class="tested">已用 Xray 测试；可用于 O&nbsp;Tunnel 和 Mihomo</p></li>
+            <li><h3>XHTTP，&#8203;明文</h3><p class="profile-id"><code>vless-xhttp-plain</code> <span>13179/tcp</span></p><p>传输层不加密，&#8203;内容仅靠内部的 HTTPS 保护。困难网络中的最后手段。</p><p class="tested">已用 Xray 测试；其他客户端情况不一</p></li>
+          </ul>
+          <p class="fine">每台服务器可单独设置 Xray 版本、REALITY 目标和名称，以及允许的最低客户端版本。<a href="doc.html?doc=transports.md">连接配置</a></p>
+        </div>
+      </section>
+
+      <section class="access" id="access">
+        <div class="wrap">
+          <div class="access-copy">
+            <h2>分发访问</h2>
+            <p>每个用户都有自己的 ID，&#8203;因此可以单独限制或移除某人，&#8203;不影响其他人。</p>
+            <div class="ways" role="tablist" aria-label="分享访问的方式" aria-orientation="vertical">
+              <button role="tab" id="way-qr" aria-controls="panel-qr" aria-selected="true" type="button"><strong>二维码</strong><span>一个配置，&#8203;从屏幕扫描</span></button>
+              <button role="tab" id="way-link" aria-controls="panel-link" aria-selected="false" tabindex="-1" type="button"><strong>链接</strong><span>同一配置的文本形式</span></button>
+              <button role="tab" id="way-sub" aria-controls="panel-sub" aria-selected="false" tabindex="-1" type="button"><strong>订阅</strong><span>包含所有服务器，&#8203;自动更新</span></button>
+              <button role="tab" id="way-code" aria-controls="panel-code" aria-selected="false" tabindex="-1" type="button"><strong>设置码</strong><span>用于一部手机，&#8203;配合 O&nbsp;Tunnel</span></button>
             </div>
           </div>
-          <p class="fine">阅读<a href="doc.html?doc=security.md">安全模型</a>，&#8203;或<a href="https://github.com/agentram/ovpn/security/policy">私下报告问题</a>。</p>
+          <div class="handover">
+            <div role="tabpanel" id="panel-qr" aria-labelledby="way-qr" tabindex="0">
+              <img src="../assets/qr-demo.svg" width="300" height="329" loading="lazy" alt="演示二维码，&#8203;不提供访问">
+              <p><code>ovpn user link</code> 会在终端里显示它，Desk 会在窗口中显示。这里的是演示码，扫描后只会打开一段简短说明。</p>
+            </div>
+            <div role="tabpanel" id="panel-link" aria-labelledby="way-link" tabindex="0" hidden>
+              <div class="chat"><p class="mono" translate="no">vless://c041496d-8e1f…@fra.example.com:443</p></div>
+              <p>标准 VLESS 链接，对应一台服务器和一个配置。Hiddify、v2rayNG、v2rayN 和 Streisand 可直接导入。</p>
+            </div>
+            <div role="tabpanel" id="panel-sub" aria-labelledby="way-sub" tabindex="0" hidden>
+              <div class="chat"><p class="mono" translate="no">https://fra.example.com/sub/…</p>
+                <ul class="profiles">
+                  <li><svg class="flag" aria-hidden="true"><use href="#flag-de"/></svg>frankfurt</li>
+                  <li><svg class="flag" aria-hidden="true"><use href="#flag-fi"/></svg>helsinki</li>
+                  <li class="added"><svg class="flag" aria-hidden="true"><use href="#flag-nl"/></svg>amsterdam <em>今天新增</em></li>
+                </ul></div>
+              <p>一个 HTTPS 地址，包含该用户的所有服务器，由其中一台上的 nginx 提供。增加或更换服务器后，客户端会获取新列表，地址保持不变。</p>
+            </div>
+            <div role="tabpanel" id="panel-code" aria-labelledby="way-code" tabindex="0" hidden>
+              <div class="chat"><p class="mono" translate="no">OT1:…</p></div>
+              <p>一个码只设置一部手机，30 分钟后失效，也可以设得更长。仅适用于 O&nbsp;Tunnel。之后的变更会自动同步到手机。</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="operations" id="operations">
+        <div class="wrap">
+          <h2>日常运维</h2>
+          <dl class="duties">
+            <div><dt><b class="lamp" aria-hidden="true"></b>主机准备</dt><dd>Ansible playbook 用于准备 Debian 或 Ubuntu：Docker、仅限密钥的 SSH、ufw、fail2ban、系统自动安全更新、日志限制。默认不自动重启。<a href="https://github.com/agentram/ovpn/blob/main/README.ansible.md">Ansible 指南</a></dd></div>
+            <div><dt><b class="lamp" aria-hidden="true"></b>配额</dt><dd>默认每个用户在每台服务器上任意 30 天内 300 GB，可改为其他数值。超限用户会被代理程序阻止。到了到期日，访问会自动关闭。</dd></div>
+            <div><dt><b class="lamp" aria-hidden="true"></b>检查</dt><dd><code>user probe</code> 通过用户的 REALITY 或 TLS 访问发送 HTTPS 请求，方式与客户端相同。自动检查会从你的电脑定期重复。<a href="doc.html?doc=probes.md">流量探测</a></dd></div>
+            <div><dt><b class="lamp" aria-hidden="true"></b>监控</dt><dd>Prometheus、Grafana 和 Alertmanager，告警发送到 Telegram。可选安装，不对公网开放，并针对 1 GB 内存的主机做了调整。<a href="doc.html?doc=monitoring.md">监控指南</a></dd></div>
+            <div><dt><b class="lamp" aria-hidden="true"></b>备份</dt><dd><code>server backup</code> 在服务器和你的电脑上各保留最近 7 份。<code>server restore</code> 可恢复其中一份。Desk 在更改服务器之前会先备份。</dd></div>
+            <div><dt><b class="lamp" aria-hidden="true"></b>更新</dt><dd>容器镜像固定到确切版本。每台服务器的 Xray 版本由你选择，通过 deploy 应用，可升级也可回退。每次代码变更都会用 govulncheck、Trivy 和 gitleaks 扫描。<a href="https://github.com/agentram/ovpn/releases">发行版</a></dd></div>
+            <div><dt><b class="lamp" aria-hidden="true"></b>测试</dt><dd>超过 700 个 Go 测试。Docker 测试会连接真实的客户端核心，并让池中的服务器下线再恢复。<a href="doc.html?doc=testing.md">测试</a></dd></div>
+          </dl>
         </div>
       </section>
 
@@ -414,9 +488,15 @@
         <div class="wrap">
           <h2>适合你吗？</h2>
           <dl class="fit-list">
-            <div class="fit-yes"><dt>适合选择 OVPN：</dt><dd>想用 Xray 但不想在服务器上放网页面板，想用一台电脑管理多台服务器，并且想检查真实用户的访问是否可用。</dd></div>
-            <div><dt>更适合其他方案：</dt><dd>想要浏览器面板（<a href="https://github.com/MHSanaei/3x-ui">3x-ui</a>）、WireGuard（<a href="https://github.com/wg-easy/wg-easy">wg-easy</a>），或能从商店安装并自动配置服务器的现成应用（<a href="https://github.com/amnezia-vpn/amnezia-client">Amnezia</a>）。</dd></div>
-            <div><dt>暂未提供：</dt><dd>Core 的现成下载包、应用商店里的 O&nbsp;Tunnel，&#8203;以及按人限速。</dd></div>
+            <div class="fit-yes"><dt>适合你</dt><dd>你管理 Linux 服务器，希望使用 Xray 而不在上面放网页面板，并从一台电脑管理多台主机。</dd></div>
+            <div><dt>已知限制</dt><dd><ul>
+              <li>Core 以源代码形式提供：&#8203;需要在 Linux 或 macOS 上自行编译。</li>
+              <li>O&nbsp;Tunnel 尚未上架应用商店。</li>
+              <li>服务器池的入口服务器没有备用机。</li>
+              <li>不支持按用户限速。</li>
+              <li>状态只保存在一台电脑上。如果没有 <code>~/.ovpn</code> 的备份，你会失去对服务器的控制，不过它们仍会继续运行。</li>
+            </ul></dd></div>
+            <div><dt>其他工具更合适</dt><dd>如果你想要浏览器面板（<a href="https://github.com/MHSanaei/3x-ui">3x-ui</a>）、WireGuard（<a href="https://github.com/wg-easy/wg-easy">wg-easy</a>），或能自动配置服务器的商店应用（<a href="https://github.com/amnezia-vpn/amnezia-client">Amnezia</a>）。</dd></div>
           </dl>
         </div>
       </section>
@@ -424,25 +504,26 @@
       <section class="start" id="quick-start">
         <div class="wrap">
           <div class="start-need">
-            <h2>搭建服务器</h2>
+            <h2>快速开始</h2>
             <p class="actions downloads" data-download="core" hidden></p>
             <p>开始之前需要准备三样东西。</p>
             <ul>
-              <li><strong>一台干净的服务器</strong>，系统为 Debian 12 或 Ubuntu 22.04 及以上版本，可用 SSH 密钥登录。443 端口必须空闲并且开放。</li>
+              <li><strong>一台全新服务器</strong>，运行 Debian 12、Ubuntu 22.04 或更高版本，并配置好 <code>root</code> 或免密 <code>sudo</code> 用户的 SSH 密钥。443 端口必须空闲且已开放。</li>
               <li><strong>一个域名</strong>，指向这台服务器。还没有域名？初次试用时可以用服务器的 IP 地址代替。</li>
               <li><strong>一台 Mac 或 Linux 电脑</strong>，装有 Git、Make 和 Go 1.27.5 或更高版本，用来编译程序。</li>
             </ul>
-            <p>请先用 <code>ssh</code> 登录一次服务器并核对主机密钥。如果要长期依赖这台服务器，请用 <a href="https://github.com/agentram/ovpn/blob/main/README.ansible.md">Ansible 剧本</a>加固它。</p>
+            <p>请先用 <code>ssh</code> 连接一次服务器并核对主机密钥：OVPN 会拒绝未知的服务器。用于生产环境时，请用 <a href="https://github.com/agentram/ovpn/blob/main/README.ansible.md">Ansible playbook</a> 准备主机。</p>
           </div>
           <ol class="commands">
             <li>
-              <h3>编译程序</h3>
-              <div class="copy"><pre tabindex="0"><code>git clone --branch 1.21.1 --depth 1 https://github.com/agentram/ovpn.git
+              <h3>编译命令行程序</h3>
+              <div class="copy"><pre tabindex="0"><code>git clone --branch 1.21.1 --depth 1 \
+  https://github.com/agentram/ovpn.git
 cd ovpn
 make build</code></pre></div>
             </li>
             <li>
-              <h3>在服务器上安装 VPN</h3>
+              <h3>安装服务器</h3>
               <div class="copy"><pre tabindex="0"><code>./ovpn server add \
   --name &lt;server&gt; \
   --host &lt;server-ip&gt; \
@@ -454,15 +535,15 @@ make build</code></pre></div>
 ./ovpn doctor &lt;server&gt;</code></pre></div>
             </li>
             <li>
-              <h3>添加自己并获取二维码</h3>
+              <h3>添加用户</h3>
               <div class="copy"><pre tabindex="0"><code>./ovpn user add --username &lt;user&gt;
 ./ovpn user link \
   --server &lt;server&gt; \
   --username &lt;user&gt;</code></pre></div>
             </li>
             <li>
-              <h3>连接手机</h3>
-              <p>用 Android 上的 v2rayNG 或 Hiddify，或 iPhone 上的 Streisand，扫描终端里的二维码。官方链接见<a href="doc.html?doc=clients.md">客户端指南</a>。连接后打开一个网站，能打开就大功告成；打不开的话，请看<a href="support/">检查步骤</a>。</p>
+              <h3>连接客户端</h3>
+              <p>在 Android 上用 v2rayNG 或 Hiddify，在 iPhone 上用 Streisand 扫描终端里的二维码。官方链接见<a href="doc.html?doc=clients.md">客户端指南</a>。连接后打开一个网站。如果打不开，请看<a href="support/">检查事项</a>。</p>
             </li>
           </ol>
         </div>
@@ -472,21 +553,21 @@ make build</code></pre></div>
         <div class="wrap">
           <h2>常见问题</h2>
           <div class="answers">
-            <details><summary>这是 OpenVPN 吗？</summary><p>不是，只是名字相近。OVPN 运行的是使用 VLESS 协议的 Xray，因此 OpenVPN 应用和 <code>.ovpn</code> 文件不能用于它。</p></details>
-            <details><summary>要花多少钱？</summary><p>OVPN 免费开源，采用 Apache 2.0 许可证。你只需向主机商支付服务器费用，向注册商支付域名费用。</p></details>
-            <details><summary>需要懂 Linux 吗？</summary><p>你需要会租服务器、把域名指向它，并用 SSH 密钥登录。其余的由 OVPN 安装和配置。</p></details>
-            <details><summary>它能让我匿名吗？</summary><p>不能。它对你所在的网络隐藏流量，对你访问的网站隐藏你的地址。但主机商知道是谁租了服务器，也能看到服务器连接了哪里。</p></details>
-            <details><summary>管理服务器的人能看到什么？</summary><p>谁在线、用了多少流量，以及便于排查问题的简单连接计数。OVPN 的统计不保存网页地址或内容，计数功能也可以关闭。具体保存哪些内容，见<a href="doc.html?doc=monitoring.md#connection-diagnostics">监控指南</a>。</p></details>
-            <details><summary>可以分享给家人或小团队吗？</summary><p>它就是为此而做的。给每个人单独的访问权限，而不是共用一个码，这样限制或移除某个人时就不会影响其他人。</p></details>
+            <details><summary>这是 OpenVPN 吗？</summary><p>不是，只是名字相近。OVPN 运行的是采用 VLESS 协议的 Xray。OpenVPN 客户端和 <code>.ovpn</code> 文件都不适用。</p></details>
+            <details><summary>服务器会记录用户的哪些信息？</summary><p>流量总量、谁在线，以及用于排查问题的连接计数。统计中不保存网页地址或内容，计数也可以关闭。<a href="doc.html?doc=monitoring.md#connection-diagnostics">监控指南</a>列出了保存的内容。</p></details>
+            <details><summary>默认屏蔽什么？</summary><p>BitTorrent、公共 tracker，以及直接连接 IPv6 地址。<a href="doc.html?doc=security.md">安全模型</a>说明了原因和修改方法。</p></details>
+            <details><summary>它会连接本项目的任何服务吗？</summary><p>不会。没有账号，也没有遥测。服务器会向公共服务查询自己地址所在的国家，以便显示国旗；用 <code>server set-country</code> 可以关闭。</p></details>
+            <details><summary>它能让我匿名吗？</summary><p>不会。它向你所在的网络隐藏流量，向网站隐藏你的地址。服务器的托管商知道是谁租用的，也能看到它连接到哪里。</p></details>
+            <details><summary>两个人可以&#8203;管理同一批服务器吗？</summary><p>不能同时在两台电脑上管理。数据库在本地，&#8203;不会同步，&#8203;请只保留一份作为工作副本。</p></details>
           </div>
         </div>
       </section>
 
       <section class="give" id="donate">
         <div class="wrap">
-          <h2>支持 OVPN 继续前行</h2>
+          <h2>支持本项目</h2>
           <div>
-            <p>OVPN 是一个小型开源项目，没有付费方案，本站也不会跟踪你。如果 OVPN 让你或家人保持联网，欢迎帮忙分担维护费用。</p>
+            <p>OVPN 是一个小型开源项目，没有付费方案，本站也不会跟踪你。捐款有助于项目的维护。</p>
             <p class="actions"><a class="button" href="donate/">用加密货币捐助</a><a class="button" href="https://x.com/OVPN_project">在 X 上关注</a></p>
           </div>
         </div>
@@ -497,14 +578,14 @@ make build</code></pre></div>
           <h2><a href="doc.html">文档</a></h2>
           <p class="doc-language">指南均为英文，&#8203;其中客户端指南另有<a href="doc.html?doc=clients-ru.md" hreflang="ru">俄文版</a>。</p>
           <div class="doc-groups">
-            <div><h3>给你分享访问的人</h3><ul>
+            <div><h3>面向用户</h3><ul>
               <li><a href="doc.html?doc=clients.md">客户端指南</a></li>
               <li><a href="doc.html?doc=clients-ru.md" hreflang="ru" lang="ru">Инструкция по подключению</a></li>
             </ul></div>
-            <div><h3>管理服务器</h3><ul>
+            <div><h3>面向运维者</h3><ul>
               <li><a href="doc.html?doc=cli.md">命令</a></li>
               <li><a href="doc.html?doc=subscriptions.md">订阅</a></li>
-              <li><a href="doc.html?doc=transports.md">连接方式</a></li>
+              <li><a href="doc.html?doc=transports.md">连接配置</a></li>
               <li><a href="doc.html?doc=ha.md">高可用</a></li>
               <li><a href="doc.html?doc=monitoring.md">监控</a></li>
               <li><a href="doc.html?doc=troubleshooting.md">故障排查</a></li>
@@ -526,8 +607,7 @@ make build</code></pre></div>
 
     <footer class="site-footer">
       <div class="wrap">
-        <p data-apps="soon">OVPN Core 采用 <a href="https://github.com/agentram/ovpn/blob/main/LICENSE">Apache License 2.0</a> 许可证。</p>
-        <p data-apps="public" hidden>OVPN Core、OVPN Desk 和 O&nbsp;Tunnel 均采用 <a href="https://github.com/agentram/ovpn/blob/main/LICENSE">Apache License 2.0</a> 许可证。</p>
+        <p>OVPN 是开源项目，采用 <a href="https://github.com/agentram/ovpn/blob/main/LICENSE">Apache License 2.0</a>。</p>
         <nav aria-label="页脚"><a href="demo/">演示</a><a href="doc.html">文档</a><a href="support/">支持</a><a href="donate/">捐助</a><a href="https://github.com/agentram/ovpn">GitHub</a><a href="https://x.com/OVPN_project">X</a></nav>
       </div>
     </footer>

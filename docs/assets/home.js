@@ -4,6 +4,9 @@
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
   const still = window.matchMedia("(prefers-reduced-motion: reduce)");
+  // The height without the address bar of a phone, which comes and goes while scrolling.
+  const screenHeight = () => document.documentElement.clientHeight;
+  const lastIndex = (list, test) => list.reduce((found, item, i) => (test(item) ? i : found), -1);
 
   // Animations run only while they can be seen.
   const seen = new IntersectionObserver((entries) => {
@@ -33,50 +36,63 @@
   const stages = $$(".stage");
   let active = -1;
 
-  // Type the commands once, the first time a stage is shown. The text stays in the page.
+  // Type the commands once, the first time a stage is shown. It takes the same time on
+  // every screen, and a reader who moves on finds the text complete.
+  const typing = new Map();
   function type(stage) {
     if (still.matches || stage.dataset.typed) return;
     stage.dataset.typed = "yes";
     const parts = $$(".cmd, .out", stage);
+    const commands = new Map(parts.filter((part) => part.classList.contains("cmd")).map((part) => [part, part.textContent]));
+    // When every command and every answer begins, in milliseconds.
+    let total = 0;
+    const plan = parts.map((part) => {
+      const [at, takes] = [total, commands.has(part) ? Math.min(600, commands.get(part).length * 14) : 0];
+      total += takes + (commands.has(part) ? 180 : 60);
+      return { part, at, takes };
+    });
     stage.classList.add("is-typing");
-    parts.forEach((part) => part.classList.contains("out") && part.classList.add("wait"));
-    const commands = new Map(parts.filter((part) => part.classList.contains("cmd")).map((part) => {
-      const text = part.textContent;
+    for (const { part } of plan) {
+      if (!commands.has(part)) {
+        part.classList.add("wait");
+        continue;
+      }
       const rest = document.createElement("span");
       rest.className = "rest";
-      rest.textContent = text;
+      rest.textContent = commands.get(part);
       part.replaceChildren(document.createTextNode(""), rest);
-      return [part, text];
-    }));
-    const done = () => {
+    }
+    const finish = () => {
+      cancelAnimationFrame(typing.get(stage)?.frame);
+      typing.delete(stage);
       commands.forEach((text, part) => part.replaceChildren(text));
-      stage.classList.remove("is-typing");
       parts.forEach((part) => part.classList.remove("wait"));
+      stage.classList.remove("is-typing");
     };
-    let index = 0;
-    const next = () => {
-      const part = parts[index++];
-      if (!part) return done();
-      if (!commands.has(part)) {
-        part.classList.remove("wait");
-        return setTimeout(next, 90);
+    const job = { finish, frame: 0 };
+    typing.set(stage, job);
+    let begun;
+    const tick = (now) => {
+      begun ??= now;
+      const time = now - begun;
+      if (time >= total) return finish();
+      for (const { part, at, takes } of plan) {
+        if (!commands.has(part)) part.classList.toggle("wait", time < at);
+        else {
+          const text = commands.get(part);
+          const shown = Math.round(text.length * Math.min(1, Math.max(0, (time - at) / takes)));
+          part.firstChild.data = text.slice(0, shown);
+          part.lastChild.textContent = text.slice(shown);
+        }
       }
-      const text = commands.get(part);
-      let at = 0;
-      const tick = () => {
-        at = Math.min(text.length, at + 3);
-        part.firstChild.data = text.slice(0, at);
-        part.lastChild.textContent = text.slice(at);
-        if (at < text.length) requestAnimationFrame(tick);
-        else setTimeout(next, 420);
-      };
-      tick();
+      job.frame = requestAnimationFrame(tick);
     };
-    next();
+    job.frame = requestAnimationFrame(tick);
   }
 
   function activate(index) {
     if (index === active) return;
+    typing.get(stages[active])?.finish();
     active = index;
     steps.forEach((step, i) => {
       step.classList.toggle("is-active", i === index);
@@ -89,13 +105,13 @@
   let queued = false;
   function follow() {
     queued = false;
-    const middle = window.innerHeight * 0.55;
+    const middle = screenHeight() * 0.55;
     const centres = steps.map((step) => {
       const box = step.getBoundingClientRect();
       return box.top + box.height / 2;
     });
-    activate(Math.max(0, centres.findLastIndex((y) => y - window.innerHeight * 0.22 < middle)));
-    if (wide.matches && centres[0] < window.innerHeight * 0.95) type(stages[active]);
+    activate(Math.max(0, lastIndex(centres, (y) => y - screenHeight() * 0.22 < middle)));
+    if (wide.matches && centres[0] < screenHeight() * 0.95) type(stages[active]);
   }
   const queue = () => {
     if (!queued) {
@@ -133,7 +149,7 @@
   const play = () => film.play().catch(() => {});
   function mark() {
     const now = film.currentTime + 0.05;
-    const current = chapters.findLastIndex((button) => Number(button.dataset.at) <= now);
+    const current = lastIndex(chapters, (button) => Number(button.dataset.at) <= now);
     chapters.forEach((button, i) => button.setAttribute("aria-current", String(i === current && film.currentTime > 0)));
   }
   source();
@@ -150,6 +166,8 @@
   });
   chapters.forEach((button) => button.addEventListener("click", () => {
     paused = false;
+    // On a phone the recording may be above the screen.
+    if (film.getBoundingClientRect().top < 72) film.scrollIntoView({ block: "center" });
     const at = Number(button.dataset.at);
     const go = () => {
       film.currentTime = at;
@@ -173,10 +191,13 @@
       const selected = other === tab;
       other.setAttribute("aria-selected", String(selected));
       other.tabIndex = selected ? 0 : -1;
-      document.getElementById(other.getAttribute("aria-controls")).hidden = !selected;
+      const panel = document.getElementById(other.getAttribute("aria-controls"));
+      panel.hidden = false;
+      panel.classList.toggle("is-away", !selected);
     });
     if (focus) tab.focus();
   }
+  choose(tabs[0]);
   tabs.forEach((tab, i) => {
     tab.addEventListener("click", () => choose(tab));
     tab.addEventListener("keydown", (event) => {
@@ -198,7 +219,7 @@
       de === "on" && fi === "on" ? t("Both servers take connections.")
       : de === "on" ? t("{off} is off. New connections go to {on}.", { off: "helsinki", on: "frankfurt" })
       : fi === "on" ? t("{off} is off. New connections go to {on}.", { off: "frankfurt", on: "helsinki" })
-      : t("Both are off, so this traffic stops. It never leaves unprotected.");
+      : t("Both are off, so this traffic stops. The entry server does not send it out by itself.");
   }));
 
   // ---- Copy buttons.

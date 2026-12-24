@@ -30,9 +30,10 @@
     <meta name="twitter:site" content="@OVPN_project">
     <link rel="preload" href="../../assets/fonts/overpass-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="preload" href="../../assets/fonts/overpass-cyrillic-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <script src="../../assets/lang/ru.js" defer></script>
+    <script src="../../assets/early.js"></script>
     <link rel="stylesheet" href="../../assets/site.css">
     <link rel="stylesheet" href="../../assets/support.css">
-    <script src="../../assets/lang/ru.js" defer></script>
     <script src="../../assets/site-config.js" defer></script>
     <script src="../../assets/site.js" defer></script>
   </head>
@@ -58,20 +59,20 @@
       <section class="support-top">
         <div class="wrap">
           <h1>Что-то не&nbsp;работает</h1>
-          <p>Выберите, с какой вы стороны.</p>
+          <p>Два списка проверок: для пользователя VPN и для оператора сервера.</p>
         </div>
       </section>
 
       <section class="sides">
         <div class="wrap">
           <div class="side side-phone">
-            <h2>Мне дали доступ</h2>
+            <h2>Я пользуюсь VPN</h2>
             <ol>
               <li><strong>Выключите VPN.</strong> Если сайты всё равно не открываются, дело в вашем интернете.</li>
               <li><strong>Выберите другой профиль,</strong> если в приложении их несколько, и подключитесь снова.</li>
               <li><strong>Проверьте, подходит ли приложение к коду.</strong> Код, который начинается с <strong>OT1:</strong>, работает только в O&nbsp;Tunnel. Для другого приложения попросите ссылку или QR-код.</li>
-              <li><strong>Импортируйте ссылку заново.</strong> Возможно, владелец сервера что-то изменил.</li>
-              <li><strong>Спросите у владельца.</strong> Только он видит, не закончился ли у вас доступ или трафик.</li>
+              <li><strong>Импортируйте ссылку заново.</strong> Возможно, оператор изменил сервер.</li>
+              <li><strong>Спросите оператора.</strong> Только он видит, не закончился ли ваш доступ и не исчерпан ли лимит.</li>
             </ol>
             <p><a href="../doc.html?doc=clients-ru.md" hreflang="ru">Инструкция по подключению</a>, есть и <a href="../doc.html?doc=clients.md">на английском</a></p>
           </div>
@@ -79,9 +80,9 @@
             <h2>Я управляю сервером</h2>
             <ol>
               <li><strong>Проверьте сервер.</strong> Ищите строку с WARN или FAIL: в ней будет подсказка. <code>ovpn doctor &lt;server&gt;</code></li>
-              <li><strong>Проверьте пользователя:</strong> лимит, дату окончания и последние подключения. <code>ovpn user diagnose <span>--server &lt;server&gt;</span> <span>--username &lt;user&gt;</span></code></li>
-              <li><strong>Испытайте его доступ</strong> со своего компьютера. <code>ovpn user probe <span>--server &lt;server&gt;</span> <span>--username &lt;user&gt;</span></code></li>
-              <li><strong>Попробуйте другой способ подключения,</strong> если не работает только в некоторых сетях. <a href="../doc.html?doc=transports.md">Способы подключения</a></li>
+              <li><strong>Проверьте пользователя:</strong> квоту, дату окончания и недавние подключения. <code>ovpn user diagnose <span>--server &lt;server&gt;</span> <span>--username &lt;user&gt;</span></code></li>
+              <li><strong>Проверьте доступ пользователя</strong> со своего компьютера. <code>ovpn user probe <span>--server &lt;server&gt;</span> <span>--username &lt;user&gt;</span></code></li>
+              <li><strong>Включите второй профиль,</strong> если не работает только в некоторых сетях. <a href="../doc.html?doc=transports.md">Профили подключения</a></li>
             </ol>
             <p><a href="../doc.html?doc=troubleshooting.md">Руководство по решению проблем</a></p>
           </div>
@@ -105,16 +106,15 @@
 
       <section class="back">
         <div class="wrap">
-          <h2>Поддержка бывает взаимной</h2>
-          <p>OVPN&nbsp;– небольшой проект с открытым кодом. Если он вам полезен, вы можете помочь с расходами на его поддержку.</p>
+          <h2>Поддержать проект</h2>
+          <p>OVPN&nbsp;– небольшой открытый проект без платных тарифов. Пожертвования помогают его поддерживать.</p>
           <p class="actions"><a class="button" href="../donate/">Поддержать криптовалютой</a></p>
         </div>
       </section>
     </main>
     <footer class="site-footer">
       <div class="wrap">
-        <p data-apps="soon">OVPN Core распространяется по лицензии <a href="https://github.com/agentram/ovpn/blob/main/LICENSE">Apache License 2.0</a>.</p>
-        <p data-apps="public" hidden>OVPN Core, OVPN Desk и O&nbsp;Tunnel распространяются по лицензии <a href="https://github.com/agentram/ovpn/blob/main/LICENSE">Apache License 2.0</a>.</p>
+        <p>OVPN&nbsp;– открытый проект под лицензией <a href="https://github.com/agentram/ovpn/blob/main/LICENSE">Apache 2.0</a>.</p>
         <nav aria-label="Нижнее меню"><a href="../demo/">Демо</a><a href="../doc.html">Документация</a><a href="./">Помощь</a><a href="../donate/">Поддержать</a><a href="https://github.com/agentram/ovpn">GitHub</a><a href="https://x.com/OVPN_project">X</a></nav>
       </div>
     </footer>

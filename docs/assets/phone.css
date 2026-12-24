@@ -22,7 +22,7 @@
 .p-body::before { left: -2.3cqw; top: 38cqw; height: 30cqw; }
 .p-body::after { right: -2.3cqw; top: 48cqw; height: 22cqw; }
 [data-phone="android"] .p-body::before { display: none; }
-.p-screen { position: relative; display: grid; grid-template-rows: auto minmax(0, 1fr); height: 100%; overflow: hidden; border-radius: 11.5cqw; background: var(--p-bg); transition: background-color var(--calm) var(--even); }
+.p-screen { position: relative; display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); height: 100%; overflow: hidden; border-radius: 11.5cqw; background: var(--p-bg); transition: background-color var(--calm) var(--even); }
 .p-bar { display: flex; align-items: center; justify-content: space-between; padding: 4.4cqw 8cqw 0; font-size: 4.2cqw; font-weight: 700; line-height: 1; }
 .p-bar svg { width: 17cqw; height: 4.4cqw; }
 .p-bar i { position: absolute; top: 2.6cqw; left: 50%; width: 27cqw; height: 7.6cqw; border-radius: 4cqw; background: #000; translate: -50% 0; }
@@ -30,7 +30,7 @@
 .p-screen svg:not(.flag) { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .p-screen svg .teeth { stroke-width: 3.4; stroke-linecap: butt; stroke-dasharray: 3.3 3.37; }
 .p-screen svg.solid { fill: currentColor; stroke: none; }
-.p-view { display: flex; flex-direction: column; align-items: center; min-height: 0; padding: 6cqw 5cqw 5cqw; text-align: center; }
+.p-view { display: flex; flex-direction: column; align-items: center; min-width: 0; min-height: 0; padding: 6cqw 5cqw 5cqw; text-align: center; }
 .p-top { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 15cqw; }
 .p-brand { display: flex; align-items: center; gap: 2.4cqw; font-weight: 750; }
 .p-brand svg { width: 5.4cqw; height: 6.4cqw; margin-top: -1cqw; }

@@ -196,7 +196,7 @@ test.describe("home page", () => {
     for (const stage of await page.locator(".stage").all()) await expect(stage).toBeVisible();
     // The switch of the first screen is made of plain radio buttons.
     await page.locator(".vpn-switch label").last().click();
-    await expect(page.locator(".rack").getByText("passes everything on")).toBeVisible();
+    await expect(page.locator(".rack").getByText("Xray, VLESS + REALITY")).toBeVisible();
     await context.close();
   });
 
@@ -242,7 +242,7 @@ test.describe("home page", () => {
     await page.getByRole("switch", { name: "frankfurt" }).click();
     await expect(status).toHaveText("frankfurt is off. New connections go to helsinki.");
     await page.getByRole("switch", { name: "helsinki" }).click();
-    await expect(status).toHaveText("Both are off, so this traffic stops. It never leaves unprotected.");
+    await expect(status).toHaveText("Both are off, so this traffic stops. The entry server does not send it out by itself.");
     await page.getByRole("switch", { name: "frankfurt" }).click();
     await expect(status).toHaveText("helsinki is off. New connections go to frankfurt.");
   });
@@ -257,6 +257,62 @@ test.describe("home page", () => {
     await page.keyboard.press("Escape");
     await expect(page.locator(".site-nav")).toBeHidden();
     await expect(button).toBeFocused();
+  });
+
+  test("the facts on the page match the code", () => {
+    const repository = fileURLToPath(new URL("../../", import.meta.url));
+    const file = (name) => readFileSync(repository + name, "utf8");
+    const home = read("index.html");
+    expect(home).toContain(`Xray ${/DefaultXrayVersion\s*= "([^"]+)"/.exec(file("internal/defaults/images.go"))[1]},`);
+    expect(home).toContain(`git clone --branch ${file("VERSION").trim()} `);
+    expect(home).toContain(`Go ${/^go (\S+)/m.exec(file("go.mod"))[1]} `);
+    expect(file("internal/deploy/deploy.go")).toMatch(/SnapshotRetentionCount = 7\b/);
+    expect(file("internal/deploy/bundle.go")).toContain("inter 5s fall 2 rise 1");
+    const tests = readdirSync(repository, { recursive: true }).filter((name) => /^(?:cmd|internal|scripts)\/.*_test\.go$/.test(name)).map(file).join("\n").match(/^func Test/gm).length;
+    expect(tests).toBeGreaterThan(700);
+    // Every command in the text is a command of the program.
+    const program = readdirSync(`${repository}internal/cli`).filter((name) => name.endsWith(".go") && !name.endsWith("_test.go")).map((name) => file(`internal/cli/${name}`)).join("\n");
+    for (const [, command] of home.matchAll(/<code>(?:ovpn )?((?:server|user|observe) [a-z -]+|deploy|doctor)<\/code>/g)) {
+      for (const word of command.split(" ")) expect(program, command).toMatch(new RegExp(`(?:Use:\\s+|command\\()"${word}\\b`));
+    }
+  });
+
+  test("a link to a section lands on it", async ({ page }) => {
+    for (const [width, height] of [[390, 844], [1024, 768], [1440, 900]]) {
+      await page.setViewportSize({ width, height });
+      for (const id of ["architecture", "deploy", "automation", "quick-start", "docs"]) {
+        await page.goto("support/");
+        await page.goto(`#${id}`.replace("#", "./#"));
+        await page.waitForTimeout(400);
+        const top = await page.locator(`#${id}`).evaluate((section) => section.getBoundingClientRect().top);
+        const end = await page.evaluate(() => scrollY + innerHeight >= document.documentElement.scrollHeight - 2);
+        if (!end) expect(Math.abs(top - 88), `${id} at ${width}`).toBeLessThan(6);
+        else expect(top, `${id} at ${width}`).toBeLessThan(height / 2);
+      }
+    }
+  });
+
+  test("the choice of access keeps the height of the section", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await open(page, "");
+    const height = () => page.locator("#access").evaluate((section) => section.offsetHeight);
+    const before = await height();
+    for (const tab of await page.getByRole("tab").all()) {
+      await tab.click();
+      expect(await height()).toBe(before);
+    }
+  });
+
+  test("the phone menu closes when somebody taps next to it or scrolls", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await open(page, "");
+    const [button, menu] = [page.getByRole("button", { name: "Menu" }), page.locator(".site-nav")];
+    await button.click();
+    await page.mouse.click(200, 800);
+    await expect(menu).toBeHidden();
+    await button.click();
+    await page.evaluate(() => scrollTo(0, 300));
+    await expect(menu).toBeHidden();
   });
 
   test("commands copy exactly", async ({ page, context }) => {
@@ -305,7 +361,7 @@ test.describe("home page", () => {
     });
   }
 
-  test("three ways to use OVPN lead to their demos", async ({ page }) => {
+  test("the command line, Desk and O Tunnel lead to their demos", async ({ page }) => {
     await open(page, "");
     const ways = page.locator("#ways article");
     await expect(ways.getByRole("heading")).toHaveText(["Command line", "OVPN Desk", "O Tunnel"]);
@@ -389,6 +445,12 @@ test.describe("demo", () => {
     await run("ovpn doctor nowhere", "Error: not found");
     await run("rm -rf /", "This sample does not have that command.");
     await run("ovpn --dry-run user add --username lucas", "dry-run: local state and servers unchanged");
+    await run("ovpn user expiry-set --username sofia --date 2027-02-30", "Write the date as YYYY-MM-DD");
+    await run("ovpn server add --name amsterdam --host 203.0.113.30 --domain ams.example.com", "server added: amsterdam (id=3 role=vpn)");
+    await run("ovpn doctor amsterdam", "Install the server first: ovpn server init amsterdam");
+    await run("ovpn server init amsterdam", "country of amsterdam: NL");
+    await run("ovpn user list --server amsterdam", /sofia@global +│ disabled/);
+    await run("ovpn --dry-run user add --username lucas", "dry-run: would add user lucas (lucas@global) on amsterdam");
     await input.press("ArrowUp");
     await expect(input).toHaveValue("ovpn --dry-run user add --username lucas");
     await run("clear", "");
@@ -453,7 +515,7 @@ test.describe("demo", () => {
     const source = read("assets/terminal.js");
     const table = source.slice(source.indexOf("const commands = {"), source.indexOf("function toggle("));
     const names = [...table.matchAll(/^ {4}"([a-z -]+)": \{/gm)].map(([, name]) => name);
-    expect(names).toHaveLength(11);
+    expect(names).toHaveLength(14);
     for (const word of new Set(names.flatMap((name) => name.split(" ")))) {
       // enable and disable are built by one function that receives the name.
       expect(program, word).toMatch(new RegExp(`Use: *"${word}[" ]|\\("${word}"`));
@@ -581,22 +643,23 @@ test.describe("companion apps", () => {
   const repositories = ["ovpn-desktop-manager", "ovpn-android-client", "ovpn-ios-client"];
 
   test("are named but not linked while the repositories are private", async ({ page }) => {
-    test.skip(!/appsPublic: false/.test(read("assets/site-config.js")), "the apps are public");
+    test.skip(!/desk: false, android: false, ios: false/.test(read("assets/site-config.js")), "an app is public");
     await open(page, "");
     for (const name of repositories) await expect(page.locator(`a[href*="${name}"]`)).toHaveCount(0);
-    for (const note of await page.locator('[data-apps="soon"]').all()) await expect(note).toBeVisible();
+    for (const note of await page.locator("[data-soon]").all()) await expect(note).toBeVisible();
     for (const link of await page.locator("[data-app]").all()) await expect(link).toBeHidden();
   });
 
-  test("get their links from one switch", async ({ page }) => {
+  test("each gets its links from its own switch", async ({ page }) => {
     await page.route("**/assets/site-config.js", (route) => route.fulfill({
       contentType: "text/javascript",
-      body: read("assets/site-config.js").replace("appsPublic: false", "appsPublic: true"),
+      body: read("assets/site-config.js").replace(/public: \{.*\}/, "public: { desk: true, android: false, ios: false }"),
     }));
     await open(page, "");
-    for (const name of repositories) await expect(page.locator(`a[href="https://github.com/agentram/${name}"]`)).toBeVisible();
-    for (const note of await page.locator('[data-apps="soon"]').all()) await expect(note).toBeHidden();
-    await expect(page.locator(".site-footer")).toContainText("OVPN Core, OVPN Desk and O Tunnel are licensed");
+    await expect(page.locator('a[href="https://github.com/agentram/ovpn-desktop-manager"]')).toBeVisible();
+    await expect(page.locator('[data-soon="desk"]')).toBeHidden();
+    await expect(page.locator('[data-soon="android"]')).toBeVisible();
+    for (const name of repositories.slice(1)) await expect(page.locator(`a[href*="${name}"]`)).toHaveCount(0);
   });
 });
 
@@ -605,7 +668,7 @@ test.describe("downloads", () => {
     const config = read("assets/site-config.js");
     test.skip(!/core: \[\],\s+desk: \[\],\s+android: \[\],/.test(config), "there are files");
     await open(page, "");
-    await expect(page.locator("[data-download]")).toHaveCount(3);
+    await expect(page.locator("[data-download]")).toHaveCount(2);
     for (const place of await page.locator("[data-download]").all()) await expect(place).toBeHidden();
   });
 
@@ -756,7 +819,7 @@ test.describe("guides", () => {
     await expect(menu.getByRole("link", { name: "Host setup" })).toHaveAttribute("href", "https://github.com/agentram/ovpn/blob/main/README.ansible.md");
     await expect(menu.getByRole("link", { name: "Инструкция по подключению" })).toBeVisible();
     await expect(page.locator("#doc-content").getByRole("link", { name: "quick start" })).toHaveAttribute("href", "./#quick-start");
-    if (/appsPublic: false/.test(read("assets/site-config.js"))) await expect(page.locator('a[href*="ovpn-desktop-manager"]')).toHaveCount(0);
+    if (/desk: false/.test(read("assets/site-config.js"))) await expect(page.locator('a[href*="ovpn-desktop-manager"]')).toHaveCount(0);
   });
 
   test("code in a guide copies exactly", async ({ page, context }) => {

@@ -11,6 +11,7 @@
   const main = $("main");
   const steps = $(".steps");
   const phone = $(".phone");
+  const facts = $(".facts");
   const cable = document.createElement("div");
   cable.className = "cable";
   cable.setAttribute("aria-hidden", "true");
@@ -34,12 +35,12 @@
   };
 
   function measure() {
-    const wide = window.innerWidth > 940;
-    const [handset, title, list] = [place(phone), place(headings[0].title), place(steps)];
+    const wide = document.documentElement.clientWidth > 940;
+    const [handset, list] = [place(phone), place(steps)];
     const side = wide ? Math.max(12, Math.min(list.left - 34, list.left / 2 + 4)) : 9;
     line.x = handset.left + handset.width / 2;
     line.start = handset.top + handset.height + 4;
-    line.turns = [[line.start + 4, title.top - 8, line.x, side]];
+    line.turns = [[line.start + 4, place(facts).top - 6, line.x, side]];
     if (wide) {
       const rail = list.left + 28;
       line.turns.push([list.top + 10, list.top + 160, side, rail], [list.top + list.height - 160, list.top + list.height - 10, rail, side]);
@@ -49,7 +50,7 @@
       item.y = box.top + Math.min(40, box.height / 2);
       item.lamp.style.transform = `translate(${xAt(item.y)}px, ${item.y}px)`;
     }
-    line.end = headings.at(-1).y;
+    line.end = headings[headings.length - 1].y;
     let path = `M${line.x} ${line.start}`;
     let y = line.start;
     for (const [from, to] of line.turns) {
@@ -71,7 +72,7 @@
   // The light follows the scroll position softly instead of jumping with the wheel.
   let shown = 0;
   let frame = 0;
-  const target = () => (still ? line.end : clamp(window.scrollY - main.offsetTop + window.innerHeight * 0.62, line.start, line.end));
+  const target = () => (still ? line.end : clamp(window.scrollY - main.offsetTop + document.documentElement.clientHeight * 0.62, line.start, line.end));
   function draw() {
     lit.style.clipPath = `inset(0 0 ${Math.max(0, main.offsetHeight - shown)}px 0)`;
     for (const { lamp, y } of headings) lamp.classList.toggle("is-lit", y <= shown + 1);
@@ -101,5 +102,5 @@
     entry.target.classList.add("is-lit");
     once.unobserve(entry.target);
   }), { rootMargin: "0px 0px -22% 0px" });
-  document.querySelectorAll(".duties > div").forEach((element) => once.observe(element));
+  document.querySelectorAll(".duties > div, .phases > li").forEach((element) => once.observe(element));
 })();

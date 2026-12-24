@@ -1,4 +1,4 @@
-// A sample terminal. It runs nothing: it answers a few commands of ovpn 1.21.0 with
+// A sample terminal. It runs nothing: it answers a few commands of ovpn with
 // recorded text and tables in the format of the real program. All data is made up.
 (() => {
   const root = document.getElementById("terminal");
@@ -11,8 +11,8 @@
 
   // ---- Made-up workspace. Reloading the page brings it back.
   const servers = [
-    { id: 1, name: "frankfurt", country: "DE", host: "203.0.113.10", domain: "fra.example.com" },
-    { id: 2, name: "helsinki", country: "FI", host: "203.0.113.20", domain: "hel.example.com" },
+    { id: 1, name: "frankfurt", country: "DE", host: "203.0.113.10", domain: "fra.example.com", ready: true },
+    { id: 2, name: "helsinki", country: "FI", host: "203.0.113.20", domain: "hel.example.com", ready: true },
   ];
   const users = [
     { name: "emma", uuid: "c041496d-8e1f-4dcb-a057-052e449003fd", expiry: date(189), quota: 300, used: { frankfurt: [1.62, 16.78], helsinki: [0.31, 4.05] }, enabled: true },
@@ -32,7 +32,9 @@
   const fail = (message) => { throw new Error(message); };
   const server = (name) => servers.find((item) => item.name === name) || fail("not found");
   const user = (name) => users.find((item) => item.name === name) || fail("not found");
-  const total = (person, name) => person.used[name][0] + person.used[name][1];
+  // A server answers only after init, as in the program.
+  const live = (name) => (server(name).ready ? server(name) : note(t("Install the server first: {command}", { command: `ovpn server init ${name}` })));
+  const total = (person, name) => (person.used[name] || [0, 0]).reduce((sum, value) => sum + value);
   const percent = (person, name) => (total(person, name) / person.quota) * 100;
   function state(person, name) {
     const left = person.expiry ? (Date.parse(person.expiry) + day - Date.now()) / day : Infinity;
@@ -42,8 +44,14 @@
     return person.enabled ? "ok" : "disabled";
   }
   const ranks = ["blocked", "expired", "expiring", "disabled", "ok"];
-  const onAll = `on ${servers.length} servers`;
-  const isDate = (value) => (/^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value)) ? value : note(t("Write the date as YYYY-MM-DD, for example 2027-06-30.")));
+  const ready = () => servers.filter((item) => item.ready);
+  const onAll = () => `on ${ready().length} servers`;
+  // Only days that exist: 2027-02-30 is none.
+  const isDate = (value) => {
+    const time = Date.parse(`${value}T00:00:00Z`);
+    const real = /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(time) && new Date(time).toISOString().startsWith(value);
+    return real ? value : note(t("Write the date as YYYY-MM-DD, for example 2027-06-30."));
+  };
   function note(text) {
     const error = new Error(text);
     error.sample = true;
@@ -55,12 +63,38 @@
     "version": { run: () => ["1.21.0"] },
     "server list": {
       run: () => table(["ID", "Name", "Role", "Country", "Host", "Domain", "Xray", "State"],
-        servers.map((s) => [s.id, s.name, "vpn", s.country, s.host, s.domain, "26.7.28", "enabled"]), [0]),
+        servers.map((s) => [s.id, s.name, "vpn", s.country || "-", s.host, s.domain, "26.7.28", "enabled"]), [0]),
+    },
+    "server add": {
+      flags: ["name", "host", "domain", "ssh-user", "ssh-port", "ssh-identity"], need: ["name", "host", "domain"],
+      run: ({ name, host, domain }) => {
+        if (!/^[a-z0-9][a-z0-9-]{0,19}$/i.test(name)) note(t("Use a short name made of letters and digits."));
+        if (servers.some((item) => item.name === name)) note(t("There is already a server {name}. Pick another name.", { name }));
+        if (![host, domain].every((value) => /^[a-z0-9][a-z0-9.-]{0,39}$/i.test(value))) note(t("Give an address such as {example}.", { example: "203.0.113.30" }));
+        servers.push({ id: servers.length + 1, name, host, domain, ready: false });
+        return [`server added: ${name} (id=${servers.length} role=vpn)`];
+      },
+    },
+    "server init": {
+      arg: "server",
+      run: (_, name) => {
+        const item = server(name);
+        item.ready = true;
+        item.country ||= "NL";
+        return [`country of ${name}: ${item.country}`, "deploy complete"];
+      },
+    },
+    "deploy": {
+      arg: "server", dry: true,
+      run: (_, name, dry) => {
+        live(name);
+        return [dry ? "dry-run complete; no deploy revision recorded" : "deploy complete"];
+      },
     },
     "doctor": {
       arg: "server",
       run: (_, name) => [
-        `Server: ${server(name).name}`,
+        `Server: ${live(name).name}`,
         `Timestamp: ${new Date().toISOString().slice(0, 19)}Z`,
         "Overall: PASS",
         "",
@@ -76,7 +110,7 @@
     "user list": {
       flags: ["server"], need: ["server"],
       run: ({ server: name }) => {
-        server(name);
+        live(name);
         const rows = users.map((person) => ({ person, state: state(person, name), share: percent(person, name) }))
           .sort((a, b) => ranks.indexOf(a.state) - ranks.indexOf(b.state) || b.share - a.share);
         return table(["#", "User", "Email", "State", "Expiry", "30d Usage/Quota", "Quota %", "UUID"], rows.map((row, i) => [
@@ -91,17 +125,17 @@
         if (users.some((item) => item.name === username)) note(t("{name} already has access. Pick another name.", { name: username }));
         if (expiry) isDate(expiry);
         if (dry) {
-          return [...servers.map((s) => `dry-run: would add user ${username} (${username}@global) on ${s.name}: enabled=true expiry=${expiry || "none"} quota=default`),
+          return [...ready().map((s) => `dry-run: would add user ${username} (${username}@global) on ${s.name}: enabled=true expiry=${expiry || "none"} quota=default`),
             "dry-run: local state and servers unchanged"];
         }
-        users.push({ name: username, uuid: crypto.randomUUID(), expiry: expiry || "", quota: 300, used: { frankfurt: [0, 0], helsinki: [0, 0] }, enabled: true });
-        return [`user added ${onAll}: ${username}`];
+        users.push({ name: username, uuid: crypto.randomUUID(), expiry: expiry || "", quota: 300, used: {}, enabled: true });
+        return [`user added ${onAll()}: ${username}`];
       },
     },
     "user link": {
       flags: ["server", "username"], need: ["server", "username"],
       run: ({ server: name, username }) => {
-        const { domain } = server(name);
+        const { domain } = live(name);
         return [`vless://${user(username).uuid}@${domain}:443?…`, { qr: true }, { note: t("The link is made up, and the code is the same for everybody: it only opens a page of this site.") }];
       },
     },
@@ -110,14 +144,14 @@
       run: ({ username, "monthly-gb": gb = "0" }) => {
         if (!/^\d{1,5}$/.test(gb)) note(t("Give the limit as a whole number of GB."));
         user(username).quota = Number(gb) || 300;
-        return [`quota updated for user ${username} ${onAll}`];
+        return [`quota updated for user ${username} ${onAll()}`];
       },
     },
     "user expiry-set": {
       flags: ["username", "date"], need: ["username", "date"],
       run: ({ username, date: value }) => {
         user(username).expiry = isDate(value);
-        return [`expiry updated for user ${username} ${onAll}`];
+        return [`expiry updated for user ${username} ${onAll()}`];
       },
     },
     "user disable": { flags: ["username"], need: ["username"], run: ({ username }) => toggle(username, false) },
@@ -125,10 +159,10 @@
     "user top": {
       flags: ["server"], need: ["server"],
       run: ({ server: name }) => {
-        server(name);
+        live(name);
         return table(["Rank", "User", "Email", "Total", "Uplink", "Downlink", "Quota %", "Blocked"],
           users.filter((person) => total(person, name)).sort((a, b) => total(b, name) - total(a, name)).map((person, i) => [
-            i + 1, person.name, `${person.name}@global`, GB(total(person, name)), GB(person.used[name][0]), GB(person.used[name][1]),
+            i + 1, person.name, `${person.name}@global`, GB(total(person, name)), GB(person.used[name]?.[0] || 0), GB(person.used[name]?.[1] || 0),
             `${percent(person, name).toFixed(1)}%`, state(person, name) === "blocked" ? "yes" : "no"]), [0]);
       },
     },
@@ -136,12 +170,15 @@
   function toggle(username, enabled) {
     if (!users.some((item) => item.name === username)) fail("USER_ASSIGNMENT_CONFLICT");
     user(username).enabled = enabled;
-    return [`user ${username} ${enabled ? "enabled" : "disabled"} ${onAll}`];
+    return [`user ${username} ${enabled ? "enabled" : "disabled"} ${onAll()}`];
   }
 
   // What to offer after each command, so that nobody needs to know the next word.
   const next = {
-    "server list": ["ovpn doctor frankfurt", "ovpn user list --server frankfurt", "ovpn user top --server helsinki"],
+    "server list": ["ovpn doctor frankfurt", "ovpn user list --server frankfurt", "ovpn server add --name amsterdam --host 203.0.113.30 --domain ams.example.com"],
+    "server add": ["ovpn server init amsterdam", "ovpn server list"],
+    "server init": ["ovpn doctor amsterdam", "ovpn --dry-run deploy amsterdam", "ovpn user list --server amsterdam"],
+    "deploy": ["ovpn doctor frankfurt", "ovpn server list", "ovpn user add --username sofia"],
     "doctor": ["ovpn user list --server frankfurt", "ovpn user add --username sofia", "ovpn user top --server frankfurt"],
     "user list": ["ovpn user add --username sofia", `ovpn user expiry-set --username daniel --date ${date(90)}`, "ovpn user quota-set --username alex --monthly-gb 200"],
     "user add": ["ovpn user link --server frankfurt --username sofia", "ovpn user list --server frankfurt", "ovpn user disable --username sofia"],
@@ -149,6 +186,17 @@
     "user disable": ["ovpn user list --server frankfurt", "ovpn user enable --username emma", "ovpn server list"],
   };
   const fallback = ["ovpn user list --server frankfurt", "ovpn user top --server frankfurt", "ovpn --dry-run user add --username lucas"];
+
+  // A suggestion must work now: its server and user exist, and what it adds does not.
+  function works(text) {
+    const [, name] = text.match(/^ovpn (?:--dry-run )?(?:doctor|deploy|server init) (\S+)/) || [];
+    const flag = (word) => text.match(new RegExp(`--${word} (\\S+)`))?.[1];
+    const [has, needsServer, needsUser] = [(list, value) => list.some((item) => item.name === value), name || flag("server"), flag("username")];
+    if (text.includes("server add")) return !has(servers, flag("name"));
+    if (text.includes("server init")) return has(servers, name) && !server(name).ready;
+    if (needsServer && !(has(servers, needsServer) && server(needsServer).ready)) return false;
+    return !needsUser || has(users, needsUser) !== text.includes("user add");
+  }
 
   function answer(line) {
     const words = line.trim().split(/\s+/);
@@ -175,7 +223,7 @@
     if (missing.length) fail(`required flag(s) ${missing.map((flag) => `"${flag}"`).join(", ")} not set`);
     const arg = plain[name.split(" ").length];
     if (command.arg && !arg) note(t("Add a server name: {command}", { command: `ovpn ${name} frankfurt` }));
-    if (dry && !command.dry) note(t("In this sample, --dry-run works with user add."));
+    if (dry && !command.dry) note(t("In this sample, --dry-run works with user add and deploy."));
     return { name, lines: command.run(flags, arg, dry) };
   }
 
@@ -214,7 +262,12 @@
     chips.replaceChildren(...list.map((text) => {
       const button = document.createElement("button");
       button.type = "button";
-      button.textContent = text;
+      // A flag stays in one piece when a long command wraps.
+      text.split(" ").forEach((word, i) => {
+        const part = document.createElement("span");
+        part.textContent = word;
+        button.append(i ? " " : "", part);
+      });
       return button;
     }));
   }
@@ -238,7 +291,7 @@
           print(text);
           await pause(name === "doctor" ? 110 : 22);
         }
-        offer((next[name] || fallback).filter((text) => text !== line));
+        offer((next[name] || fallback).filter((text) => text !== line && works(text)));
       } catch (error) {
         print(error.sample ? { note: error.message } : `Error: ${error.message}`, error.sample ? "" : "t-error");
       }

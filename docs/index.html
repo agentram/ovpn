@@ -4,8 +4,8 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'none'; media-src 'self'; base-uri 'none'; form-action 'none'">
-    <title>OVPN: run your own VPN server</title>
-    <meta name="description" content="Open-source tools that set up a private VPN on a server you rent and give each person their own link or QR code. Run it from a desktop app or the terminal.">
+    <title>OVPN: Xray servers, managed over SSH</title>
+    <meta name="description" content="Open-source command line and desktop app that install, check and update Xray (VLESS + REALITY) servers over SSH. Local database, failover, monitoring, backups. No web panel.">
     <link rel="canonical" href="https://agentram.github.io/ovpn/">
     <link rel="alternate" hreflang="en" href="https://agentram.github.io/ovpn/">
     <link rel="alternate" hreflang="ru" href="https://agentram.github.io/ovpn/ru/">
@@ -19,8 +19,8 @@
     <meta property="og:site_name" content="OVPN">
     <meta property="og:url" content="https://agentram.github.io/ovpn/">
     <meta property="og:locale" content="en_US">
-    <meta property="og:title" content="Run your own VPN">
-    <meta property="og:description" content="A private VPN on a server you rent. Everyone gets their own link or QR code. Open source.">
+    <meta property="og:title" content="Xray servers, managed over SSH">
+    <meta property="og:description" content="Install, check and update your own VPN servers from a command line or a desktop app. Local database, failover, no web panel. Open source.">
     <meta property="og:image" content="https://agentram.github.io/ovpn/assets/social.png">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
@@ -28,12 +28,11 @@
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:site" content="@OVPN_project">
     <link rel="preload" href="assets/fonts/overpass-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <script src="assets/early.js"></script>
     <link rel="stylesheet" href="assets/site.css">
-    <link rel="stylesheet" href="assets/phone.css">
     <link rel="stylesheet" href="assets/home.css">
     <script src="assets/site-config.js" defer></script>
     <script src="assets/site.js" defer></script>
-    <script src="assets/phone.js" defer></script>
     <script src="assets/home.js" defer></script>
     <script src="assets/motion.js" defer></script>
   </head>
@@ -71,11 +70,11 @@
            only the connection between them changes. The first state is complete without scripts. -->
       <section class="hero">
         <div class="wrap hero-copy">
-          <h1>Run your own&nbsp;VPN</h1>
+          <h1>Xray servers, managed over&nbsp;SSH</h1>
           <div class="hero-lede">
-            <p>OVPN sets up a private VPN on a server you rent and gives each person their own link or QR code. You look after it from your computer, in a desktop app or in the terminal.</p>
+            <p>OVPN installs, checks and updates your own VPN servers from your computer. Servers, users and keys are kept in a local database. There is no web panel and no control server.</p>
             <p class="actions">
-              <a class="button primary" href="#quick-start">Set up a server</a>
+              <a class="button primary" href="#quick-start">Quick start</a>
               <a class="button" href="demo/">Try the demo</a>
             </p>
           </div>
@@ -115,7 +114,7 @@
                 <use href="#flag-de" x="146" y="15" width="27" height="18"/><path class="vent" d="M146 73h27"/>
               </svg>
               <p>Your server</p>
-              <p class="both"><span data-off>not in use</span><span data-on>passes everything on</span></p>
+              <p class="both"><span data-off>not in use</span><span data-on>Xray, VLESS + REALITY</span></p>
             </div>
 
             <ul class="sites">
@@ -124,14 +123,64 @@
               <li><strong translate="no">video.example</strong><span class="both"><span data-off>sees your home address</span><span data-on>sees your server’s address</span></span></li>
             </ul>
           </div>
+
+          <dl class="facts">
+            <div><dt>Engine</dt><dd>Xray 26.7.28, the official image</dd></div>
+            <div><dt>Protocols</dt><dd>VLESS with REALITY, TLS or XHTTP</dd></div>
+            <div><dt>Servers</dt><dd>Debian 12+, Ubuntu 22.04+</dd></div>
+            <div><dt>Access</dt><dd>SSH keys, no web panel</dd></div>
+            <div><dt>Failover</dt><dd>HAProxy in front of a pool</dd></div>
+            <div><dt>Source</dt><dd>Go, Apache-2.0</dd></div>
+          </dl>
+        </div>
+      </section>
+
+      <section class="built" id="architecture">
+        <a id="design"></a>
+        <div class="wrap">
+          <div class="section-head">
+            <h2>How it is built</h2>
+            <p>Your computer holds the state, and servers are rendered from it. A lost server can be installed again with the same users and keys.</p>
+          </div>
+          <div class="tiers">
+            <article class="tier">
+              <svg class="tier-icon" aria-hidden="true"><use href="#i-laptop"/></svg>
+              <h3>Your computer</h3>
+              <dl>
+                <div><dt><code>~/.ovpn/ovpn.db</code></dt><dd>SQLite: servers, users, keys, quotas, end dates</dd></div>
+                <div><dt><code>ovpn</code></dt><dd>the command line</dd></div>
+                <div><dt>OVPN Desk</dt><dd>the desktop app, on the same database</dd></div>
+              </dl>
+            </article>
+            <p class="wire"><span>SSH, known host keys only</span></p>
+            <article class="tier">
+              <svg class="tier-icon" aria-hidden="true"><use href="#i-rack"/></svg>
+              <h3>Your servers</h3>
+              <dl>
+                <div><dt><code>xray</code></dt><dd>the VPN, open to the internet on port 443</dd></div>
+                <div><dt><code>ovpn-agent</code></dt><dd>private; adds and removes users in the running Xray, counts traffic, enforces quotas</dd></div>
+                <div><dt>Optional</dt><dd>HAProxy, subscriptions, Prometheus, Grafana, a Telegram bot</dd></div>
+              </dl>
+            </article>
+            <p class="wire"><span>VLESS, port 443</span></p>
+            <article class="tier">
+              <svg class="tier-icon" aria-hidden="true"><use href="#i-phone"/></svg>
+              <h3>Your users</h3>
+              <dl>
+                <div><dt>VLESS clients</dt><dd>v2rayNG, Hiddify, Streisand and others</dd></div>
+                <div><dt>O Tunnel</dt><dd>the project’s own app for Android and iOS</dd></div>
+              </dl>
+            </article>
+          </div>
+          <p class="fine">The services run in Docker Compose under <code>/opt/ovpn</code>. The open ports are 22 and 443; an XHTTP profile adds its own, and the TLS profile needs port 80 for its certificate. Set a secret key to encrypt the sensitive fields of the database, and back up <code>~/.ovpn</code>. <a href="doc.html?doc=security.md">Security model</a></p>
         </div>
       </section>
 
       <section class="ways3" id="ways">
         <div class="wrap">
           <div class="section-head">
-            <h2>Three ways to use it</h2>
-            <p>The command line and the desktop app work on the same data folder, so you can change between them at any time. The phone apps connect the people you share with.</p>
+            <h2>Command line, desktop, phone</h2>
+            <p>The command line and OVPN Desk contain the same engine and use the same database, so you can switch between them at any time.</p>
           </div>
           <div class="trio">
             <article class="way-cli">
@@ -143,19 +192,20 @@
     --server frankfurt \
     --username emma</span></code></pre></div>
               <h3>Command line</h3>
-              <p>For people who live in a terminal, and for scripts.</p>
+              <p>Every operation is a command. <code>--dry-run</code> previews a change, and probes print JSON for scripts.</p>
               <p><a href="demo/#cli">Try the terminal</a></p>
             </article>
             <article class="way-desk">
               <div class="way-picture"><img src="assets/desk/overview-960.webp" width="960" height="600" alt="OVPN Desk. It says Access works and shows a map from users to four demo servers."></div>
               <h3>OVPN Desk</h3>
-              <p>The same work in an app for macOS, Windows and Linux, for everybody who would rather click. It runs on your computer: there is still no web panel on the server.</p>
+              <p>The same operations in a desktop app for macOS, Windows and Linux. It shows the plan, the servers involved and the matching command before it changes anything.</p>
               <p><a href="demo/#desk">Try OVPN Desk</a></p>
             </article>
             <article class="way-phone">
               <div class="way-picture"><img src="assets/phone/ios.webp" width="600" height="1245" alt="O Tunnel on an iPhone. It says VPN is on."><img src="assets/phone/android.webp" width="600" height="1231" alt="O Tunnel on an Android phone. It says VPN is on."></div>
               <h3>O Tunnel</h3>
-              <p>The app for iPhone and Android, for the people you share with. They scan a code and press one button.</p>
+              <p>A client for iPhone and Android. It takes a QR code, a link or a one-time setup code, and says the VPN is on only after a page has loaded through it. Other VLESS clients work too.</p>
+              <p class="soon" data-soon="android">Not in the app stores yet.</p>
               <p><a href="demo/#phones">Try the phones</a></p>
             </article>
           </div>
@@ -166,15 +216,15 @@
       <section class="how" id="how">
         <div class="wrap">
           <div class="section-head">
-            <h2>From an empty server to a phone that works</h2>
-            <p>This is the whole job in the terminal. Each command connects to your server over SSH, does its part and tells you how it went. You can <a href="demo/#cli">type the commands yourself</a> in a sample terminal.</p>
+            <h2>From a clean host to a connected client</h2>
+            <p>Four steps in the terminal. You can <a href="demo/#cli">type the commands yourself</a> in a sample terminal first.</p>
           </div>
           <ol class="steps">
             <li>
               <div class="step">
-                <h3>Install it on your server</h3>
-                <p>Tell OVPN where the server is. It installs Docker if it is missing, starts the VPN and finds out which country the server is in, so people see its flag in their app.</p>
-                <p class="fine">Xray is the VPN server program. VLESS is its protocol, and REALITY makes the traffic look like a visit to an ordinary HTTPS site.</p>
+                <h3>Register and install</h3>
+                <p><code>server add</code> writes a record to the local database. <code>server init</code> installs Docker if it is missing, deploys the stack and detects the country, so client apps can show a flag.</p>
+                <p class="fine">VLESS is the protocol of Xray. REALITY makes its traffic look like a TLS connection to an ordinary website, without a certificate of your own.</p>
               </div>
               <figure class="stage">
                 <div class="map" data-step="1" aria-hidden="true">
@@ -193,8 +243,8 @@
             </li>
             <li>
               <div class="step">
-                <h3>Check that it is healthy</h3>
-                <p>The doctor looks at SSH, Docker, the VPN configuration, the agent and the disk. When something is wrong it says what to do next.</p>
+                <h3>Check the server</h3>
+                <p><code>doctor</code> checks SSH, sudo, Docker, the containers, the Xray configuration, the agent and the disk. A problem comes with a hint.</p>
               </div>
               <figure class="stage">
                 <div class="map" data-step="2" aria-hidden="true">
@@ -215,22 +265,22 @@
             </li>
             <li>
               <div class="step">
-                <h3>Add a person</h3>
-                <p>Everyone gets their own access, with a traffic limit and, if you like, an end date. With several servers, one command adds the person to all of them.</p>
+                <h3>Add a user</h3>
+                <p>One command adds the user on every server, with a quota and, if you want, an end date. The agent adds them to the running Xray, so nobody else is disconnected.</p>
               </div>
               <figure class="stage">
                 <div class="map" data-step="3" aria-hidden="true">
                   <span class="node"><svg><use href="#i-laptop"/></svg>Your computer</span><i class="link">SSH</i><span class="node rack-node"><svg><use href="#i-rack"/></svg><b><svg class="flag"><use href="#flag-de"/></svg>frankfurt</b></span><i class="link"></i><span class="node"><svg><use href="#i-phone"/></svg>emma</span>
                 </div>
-                <pre class="term" tabindex="0" aria-label="Terminal: add a person"><code><span class="cmd">ovpn user add --username emma \
+                <pre class="term" tabindex="0" aria-label="Terminal: add a user"><code><span class="cmd">ovpn user add --username emma \
     --expiry 2027-06-30</span>
 <span class="out ok">user added: emma</span></code></pre>
               </figure>
             </li>
             <li>
               <div class="step">
-                <h3>Send them the QR code</h3>
-                <p>They scan it, press Connect, and that is all they ever need to do. Treat the code like a password: whoever has it can connect.</p>
+                <h3>Hand over the access</h3>
+                <p>A link or a QR code works in any compatible client. Treat it like a password: whoever has it can connect.</p>
               </div>
               <figure class="stage">
                 <div class="map" data-step="4" aria-hidden="true">
@@ -250,11 +300,66 @@
         </div>
       </section>
 
+      <section class="deploy" id="deploy">
+        <div class="wrap">
+          <div class="section-head">
+            <h2>What a deploy does</h2>
+            <p><code>server init</code> and <code>deploy</code> take the same steps. The running version is replaced only after the new files have passed their checks.</p>
+          </div>
+          <ol class="phases">
+            <li><h3>Render</h3><p>Your computer writes the Xray config and the Compose file from the database.</p></li>
+            <li><h3>Upload</h3><p>The files go over SSH to a folder of their own, with a SHA-256 check.</p></li>
+            <li><h3>Snapshot</h3><p>The running version is copied. The last 7 copies are kept.</p></li>
+            <li><h3>Validate</h3><p>Compose checks its file. Xray checks the config, with the image that will run it.</p></li>
+            <li><h3>Replace</h3><p>The files are swapped and the containers restart: a short interruption.</p></li>
+            <li><h3>Confirm</h3><p>The state of the containers is read back; quotas and end dates go to the agent.</p></li>
+          </ol>
+          <p class="fine">If a check fails, the old version keeps running. <code>--dry-run</code> shows the plan and writes nothing. <a href="doc.html?doc=upgrades.md">Upgrades, backup and recovery</a></p>
+        </div>
+      </section>
+
+      <section class="commands-list" id="commands">
+        <div class="wrap">
+          <div class="section-head">
+            <h2>Main commands</h2>
+            <p>All of them start with <code>ovpn</code>. The <a href="doc.html?doc=cli.md">command guide</a> has every flag.</p>
+          </div>
+          <div class="groups">
+            <div><h3>Servers</h3><dl>
+              <div><dt><code>server init</code></dt><dd>install the stack on a new host</dd></div>
+              <div><dt><code>deploy</code></dt><dd>apply the local state to a server</dd></div>
+              <div><dt><code>doctor</code></dt><dd>check a server from SSH to Xray</dd></div>
+              <div><dt><code>server backup</code></dt><dd>save a remote and a local copy</dd></div>
+              <div><dt><code>server set-host</code></dt><dd>move to a new address, keep users and keys</dd></div>
+            </dl></div>
+            <div><h3>Users</h3><dl>
+              <div><dt><code>user add</code></dt><dd>create a user on every server</dd></div>
+              <div><dt><code>user link</code></dt><dd>print a link and a QR code</dd></div>
+              <div><dt><code>user quota-set</code></dt><dd>set the traffic limit for 30 days</dd></div>
+              <div><dt><code>user expiry-set</code></dt><dd>set the day the access ends</dd></div>
+              <div><dt><code>user top</code></dt><dd>show who uses the most traffic</dd></div>
+            </dl></div>
+            <div><h3>Diagnosis</h3><dl>
+              <div><dt><code>user probe</code></dt><dd>send a real HTTPS request through a user’s access</dd></div>
+              <div><dt><code>user diagnose</code></dt><dd>show the recent connections of one user</dd></div>
+              <div><dt><code>observe run</code></dt><dd>repeat checks on a schedule</dd></div>
+              <div><dt><code>server logs</code></dt><dd>read the logs of a service</dd></div>
+            </dl></div>
+            <div><h3>Topology</h3><dl>
+              <div><dt><code>server profile enable</code></dt><dd>offer another connection profile</dd></div>
+              <div><dt><code>server backend attach</code></dt><dd>put a server behind an entry server</dd></div>
+              <div><dt><code>server set-xray-version</code></dt><dd>choose the Xray version of one server</dd></div>
+              <div><dt><code>server monitor up</code></dt><dd>start Prometheus and Grafana</dd></div>
+            </dl></div>
+          </div>
+        </div>
+      </section>
+
       <section class="desk" id="desk">
         <div class="wrap">
           <div class="section-head">
-            <h2>Or never open a terminal</h2>
-            <p>OVPN Desk is the same engine with a window. Every action even shows the command behind it.</p>
+            <h2>OVPN Desk</h2>
+            <p>The desktop app covers daily work: servers, users, access, backups and checks. It runs on your computer and needs nothing extra on the servers.</p>
           </div>
 
           <div class="film">
@@ -263,83 +368,20 @@
                 <source src="assets/desk/add-person.mp4" type="video/mp4">
                 <source src="assets/desk/add-person.webm" type="video/webm">
               </video>
-              <div class="film-note"><button class="film-toggle" type="button" hidden>Play</button><p>Recorded in the demo of OVPN Desk 0.14.2: made-up servers and people, slightly sped up. The code gives no access.</p></div>
+              <div class="film-note"><button class="film-toggle" type="button" hidden>Play</button><p>Recorded with sample data and slightly sped up. The code gives no access.</p></div>
             </div>
             <ol class="chapters" aria-label="Parts of the recording">
-              <li><button type="button" data-at="1.8"><strong>Fill in a name</strong><span>Pick a traffic limit and an end date, or keep the defaults.</span></button></li>
-              <li><button type="button" data-at="5.8"><strong>Review the change</strong><span>Desk lists every server it is about to touch.</span></button></li>
-              <li><button type="button" data-at="7.8"><strong>Watch it happen</strong><span>Lock, backup, change, check: each server reports its step live.</span></button></li>
+              <li><button type="button" data-at="1.8"><strong>Fill in a name</strong><span>Set a quota and an end date, or keep the defaults.</span></button></li>
+              <li><button type="button" data-at="5.8"><strong>Review the change</strong><span>Desk lists the servers and the matching command.</span></button></li>
+              <li><button type="button" data-at="7.8"><strong>Follow the change</strong><span>Lock, backup, change, check: every server reports its step.</span></button></li>
               <li><button type="button" data-at="14.3"><strong>Share the code</strong><span>The QR code and the link are ready to send.</span></button></li>
             </ol>
           </div>
 
-          <div class="shots">
-            <figure class="shot-wide">
-              <a href="assets/desk/overview.webp"><img src="assets/desk/overview.webp" srcset="assets/desk/overview-960.webp 960w, assets/desk/overview.webp 1600w" sizes="(max-width: 900px) 92vw, 780px" width="1600" height="1000" loading="lazy" alt="Desk overview. It says Access works, shows a map from users through an entry server to two servers and directly to a third, and lists two people who need attention: one whose access ends in 4 days and one who is close to their traffic limit."></a>
-              <figcaption><strong>One answer first.</strong> Does access work right now? If not, Desk names the server or the person that needs you.</figcaption>
-            </figure>
-            <figure class="shot-side">
-              <a href="assets/desk/servers.webp"><img src="assets/desk/servers.webp" srcset="assets/desk/servers-960.webp 960w, assets/desk/servers.webp 1600w" sizes="(max-width: 900px) 92vw, 520px" width="1600" height="1000" loading="lazy" alt="Desk server list with country flags, traffic for 30 days and the state of each server."></a>
-              <figcaption><strong>Flags without the work.</strong> A server learns its own country when you install it. Desk has a light theme too.</figcaption>
-            </figure>
-          </div>
-
           <div class="get-app">
-            <p>The same window runs in your browser, with made-up servers and people. Click anything.</p>
             <p class="actions downloads" data-download="desk" hidden></p>
-            <p class="actions"><a class="button primary" href="demo/#desk">Try OVPN Desk</a><a class="button" data-apps="public" data-app="desk" hidden>Get OVPN Desk</a></p>
-            <p data-apps="soon">The app itself is not public yet. Its source and downloads will be linked here. The terminal version is ready today.</p>
-          </div>
-        </div>
-      </section>
-
-      <section class="access" id="access">
-        <div class="wrap">
-          <div class="access-copy">
-            <h2>One scan and they are in</h2>
-            <p>The person you share with needs no account, no settings and no idea what a server is. Choose how to hand it over.</p>
-            <div class="ways" role="tablist" aria-label="Ways to share access" aria-orientation="vertical">
-              <button role="tab" id="way-qr" aria-controls="panel-qr" aria-selected="true" type="button"><strong>QR code</strong><span>When you are in the same room</span></button>
-              <button role="tab" id="way-link" aria-controls="panel-link" aria-selected="false" tabindex="-1" type="button"><strong>Link</strong><span>When you are writing to them</span></button>
-              <button role="tab" id="way-sub" aria-controls="panel-sub" aria-selected="false" tabindex="-1" type="button"><strong>Subscription</strong><span>When you have several servers or plan to change them</span></button>
-              <button role="tab" id="way-code" aria-controls="panel-code" aria-selected="false" tabindex="-1" type="button"><strong>Setup code</strong><span>When it should work on one phone only</span></button>
-            </div>
-          </div>
-          <div class="handover">
-            <div role="tabpanel" id="panel-qr" aria-labelledby="way-qr" tabindex="0">
-              <img src="assets/qr-demo.svg" width="300" height="329" loading="lazy" alt="Demo QR code, no access">
-              <p>They point the camera of their VPN app at your screen. This code is only a demo: it opens a short note.</p>
-            </div>
-            <div role="tabpanel" id="panel-link" aria-labelledby="way-link" tabindex="0" hidden>
-              <div class="chat"><p>Here is your VPN. Tap, import, connect.</p><p class="mono" translate="no">vless://c041496d-8e1f…@fra.example.com:443</p></div>
-              <p>A standard VLESS link. Compatible apps such as Hiddify, v2rayNG, v2rayN and Streisand import it as it is.</p>
-            </div>
-            <div role="tabpanel" id="panel-sub" aria-labelledby="way-sub" tabindex="0" hidden>
-              <div class="chat"><p class="mono" translate="no">https://fra.example.com/sub/…</p>
-                <ul class="profiles">
-                  <li><svg class="flag" aria-hidden="true"><use href="#flag-de"/></svg>frankfurt</li>
-                  <li><svg class="flag" aria-hidden="true"><use href="#flag-fi"/></svg>helsinki</li>
-                  <li class="added"><svg class="flag" aria-hidden="true"><use href="#flag-nl"/></svg>amsterdam <em>added today</em></li>
-                </ul></div>
-              <p>One address for all your servers. Add or replace a server and their list updates by itself; the link stays the same.</p>
-            </div>
-            <div role="tabpanel" id="panel-code" aria-labelledby="way-code" tabindex="0" hidden>
-              <div class="chat"><p class="mono" translate="no">OT1:…</p></div>
-              <p>Works only in O Tunnel. A code sets up one phone and expires after 30 minutes unless you choose longer. Later changes reach the phone on their own.</p>
-            </div>
-          </div>
-          <div class="tunnel-app">
-            <div class="tunnel-copy">
-              <h3>O Tunnel, the app for the other end</h3>
-              <p>One big button. It says the VPN is on only after a page has loaded through it. Built for Android 10 and iOS 16 or later. Go on, press it: this one is drawn, with made-up servers.</p>
-              <p><strong>It is in no app store yet.</strong> If you have a QR code today, install v2rayNG or Hiddify on Android, or Streisand on iPhone. The <a href="doc.html?doc=clients.md">client guide</a>, also <a href="doc.html?doc=clients-ru.md" hreflang="ru">in Russian</a>, has the official links. A code that starts with <code>OT1:</code> works only in O Tunnel.</p>
-              <p class="actions downloads" data-download="android" hidden></p>
-              <p class="actions" data-apps="public" hidden><a class="button" data-app="android">O Tunnel for Android</a><a class="button" data-app="ios">O Tunnel for iOS</a></p>
-            </div>
-            <div class="phones">
-              <div data-phone="ios"><img src="assets/phone/ios.webp" width="600" height="1245" loading="lazy" alt="O Tunnel on an iPhone. The ring is green and it says VPN is on, internet works, checked just now."></div>
-              <div data-phone="android"><img src="assets/phone/android.webp" width="600" height="1231" loading="lazy" alt="O Tunnel on an Android phone. It says VPN is on and shows the route from this phone to the Frankfurt server."></div>
-            </div>
+            <p class="actions"><a class="button primary" href="demo/#desk">Try OVPN Desk in the browser</a><a class="button" data-app="desk" hidden>Source code of OVPN Desk</a></p>
+            <p data-soon="desk">The app is not public yet. Its source and downloads will be linked here.</p>
           </div>
         </div>
       </section>
@@ -348,11 +390,11 @@
         <div class="wrap">
           <div class="failover">
             <div class="section-head">
-              <h2>Switch a server off. See who notices.</h2>
-              <p>Put an entry server in front of two or more others and it sends new connections to one that answers. Try it.</p>
+              <h2>Failover</h2>
+              <p>An entry server runs HAProxy in front of two or more VPN servers, and clients keep one address. Switch a server off to see where new connections go.</p>
             </div>
             <div class="pool" id="pool" data-de="on" data-fi="on">
-              <div class="pool-node people"><svg aria-hidden="true"><use href="#i-phone"/></svg>Your people</div>
+              <div class="pool-node people"><svg aria-hidden="true"><use href="#i-phone"/></svg>Clients</div>
               <div class="pool-node entry">Entry server</div>
               <svg class="pool-lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
                 <path class="to-entry" d="M0 50H34"/><path class="to-de" d="M34 50C52 50 48 22 66 22"/><path class="to-fi" d="M34 50C52 50 48 78 66 78"/><path class="lights to-entry" d="M0 50H34"/><path class="lights to-de" d="M34 50C52 50 48 22 66 22"/><path class="lights to-fi" d="M34 50C52 50 48 78 66 78"/></svg>
@@ -360,51 +402,83 @@
               <button class="pool-node fi" type="button" role="switch" aria-checked="true" data-node="fi"><svg class="flag" aria-hidden="true"><use href="#flag-fi"/></svg><strong>helsinki</strong><span class="switch" aria-hidden="true"></span></button>
               <p class="pool-status" role="status">Both servers take connections.</p>
             </div>
-            <p class="fine">The entry is still one machine. If it goes down, people who only have its link wait for it. <a href="doc.html?doc=ha.md">How the pool works</a></p>
+            <p class="fine">The entry server is one machine. While it is down, clients that know only its address are offline. <a href="doc.html?doc=ha.md">High availability guide</a></p>
           </div>
-
-          <figure class="limits">
-            <figcaption>
-              <h3>Fair shares, and an end date if you want one</h3>
-              <p>Each person gets 300 GB per server in any 30 days unless you set another number. Access can end on a date you choose. Desk shows who is close to either.</p>
-            </figcaption>
-            <picture>
-              <source media="(max-width: 620px)" srcset="assets/desk/limits-narrow.webp" width="800" height="637">
-              <img src="assets/desk/limits.webp" width="1600" height="573" loading="lazy" alt="Part of the people list in Desk. Every person has traffic used, a bar with traffic remaining and an end date. Daniel’s access ends in 4 days and Mia has 7 GiB left.">
-            </picture>
-          </figure>
-
-          <dl class="duties">
-            <div><dt><b class="lamp" aria-hidden="true"></b>Backups</dt><dd>Desk saves a copy of a server before it changes it. <code>ovpn server backup</code> makes one whenever you want and <code>ovpn server restore</code> puts it back.</dd></div>
-            <div><dt><b class="lamp" aria-hidden="true"></b>Monitoring</dt><dd>Turn on Prometheus and Grafana dashboards with one command, and get alerts in Telegram. It is optional and stays closed to the internet. <a href="doc.html?doc=monitoring.md">Monitoring guide</a></dd></div>
-            <div><dt><b class="lamp" aria-hidden="true"></b>Moving house</dt><dd>Got a new server or a new address? <code>ovpn server set-host</code> keeps your people and their keys. <a href="doc.html?doc=upgrades.md">Upgrades and moves</a></dd></div>
-            <div><dt><b class="lamp" aria-hidden="true"></b>Bad networks</dt><dd>The default connection, REALITY, looks like ordinary HTTPS. TLS on your own domain and XHTTP are there as spares. <a href="doc.html?doc=transports.md">Connection methods</a></dd></div>
+          <dl class="measured">
+            <div><dt>5 s</dt><dd>between two checks of every server</dd></div>
+            <div><dt>1.4 s</dt><dd>of failed new connections after Xray stops</dd></div>
+            <div><dt>6.9 s</dt><dd>of failed new connections after a server drops off the network</dd></div>
           </dl>
+          <p class="fine measured-how">Measured in Docker with the settings of this version: 10 new connections per second, five runs for each case with the same result. <code>make e2e-ha</code> tests that the pool fails over, stops when every server is down, and recovers.</p>
         </div>
       </section>
 
-      <section class="where" id="architecture">
-        <a id="design"></a>
+      <section class="profiles-section" id="profiles">
         <div class="wrap">
           <div class="section-head">
-            <h2>Nobody in the middle, including us</h2>
-            <p>There is no OVPN account and no OVPN cloud. The project runs no service that could see your people or their traffic.</p>
+            <h2>Connection profiles</h2>
+            <p>REALITY is the default. Add another profile for networks where it does not work, and test it with a few users first. No profile gets through every filter.</p>
           </div>
-          <div class="places">
-            <div class="place place-home">
-              <h3>On your computer</h3>
-              <p>The list of servers, people, limits and keys, in one folder: <code>~/.ovpn</code>. Set a secret key and OVPN encrypts the sensitive fields.</p>
-            </div>
-            <div class="place place-server">
-              <h3>On your server</h3>
-              <p>The VPN itself, in Docker, under <code>/opt/ovpn</code>. The internet sees the VPN port and SSH. The agent that applies changes listens privately and asks for a token.</p>
-            </div>
-            <div class="place place-web">
-              <h3>On the public internet</h3>
-              <p>No admin panel to find or to break into. To show a flag, a server asks a public service which country its own address is in; you can turn that off.</p>
+          <ul class="profile-list">
+            <li><h3>REALITY</h3><p class="profile-id"><code>vless-reality-tcp-vision</code> <span>443/tcp</span></p><p>VLESS over TCP with Vision. Borrows the TLS handshake of an ordinary website. The widest client support.</p><p class="tested">Tested with Xray, sing-box and Mihomo</p></li>
+            <li><h3>TLS on your domain</h3><p class="profile-id"><code>vless-tcp-tls-selfsni-web</code> <span>443/tcp</span></p><p>A real certificate for your domain; other visitors get an ordinary web page. Takes the place of REALITY on port 443.</p><p class="tested">Tested with Xray, sing-box and Mihomo</p></li>
+            <li><h3>XHTTP, encrypted</h3><p class="profile-id"><code>vless-xhttp-vlessenc</code> <span>13180/tcp</span></p><p>VLESS Encryption with ML-KEM-768 and X25519, a key exchange that also holds against quantum computers.</p><p class="tested">Tested with Xray; works in O Tunnel and Mihomo</p></li>
+            <li><h3>XHTTP, plain</h3><p class="profile-id"><code>vless-xhttp-plain</code> <span>13179/tcp</span></p><p>No transport encryption; only HTTPS inside protects the content. The last resort for a difficult network.</p><p class="tested">Tested with Xray; other clients vary</p></li>
+          </ul>
+          <p class="fine">Per server you set the Xray version, the REALITY target and name, and the oldest client version it accepts. <a href="doc.html?doc=transports.md">Connection profiles</a></p>
+        </div>
+      </section>
+
+      <section class="access" id="access">
+        <div class="wrap">
+          <div class="access-copy">
+            <h2>Giving access</h2>
+            <p>Every user has an ID of their own, so you can limit or remove one without disturbing the others.</p>
+            <div class="ways" role="tablist" aria-label="Ways to share access" aria-orientation="vertical">
+              <button role="tab" id="way-qr" aria-controls="panel-qr" aria-selected="true" type="button"><strong>QR code</strong><span>One profile, scanned from your screen</span></button>
+              <button role="tab" id="way-link" aria-controls="panel-link" aria-selected="false" tabindex="-1" type="button"><strong>Link</strong><span>The same profile as text</span></button>
+              <button role="tab" id="way-sub" aria-controls="panel-sub" aria-selected="false" tabindex="-1" type="button"><strong>Subscription</strong><span>All servers, updated by itself</span></button>
+              <button role="tab" id="way-code" aria-controls="panel-code" aria-selected="false" tabindex="-1" type="button"><strong>Setup code</strong><span>For one phone, with O Tunnel</span></button>
             </div>
           </div>
-          <p class="fine">Read the <a href="doc.html?doc=security.md">security model</a>, or <a href="https://github.com/agentram/ovpn/security/policy">report a problem privately</a>.</p>
+          <div class="handover">
+            <div role="tabpanel" id="panel-qr" aria-labelledby="way-qr" tabindex="0">
+              <img src="assets/qr-demo.svg" width="300" height="329" loading="lazy" alt="Demo QR code, no access">
+              <p><code>ovpn user link</code> prints it in the terminal, and Desk shows it in a window. This one is a demo and opens a short note.</p>
+            </div>
+            <div role="tabpanel" id="panel-link" aria-labelledby="way-link" tabindex="0" hidden>
+              <div class="chat"><p class="mono" translate="no">vless://c041496d-8e1f…@fra.example.com:443</p></div>
+              <p>A standard VLESS link for one server and one profile. Hiddify, v2rayNG, v2rayN and Streisand import it as it is.</p>
+            </div>
+            <div role="tabpanel" id="panel-sub" aria-labelledby="way-sub" tabindex="0" hidden>
+              <div class="chat"><p class="mono" translate="no">https://fra.example.com/sub/…</p>
+                <ul class="profiles">
+                  <li><svg class="flag" aria-hidden="true"><use href="#flag-de"/></svg>frankfurt</li>
+                  <li><svg class="flag" aria-hidden="true"><use href="#flag-fi"/></svg>helsinki</li>
+                  <li class="added"><svg class="flag" aria-hidden="true"><use href="#flag-nl"/></svg>amsterdam <em>added today</em></li>
+                </ul></div>
+              <p>One HTTPS address for all servers of a user, served by nginx on one of them. After you add or replace a server the client fetches the new list; the address stays the same.</p>
+            </div>
+            <div role="tabpanel" id="panel-code" aria-labelledby="way-code" tabindex="0" hidden>
+              <div class="chat"><p class="mono" translate="no">OT1:…</p></div>
+              <p>A code sets up one phone and expires after 30 minutes unless you choose longer. It works only in O Tunnel. Later changes reach the phone by themselves.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="operations" id="operations">
+        <div class="wrap">
+          <h2>Running it</h2>
+          <dl class="duties">
+            <div><dt><b class="lamp" aria-hidden="true"></b>Host setup</dt><dd>Ansible playbooks prepare Debian or Ubuntu: Docker, SSH with keys only, ufw, fail2ban, automatic security updates of the system, limits for logs. Automatic reboots are off by default. <a href="https://github.com/agentram/ovpn/blob/main/README.ansible.md">Ansible guide</a></dd></div>
+            <div><dt><b class="lamp" aria-hidden="true"></b>Quotas</dt><dd>300 GB per user and server in any 30 days unless you set another number. The agent blocks a user who is over the limit. An end date closes the access by itself.</dd></div>
+            <div><dt><b class="lamp" aria-hidden="true"></b>Checks</dt><dd><code>user probe</code> sends an HTTPS request through a user’s REALITY or TLS access, the way a client does. Automatic checks repeat it from your computer. <a href="doc.html?doc=probes.md">Traffic probes</a></dd></div>
+            <div><dt><b class="lamp" aria-hidden="true"></b>Monitoring</dt><dd>Prometheus, Grafana and Alertmanager with alerts in Telegram. Optional, not open to the internet, and tuned for hosts with 1 GB of memory. <a href="doc.html?doc=monitoring.md">Monitoring guide</a></dd></div>
+            <div><dt><b class="lamp" aria-hidden="true"></b>Backups</dt><dd><code>server backup</code> keeps the last 7 copies on the server and on your computer. <code>server restore</code> puts one back. Desk makes a backup before it changes a server.</dd></div>
+            <div><dt><b class="lamp" aria-hidden="true"></b>Updates</dt><dd>Container images are pinned to exact versions. You choose the Xray version per server and apply it with a deploy, forward or back. Every change to the code is scanned with govulncheck, Trivy and gitleaks. <a href="https://github.com/agentram/ovpn/releases">Releases</a></dd></div>
+            <div><dt><b class="lamp" aria-hidden="true"></b>Tests</dt><dd>More than 700 Go tests. Docker tests connect real client cores, and take servers of a pool away and bring them back. <a href="doc.html?doc=testing.md">Testing</a></dd></div>
+          </dl>
         </div>
       </section>
 
@@ -412,9 +486,15 @@
         <div class="wrap">
           <h2>Is it for you?</h2>
           <dl class="fit-list">
-            <div class="fit-yes"><dt>Choose OVPN if</dt><dd>you want Xray without a web panel on the server, several servers managed from one computer, and checks that test a real person’s access.</dd></div>
-            <div><dt>Choose something else if</dt><dd>you want a panel in the browser (<a href="https://github.com/MHSanaei/3x-ui">3x-ui</a>), WireGuard (<a href="https://github.com/wg-easy/wg-easy">wg-easy</a>) or ready-made store apps that set up the server (<a href="https://github.com/amnezia-vpn/amnezia-client">Amnezia</a>).</dd></div>
-            <div><dt>Not available yet</dt><dd>a ready-made download of Core, O Tunnel in the app stores, and a speed limit per person.</dd></div>
+            <div class="fit-yes"><dt>A good match</dt><dd>You run Linux servers, want Xray without a web panel on them, and manage several hosts from one computer.</dd></div>
+            <div><dt>Known limits</dt><dd><ul>
+              <li>Core comes as source: you build it on Linux or macOS.</li>
+              <li>O Tunnel is not in the app stores yet.</li>
+              <li>The entry server of a pool has no standby.</li>
+              <li>There is no speed limit per user.</li>
+              <li>The state is on one computer. Without a backup of <code>~/.ovpn</code> you lose control of the servers, though they keep running.</li>
+            </ul></dd></div>
+            <div><dt>Something else fits better</dt><dd>if you want a panel in the browser (<a href="https://github.com/MHSanaei/3x-ui">3x-ui</a>), WireGuard (<a href="https://github.com/wg-easy/wg-easy">wg-easy</a>) or store apps that set up the server (<a href="https://github.com/amnezia-vpn/amnezia-client">Amnezia</a>).</dd></div>
           </dl>
         </div>
       </section>
@@ -422,25 +502,26 @@
       <section class="start" id="quick-start">
         <div class="wrap">
           <div class="start-need">
-            <h2>Set up a server</h2>
+            <h2>Quick start</h2>
             <p class="actions downloads" data-download="core" hidden></p>
             <p>You need three things before you begin.</p>
             <ul>
-              <li><strong>A clean server</strong> with Debian 12 or Ubuntu 22.04, or later, that you can reach with an SSH key. Port 443 must be free and open.</li>
+              <li><strong>A clean server</strong> with Debian 12 or Ubuntu 22.04, or later, with an SSH key for <code>root</code> or for a user with passwordless <code>sudo</code>. Port 443 must be free and open.</li>
               <li><strong>A domain name</strong> that points to it. No domain yet? Use the IP address of the server in its place for a first try.</li>
               <li><strong>A Mac or Linux computer</strong> with Git, Make and Go 1.27.5 or later, to build the program.</li>
             </ul>
-            <p>Connect to the server once with <code>ssh</code> first and check its host key. For a server you will rely on, harden it with the <a href="https://github.com/agentram/ovpn/blob/main/README.ansible.md">Ansible playbooks</a>.</p>
+            <p>Connect to the server once with <code>ssh</code> first and check its host key: OVPN refuses a server it does not know. For production, prepare the host with the <a href="https://github.com/agentram/ovpn/blob/main/README.ansible.md">Ansible playbooks</a>.</p>
           </div>
           <ol class="commands">
             <li>
-              <h3>Build the program</h3>
-              <div class="copy"><pre tabindex="0"><code>git clone --branch 1.21.1 --depth 1 https://github.com/agentram/ovpn.git
+              <h3>Build the command line</h3>
+              <div class="copy"><pre tabindex="0"><code>git clone --branch 1.21.1 --depth 1 \
+  https://github.com/agentram/ovpn.git
 cd ovpn
 make build</code></pre></div>
             </li>
             <li>
-              <h3>Install the VPN on your server</h3>
+              <h3>Install the server</h3>
               <div class="copy"><pre tabindex="0"><code>./ovpn server add \
   --name &lt;server&gt; \
   --host &lt;server-ip&gt; \
@@ -452,15 +533,15 @@ make build</code></pre></div>
 ./ovpn doctor &lt;server&gt;</code></pre></div>
             </li>
             <li>
-              <h3>Add yourself and get your code</h3>
+              <h3>Add a user</h3>
               <div class="copy"><pre tabindex="0"><code>./ovpn user add --username &lt;user&gt;
 ./ovpn user link \
   --server &lt;server&gt; \
   --username &lt;user&gt;</code></pre></div>
             </li>
             <li>
-              <h3>Connect your phone</h3>
-              <p>Scan the QR code in the terminal with v2rayNG or Hiddify on Android, or Streisand on iPhone. The <a href="doc.html?doc=clients.md">client guide</a> has the official links. Connect and open a website. If it loads, you are done. If not, see <a href="support/">what to check</a>.</p>
+              <h3>Connect a client</h3>
+              <p>Scan the QR code in the terminal with v2rayNG or Hiddify on Android, or Streisand on iPhone. The <a href="doc.html?doc=clients.md">client guide</a> has the official links. Connect and open a website. If it does not load, see <a href="support/">what to check</a>.</p>
             </li>
           </ol>
         </div>
@@ -468,23 +549,23 @@ make build</code></pre></div>
 
       <section class="faq" id="faq">
         <div class="wrap">
-          <h2>Questions people ask</h2>
+          <h2>Questions</h2>
           <div class="answers">
-            <details><summary>Is this OpenVPN?</summary><p>No, only the name is close. OVPN runs Xray with the VLESS protocol, so OpenVPN apps and <code>.ovpn</code> files do not work with it.</p></details>
-            <details><summary>What does it cost?</summary><p>OVPN is free and open source under the Apache 2.0 license. You pay a hosting company for the server and a registrar for the domain.</p></details>
-            <details><summary>Do I need to know Linux?</summary><p>You need to be able to rent a server, point a domain at it and log in with an SSH key. OVPN installs and configures the rest.</p></details>
-            <details><summary>Does it make me anonymous?</summary><p>No. It hides your traffic from the network you are on and hides your address from the sites you visit. The company that hosts your server knows who rents it, and can see where the server connects.</p></details>
-            <details><summary>What can the person who runs the server see?</summary><p>Who is connected, how much traffic they use, and simple connection counts that help with support. OVPN’s statistics do not store page addresses or content. The counts can be switched off. The <a href="doc.html?doc=monitoring.md#connection-diagnostics">monitoring guide</a> lists exactly what is kept.</p></details>
-            <details><summary>Can I share it with family or a small team?</summary><p>That is what it is for. Give each person their own access instead of passing one code around, and you can limit or remove one person without disturbing the others.</p></details>
+            <details><summary>Is this OpenVPN?</summary><p>No, only the name is close. OVPN runs Xray with the VLESS protocol. OpenVPN clients and <code>.ovpn</code> files do not work with it.</p></details>
+            <details><summary>What does the server record about users?</summary><p>Traffic totals, who is connected, and connection counts that help with support. Statistics do not store page addresses or content, and the counts can be switched off. The <a href="doc.html?doc=monitoring.md#connection-diagnostics">monitoring guide</a> lists what is kept.</p></details>
+            <details><summary>What is blocked by default?</summary><p>BitTorrent, public trackers, and connections to bare IPv6 addresses. The <a href="doc.html?doc=security.md">security model</a> explains why and how to change it.</p></details>
+            <details><summary>Does it contact any service of the project?</summary><p>No. There is no account and no telemetry. A server asks a public service which country its own address is in, to show a flag; <code>server set-country</code> turns that off.</p></details>
+            <details><summary>Does it make me anonymous?</summary><p>No. It hides your traffic from the network you are on and your address from the sites you visit. The company that hosts the server knows who rents it and sees where it connects.</p></details>
+            <details><summary>Can two people manage the same servers?</summary><p>Not at the same time from two computers. The database is local and is not synchronized, so keep one copy as the working one.</p></details>
           </div>
         </div>
       </section>
 
       <section class="give" id="donate">
         <div class="wrap">
-          <h2>Help keep OVPN going</h2>
+          <h2>Support the project</h2>
           <div>
-            <p>OVPN is a small open-source project. There is no paid plan, and this site does not track you. If OVPN keeps you or your family connected, you can help pay for its upkeep.</p>
+            <p>OVPN is a small open-source project without a paid plan, and this site does not track you. Donations help pay for its upkeep.</p>
             <p class="actions"><a class="button" href="donate/">Donate with crypto</a><a class="button" href="https://x.com/OVPN_project">Follow on X</a></p>
           </div>
         </div>
@@ -495,14 +576,14 @@ make build</code></pre></div>
           <h2><a href="doc.html">Documentation</a></h2>
           <!-- other-languages: <p class="doc-language">The guides are in English. The <a href="doc.html?doc=clients-ru.md" hreflang="ru">client guide</a> is also available in Russian.</p> -->
           <div class="doc-groups">
-            <div><h3>For the people you share with</h3><ul>
+            <div><h3>For users</h3><ul>
               <li><a href="doc.html?doc=clients.md">Client guide</a></li>
               <li><a href="doc.html?doc=clients-ru.md" hreflang="ru" lang="ru">Инструкция по подключению</a></li>
             </ul></div>
-            <div><h3>For running servers</h3><ul>
+            <div><h3>For operators</h3><ul>
               <li><a href="doc.html?doc=cli.md">Commands</a></li>
               <li><a href="doc.html?doc=subscriptions.md">Subscriptions</a></li>
-              <li><a href="doc.html?doc=transports.md">Connection methods</a></li>
+              <li><a href="doc.html?doc=transports.md">Connection profiles</a></li>
               <li><a href="doc.html?doc=ha.md">High availability</a></li>
               <li><a href="doc.html?doc=monitoring.md">Monitoring</a></li>
               <li><a href="doc.html?doc=troubleshooting.md">Troubleshooting</a></li>
@@ -524,8 +605,7 @@ make build</code></pre></div>
 
     <footer class="site-footer">
       <div class="wrap">
-        <p data-apps="soon">OVPN Core is licensed under the <a href="https://github.com/agentram/ovpn/blob/main/LICENSE">Apache License 2.0</a>.</p>
-        <p data-apps="public" hidden>OVPN Core, OVPN Desk and O Tunnel are licensed under the <a href="https://github.com/agentram/ovpn/blob/main/LICENSE">Apache License 2.0</a>.</p>
+        <p>OVPN is open source under the <a href="https://github.com/agentram/ovpn/blob/main/LICENSE">Apache License 2.0</a>.</p>
         <nav aria-label="Footer"><a href="demo/">Demo</a><a href="doc.html">Docs</a><a href="support/">Support</a><a href="donate/">Donate</a><a href="https://github.com/agentram/ovpn">GitHub</a><a href="https://x.com/OVPN_project">X</a></nav>
       </div>
     </footer>

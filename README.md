@@ -55,11 +55,10 @@ The list of servers, users and keys stays on your computer in `~/.ovpn`.
 | Project | What it is for |
 | --- | --- |
 | **OVPN Core** (this repository) | The command line and everything that runs on the server |
-| [OVPN Desk](https://github.com/agentram/ovpn-desktop-manager) | The same work in a desktop app, with Core built in |
-| [O Tunnel for Android](https://github.com/agentram/ovpn-android-client) | Phone app: scan a code and connect |
-| [O Tunnel for iOS](https://github.com/agentram/ovpn-ios-client) | The same app for iPhone |
+| **OVPN Desk** ([try it in the browser](https://agentram.github.io/ovpn/demo/)) | The same work in a desktop app for macOS, Windows and Linux, with Core built in |
+| **O Tunnel** ([see the demo](https://agentram.github.io/ovpn/demo/#phones)) | Phone app for Android and iPhone: scan a code and connect |
 
-You need only Core and any compatible client; the other projects make daily use easier. O Tunnel is not in the app stores yet, so most people should use an app from the [client guide](docs/clients.md).
+You need only Core and any compatible client. The source of OVPN Desk will be opened first; O Tunnel follows later. Until then use an app from the [client guide](docs/clients.md).
 
 ![OVPN Desk overview with demo servers and users](docs/images/desk-overview.png)
 
@@ -140,7 +139,7 @@ Something does not work? See [troubleshooting](docs/troubleshooting.md).
 | --- | --- | --- |
 | Limit traffic or set an end date | `ovpn user quota-set`, `ovpn user expiry-set` | [Users](docs/cli.md#user-lifecycle) |
 | Give one link or code that keeps profiles up to date | `ovpn user subscription create` | [Subscriptions](docs/subscriptions.md) |
-| Add a second way to connect for difficult networks | `ovpn server profile enable` | [Transport profiles](docs/transports.md) |
+| Add a second way to connect for difficult networks | `ovpn server profile enable` | [Connection profiles](docs/transports.md) |
 | Put one entry address in front of several servers | `ovpn server backend attach` | [High availability](docs/ha.md) |
 | See graphs and get Telegram alerts | `ovpn server monitor up` | [Monitoring](docs/monitoring.md) |
 | Find out why a person cannot connect | `ovpn user diagnose` | [Troubleshooting](docs/troubleshooting.md) |

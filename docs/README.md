@@ -8,7 +8,7 @@ New here? Follow the [quick start](../README.md#quick-start). It goes from a cle
 
 - [Host setup with Ansible](../README.ansible.md): firewall, SSH hardening and updates for a production server
 - [Command guide](cli.md): servers, users, statistics and diagnostics
-- [Transport profiles](transports.md): connection methods, when to add a second one, client support
+- [Connection profiles](transports.md): when to add a second one, client support
 
 **Share access**
 
@@ -35,5 +35,7 @@ New here? Follow the [quick start](../README.md#quick-start). It goes from a cle
 
 ## Related projects
 
-- [OVPN Desk](https://github.com/agentram/ovpn-desktop-manager): desktop app for operators
-- [O Tunnel for Android](https://github.com/agentram/ovpn-android-client) and [for iOS](https://github.com/agentram/ovpn-ios-client): phone apps
+- OVPN Desk: desktop app for operators, [with a demo in the browser](https://agentram.github.io/ovpn/demo/)
+- O Tunnel: phone app for Android and iPhone, [with a demo](https://agentram.github.io/ovpn/demo/#phones)
+
+Their source is not public yet.

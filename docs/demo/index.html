@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'none'; frame-src 'self'; media-src 'self'; base-uri 'none'; form-action 'none'">
     <title>OVPN demo: try the apps in your browser</title>
-    <meta name="description" content="Click through OVPN Desk, a sample terminal and the O Tunnel phone app. Made-up servers and people, nothing to install.">
+    <meta name="description" content="Click through OVPN Desk, a sample terminal and the O Tunnel phone app. Made-up servers and users, nothing to install.">
     <link rel="canonical" href="https://agentram.github.io/ovpn/demo/">
     <link rel="alternate" hreflang="en" href="https://agentram.github.io/ovpn/demo/">
     <link rel="alternate" hreflang="ru" href="https://agentram.github.io/ovpn/ru/demo/">
@@ -20,7 +20,7 @@
     <meta property="og:url" content="https://agentram.github.io/ovpn/demo/">
     <meta property="og:locale" content="en_US">
     <meta property="og:title" content="OVPN demo: try the apps in your browser">
-    <meta property="og:description" content="Click through OVPN Desk, a sample terminal and the O Tunnel phone app. Made-up servers and people, nothing to install.">
+    <meta property="og:description" content="Click through OVPN Desk, a sample terminal and the O Tunnel phone app. Made-up servers and users, nothing to install.">
     <meta property="og:image" content="https://agentram.github.io/ovpn/assets/social.png">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
@@ -28,6 +28,7 @@
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:site" content="@OVPN_project">
     <link rel="preload" href="../assets/fonts/overpass-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <script src="../assets/early.js"></script>
     <link rel="stylesheet" href="../assets/site.css">
     <link rel="stylesheet" href="../assets/phone.css">
     <link rel="stylesheet" href="../assets/demo.css">
@@ -60,10 +61,10 @@
     <main id="main" tabindex="-1">
       <section class="demo-top">
         <div class="wrap">
-          <h1>Try it before you rent&nbsp;anything</h1>
+          <h1>Try it without a&nbsp;server</h1>
           <div class="demo-lede">
-            <p>The desktop app, the terminal and the phone app, all on this page. The servers and people are made up, nothing leaves your browser, and a reload puts everything back.</p>
-            <nav class="demo-jump" aria-label="On this page"><a href="#desk"><b class="lamp"></b>Desktop app</a><a href="#cli"><b class="lamp"></b>Terminal</a><a href="#phones"><b class="lamp"></b>Phone app</a></nav>
+            <p>The desktop app, the command line and the phone app, with made-up servers and users. Nothing leaves your browser, and a reload puts everything back.</p>
+            <nav class="demo-jump" aria-label="On this page"><a href="#desk"><b class="lamp"></b>Desktop app</a><a href="#cli"><b class="lamp"></b>Command line</a><a href="#phones"><b class="lamp"></b>Phone app</a></nav>
           </div>
         </div>
       </section>
@@ -72,10 +73,11 @@
         <div class="wrap">
           <div class="demo-head">
             <h2>OVPN Desk</h2>
-            <p>This is the real window of the desktop app, with made-up servers and people. Click anything.</p>
+            <p class="for-window">The real interface of the desktop app. The servers behind it are simulated, so you can change and break anything.</p>
+            <p class="for-small">The desktop app needs a computer screen, so this is a recording: a user is added on four servers and gets a QR code.</p>
           </div>
           <div class="window" id="desk-window">
-            <div class="window-bar"><svg aria-hidden="true"><use href="#mark"/></svg><span>OVPN Desk, sample data</span><a href="desk/?theme=dark&amp;lang=en" target="_blank" rel="noopener">Open full screen</a></div>
+            <div class="window-bar"><svg aria-hidden="true"><use href="#mark"/></svg><span>OVPN Desk, sample data</span><a class="needs-script" href="desk/?theme=dark&amp;lang=en" target="_blank" rel="noopener">Open full screen</a></div>
             <div class="window-body">
               <img src="../assets/desk/overview-960.webp" width="960" height="600" alt="">
               <button class="button primary window-start" type="button" hidden>Start the desktop app</button>
@@ -83,17 +85,17 @@
             </div>
           </div>
           <div class="desk-small">
-            <video controls muted playsinline preload="none" width="760" height="920" poster="../assets/desk/add-person-narrow.webp" aria-label="Screen recording of OVPN Desk: a person is added to four demo servers, then their QR code appears. No sound.">
+            <video controls muted playsinline preload="none" width="760" height="920" poster="../assets/desk/add-person-narrow.webp" aria-label="Screen recording of OVPN Desk: a user is added on four demo servers, then their QR code appears. No sound.">
               <source src="../assets/desk/add-person-narrow.mp4" type="video/mp4">
               <source src="../assets/desk/add-person-narrow.webm" type="video/webm">
             </video>
-            <p>The app is made for a computer screen. You can still <a href="desk/?theme=dark&amp;lang=en">open it on this one</a>, but it will be cramped.</p>
+            <p class="needs-script">You can still <a href="desk/?theme=dark&amp;lang=en">open the live app on this screen</a>. It will be cramped.</p>
           </div>
           <div class="missions">
             <h3>Three things to try</h3>
             <ul>
               <li>Daniel’s access ends in a few days. Press <strong>Extend</strong> and choose a later date.</li>
-              <li>Open <strong>Users</strong>, add somebody and follow the change from server to server.</li>
+              <li>Open <strong>Users</strong>, add one and follow the change from server to server.</li>
               <li>Open <strong>Servers</strong>, choose one and look at its connections and backups.</li>
             </ul>
           </div>
@@ -104,8 +106,8 @@
       <section class="demo-cli" id="cli">
         <div class="wrap">
           <div class="demo-head">
-            <h2>The terminal</h2>
-            <p>The same work as text. The commands are real; the answers are made up, in the format of OVPN 1.21.0.</p>
+            <h2>Command line</h2>
+            <p>A sample terminal. The commands and the format of the answers are those of the real program; the data is made up. Try adding a server of your own.</p>
           </div>
           <div class="terminal" id="terminal">
             <pre tabindex="0"><code>$ ovpn user add --username sofia
@@ -120,7 +122,7 @@ user added on 2 servers: sofia</code></pre>
         <div class="wrap">
           <div class="demo-head">
             <h2>O Tunnel</h2>
-            <p>What the people you share with see. These phones are drawn after the real apps, with made-up servers. They connect to nothing.</p>
+            <p>What your users see. The phones are drawn after the real apps and connect to nothing.</p>
             <ul>
               <li>Turn the VPN off and on with the big button.</li>
               <li>Change the profile while it is connected.</li>
@@ -136,15 +138,14 @@ user added on 2 servers: sofia</code></pre>
 
       <section class="demo-end">
         <div class="wrap">
-          <h2>Ready for a real one?</h2>
-          <p class="actions"><a class="button primary" href="../#quick-start">Set up a server</a><a class="button" href="../doc.html">Read the docs</a></p>
+          <h2>Install it on a server</h2>
+          <p class="actions"><a class="button primary" href="../#quick-start">Quick start</a><a class="button" href="../doc.html">Read the docs</a></p>
         </div>
       </section>
     </main>
     <footer class="site-footer">
       <div class="wrap">
-        <p data-apps="soon">OVPN Core is licensed under the <a href="https://github.com/agentram/ovpn/blob/main/LICENSE">Apache License 2.0</a>.</p>
-        <p data-apps="public" hidden>OVPN Core, OVPN Desk and O Tunnel are licensed under the <a href="https://github.com/agentram/ovpn/blob/main/LICENSE">Apache License 2.0</a>.</p>
+        <p>OVPN is open source under the <a href="https://github.com/agentram/ovpn/blob/main/LICENSE">Apache License 2.0</a>.</p>
         <nav aria-label="Footer"><a href="../demo/">Demo</a><a href="../doc.html">Docs</a><a href="../support/">Support</a><a href="../donate/">Donate</a><a href="https://github.com/agentram/ovpn">GitHub</a><a href="https://x.com/OVPN_project">X</a></nav>
       </div>
     </footer>

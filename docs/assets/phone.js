@@ -48,6 +48,7 @@
     let chosen = 0;
     let state = "off";
     let timer = 0;
+    let scanning = 0;
     let touched = false;
 
     root.dataset.theme ||= "dark";
@@ -118,10 +119,10 @@
       state = next;
       draw(words);
     }
+    const after = (action, wait) => (still.matches ? action() : setTimeout(action, wait));
     const later = (action, wait) => {
       clearTimeout(timer);
-      if (still.matches) action();
-      else timer = setTimeout(action, wait);
+      timer = after(action, wait);
     };
     function connect() {
       set("connecting");
@@ -138,9 +139,9 @@
       set("switching", system.switching(profiles[index][1]));
       later(() => set("on"), 1200);
     }
+    // Looking at another screen does not disturb the connection.
     function go(name, focus) {
-      clearTimeout(timer);
-      if (!["off", "on"].includes(state)) set(name === "main" ? "on" : "off");
+      clearTimeout(scanning);
       root.querySelectorAll(".p-view").forEach((view) => { view.hidden = view.dataset.view !== name; });
       if (focus) $(`[data-view="${name}"] button`).focus({ preventScroll: true });
     }
@@ -170,14 +171,16 @@
         draw();
       } else if ("other" in button.dataset) {
         go("main", byKey);
+        const wasOff = state === "off";
         pick((chosen + 1) % profiles.length);
+        if (wasOff) connect();
       } else if ("paste" in button.dataset) received(byKey);
       else if ("scan" in button.dataset) {
         go("scan", byKey);
         $('[data-view="scan"] p').textContent = t("Point the camera at the QR code");
-        later(() => {
+        scanning = after(() => {
           $('[data-view="scan"] p').textContent = t("Code recognized");
-          later(() => received(byKey), 700);
+          scanning = after(() => received(byKey), 700);
         }, 1700);
       } else if (button.parentElement.matches(".p-chips")) pick([...button.parentElement.children].indexOf(button));
     });

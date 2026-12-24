@@ -146,7 +146,7 @@ a[href^="https://"]::after { content: "\2060"; padding-left: 0.95em; background:
   .js .site-nav a { padding: 12px 14px 8px; font-size: 1.25rem; }
 }
 @media (max-width: 520px) {
-  .wrap { width: calc(100% - 36px); }
+  .wrap { width: calc(100% - 44px); }
   .site-header .wrap { gap: 8px; }
   .site-header .brand { gap: 8px; font-size: 1.375rem; }
   .languages { gap: 0; }

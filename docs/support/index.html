@@ -28,6 +28,7 @@
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:site" content="@OVPN_project">
     <link rel="preload" href="../assets/fonts/overpass-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <script src="../assets/early.js"></script>
     <link rel="stylesheet" href="../assets/site.css">
     <link rel="stylesheet" href="../assets/support.css">
     <script src="../assets/site-config.js" defer></script>
@@ -55,20 +56,20 @@
       <section class="support-top">
         <div class="wrap">
           <h1>Something is not working</h1>
-          <p>Start with the side you are on.</p>
+          <p>Two checklists: one for a VPN user, one for the operator of the server.</p>
         </div>
       </section>
 
       <section class="sides">
         <div class="wrap">
           <div class="side side-phone">
-            <h2>I was given access</h2>
+            <h2>I use the VPN</h2>
             <ol>
               <li><strong>Turn the VPN off.</strong> If websites still do not open, the problem is your own internet connection.</li>
               <li><strong>Choose another profile,</strong> if your app shows more than one, and connect again.</li>
               <li><strong>Check that the app fits the code.</strong> A code that starts with <strong>OT1:</strong> works only in O Tunnel. For any other app, ask for a link or a QR code.</li>
-              <li><strong>Import the link again.</strong> The person who runs the server may have changed something.</li>
-              <li><strong>Ask that person.</strong> Only they can see whether your access has ended or reached its limit.</li>
+              <li><strong>Import the link again.</strong> The operator may have changed the server.</li>
+              <li><strong>Ask the operator.</strong> Only they see whether your access has ended or reached its limit.</li>
             </ol>
             <p><a href="../doc.html?doc=clients.md">Client guide</a>, also <a href="../doc.html?doc=clients-ru.md" hreflang="ru">in Russian</a></p>
           </div>
@@ -76,9 +77,9 @@
             <h2>I run the server</h2>
             <ol>
               <li><strong>Check the server.</strong> Look for a line that says WARN or FAIL; it comes with a hint. <code>ovpn doctor &lt;server&gt;</code></li>
-              <li><strong>Check the person:</strong> limit, end date and recent connections. <code>ovpn user diagnose <span>--server &lt;server&gt;</span> <span>--username &lt;user&gt;</span></code></li>
-              <li><strong>Test their access</strong> from your own computer. <code>ovpn user probe <span>--server &lt;server&gt;</span> <span>--username &lt;user&gt;</span></code></li>
-              <li><strong>Try a second way to connect,</strong> if it fails only on some networks. <a href="../doc.html?doc=transports.md">Connection methods</a></li>
+              <li><strong>Check the user:</strong> quota, end date and recent connections. <code>ovpn user diagnose <span>--server &lt;server&gt;</span> <span>--username &lt;user&gt;</span></code></li>
+              <li><strong>Test the user’s access</strong> from your computer. <code>ovpn user probe <span>--server &lt;server&gt;</span> <span>--username &lt;user&gt;</span></code></li>
+              <li><strong>Enable a second profile,</strong> if it fails only on some networks. <a href="../doc.html?doc=transports.md">Connection profiles</a></li>
             </ol>
             <p><a href="../doc.html?doc=troubleshooting.md">Troubleshooting guide</a></p>
           </div>
@@ -102,16 +103,15 @@
 
       <section class="back">
         <div class="wrap">
-          <h2>Support goes both ways</h2>
-          <p>OVPN is a small open-source project. If it is useful to you, you can help pay for its upkeep.</p>
+          <h2>Support the project</h2>
+          <p>OVPN is a small open-source project without a paid plan. Donations help pay for its upkeep.</p>
           <p class="actions"><a class="button" href="../donate/">Donate with crypto</a></p>
         </div>
       </section>
     </main>
     <footer class="site-footer">
       <div class="wrap">
-        <p data-apps="soon">OVPN Core is licensed under the <a href="https://github.com/agentram/ovpn/blob/main/LICENSE">Apache License 2.0</a>.</p>
-        <p data-apps="public" hidden>OVPN Core, OVPN Desk and O Tunnel are licensed under the <a href="https://github.com/agentram/ovpn/blob/main/LICENSE">Apache License 2.0</a>.</p>
+        <p>OVPN is open source under the <a href="https://github.com/agentram/ovpn/blob/main/LICENSE">Apache License 2.0</a>.</p>
         <nav aria-label="Footer"><a href="../demo/">Demo</a><a href="../doc.html">Docs</a><a href="../support/">Support</a><a href="../donate/">Donate</a><a href="https://github.com/agentram/ovpn">GitHub</a><a href="https://x.com/OVPN_project">X</a></nav>
       </div>
     </footer>
