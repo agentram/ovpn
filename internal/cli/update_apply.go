@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"strings"
 	"time"
 
@@ -29,7 +28,7 @@ const (
 
 // say reports a step of an update as it happens: a server takes minutes.
 func (a *App) say(server, format string, args ...any) {
-	var out io.Writer = a.output()
+	out := a.output()
 	if a.live != nil {
 		out = a.live
 	}
@@ -132,7 +131,7 @@ func (a *App) updateHealth(name string, attempts int) error {
 
 func (a *App) verifyUpdate(srv model.Server, pools []updatePool) error {
 	if err := a.verifyServerOperation(); err != nil {
-		return errors.New("Xray or ovpn-agent did not become ready")
+		return errors.New("one of Xray and ovpn-agent did not become ready")
 	}
 	if err := a.updateHealth(srv.Name, updateCheckRetries); err != nil {
 		return err

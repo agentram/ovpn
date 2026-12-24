@@ -29,7 +29,6 @@ type updateFixture struct {
 	fail string
 
 	mu       sync.Mutex
-	images   map[string]string
 	broken   map[string]bool // servers whose doctor fails after their deploy
 	poolDown map[int64]bool
 	exec     func(server, cmd string) (string, bool)

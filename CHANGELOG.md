@@ -4,6 +4,18 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog and this repository uses plain semantic versions without a `v` prefix.
 
+## 1.22.0
+
+- `ovpn update` shows which servers are behind this release, which image versions would change, which running versions have a known security problem and whether the host waits for a restart. It changes nothing. `--json` prints the report, `--offline` does not ask GitHub for the newest release.
+- `ovpn update apply <server>` and `ovpn update apply --all` update servers one at a time, VPN servers first and pool entries last (#124). Each one is checked, backed up, updated and checked again; a failed check returns the server to the backup and stops the rest. A server behind an entry is restarted only while the pool has another available server. The command refuses servers with undeployed settings, and a server pinned to a newer Xray keeps it.
+- Xray 26.12.22 replaces 26.7.28 (#123). Existing links, keys and users stay as they are. Xray no longer listens with MPTCP on the public port, which exposed servers to a bug in the Linux kernel (CVE-2026-98432). Generated Xray configurations use the flat outbound format, which old and new Xray versions accept. Xray no longer sets a default minimum client version for REALITY.
+- New versions of HAProxy 3.2, nginx 1.30, Alpine 3.25, Prometheus, Alertmanager, Grafana 12.4, node-exporter, cAdvisor and Knife, of the Go libraries, and of the CI tools. Almost every image update fixes published vulnerabilities.
+- `deploy` downloads new images before it stops anything, so a slow or failed download no longer interrupts users.
+- `server restore` creates the log directory of Xray with the right owner. Before, Xray kept restarting after a restore of a server that records connections, until `doctor` or `deploy` ran.
+- `doctor` has a check for known security problems in the running versions and for a pending host restart.
+- For maintainers: `scripts/versions.py` compares every pin with upstream and rewrites it in all places, and a weekly workflow keeps one Issue with the result. The [update guide](docs/upgrades.md) has a short path for operators and one for maintainers.
+- The workspace database is unchanged.
+
 ## 1.21.0
 
 - Client profiles show the flag of the server's country (#117). The next deploy of a server whose country is unknown, also of an existing one, and every `server init` detect the country: the server asks a public service which country its own address belongs to (Cloudflare, then ipinfo.io and country.is), so the request carries no workspace data. Names of published profiles and new links then start with the flag, for example `🇩🇪 example-node · REALITY`; clients such as Happ use it as the server icon. A failed lookup never fails the deploy.

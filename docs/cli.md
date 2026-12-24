@@ -41,6 +41,8 @@ The SSH calls of one command share one connection per server through OpenSSH con
 | Set REALITY client policy | `./ovpn server set-reality-min-client-version <server> <x.y.z\|default>` |
 | Correct the country flag of client profiles | `./ovpn server set-country <server> <auto\|code\|none>` |
 | Normal deploy | `./ovpn deploy <server>` |
+| See which servers are behind this release | `./ovpn update` |
+| Update servers, with a backup and automatic rollback | `./ovpn update apply <server>` or `--all` |
 | Full health check | `./ovpn doctor <server>` |
 | Check client HTTPS traffic | `./ovpn user probe --server <server> --username <user> --json` |
 | Export a multi-server subscription | `./ovpn user subscription export --username <user> --out ./subscription.txt` |
@@ -66,8 +68,7 @@ Register a normal VPN host:
   --domain <client-domain> \
   --ssh-user root \
   --ssh-port 22 \
-  --ssh-identity ~/.ssh/id_rsa \
-  --xray-version 26.7.28
+  --ssh-identity ~/.ssh/id_rsa
 ```
 
 Useful server flags:

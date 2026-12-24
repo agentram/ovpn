@@ -14,6 +14,7 @@ This document describes the **public** repository automation and its safety boun
 
 - `ci.yml`: repository hygiene, template validation, actionlint, Go checks, Compose validation, and Ansible syntax/lint
 - `security.yml`: gitleaks working-tree scan plus Trivy filesystem scanning and optional SARIF upload
+- `updates.yml`: weekly comparison of the pinned versions with upstream; keeps one Issue, see [For maintainers](upgrades.md#for-maintainers)
 - `release.yml`: validate `VERSION`/`CHANGELOG.md`, build artifacts, and publish a new release when both files move together on `main`
 
 Operational infrastructure workflows are intentionally kept out of the public repository.
@@ -58,7 +59,7 @@ Public workflows do not require infrastructure secrets.
 Recommended repository settings:
 
 - enable Dependabot alerts and security updates
-- keep Dependabot version updates grouped and monthly for routine Go/GitHub Actions updates
+- keep Dependabot version updates grouped and monthly for routine Go, GitHub Actions and Ansible tool updates
 - enable private vulnerability reporting
 - enable code scanning only if you want SARIF uploads from `security.yml`
 - protect `main` with required pull requests and required checks:

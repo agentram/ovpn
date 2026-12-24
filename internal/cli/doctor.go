@@ -278,7 +278,7 @@ func checkLocalConfig(srv model.Server) doctor.Check {
 	if srv.IsTransportProfileEnabled(model.TransportProfileRealityTCPVision) {
 		minimum := srv.RealityMinClientVersion
 		if minimum == "" {
-			minimum = "not set (Xray before 26.10 may refuse third-party client cores)"
+			minimum = "not set (Xray 26.7.28 may refuse third-party client cores)"
 		} else {
 			warns = append(warns, "custom REALITY minimum client version is enabled; keep client TLS fingerprints current")
 		}
