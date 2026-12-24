@@ -400,7 +400,7 @@ test.describe("home page", () => {
     await expect(ways.getByRole("heading")).toHaveText(["Command line", "OVPN Desk", "O Tunnel"]);
     for (const [index, id] of ["cli", "desk", "phones"].entries()) {
       await page.goto("");
-      await ways.nth(index).getByRole("link").click();
+      await ways.nth(index).getByRole("link", { name: /^Try/ }).click();
       await expect(page).toHaveURL(new RegExp(`/ovpn/demo/#${id}$`));
       await expect(page.locator(`#${id}`)).toBeInViewport();
     }
@@ -726,14 +726,15 @@ test.describe("companion apps", () => {
       body: read("assets/site-config.js").replace(/public: \{.*\}/, "public: { desk: false, android: false, ios: false }"),
     }));
     await open(page, "");
-    for (const name of repositories) await expect(page.locator(`a[href*="${name}"]`)).toHaveCount(0);
+    // The downloads of the published apps and their guide are ordinary links.
+    for (const name of repositories.slice(2)) await expect(page.locator(`a[href*="${name}"]`)).toHaveCount(0);
     for (const link of await page.locator("[data-app]").all()) await expect(link).toBeHidden();
   });
 
-  test("OVPN Desk is public and linked, the phone apps are not", async ({ page }) => {
+  test("OVPN Desk and O Tunnel for Android are public and linked, the iPhone app is not", async ({ page }) => {
     await open(page, "");
-    await expect(page.locator('a[href="https://github.com/agentram/ovpn-desktop-manager"]')).toBeVisible();
-    for (const name of repositories.slice(1)) await expect(page.locator(`a[href*="${name}"]`)).toHaveCount(0);
+    for (const name of repositories.slice(0, 2)) await expect(page.locator(`a[href="https://github.com/agentram/${name}"]`)).toBeVisible();
+    for (const name of repositories.slice(2)) await expect(page.locator(`a[href*="${name}"]`)).toHaveCount(0);
   });
 });
 
@@ -749,20 +750,39 @@ test.describe("downloads", () => {
     }
   });
 
+  const withFiles = (app, list, config = read("assets/site-config.js")) => config.replace(new RegExp(`^ {4}${app}: \\[[\\s\\S]*?\\],$`, "m"), `    ${app}: ${list},`);
+  const useConfig = (page, body) => page.route("**/assets/site-config.js", (route) => route.fulfill({ contentType: "text/javascript", body }));
+
   test("have no button before there is a file", async ({ page }) => {
-    const config = read("assets/site-config.js");
-    test.skip(!/desk: \[\],\s+android: \[\],/.test(config), "there are files");
+    await useConfig(page, withFiles("desk", "[]", withFiles("android", "[]")));
     await open(page, "");
-    await expect(page.locator("[data-download]")).toHaveCount(2);
+    await expect(page.locator("[data-download]")).toHaveCount(3);
     for (const app of ["desk", "android"]) for (const place of await page.locator(`[data-download="${app}"]`).all()) await expect(place).toBeHidden();
+  });
+
+  test("offer OVPN Desk for every system in every language", async ({ page }) => {
+    const latest = "https://github.com/agentram/ovpn-desktop-manager/releases/latest/download/";
+    for (const [folder, label] of [["", "Download for {system}"], ["ru/", "Скачать для {system}"], ["zh/", "下载 {system} 版"]]) {
+      await open(page, folder);
+      const buttons = page.locator('[data-download="desk"] a');
+      await expect(buttons).toHaveText(["macOS ARM", "macOS Intel", "Windows x86-64", "Linux x86-64"].map((system) => label.replace("{system}", system)));
+      expect(await buttons.evaluateAll((links) => links.map((link) => link.href))).toEqual(
+        ["macos-arm64.tar.gz", "macos-amd64.tar.gz", "windows-amd64.zip", "linux-amd64.tar.gz"].map((file) => `${latest}ovpn-desk-${file}`));
+      await expect(page.locator('.get-app a[href$="/docs/install.md#download"]')).toBeVisible();
+    }
+  });
+
+  test("offer O Tunnel for Android in every language", async ({ page }) => {
+    for (const [folder, label] of [["", "Download for Android"], ["ru/", "Скачать для Android"], ["zh/", "下载 Android 版"]]) {
+      await open(page, folder);
+      await expect(page.locator('[data-download="android"]').getByRole("link", { name: label })).toHaveAttribute("href",
+        "https://github.com/agentram/ovpn-android-client/releases/latest/download/o-tunnel-android.apk");
+    }
   });
 
   test("appear from one list", async ({ page }) => {
     const href = "https://github.com/agentram/ovpn/releases/download/9.9.9/example.dmg";
-    await page.route("**/assets/site-config.js", (route) => route.fulfill({
-      contentType: "text/javascript",
-      body: read("assets/site-config.js").replace(/^ {4}desk: \[.*$/m, `    desk: [{ system: "macOS", href: "${href}" }],`),
-    }));
+    await useConfig(page, withFiles("desk", `[{ system: "macOS", href: "${href}" }]`));
     await open(page, "");
     await expect(page.locator('[data-download="desk"]').getByRole("link", { name: "Download for macOS" })).toHaveAttribute("href", href);
     await open(page, "ru/");
