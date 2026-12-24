@@ -153,7 +153,9 @@ func (a *App) deployServer(srv model.Server, bootstrap bool) (err error) {
 	}
 	a.detectServerCountry(srv, bootstrap)
 	a.log().Info("deploy workflow completed", "server", srv.Name, "host", srv.Host, "config_hash", rev.ConfigHash, "build", rev.Description)
-	fmt.Fprintln(a.output(), "deploy complete")
+	if a.live == nil {
+		fmt.Fprintln(a.output(), "deploy complete")
+	}
 	return nil
 }
 

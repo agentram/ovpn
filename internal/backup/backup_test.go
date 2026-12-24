@@ -115,7 +115,7 @@ func TestBuildRemoteScripts(t *testing.T) {
 			t.Fatalf("backup script missing %q: %q", want, backup)
 		}
 	}
-	for _, want := range []string{"sudo tar -xzf", "sudo rm -rf /opt/ovpn", "ovpn-agent-data"} {
+	for _, want := range []string{"sudo tar -xzf", "sudo rm -rf /opt/ovpn", "ovpn-agent-data", "sudo install -d -m 0770 -o 65532 -g 65532 /opt/ovpn/logs"} {
 		if !strings.Contains(restore, want) {
 			t.Fatalf("restore script missing %q: %q", want, restore)
 		}
