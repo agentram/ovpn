@@ -57,7 +57,7 @@ func TestDefaultImagesHaveNoKnownProblem(t *testing.T) {
 		}
 	}
 	for image, bad := range map[string]bool{
-		"ghcr.io/xtls/xray-core:26.7.28": true, "ghcr.io/xtls/xray-core:26.10.31": false, "ghcr.io/xtls/xray-core:latest": false,
+		"grafana/grafana:12.4.12": true, "grafana/grafana:12.4.18": false, "grafana/grafana:latest": false,
 		"nginx:1.30.5-alpine": true, "registry.example:5000/nginx": false, "prom/alertmanager:v0.34.1": true,
 	} {
 		if (SecurityProblem(image) != "") != bad {

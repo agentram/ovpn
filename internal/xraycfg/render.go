@@ -780,13 +780,14 @@ func BuildVLESSLink(in LinkInput) string {
 			urlEscapeLabel(label),
 		)
 	}
-	// Keep pbk query key for broad client compatibility.
+	// Keep pbk query key for broad client compatibility. Mihomo leaves the post-quantum key out of
+	// its first packet unless the last parameter asks for it; other clients ignore the parameter.
 	spx := ""
 	if spiderX != "" {
 		spx = "&spx=" + url.QueryEscape(spiderX)
 	}
 	return fmt.Sprintf(
-		"vless://%s@%s?security=reality&encryption=none&pbk=%s&fp=%s&type=tcp&flow=%s&sni=%s&sid=%s%s#%s",
+		"vless://%s@%s?security=reality&encryption=none&pbk=%s&fp=%s&type=tcp&flow=%s&sni=%s&sid=%s%s&support-x25519mlkem768=true#%s",
 		in.UUID,
 		endpoint,
 		in.Password,

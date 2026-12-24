@@ -30,7 +30,8 @@ For each server `update apply`:
    connection on that server;
 5. checks again. If a check fails, it returns the server to the backup.
 
-Users, links, keys and settings stay as they are. With `--all`, servers are updated one at a
+Users, links, keys and settings stay as they are. One case needs a decision from you:
+[old client apps](#old-client-apps). With `--all`, servers are updated one at a
 time, VPN servers first and pool entries last. The first failure stops the rest. Behind an entry,
 a VPN server is restarted only while the pool has another available server. `--dry-run` shows the
 order without changes.
@@ -44,10 +45,34 @@ Once a month is enough. Update sooner when `ovpn update` or `ovpn doctor` shows 
 | --- | --- |
 | `it already has a problem` | Nothing was changed. Fix what `ovpn doctor <server>` shows and repeat. |
 | `saved settings are not deployed` | Run `ovpn deploy <server>`, which also brings the new versions, or revert the setting. |
+| `old apps connect to it now` | Nothing was changed. See [old client apps](#old-client-apps). |
 | `no other server of the pool is available` | Nothing was changed. Bring another pool server back first. |
 | `failed and was rolled back` | The server works on the previous version. Run `ovpn doctor <server>` and report the reason in an Issue. |
 | `the return to the backup failed too` | Run the `ovpn server restore` command from the message. |
 | The computer lost power or the network | Run `ovpn deploy <server>`: it completes the update. |
+
+### Old client apps
+
+Xray 26.9.8 and later accept a REALITY connection only when the app sends a post-quantum key
+(X25519MLKEM768) in its first packet. These apps do:
+
+| App core | Works with the new Xray |
+| --- | --- |
+| Xray | 26.3.27 and later: current v2rayNG, v2rayN, Happ and O Tunnel builds |
+| sing-box | 1.14.6 and later; Hiddify needs a build from November 2026 or later |
+| Mihomo | with a link or subscription from OVPN 1.22.0 or later; before Mihomo 1.19.35 the link also needs `--fingerprint chrome` |
+
+Most servers already refuse older apps. If yours lets them in, because you lowered
+`set-reality-min-client-version` or it runs an Xray from before July 2026, `update apply` stops
+and tells you. Then choose:
+
+- ask the users to update their apps, publish the subscriptions again with
+  `ovpn subscription sync`, and repeat with `--drop-old-clients`;
+- or run `ovpn deploy <server>`: it updates everything except Xray, also turns MPTCP off, and old
+  apps keep working. Move Xray later.
+
+If users lose access after the update, return Xray to its previous version as described in
+[choose a version yourself](#choose-a-version-yourself). Other profiles are not affected.
 
 ### The host itself
 

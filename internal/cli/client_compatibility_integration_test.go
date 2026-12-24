@@ -211,6 +211,9 @@ func TestClientCoreCompatibility(t *testing.T) {
 			}
 			return
 		}
+		if core == "mihomo-old-link" {
+			core, link = "mihomo", strings.Replace(link, "&support-x25519mlkem768=true", "", 1)
+		}
 		config, command := compatibilityClientConfig(t, core, link)
 		file := filepath.Join(t.TempDir(), "client.json")
 		writeCompatibilityFile(t, file, config)
@@ -286,7 +289,12 @@ func TestClientCoreCompatibility(t *testing.T) {
 	t.Run("xray-default-policy", func(t *testing.T) { check(t, "xray", "chrome", true) })
 	t.Run("native-default-policy", func(t *testing.T) { check(t, "native", "firefox", true) })
 	t.Run("subscription-default-policy", func(t *testing.T) { check(t, "native-subscription", "firefox", true) })
-	t.Run("sing-box-default-policy-refused", func(t *testing.T) { check(t, "sing-box", "chrome", false) })
+	t.Run("sing-box-default-policy", func(t *testing.T) { check(t, "sing-box", "chrome", true) })
+	// Links from before 1.22.0 do not ask Mihomo for the post-quantum key; `ovpn update` warns about it.
+	t.Run("mihomo-old-link-refused", func(t *testing.T) { check(t, "mihomo-old-link", "chrome", false) })
+	renderServer("26.3.27", true)
+	mustCompatibilityDocker(t, "restart", serverContainer)
+	t.Run("sing-box-minimum-refused", func(t *testing.T) { check(t, "sing-box", "chrome", false) })
 	renderServer("1.0.0", true)
 	mustCompatibilityDocker(t, "restart", serverContainer)
 	for _, core := range []string{"xray", "sing-box", "mihomo", "native"} {
@@ -300,7 +308,7 @@ func TestClientCoreCompatibility(t *testing.T) {
 	t.Run("native-disabled-user-refused", func(t *testing.T) { check(t, "native", "firefox", false) })
 	renderServer("default", true)
 	mustCompatibilityDocker(t, "restart", serverContainer)
-	t.Run("reset-restores-default-policy", func(t *testing.T) { check(t, "sing-box", "chrome", false) })
+	t.Run("reset-restores-default-policy", func(t *testing.T) { check(t, "sing-box", "chrome", true) })
 	profileCmd := app.serverCmd()
 	profileCmd.SetArgs([]string{"profile", "switch", "main", model.TransportProfileTLSSelfSNIWeb})
 	if _, _, err := captureStdoutStderr(t, profileCmd.Execute); err != nil {
@@ -492,7 +500,7 @@ func compatibilityClientConfig(t *testing.T, core, link string) ([]byte, []strin
 	case "mihomo":
 		config = map[string]any{
 			"external-controller": "0.0.0.0:9090", "socks-port": 1080, "allow-lan": true, "bind-address": "*", "mode": "rule", "log-level": "warning",
-			"proxies": []any{map[string]any{"name": "vpn", "type": "vless", "server": u.Hostname(), "port": 443, "uuid": u.User.Username(), "flow": q.Get("flow"), "tls": true, "servername": q.Get("sni"), "client-fingerprint": q.Get("fp"), "reality-opts": map[string]any{"public-key": q.Get("pbk"), "short-id": q.Get("sid")}}},
+			"proxies": []any{map[string]any{"name": "vpn", "type": "vless", "server": u.Hostname(), "port": 443, "uuid": u.User.Username(), "flow": q.Get("flow"), "tls": true, "servername": q.Get("sni"), "client-fingerprint": q.Get("fp"), "reality-opts": map[string]any{"public-key": q.Get("pbk"), "short-id": q.Get("sid"), "support-x25519mlkem768": q.Get("support-x25519mlkem768") == "true"}}},
 			"rules":   []string{"MATCH,vpn"},
 		}
 		command = []string{"-f", "/config.json"}
@@ -507,7 +515,7 @@ func compatibilityClientConfig(t *testing.T, core, link string) ([]byte, []strin
 			stream := cfg["outbounds"].([]any)[0].(map[string]any)["streamSettings"].(map[string]any)
 			delete(stream, "realitySettings")
 			stream["security"] = "tls"
-			stream["tlsSettings"] = map[string]any{"serverName": q.Get("sni"), "fingerprint": q.Get("fp"), "alpn": alpn}
+			stream["tlsSettings"] = map[string]any{"serverName": q.Get("sni"), "fingerprint": q.Get("fp"), "alpn": alpn, "certificates": []any{map[string]any{"usage": "verify", "certificateFile": "/fixture-ca.pem"}}}
 		case "sing-box":
 			tlsSettings := cfg["outbounds"].([]any)[0].(map[string]any)["tls"].(map[string]any)
 			delete(tlsSettings, "reality")

@@ -102,6 +102,8 @@ type serverUpdate struct {
 	Security      []string        `json:"security"`
 	RestartNeeded bool            `json:"restart_needed"`
 	Note          string          `json:"note,omitempty"`
+	// OldClients is set when the new Xray refuses clients that the server lets in now.
+	OldClients bool `json:"old_clients_lose_access"`
 
 	server     model.Server
 	targetXray string
@@ -126,6 +128,26 @@ func targetXrayVersion(pin string) string {
 	return pin
 }
 
+// dropsOldClients reports whether moving to the target Xray cuts off clients that the server lets
+// in now. Since 26.9.8 a REALITY server needs a post-quantum key (X25519MLKEM768) in the first
+// packet. Clients older than 26.3.27 may not send it. From 26.7.11 until then Xray refused such
+// clients by default, so only an older pin or a lowered minimum version lets them in.
+func dropsOldClients(srv model.Server, target string) bool {
+	older := func(version, than string) bool {
+		order, ok := defaults.CompareVersions(normalizeXrayVersionTag(version), than)
+		return ok && order < 0
+	}
+	if !srv.IsTransportProfileEnabled(model.TransportProfileRealityTCPVision) || !older(srv.XrayVersion, "26.9.8") || older(target, "26.9.8") {
+		return false
+	}
+	if minimum := strings.TrimSpace(srv.RealityMinClientVersion); minimum != "" {
+		return older(minimum, "26.3.27")
+	}
+	return older(srv.XrayVersion, "26.7.11")
+}
+
+const oldClientsNote = "old apps connect to it now, and the new Xray refuses them; see docs/upgrades.md#old-client-apps"
+
 // deployedCore returns the OVPN version of the last recorded deploy, or an empty string.
 func (a *App) deployedCore(serverID int64) (string, error) {
 	rev, err := a.store.LatestDeployRevision(a.ctx, serverID)
@@ -144,6 +166,7 @@ func (a *App) deployedCore(serverID int64) (string, error) {
 // itself has to be asked.
 func (a *App) localUpdateState(srv model.Server) (serverUpdate, error) {
 	u := serverUpdate{Name: srv.Name, Role: srv.NormalizedRole(), Changes: []versionChange{}, Security: []string{}, server: srv, targetXray: targetXrayVersion(srv.XrayVersion)}
+	u.OldClients = dropsOldClients(srv, u.targetXray)
 	if srv.LastDeployAt == nil {
 		u.State = updateNotDeployed
 		return u, nil
@@ -219,7 +242,7 @@ func (a *App) updateStates(servers []model.Server) ([]serverUpdate, error) {
 
 // updateTargets returns the servers to update in the order of the update: VPN servers first,
 // then the pool entries, which need their backends. It refuses when a server cannot be updated.
-func (a *App) updateTargets(names []string, all bool) ([]model.Server, error) {
+func (a *App) updateTargets(names []string, all, dropOldClients bool) ([]model.Server, error) {
 	if all == (len(names) > 0) {
 		return nil, errors.New("name the servers to update or pass --all")
 	}
@@ -251,6 +274,9 @@ func (a *App) updateTargets(names []string, all bool) ([]model.Server, error) {
 		case updateNotDeployed:
 			problems = append(problems, fmt.Sprintf("%s: not deployed yet; run `ovpn server init %s`", srv.Name, srv.Name))
 		case "":
+			if u.OldClients && !dropOldClients {
+				problems = append(problems, fmt.Sprintf("%s: %s. Repeat with --drop-old-clients when they are updated, or run `ovpn deploy %s` to update everything except Xray", srv.Name, oldClientsNote, srv.Name))
+			}
 		default:
 			problems = append(problems, srv.Name+": "+u.Note)
 		}

@@ -8,13 +8,13 @@ import (
 
 // KnownProblem names a security problem that affects OVPN servers and the first version
 // without it. `ovpn update` and `ovpn doctor` warn about servers that run an older one.
+// Xray with MPTCP is not listed: whether the port listens with it is read from the server.
 // Raise an entry when an update fixes something that matters for how OVPN uses the image.
 type KnownProblem struct {
 	Repo, FixedIn, Reason string
 }
 
 var KnownProblems = []KnownProblem{
-	{DefaultXrayImageRepo, "26.10.31", "MPTCP on the public port exposes a Linux kernel bug (CVE-2026-98432)"},
 	{"nginx", "1.30.9", "security fixes in the web server behind the public port"},
 	{"prom/prometheus", "3.17.0", "security fixes in Prometheus"},
 	{"prom/alertmanager", "0.34.2", "other sites could call the Alertmanager API from a browser"},

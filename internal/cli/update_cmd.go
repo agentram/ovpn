@@ -64,7 +64,7 @@ OVPN release; --offline skips the question to GitHub.`,
 }
 
 func (a *App) updateApplyCmd() *cobra.Command {
-	var all bool
+	var all, dropOldClients bool
 	cmd := &cobra.Command{
 		Use:   "apply <server> [server...]",
 		Short: "Back up and update servers one at a time; a failed update is rolled back",
@@ -89,7 +89,7 @@ the plan.`,
 				}
 				return a.updateServer(*srv)
 			}
-			targets, err := a.updateTargets(args, all)
+			targets, err := a.updateTargets(args, all, dropOldClients)
 			if err != nil {
 				return err
 			}
@@ -106,6 +106,7 @@ the plan.`,
 		},
 	}
 	cmd.Flags().BoolVar(&all, "all", false, "Update every enabled server")
+	cmd.Flags().BoolVar(&dropOldClients, "drop-old-clients", false, "Update Xray also on servers where it cuts off old client apps")
 	return cmd
 }
 
@@ -184,6 +185,9 @@ func (r updateReport) text() string {
 		tw.AppendRow(table.Row{u.Name, u.Role, u.State, core, xray, images})
 		if u.Note != "" {
 			notes = append(notes, u.Name+": "+u.Note)
+		}
+		if u.OldClients {
+			notes = append(notes, u.Name+": "+oldClientsNote)
 		}
 		for _, warning := range u.Security {
 			notes = append(notes, "security: "+u.Name+": "+warning)

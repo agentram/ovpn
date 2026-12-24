@@ -63,7 +63,7 @@ exit 0
 	}
 	for i := range servers {
 		srv := &servers[i]
-		srv.Host = fmt.Sprintf("192.0.2.%d", srv.ID)
+		srv.Host, srv.XrayVersion = fmt.Sprintf("192.0.2.%d", srv.ID), "26.7.28"
 		if err := a.store.UpdateServer(a.ctx, srv); err != nil {
 			t.Fatal(err)
 		}
@@ -136,7 +136,7 @@ func (f *updateFixture) remoteExec(cfg ssh.Config, _ time.Duration, cmd string) 
 	}
 	switch {
 	case cmd == runtimeVersionsCommand:
-		image := "ghcr.io/xtls/xray-core:26.3.27"
+		image := "ghcr.io/xtls/xray-core:26.7.28"
 		if replaced {
 			image = defaults.DefaultXrayImage("")
 		}
@@ -376,13 +376,59 @@ func TestUpdateRefusesServersThatAreNotReady(t *testing.T) {
 	}
 }
 
+func TestDropsOldClients(t *testing.T) {
+	for _, tc := range []struct {
+		pin, minimum, target string
+		want                 bool
+	}{
+		{"26.7.28", "", "26.12.22", false},     // Xray already refuses them
+		{"26.7.28", "1.0.0", "26.12.22", true}, // the operator lets them in
+		{"26.7.28", "26.3.27", "26.12.22", false},
+		{"26.3.27", "", "26.12.22", true},      // before Xray had a default minimum
+		{"26.9.9", "1.0.0", "26.12.22", false}, // they are cut off already
+		{"26.3.27", "1.0.0", "26.7.28", false},
+	} {
+		srv := model.Server{XrayVersion: tc.pin, RealityMinClientVersion: tc.minimum}
+		if got := dropsOldClients(srv, tc.target); got != tc.want {
+			t.Errorf("%+v: got %t", tc, got)
+		}
+	}
+	web := model.Server{XrayVersion: "26.3.27", PrimaryProfile: model.TransportProfileTLSSelfSNIWeb}
+	if dropsOldClients(web, "26.12.22") {
+		t.Error("the rule is about REALITY only")
+	}
+}
+
+func TestUpdateAsksBeforeItCutsOffOldClients(t *testing.T) {
+	f := newUpdateFixture(t)
+	srv := f.server(t, f.main.ID)
+	srv.RealityMinClientVersion = "1.0.0"
+	if err := f.app.store.UpdateServer(f.app.ctx, &srv); err != nil {
+		t.Fatal(err)
+	}
+	f.markDeployed(t, &srv, "1.20.0")
+	out, err := f.run(t, "update", "--offline")
+	if err != nil || !strings.Contains(out, "main: "+oldClientsNote) {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if _, err = f.run(t, "update", "apply", "--all"); err == nil || !strings.Contains(err.Error(), "--drop-old-clients") {
+		t.Fatalf("err = %v", err)
+	}
+	if _, err := os.Stat(f.log); !os.IsNotExist(err) {
+		t.Fatal("a refused update reached a server")
+	}
+	if out, err = f.run(t, "update", "apply", "main", "--drop-old-clients"); err != nil || !strings.Contains(out, "main: updated") {
+		t.Fatalf("%v\n%s", err, out)
+	}
+}
+
 func TestUpdateDryRunOnlyShowsThePlan(t *testing.T) {
 	f := newUpdateFixture(t)
 	out, err := f.run(t, "--dry-run", "update", "apply", "--all")
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"1. main: ovpn 1.20.0 -> " + version.Current(), "xray 26.3.27 -> " + defaults.DefaultXrayVersion, "4. " + f.entry.Name, "Nothing was changed"} {
+	for _, want := range []string{"1. main: ovpn 1.20.0 -> " + version.Current(), "xray 26.7.28 -> " + defaults.DefaultXrayVersion, "4. " + f.entry.Name, "Nothing was changed"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("missing %q in:\n%s", want, out)
 		}
@@ -409,13 +455,13 @@ func TestUpdateOverview(t *testing.T) {
 		if cmd != runtimeVersionsCommand || host != f.main.Host {
 			return "", false
 		}
-		return "IMAGE_ovpn-xray=ghcr.io/xtls/xray-core:26.3.27\nIMAGE_ovpn-grafana=grafana/grafana:12.4.12\nIMAGE_other=private/app:1\nRESTART_NEEDED=1\nMPTCP=1\n", true
+		return "IMAGE_ovpn-xray=ghcr.io/xtls/xray-core:26.7.28\nIMAGE_ovpn-grafana=grafana/grafana:12.4.12\nIMAGE_other=private/app:1\nRESTART_NEEDED=1\nMPTCP=1\n", true
 	}
 	out, err := f.run(t, "update")
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"99.1.0 is available", "26.3.27 -> " + defaults.DefaultXrayVersion, "security: main: grafana", "MPTCP is on for the public port", "main: the host waits for a restart", "ovpn update apply main", "ovpn update apply --all"} {
+	for _, want := range []string{"99.1.0 is available", "26.7.28 -> " + defaults.DefaultXrayVersion, "security: main: grafana", "MPTCP is on for the public port", "main: the host waits for a restart", "ovpn update apply main", "ovpn update apply --all"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("missing %q in:\n%s", want, out)
 		}
@@ -450,7 +496,7 @@ func TestDoctorWarnsAboutVersionsAndRestart(t *testing.T) {
 	a := newTestAppWithServer(t, false)
 	for out, want := range map[string]doctor.Status{
 		"IMAGE_ovpn-xray=" + defaults.DefaultXrayImage(""):                        doctor.StatusPass,
-		"IMAGE_ovpn-xray=ghcr.io/xtls/xray-core:26.7.28":                          doctor.StatusWarn,
+		"IMAGE_ovpn-prometheus=prom/prometheus:v3.15.0":                           doctor.StatusWarn,
 		"IMAGE_ovpn-xray=" + defaults.DefaultXrayImage("") + "\nRESTART_NEEDED=1": doctor.StatusWarn,
 		"IMAGE_ovpn-xray=" + defaults.DefaultXrayImage("") + "\nMPTCP=1":          doctor.StatusWarn,
 	} {

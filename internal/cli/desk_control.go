@@ -280,7 +280,8 @@ func (d *deskControl) Prepare(ctx context.Context, request operations.Request) (
 		}
 		defer st.Close()
 		all, _ := strconv.ParseBool(request.Values["all"])
-		servers, e := (&App{ctx: ctx, store: st}).updateTargets(request.Arguments, all)
+		dropOldClients, _ := strconv.ParseBool(request.Values["drop-old-clients"])
+		servers, e := (&App{ctx: ctx, store: st}).updateTargets(request.Arguments, all, dropOldClients)
 		if e != nil {
 			return operations.Plan{}, e
 		}

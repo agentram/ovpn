@@ -225,7 +225,8 @@ validation, and rollback sequence.
 
 ## REALITY Client Version Policy
 
-By default the server accepts every REALITY client. Xray 26.7.28 and some
+By default the server sets no minimum version. It still needs a client that sends a post-quantum key; see
+[old client apps](upgrades.md#old-client-apps). Xray 26.7.28 and some
 earlier versions refuse clients that report an old version, including some based on sing-box. On such a server
 update Xray, or set the minimum explicitly:
 
