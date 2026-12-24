@@ -68,18 +68,17 @@ func FromLink(link string) (Config, error) {
 	if encryption == "" {
 		return Config{}, fmt.Errorf("client encryption setting is required")
 	}
-	user := map[string]any{"id": u.User.Username(), "encryption": encryption}
+	// Xray 26.12.22 removed the nested "vnext" form; the flat one works since 25.9.
+	settings := map[string]any{"address": u.Hostname(), "port": port, "id": u.User.Username(), "encryption": encryption}
 	if flow := q.Get("flow"); flow != "" {
-		user["flow"] = flow
+		settings["flow"] = flow
 	}
 	return Config{
 		Remarks: u.Fragment,
 		Log:     map[string]any{"loglevel": "none", "access": "none", "error": "none"},
 		Outbounds: []map[string]any{{
 			"tag": "vpn", "protocol": "vless",
-			"settings": map[string]any{"vnext": []any{map[string]any{
-				"address": u.Hostname(), "port": port, "users": []any{user},
-			}}},
+			"settings":       settings,
 			"streamSettings": stream,
 		}},
 	}, nil

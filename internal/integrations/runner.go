@@ -51,12 +51,18 @@ type Runner struct {
 	WorkDir   string
 }
 
+// The archive hashes of these versions are in releases.json.
+const (
+	checkerVersion = "1.3.1"
+	knifeVersion   = "11.6.0"
+)
+
 func Version(engine string) string {
 	if engine == "checker" {
-		return "1.3.1"
+		return checkerVersion
 	}
 	if engine == "knife" || strings.HasPrefix(engine, "knife-") {
-		return "11.5.0"
+		return knifeVersion
 	}
 	return version.Current() + " / Xray " + probe.CoreVersion()
 }

@@ -4,6 +4,9 @@ services:
     container_name: ovpn-xray
     restart: unless-stopped
     command: ["run", "-config", "/etc/xray/config.json"]
+    environment:
+      # Go listens with MPTCP by default; the public port must not (CVE-2026-98432).
+      - GODEBUG=multipathtcp=0
     ports:
       - "443:443/tcp"
       # OVPN_XRAY_PROFILE_PORTS

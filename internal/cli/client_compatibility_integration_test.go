@@ -40,8 +40,8 @@ func TestClientCoreCompatibility(t *testing.T) {
 	images := map[string]string{
 		"xray":      defaults.DefaultXrayImage(""),
 		"xray-link": defaults.DefaultXrayImage(""),
-		"sing-box":  "ghcr.io/sagernet/sing-box:v1.14.3",
-		"mihomo":    "metacubex/mihomo:v1.19.32",
+		"sing-box":  "ghcr.io/sagernet/sing-box:v1.14.11",
+		"mihomo":    "metacubex/mihomo:v1.19.35",
 	}
 	for _, image := range []string{images["xray"], images["sing-box"], images["mihomo"], defaults.DefaultWebImage} {
 		if _, err := compatibilityDocker("image", "inspect", image); err != nil {
@@ -477,7 +477,7 @@ func compatibilityClientConfig(t *testing.T, core, link string) ([]byte, []strin
 			"log":      map[string]any{"loglevel": "warning"},
 			"inbounds": []any{map[string]any{"listen": "0.0.0.0", "port": 1080, "protocol": "socks", "settings": map[string]any{"auth": "noauth"}}},
 			"outbounds": []any{map[string]any{
-				"protocol": "vless", "settings": map[string]any{"vnext": []any{map[string]any{"address": u.Hostname(), "port": 443, "users": []any{map[string]any{"id": u.User.Username(), "encryption": "none", "flow": q.Get("flow")}}}}},
+				"protocol": "vless", "settings": map[string]any{"address": u.Hostname(), "port": 443, "id": u.User.Username(), "encryption": "none", "flow": q.Get("flow")},
 				"streamSettings": map[string]any{"network": "tcp", "security": "reality", "realitySettings": map[string]any{"serverName": q.Get("sni"), "password": q.Get("pbk"), "shortId": q.Get("sid"), "fingerprint": q.Get("fp"), "spiderX": q.Get("spx")}},
 			}},
 		}

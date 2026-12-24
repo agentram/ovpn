@@ -9,7 +9,7 @@ import (
 )
 
 func config(node int) clientcfg.Config {
-	return clientcfg.Config{Outbounds: []map[string]any{{"settings": map[string]any{"vnext": []any{map[string]any{"address": fmt.Sprint(node), "users": []any{map[string]any{"id": "fixture-user"}}}}}}}}
+	return clientcfg.Config{Outbounds: []map[string]any{{"settings": map[string]any{"address": fmt.Sprint(node), "id": "fixture-user"}}}}
 }
 func TestNativeAndToolChecksShareFourSlotsAndDoNotMakeUsersOnline(t *testing.T) {
 	gate := New()

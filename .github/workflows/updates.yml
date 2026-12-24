@@ -1,0 +1,52 @@
+name: Version Updates
+
+# Compares the pinned versions with upstream once a week and keeps one Issue up to
+# date. It never changes code: a person makes the update, see docs/upgrades.md.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '40 4 * * 1'
+
+concurrency:
+  group: version-updates
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Compare Pinned Versions
+    if: github.repository == 'agentram/ovpn'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      issues: write
+    env:
+      TRIVY_VERSION: v0.77.0
+      GH_TOKEN: ${{ github.token }}
+      REPOSITORY: ${{ github.repository }}
+
+    steps:
+      - name: Checkout
+        # actions/checkout v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Install Trivy CLI
+        run: |
+          set -euo pipefail
+          curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh \
+            | sh -s -- -b "$HOME/.local/bin" "$TRIVY_VERSION"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Compare with upstream and scan the images
+        run: |
+          set -euo pipefail
+          python3 -I scripts/versions.py check --scan --markdown report.md
+          cat report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Update the Issue
+        run: python3 -I scripts/update_issue.py report.md "$REPOSITORY"

@@ -445,19 +445,11 @@ func baseOutbounds(spec Spec) []any {
 			"tag":      "foreign-pool",
 			"protocol": "vless",
 			"settings": map[string]any{
-				"vnext": []any{
-					map[string]any{
-						"address": spec.ProxyRelay.Address,
-						"port":    spec.ProxyRelay.Port,
-						"users": []any{
-							map[string]any{
-								"id":         spec.ProxyRelay.ServiceUUID,
-								"encryption": "none",
-								"flow":       "xtls-rprx-vision",
-							},
-						},
-					},
-				},
+				"address":    spec.ProxyRelay.Address,
+				"port":       spec.ProxyRelay.Port,
+				"id":         spec.ProxyRelay.ServiceUUID,
+				"encryption": "none",
+				"flow":       "xtls-rprx-vision",
 			},
 			"streamSettings": map[string]any{
 				"network":  "tcp",

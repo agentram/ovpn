@@ -353,10 +353,17 @@ func cutLines(t *testing.T, text, from, to string) string {
 	return ""
 }
 
+// renderFixtureCompose returns docker-compose.yml without the one intended change since
+// 1.11.2: the public port no longer listens with MPTCP (1.22.0).
+func renderFixtureCompose(t *testing.T, app *App, srv model.Server) string {
+	t.Helper()
+	return cutLines(t, renderFixtureFile(t, app, srv, "docker-compose.yml"), "    environment:", "    ports:")
+}
+
 func TestUpgradeKeepsRuntimeFilesWithoutDelivery(t *testing.T) {
 	clearRenderEnv(t)
 	app, srv := openUpgradeFixture(t)
-	if got := renderFixtureFile(t, app, srv, "docker-compose.yml"); got != readFixture(t, "docker-compose.yml") {
+	if got := renderFixtureCompose(t, app, srv); got != readFixture(t, "docker-compose.yml") {
 		t.Error("docker-compose.yml changed for a server without subscription delivery")
 	}
 	if got := renderFixtureFile(t, app, srv, "web/nginx.conf"); got != readFixture(t, "nginx.conf") {
@@ -370,7 +377,7 @@ func TestUpgradeWithDeliveryAddsOnlyDelivery(t *testing.T) {
 	if err := app.store.SetSubscriptionDelivery(app.ctx, srv.ID, true); err != nil {
 		t.Fatal(err)
 	}
-	compose := renderFixtureFile(t, app, srv, "docker-compose.yml")
+	compose := renderFixtureCompose(t, app, srv)
 	if got := cutLines(t, compose, "  ovpn-delivery:", "  # OVPN_CAMOUFLAGE_WEB_SERVICE"); got != readFixture(t, "docker-compose.yml") {
 		t.Error("enabling delivery changed docker-compose.yml outside the delivery service")
 	}
