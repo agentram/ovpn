@@ -27,6 +27,10 @@ test.beforeEach(async ({ page }, info) => {
 });
 test.afterEach(({}, info) => expect(info.problems).toEqual([]));
 
+// The dialogs of the desktop app are fixed in its frame. A click there cannot scroll the page
+// around the frame, and an earlier click may have moved it.
+const showDesk = (page) => page.locator("#desk-window").evaluate((element) => element.scrollIntoView({ block: "end", behavior: "instant" }));
+
 // WebKit knows no permission to write: a click is enough there.
 const allowClipboard = (context) => context.grantPermissions(context.browser().browserType().name() === "webkit" ? ["clipboard-read"] : ["clipboard-read", "clipboard-write"]);
 
@@ -617,11 +621,11 @@ test.describe("demo", () => {
     await page.getByRole("button", { name: "Start the desktop app" }).click();
     const desk = page.frameLocator("#desk-window iframe");
     await expect(desk.getByRole("heading", { name: "Access works" })).toBeVisible({ timeout: 15000 });
-    await page.locator("#desk-window").evaluate((element) => element.scrollIntoView({ block: "end", behavior: "instant" }));
     for (const view of ["Servers", "Activity", "Users"]) await desk.getByRole("button", { name: view, exact: true }).first().click();
     await desk.getByRole("button", { name: /Create and share/ }).click();
     const dialog = desk.getByRole("dialog");
     await dialog.getByLabel("User", { exact: true }).fill("visitor-two");
+    await showDesk(page);
     await dialog.getByRole("button", { name: "Review changes" }).click();
     await dialog.getByRole("button", { name: "Apply changes" }).click();
     await expect(dialog.getByRole("img").first()).toBeVisible({ timeout: 40000 });
@@ -653,11 +657,10 @@ test.describe("demo", () => {
 
     await page.getByRole("button", { name: "Start the desktop app" }).click();
     const desk = page.frameLocator("#desk-window iframe");
-    // A click inside the frame does not always scroll the page around it.
-    await page.locator("#desk-window").evaluate((element) => element.scrollIntoView({ block: "end", behavior: "instant" }));
     await desk.getByRole("button", { name: "Users", exact: true }).first().click({ timeout: 15000 });
     await desk.getByRole("button", { name: /Create and share/ }).click();
     await desk.getByRole("dialog").getByLabel("User", { exact: true }).fill(attack);
+    await showDesk(page);
     await desk.getByRole("dialog").getByRole("button", { name: "Review changes" }).click();
     expect(await desk.locator('img[src="x"], body script').count()).toBe(0);
 
