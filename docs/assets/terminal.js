@@ -60,7 +60,7 @@
 
   // ---- Commands: the words, the flags they take, which are required, and the answer.
   const commands = {
-    "version": { run: () => ["1.21.0"] },
+    "version": { run: () => ["1.21.1"] },
     "server list": {
       run: () => table(["ID", "Name", "Role", "Country", "Host", "Domain", "Xray", "State"],
         servers.map((s) => [s.id, s.name, "vpn", s.country || "-", s.host, s.domain, "26.7.28", "enabled"]), [0]),

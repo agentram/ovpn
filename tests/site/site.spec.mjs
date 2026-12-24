@@ -267,6 +267,10 @@ test.describe("home page", () => {
     const home = read("index.html");
     expect(home).toContain(`Xray ${/DefaultXrayVersion\s*= "([^"]+)"/.exec(file("internal/defaults/images.go"))[1]},`);
     expect(home).toContain(`git clone --branch ${file("VERSION").trim()} `);
+    // The sample terminal answers with the same versions.
+    const terminal = read("assets/terminal.js");
+    expect(terminal).toContain(`"version": { run: () => ["${file("VERSION").trim()}"] }`);
+    expect(terminal).toContain(`"${/DefaultXrayVersion\s*= "([^"]+)"/.exec(file("internal/defaults/images.go"))[1]}", "enabled"`);
     expect(home).toContain(`Go ${/^go (\S+)/m.exec(file("go.mod"))[1]} `);
     expect(file("internal/deploy/deploy.go")).toMatch(/SnapshotRetentionCount = 7\b/);
     expect(file("internal/deploy/bundle.go")).toContain("inter 5s fall 2 rise 1");
