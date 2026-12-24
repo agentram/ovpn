@@ -127,10 +127,10 @@
           </div>
 
           <dl class="facts">
-            <div><dt>核心</dt><dd>Xray 26.7.28，&#8203;官方镜像</dd></div>
-            <div><dt>协议</dt><dd>VLESS，&#8203;搭配 REALITY、TLS 或 XHTTP</dd></div>
+            <div><dt>核心</dt><dd>Xray + VLESS：&#8203;REALITY、TLS 或 XHTTP</dd></div>
+            <div><dt>订阅</dt><dd>一个链接包含所有服务器，&#8203;自动更新</dd></div>
+            <div><dt>客户端</dt><dd>Hiddify、Streisand 及其他 VLESS 应用</dd></div>
             <div><dt>服务器</dt><dd>Debian 12+、Ubuntu 22.04+</dd></div>
-            <div><dt>访问</dt><dd>SSH 密钥，&#8203;无网页面板</dd></div>
             <div><dt>故障切换</dt><dd>服务器池前置 HAProxy</dd></div>
             <div><dt>源代码</dt><dd>Go，&#8203;Apache-2.0</dd></div>
           </dl>
@@ -207,9 +207,55 @@
               <div class="way-picture"><img src="../assets/phone/ios.webp" width="600" height="1245" alt="iPhone 上的 O&nbsp;Tunnel，&#8203;显示 VPN 已开启。"><img src="../assets/phone/android.webp" width="600" height="1231" alt="Android 手机上的 O&nbsp;Tunnel，&#8203;显示 VPN 已开启。"></div>
               <h3>O Tunnel</h3>
               <p>iPhone 和 Android 客户端。支持二维码、链接或一次性设置码，只有确实通过它加载了网页之后，才会显示 VPN 已开启。其他 VLESS 客户端同样可用。</p>
-              <p class="soon" data-soon="android">尚未上架应用商店。</p>
               <p><a href="demo/#phones">试用手机应用</a></p>
             </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="one-link" id="subscriptions">
+        <div class="wrap">
+          <div class="one-link-top">
+            <div class="section-head">
+              <h2>一个链接，&#8203;所有服务器</h2>
+              <p>用户只需在 VPN 应用中添加一次订阅链接。应用从中下载服务器列表，并自动刷新。当你添加、更换或移除服务器时，任何人都不需要新链接。</p>
+            </div>
+            <div class="share">
+              <div class="share-side">
+                <h3>你的服务器</h3>
+                <ul>
+                  <li><button type="button" role="switch" aria-checked="true" data-server="frankfurt"><svg class="flag" aria-hidden="true"><use href="#flag-de"/></svg><strong>frankfurt</strong><span class="switch" aria-hidden="true"></span></button></li>
+                  <li><button type="button" role="switch" aria-checked="true" data-server="helsinki"><svg class="flag" aria-hidden="true"><use href="#flag-fi"/></svg><strong>helsinki</strong><span class="switch" aria-hidden="true"></span></button></li>
+                  <li><button type="button" role="switch" aria-checked="false" data-server="amsterdam"><svg class="flag" aria-hidden="true"><use href="#flag-nl"/></svg><strong>amsterdam</strong><span class="switch" aria-hidden="true"></span></button></li>
+                </ul>
+              </div>
+              <p class="share-line"><span translate="no">https://…/sub/…</span></p>
+              <div class="share-side share-app">
+                <h3>用户的应用中</h3>
+                <ul>
+                  <li data-server="frankfurt"><svg class="flag" aria-hidden="true"><use href="#flag-de"/></svg>frankfurt</li>
+                  <li data-server="helsinki"><svg class="flag" aria-hidden="true"><use href="#flag-fi"/></svg>helsinki</li>
+                  <li data-server="amsterdam" hidden><svg class="flag" aria-hidden="true"><use href="#flag-nl"/></svg>amsterdam</li>
+                </ul>
+              </div>
+              <p class="share-status" role="status">打开 amsterdam，&#8203;发布第三台服务器。</p>
+            </div>
+            <p class="fine">列表通过 HTTPS 提供，由你的一台使用 TLS 配置的服务器或你自己的 Web 服务器发送。刷新频率由应用决定；服务器建议每六小时一次。<a href="doc.html?doc=subscriptions.md">订阅</a></p>
+          </div>
+          <div class="any-client">
+            <div>
+              <h3>用户可以继续使用自己的 VPN 应用</h3>
+              <p>OVPN 生成标准的 VLESS 链接和订阅。你可以只用它来安装和运行服务器，并用其他项目的应用连接。</p>
+              <p><a href="doc.html?doc=clients.md">客户端指南</a></p>
+            </div>
+            <dl>
+              <div><dt>Hiddify</dt><dd>Android, iPhone, Windows, macOS, Linux</dd></div>
+              <div><dt>Streisand</dt><dd>iPhone</dd></div>
+              <div><dt>v2rayNG</dt><dd>Android</dd></div>
+              <div><dt>v2rayN</dt><dd>Windows, macOS, Linux</dd></div>
+              <div><dt>Happ</dt><dd>Android, iPhone, Windows, macOS</dd></div>
+              <div><dt>O Tunnel</dt><dd>Android 和 iPhone，&#8203;本项目自己的应用</dd></div>
+            </dl>
           </div>
         </div>
       </section>
@@ -384,7 +430,6 @@
           <div class="get-app">
             <p class="actions downloads" data-download="desk" hidden></p>
             <p class="actions"><a class="button primary" href="demo/#desk">在浏览器中试用 OVPN Desk</a><a class="button" data-app="desk" hidden>OVPN Desk 源代码</a></p>
-            <p data-soon="desk">应用尚未公开，&#8203;源代码和下载链接以后会放在这里。</p>
           </div>
         </div>
       </section>
@@ -412,7 +457,7 @@
             <div><dt>1.4 秒</dt><dd>Xray 停止后，&#8203;新连接失败的时长</dd></div>
             <div><dt>6.9 秒</dt><dd>服务器从网络消失后，&#8203;新连接失败的时长</dd></div>
           </dl>
-          <p class="fine measured-how">在 Docker 中按此版本的设置测得：每秒 10 个新连接，每种情况运行五次，结果一致。<code>make e2e-ha</code> 会测试服务器池能否切换、在所有服务器停机时停止服务，并在之后恢复。</p>
+          <p class="fine measured-how">在 Docker 中使用默认设置测得：每秒 10 个新连接，每种情况运行五次，结果相同。<code>make e2e-ha</code> 会测试服务器组能否切换、在所有服务器停机时停止，以及恢复。</p>
         </div>
       </section>
 
@@ -420,7 +465,15 @@
         <div class="wrap">
           <div class="section-head">
             <h2>连接配置</h2>
-            <p>默认使用 REALITY。在它无法工作的网络中，可以添加另一种配置，并先让少数用户测试。没有任何配置能通过所有过滤。</p>
+            <p>默认使用 443 端口上的 REALITY。如果运营商封锁了它，就启用另一种配置：XHTTP 使用自己的端口，与 REALITY 并行运行；TLS 则取代 REALITY。</p>
+          </div>
+          <div class="profile-how">
+            <pre class="term" tabindex="0" aria-label="终端：&#8203;启用另一种配置"><code><span class="cmd">ovpn server profile enable \
+    frankfurt vless-xhttp-vlessenc</span>
+<span class="out">enabled profile vless-xhttp-vlessenc</span>
+<span class="cmd">ovpn deploy frankfurt</span>
+<span class="out">deploy complete</span></code></pre>
+            <p>防火墙开放端口后，只需两条命令。订阅会自动获得新配置，其他用户仍可继续使用 REALITY。请先让少数用户测试：没有任何配置能通过所有过滤。</p>
           </div>
           <ul class="profile-list">
             <li><h3>REALITY</h3><p class="profile-id"><code>vless-reality-tcp-vision</code> <span>443/tcp</span></p><p>VLESS over TCP，搭配 Vision。借用普通网站的 TLS 握手，支持的客户端最多。</p><p class="tested">已用 Xray、sing-box 和 Mihomo 测试</p></li>
@@ -479,7 +532,7 @@
             <div><dt><b class="lamp" aria-hidden="true"></b>检查</dt><dd><code>user probe</code> 通过用户的 REALITY 或 TLS 访问发送 HTTPS 请求，方式与客户端相同。自动检查会从你的电脑定期重复。<a href="doc.html?doc=probes.md">流量探测</a></dd></div>
             <div><dt><b class="lamp" aria-hidden="true"></b>监控</dt><dd>Prometheus、Grafana 和 Alertmanager，告警发送到 Telegram。可选安装，不对公网开放，并针对 1 GB 内存的主机做了调整。<a href="doc.html?doc=monitoring.md">监控指南</a></dd></div>
             <div><dt><b class="lamp" aria-hidden="true"></b>备份</dt><dd><code>server backup</code> 在服务器和你的电脑上各保留最近 7 份。<code>server restore</code> 可恢复其中一份。Desk 在更改服务器之前会先备份。</dd></div>
-            <div><dt><b class="lamp" aria-hidden="true"></b>更新</dt><dd>容器镜像固定到确切版本。每台服务器的 Xray 版本由你选择，通过 deploy 应用，可升级也可回退。每次代码变更都会用 govulncheck、Trivy 和 gitleaks 扫描。<a href="https://github.com/agentram/ovpn/releases">发行版</a></dd></div>
+            <div><dt><b class="lamp" aria-hidden="true"></b>更新</dt><dd>大约每月发布一次新版本，包含最新的 Xray、容器镜像和库。开放端口上的安全问题会更早修复。只有在你执行 deploy 时服务器才会改变，而且可以回退。每次代码变更都经过 govulncheck、Trivy 和 gitleaks 扫描。<a href="https://github.com/agentram/ovpn/releases">版本发布</a></dd></div>
             <div><dt><b class="lamp" aria-hidden="true"></b>测试</dt><dd>超过 700 个 Go 测试。Docker 测试会连接真实的客户端核心，并让池中的服务器下线再恢复。<a href="doc.html?doc=testing.md">测试</a></dd></div>
           </dl>
         </div>
@@ -492,7 +545,6 @@
             <div class="fit-yes"><dt>适合你</dt><dd>你管理 Linux 服务器，希望使用 Xray 而不在上面放网页面板，并从一台电脑管理多台主机。</dd></div>
             <div><dt>已知限制</dt><dd><ul>
               <li>Core 以源代码形式提供：&#8203;需要在 Linux 或 macOS 上自行编译。</li>
-              <li>O&nbsp;Tunnel 尚未上架应用商店。</li>
               <li>服务器池的入口服务器没有备用机。</li>
               <li>不支持按用户限速。</li>
               <li>状态只保存在一台电脑上。如果没有 <code>~/.ovpn</code> 的备份，你会失去对服务器的控制，不过它们仍会继续运行。</li>
@@ -509,19 +561,20 @@
             <p class="actions downloads" data-download="core" hidden></p>
             <p>开始之前需要准备三样东西。</p>
             <ul>
-              <li><strong>一台全新的 x86-64 服务器</strong>，运行 Debian 12、Ubuntu 22.04 或更高版本，并配置好 <code>root</code> 或免密 <code>sudo</code> 用户的 SSH 密钥。443 端口必须空闲且已开放。</li>
+              <li><strong>一台全新的 x86-64 服务器</strong>，运行 Debian 12、Ubuntu 22.04 或更高版本，并配置好 <code>root</code> 或免密 <code>sudo</code> 用户的 SSH 密钥。443 端口必须空闲且已开放。用户所在网络封锁了它？<a href="#profiles">其他配置</a>使用其他端口。</li>
               <li><strong>一个域名</strong>，指向这台服务器。还没有域名？初次试用时可以用服务器的 IP 地址代替。</li>
-              <li><strong>一台 Mac 或 Linux 电脑</strong>，装有 Git、Make 和 Go 1.27.5 或更高版本，用来编译程序。</li>
+              <li><strong>一台 Mac 或 Linux 电脑</strong>，装有 Git、Make 和较新版本的 Go，用于构建程序。</li>
             </ul>
             <p>请先用 <code>ssh</code> 连接一次服务器并核对主机密钥：OVPN 会拒绝未知的服务器。用于生产环境时，请用 <a href="https://github.com/agentram/ovpn/blob/main/README.ansible.md">Ansible playbook</a> 准备主机。</p>
           </div>
           <ol class="commands">
             <li>
               <h3>编译命令行程序</h3>
-              <div class="copy"><pre tabindex="0"><code>git clone --branch 1.21.1 --depth 1 \
-  https://github.com/agentram/ovpn.git
+              <div class="copy"><pre tabindex="0"><code>git clone https://github.com/agentram/ovpn.git
 cd ovpn
+git checkout "$(git describe --tags --abbrev=0)"
 make build</code></pre></div>
+              <p>第三行选择<a href="https://github.com/agentram/ovpn/releases/latest">最新版本</a>。</p>
             </li>
             <li>
               <h3>安装服务器</h3>

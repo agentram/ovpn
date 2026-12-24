@@ -125,10 +125,10 @@
           </div>
 
           <dl class="facts">
-            <div><dt>Engine</dt><dd>Xray 26.7.28, the official image</dd></div>
-            <div><dt>Protocols</dt><dd>VLESS with REALITY, TLS or XHTTP</dd></div>
+            <div><dt>Engine</dt><dd>Xray with VLESS: REALITY, TLS or XHTTP</dd></div>
+            <div><dt>Subscriptions</dt><dd>One link for all servers, updates itself</dd></div>
+            <div><dt>Clients</dt><dd>Hiddify, Streisand and other VLESS apps</dd></div>
             <div><dt>Servers</dt><dd>Debian 12+, Ubuntu 22.04+</dd></div>
-            <div><dt>Access</dt><dd>SSH keys, no web panel</dd></div>
             <div><dt>Failover</dt><dd>HAProxy in front of a pool</dd></div>
             <div><dt>Source</dt><dd>Go, Apache-2.0</dd></div>
           </dl>
@@ -205,9 +205,55 @@
               <div class="way-picture"><img src="assets/phone/ios.webp" width="600" height="1245" alt="O Tunnel on an iPhone. It says VPN is on."><img src="assets/phone/android.webp" width="600" height="1231" alt="O Tunnel on an Android phone. It says VPN is on."></div>
               <h3>O Tunnel</h3>
               <p>A client for iPhone and Android. It takes a QR code, a link or a one-time setup code, and says the VPN is on only after a page has loaded through it. Other VLESS clients work too.</p>
-              <p class="soon" data-soon="android">Not in the app stores yet.</p>
               <p><a href="demo/#phones">Try the phones</a></p>
             </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="one-link" id="subscriptions">
+        <div class="wrap">
+          <div class="one-link-top">
+            <div class="section-head">
+              <h2>One link for all servers</h2>
+              <p>A user adds one subscription link to a VPN app. The app downloads the list of servers from it and refreshes the list by itself. When you add, replace or remove a server, nobody needs a new link.</p>
+            </div>
+            <div class="share">
+              <div class="share-side">
+                <h3>Your servers</h3>
+                <ul>
+                  <li><button type="button" role="switch" aria-checked="true" data-server="frankfurt"><svg class="flag" aria-hidden="true"><use href="#flag-de"/></svg><strong>frankfurt</strong><span class="switch" aria-hidden="true"></span></button></li>
+                  <li><button type="button" role="switch" aria-checked="true" data-server="helsinki"><svg class="flag" aria-hidden="true"><use href="#flag-fi"/></svg><strong>helsinki</strong><span class="switch" aria-hidden="true"></span></button></li>
+                  <li><button type="button" role="switch" aria-checked="false" data-server="amsterdam"><svg class="flag" aria-hidden="true"><use href="#flag-nl"/></svg><strong>amsterdam</strong><span class="switch" aria-hidden="true"></span></button></li>
+                </ul>
+              </div>
+              <p class="share-line"><span translate="no">https://…/sub/…</span></p>
+              <div class="share-side share-app">
+                <h3>In the user’s app</h3>
+                <ul>
+                  <li data-server="frankfurt"><svg class="flag" aria-hidden="true"><use href="#flag-de"/></svg>frankfurt</li>
+                  <li data-server="helsinki"><svg class="flag" aria-hidden="true"><use href="#flag-fi"/></svg>helsinki</li>
+                  <li data-server="amsterdam" hidden><svg class="flag" aria-hidden="true"><use href="#flag-nl"/></svg>amsterdam</li>
+                </ul>
+              </div>
+              <p class="share-status" role="status">Switch amsterdam on to publish a third server.</p>
+            </div>
+            <p class="fine">One of your servers with the TLS profile, or a web server of your own, delivers the list over HTTPS. Each app decides how often it refreshes; the server suggests every six hours. <a href="doc.html?doc=subscriptions.md">Subscriptions</a></p>
+          </div>
+          <div class="any-client">
+            <div>
+              <h3>Your users can keep their VPN app</h3>
+              <p>OVPN creates standard VLESS links and subscriptions. You can use it only to set up and run servers, and connect with apps from other projects.</p>
+              <p><a href="doc.html?doc=clients.md">Client guide</a></p>
+            </div>
+            <dl>
+              <div><dt>Hiddify</dt><dd>Android, iPhone, Windows, macOS, Linux</dd></div>
+              <div><dt>Streisand</dt><dd>iPhone</dd></div>
+              <div><dt>v2rayNG</dt><dd>Android</dd></div>
+              <div><dt>v2rayN</dt><dd>Windows, macOS, Linux</dd></div>
+              <div><dt>Happ</dt><dd>Android, iPhone, Windows, macOS</dd></div>
+              <div><dt>O Tunnel</dt><dd>Android and iPhone, the project’s own app</dd></div>
+            </dl>
           </div>
         </div>
       </section>
@@ -382,7 +428,6 @@
           <div class="get-app">
             <p class="actions downloads" data-download="desk" hidden></p>
             <p class="actions"><a class="button primary" href="demo/#desk">Try OVPN Desk in the browser</a><a class="button" data-app="desk" hidden>Source code of OVPN Desk</a></p>
-            <p data-soon="desk">The app is not public yet. Its source and downloads will be linked here.</p>
           </div>
         </div>
       </section>
@@ -410,7 +455,7 @@
             <div><dt>1.4 s</dt><dd>of failed new connections after Xray stops</dd></div>
             <div><dt>6.9 s</dt><dd>of failed new connections after a server drops off the network</dd></div>
           </dl>
-          <p class="fine measured-how">Measured in Docker with the settings of this version: 10 new connections per second, five runs for each case with the same result. <code>make e2e-ha</code> tests that the pool fails over, stops when every server is down, and recovers.</p>
+          <p class="fine measured-how">Measured in Docker with the default settings: 10 new connections per second, five runs for each case with the same result. <code>make e2e-ha</code> tests that the pool fails over, stops when every server is down, and recovers.</p>
         </div>
       </section>
 
@@ -418,7 +463,15 @@
         <div class="wrap">
           <div class="section-head">
             <h2>Connection profiles</h2>
-            <p>REALITY is the default. Add another profile for networks where it does not work, and test it with a few users first. No profile gets through every filter.</p>
+            <p>REALITY on port 443 is the default. If a provider blocks it, switch on another profile: XHTTP uses a port of its own and runs next to it, TLS takes its place.</p>
+          </div>
+          <div class="profile-how">
+            <pre class="term" tabindex="0" aria-label="Terminal: switch on another profile"><code><span class="cmd">ovpn server profile enable \
+    frankfurt vless-xhttp-vlessenc</span>
+<span class="out">enabled profile vless-xhttp-vlessenc</span>
+<span class="cmd">ovpn deploy frankfurt</span>
+<span class="out">deploy complete</span></code></pre>
+            <p>Two commands, once the port is open in the firewall. Subscriptions pick the new profile up by themselves, and REALITY keeps working for everybody else. Test it with a few users first: no profile gets through every filter.</p>
           </div>
           <ul class="profile-list">
             <li><h3>REALITY</h3><p class="profile-id"><code>vless-reality-tcp-vision</code> <span>443/tcp</span></p><p>VLESS over TCP with Vision. Borrows the TLS handshake of an ordinary website. The widest client support.</p><p class="tested">Tested with Xray, sing-box and Mihomo</p></li>
@@ -477,7 +530,7 @@
             <div><dt><b class="lamp" aria-hidden="true"></b>Checks</dt><dd><code>user probe</code> sends an HTTPS request through a user’s REALITY or TLS access, the way a client does. Automatic checks repeat it from your computer. <a href="doc.html?doc=probes.md">Traffic probes</a></dd></div>
             <div><dt><b class="lamp" aria-hidden="true"></b>Monitoring</dt><dd>Prometheus, Grafana and Alertmanager with alerts in Telegram. Optional, not open to the internet, and tuned for hosts with 1 GB of memory. <a href="doc.html?doc=monitoring.md">Monitoring guide</a></dd></div>
             <div><dt><b class="lamp" aria-hidden="true"></b>Backups</dt><dd><code>server backup</code> keeps the last 7 copies on the server and on your computer. <code>server restore</code> puts one back. Desk makes a backup before it changes a server.</dd></div>
-            <div><dt><b class="lamp" aria-hidden="true"></b>Updates</dt><dd>Container images are pinned to exact versions. You choose the Xray version per server and apply it with a deploy, forward or back. Every change to the code is scanned with govulncheck, Trivy and gitleaks. <a href="https://github.com/agentram/ovpn/releases">Releases</a></dd></div>
+            <div><dt><b class="lamp" aria-hidden="true"></b>Updates</dt><dd>A release about once a month brings current versions of Xray, the container images and the libraries. Fixes for security problems on an open port come sooner. A server changes only when you deploy, and you can go back. Every change to the code is scanned with govulncheck, Trivy and gitleaks. <a href="https://github.com/agentram/ovpn/releases">Releases</a></dd></div>
             <div><dt><b class="lamp" aria-hidden="true"></b>Tests</dt><dd>More than 700 Go tests. Docker tests connect real client cores, and take servers of a pool away and bring them back. <a href="doc.html?doc=testing.md">Testing</a></dd></div>
           </dl>
         </div>
@@ -490,7 +543,6 @@
             <div class="fit-yes"><dt>A good match</dt><dd>You run Linux servers, want Xray without a web panel on them, and manage several hosts from one computer.</dd></div>
             <div><dt>Known limits</dt><dd><ul>
               <li>Core comes as source: you build it on Linux or macOS.</li>
-              <li>O Tunnel is not in the app stores yet.</li>
               <li>The entry server of a pool has no standby.</li>
               <li>There is no speed limit per user.</li>
               <li>The state is on one computer. Without a backup of <code>~/.ovpn</code> you lose control of the servers, though they keep running.</li>
@@ -507,19 +559,20 @@
             <p class="actions downloads" data-download="core" hidden></p>
             <p>You need three things before you begin.</p>
             <ul>
-              <li><strong>A clean x86-64 server</strong> with Debian 12 or Ubuntu 22.04, or later, with an SSH key for <code>root</code> or for a user with passwordless <code>sudo</code>. Port 443 must be free and open.</li>
+              <li><strong>A clean x86-64 server</strong> with Debian 12 or Ubuntu 22.04, or later, with an SSH key for <code>root</code> or for a user with passwordless <code>sudo</code>. Port 443 must be free and open. Is it blocked where your users are? <a href="#profiles">Other profiles</a> use other ports.</li>
               <li><strong>A domain name</strong> that points to it. No domain yet? Use the IP address of the server in its place for a first try.</li>
-              <li><strong>A Mac or Linux computer</strong> with Git, Make and Go 1.27.5 or later, to build the program.</li>
+              <li><strong>A Mac or Linux computer</strong> with Git, Make and a current version of Go, to build the program.</li>
             </ul>
             <p>Connect to the server once with <code>ssh</code> first and check its host key: OVPN refuses a server it does not know. For production, prepare the host with the <a href="https://github.com/agentram/ovpn/blob/main/README.ansible.md">Ansible playbooks</a>.</p>
           </div>
           <ol class="commands">
             <li>
               <h3>Build the command line</h3>
-              <div class="copy"><pre tabindex="0"><code>git clone --branch 1.21.1 --depth 1 \
-  https://github.com/agentram/ovpn.git
+              <div class="copy"><pre tabindex="0"><code>git clone https://github.com/agentram/ovpn.git
 cd ovpn
+git checkout "$(git describe --tags --abbrev=0)"
 make build</code></pre></div>
+              <p>The third line picks the <a href="https://github.com/agentram/ovpn/releases/latest">latest release</a>.</p>
             </li>
             <li>
               <h3>Install the server</h3>

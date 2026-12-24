@@ -209,6 +209,21 @@
   });
 
   // ---- Pool: switch servers off and see where new connections go.
+  // ---- Subscription: a server that is switched on arrives in the app, one that is off leaves.
+  const share = $(".share");
+  $$("button", share).forEach((button) => button.addEventListener("click", () => {
+    const on = button.getAttribute("aria-checked") !== "true";
+    button.setAttribute("aria-checked", String(on));
+    const entry = $(`.share-app [data-server="${button.dataset.server}"]`, share);
+    entry.hidden = !on;
+    entry.classList.toggle("is-new", on);
+    const count = $$('[aria-checked="true"]', share).length;
+    $(".share-status", share).textContent =
+      !count ? t("The list is empty. The link stays valid for the next server.")
+      : on ? t("{name} is in the list now. The link is the same.", { name: button.dataset.server })
+      : t("{name} left the list. The link is the same.", { name: button.dataset.server });
+  }));
+
   const pool = $("#pool");
   $$(".pool-node[data-node]", pool).forEach((button) => button.addEventListener("click", () => {
     const on = button.getAttribute("aria-checked") !== "true";

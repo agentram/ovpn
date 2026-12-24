@@ -128,10 +128,10 @@
           </div>
 
           <dl class="facts">
-            <div><dt>Ядро</dt><dd>Xray 26.7.28, официальный образ</dd></div>
-            <div><dt>Протоколы</dt><dd>VLESS с REALITY, TLS или XHTTP</dd></div>
+            <div><dt>Ядро</dt><dd>Xray с VLESS: REALITY, TLS или XHTTP</dd></div>
+            <div><dt>Подписки</dt><dd>Одна ссылка на все серверы</dd></div>
+            <div><dt>Клиенты</dt><dd>Hiddify, Streisand и другие с VLESS</dd></div>
             <div><dt>Серверы</dt><dd>Debian 12+, Ubuntu 22.04+</dd></div>
-            <div><dt>Доступ</dt><dd>По ключам SSH, без веб-панели</dd></div>
             <div><dt>Отказоустойчивость</dt><dd>HAProxy перед группой серверов</dd></div>
             <div><dt>Исходный код</dt><dd>Go, Apache-2.0</dd></div>
           </dl>
@@ -208,9 +208,55 @@
               <div class="way-picture"><img src="../assets/phone/ios.webp" width="600" height="1245" alt="O&nbsp;Tunnel на iPhone. На экране: VPN включён."><img src="../assets/phone/android.webp" width="600" height="1231" alt="O&nbsp;Tunnel на телефоне с Android. На экране: VPN включён."></div>
               <h3>O Tunnel</h3>
               <p>Клиент для iPhone и Android. Принимает QR-код, ссылку или одноразовый код подключения и сообщает, что VPN включён, только когда через него загрузилась страница. Другие клиенты VLESS тоже подходят.</p>
-              <p class="soon" data-soon="android">В магазинах приложений его пока нет.</p>
               <p><a href="demo/#phones">Попробовать на телефонах</a></p>
             </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="one-link" id="subscriptions">
+        <div class="wrap">
+          <div class="one-link-top">
+            <div class="section-head">
+              <h2>Одна ссылка на все серверы</h2>
+              <p>Пользователь один раз добавляет в VPN-приложение ссылку на подписку. Приложение загружает по ней список серверов и само его обновляет. Когда вы добавляете, заменяете или убираете сервер, новая ссылка никому не нужна.</p>
+            </div>
+            <div class="share">
+              <div class="share-side">
+                <h3>Ваши серверы</h3>
+                <ul>
+                  <li><button type="button" role="switch" aria-checked="true" data-server="frankfurt"><svg class="flag" aria-hidden="true"><use href="#flag-de"/></svg><strong>frankfurt</strong><span class="switch" aria-hidden="true"></span></button></li>
+                  <li><button type="button" role="switch" aria-checked="true" data-server="helsinki"><svg class="flag" aria-hidden="true"><use href="#flag-fi"/></svg><strong>helsinki</strong><span class="switch" aria-hidden="true"></span></button></li>
+                  <li><button type="button" role="switch" aria-checked="false" data-server="amsterdam"><svg class="flag" aria-hidden="true"><use href="#flag-nl"/></svg><strong>amsterdam</strong><span class="switch" aria-hidden="true"></span></button></li>
+                </ul>
+              </div>
+              <p class="share-line"><span translate="no">https://…/sub/…</span></p>
+              <div class="share-side share-app">
+                <h3>У пользователя</h3>
+                <ul>
+                  <li data-server="frankfurt"><svg class="flag" aria-hidden="true"><use href="#flag-de"/></svg>frankfurt</li>
+                  <li data-server="helsinki"><svg class="flag" aria-hidden="true"><use href="#flag-fi"/></svg>helsinki</li>
+                  <li data-server="amsterdam" hidden><svg class="flag" aria-hidden="true"><use href="#flag-nl"/></svg>amsterdam</li>
+                </ul>
+              </div>
+              <p class="share-status" role="status">Включите amsterdam, чтобы опубликовать третий сервер.</p>
+            </div>
+            <p class="fine">Список отдаёт по HTTPS один из ваших серверов с профилем TLS или ваш собственный веб-сервер. Как часто обновляться, решает приложение; сервер предлагает каждые шесть часов. <a href="doc.html?doc=subscriptions.md">Подписки</a></p>
+          </div>
+          <div class="any-client">
+            <div>
+              <h3>Пользователи могут остаться в своём VPN-приложении</h3>
+              <p>OVPN создаёт обычные ссылки VLESS и подписки. Можно использовать его только для установки и обслуживания серверов, а подключаться через приложения других проектов.</p>
+              <p><a href="doc.html?doc=clients.md">Подключение клиентов</a></p>
+            </div>
+            <dl>
+              <div><dt>Hiddify</dt><dd>Android, iPhone, Windows, macOS, Linux</dd></div>
+              <div><dt>Streisand</dt><dd>iPhone</dd></div>
+              <div><dt>v2rayNG</dt><dd>Android</dd></div>
+              <div><dt>v2rayN</dt><dd>Windows, macOS, Linux</dd></div>
+              <div><dt>Happ</dt><dd>Android, iPhone, Windows, macOS</dd></div>
+              <div><dt>O Tunnel</dt><dd>Android и iPhone, собственное приложение проекта</dd></div>
+            </dl>
           </div>
         </div>
       </section>
@@ -385,7 +431,6 @@
           <div class="get-app">
             <p class="actions downloads" data-download="desk" hidden></p>
             <p class="actions"><a class="button primary" href="demo/#desk">Открыть OVPN Desk в браузере</a><a class="button" data-app="desk" hidden>Исходный код OVPN Desk</a></p>
-            <p data-soon="desk">Приложение пока не опубликовано. Ссылки на исходный код и загрузку появятся здесь.</p>
           </div>
         </div>
       </section>
@@ -413,7 +458,7 @@
             <div><dt>1,4 с</dt><dd>не проходят новые соединения, если остановился Xray</dd></div>
             <div><dt>6,9 с</dt><dd>не проходят новые соединения, если сервер пропал из сети</dd></div>
           </dl>
-          <p class="fine measured-how">Измерено в Docker с настройками этой версии: 10 новых соединений в секунду, по пять запусков на каждый случай с одинаковым результатом. <code>make e2e-ha</code> проверяет, что группа переключается, останавливается, когда все серверы выключены, и восстанавливается.</p>
+          <p class="fine measured-how">Измерено в Docker с настройками по умолчанию: 10 новых соединений в секунду, по пять запусков на каждый случай с одинаковым результатом. <code>make e2e-ha</code> проверяет, что группа переключается, останавливается, когда все серверы выключены, и восстанавливается.</p>
         </div>
       </section>
 
@@ -421,7 +466,15 @@
         <div class="wrap">
           <div class="section-head">
             <h2>Профили подключения</h2>
-            <p>По умолчанию&nbsp;– REALITY. Добавьте другой профиль для сетей, где он не работает, и сначала проверьте его на нескольких пользователях. Ни один профиль не проходит через все фильтры.</p>
+            <p>По умолчанию работает REALITY на порту 443. Если провайдер его блокирует, включите другой профиль: XHTTP использует свой порт и работает рядом, TLS занимает место REALITY.</p>
+          </div>
+          <div class="profile-how">
+            <pre class="term" tabindex="0" aria-label="Терминал: включить другой профиль"><code><span class="cmd">ovpn server profile enable \
+    frankfurt vless-xhttp-vlessenc</span>
+<span class="out">enabled profile vless-xhttp-vlessenc</span>
+<span class="cmd">ovpn deploy frankfurt</span>
+<span class="out">deploy complete</span></code></pre>
+            <p>Когда порт открыт в файрволе, хватит двух команд. Подписки сами получат новый профиль, а REALITY продолжит работать для остальных. Сначала проверьте его на нескольких пользователях: ни один профиль не проходит через все фильтры.</p>
           </div>
           <ul class="profile-list">
             <li><h3>REALITY</h3><p class="profile-id"><code>vless-reality-tcp-vision</code> <span>443/tcp</span></p><p>VLESS поверх TCP с Vision. Использует TLS-рукопожатие обычного сайта. Подходит к наибольшему числу клиентов.</p><p class="tested">Проверено с Xray, sing-box и Mihomo</p></li>
@@ -480,7 +533,7 @@
             <div><dt><b class="lamp" aria-hidden="true"></b>Проверки</dt><dd><code>user probe</code> отправляет HTTPS-запрос через доступ пользователя по REALITY или TLS, так же, как клиент. Автоматические проверки повторяют его с вашего компьютера. <a href="doc.html?doc=probes.md">Проверка трафика</a></dd></div>
             <div><dt><b class="lamp" aria-hidden="true"></b>Мониторинг</dt><dd>Prometheus, Grafana и Alertmanager с уведомлениями в Telegram. Включаются по желанию, не открыты в интернет и рассчитаны на серверы с 1 ГБ памяти. <a href="doc.html?doc=monitoring.md">Руководство по мониторингу</a></dd></div>
             <div><dt><b class="lamp" aria-hidden="true"></b>Резервные копии</dt><dd><code>server backup</code> хранит последние 7 копий на сервере и на вашем компьютере. <code>server restore</code> возвращает одну из них. Desk делает копию перед каждым изменением сервера.</dd></div>
-            <div><dt><b class="lamp" aria-hidden="true"></b>Обновления</dt><dd>Образы контейнеров закреплены на точных версиях. Версию Xray вы выбираете для каждого сервера и применяете командой deploy, вперёд или назад. Каждое изменение кода проверяют govulncheck, Trivy и gitleaks. <a href="https://github.com/agentram/ovpn/releases">Выпуски</a></dd></div>
+            <div><dt><b class="lamp" aria-hidden="true"></b>Обновления</dt><dd>Примерно раз в месяц выходит выпуск со свежими версиями Xray, образов контейнеров и библиотек. Исправления уязвимостей на открытом порту выходят раньше. Сервер меняется только тогда, когда вы запускаете deploy, и можно вернуться назад. Каждое изменение кода проверяют govulncheck, Trivy и gitleaks. <a href="https://github.com/agentram/ovpn/releases">Выпуски</a></dd></div>
             <div><dt><b class="lamp" aria-hidden="true"></b>Тесты</dt><dd>Больше 700 тестов на Go. Тесты в Docker подключают настоящие клиентские ядра, отключают серверы группы и возвращают их. <a href="doc.html?doc=testing.md">Тестирование</a></dd></div>
           </dl>
         </div>
@@ -493,7 +546,6 @@
             <div class="fit-yes"><dt>Подходит</dt><dd>Вы ведёте серверы Linux, хотите Xray без веб-панели на них и управляете несколькими машинами с одного компьютера.</dd></div>
             <div><dt>Известные ограничения</dt><dd><ul>
               <li>Core поставляется исходным кодом: вы собираете его на Linux или macOS.</li>
-              <li>O&nbsp;Tunnel пока нет в магазинах приложений.</li>
               <li>У входного сервера группы нет резерва.</li>
               <li>Нет ограничения скорости для пользователя.</li>
               <li>Состояние хранится на одном компьютере. Без копии <code>~/.ovpn</code> вы потеряете управление серверами, хотя работать они продолжат.</li>
@@ -510,19 +562,20 @@
             <p class="actions downloads" data-download="core" hidden></p>
             <p>Для начала понадобятся три вещи.</p>
             <ul>
-              <li><strong>Чистый сервер x86-64</strong> с Debian 12, Ubuntu 22.04 или новее и ключом SSH для <code>root</code> или для пользователя с <code>sudo</code> без пароля. Порт 443 должен быть свободен и открыт.</li>
+              <li><strong>Чистый сервер x86-64</strong> с Debian 12, Ubuntu 22.04 или новее и ключом SSH для <code>root</code> или для пользователя с <code>sudo</code> без пароля. Порт 443 должен быть свободен и открыт. У пользователей он заблокирован? <a href="#profiles">Другие профили</a> используют другие порты.</li>
               <li><strong>Домен</strong>, который на него указывает. Домена ещё нет? Для первой пробы подойдёт IP-адрес сервера.</li>
-              <li><strong>Компьютер с macOS или Linux</strong>, на котором есть Git, Make и Go 1.27.5 или новее, чтобы собрать программу.</li>
+              <li><strong>Компьютер с macOS или Linux</strong>, на котором есть Git, Make и свежая версия Go, чтобы собрать программу.</li>
             </ul>
             <p>Сначала один раз подключитесь к серверу через <code>ssh</code> и сверьте ключ хоста: незнакомый сервер OVPN не примет. Для рабочей среды подготовьте машину <a href="https://github.com/agentram/ovpn/blob/main/README.ansible.md">плейбуками Ansible</a>.</p>
           </div>
           <ol class="commands">
             <li>
               <h3>Соберите программу</h3>
-              <div class="copy"><pre tabindex="0"><code>git clone --branch 1.21.1 --depth 1 \
-  https://github.com/agentram/ovpn.git
+              <div class="copy"><pre tabindex="0"><code>git clone https://github.com/agentram/ovpn.git
 cd ovpn
+git checkout "$(git describe --tags --abbrev=0)"
 make build</code></pre></div>
+              <p>Третья строка выбирает <a href="https://github.com/agentram/ovpn/releases/latest">последний выпуск</a>.</p>
             </li>
             <li>
               <h3>Установите сервер</h3>

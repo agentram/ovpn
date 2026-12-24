@@ -37,5 +37,3 @@ New here? Follow the [quick start](../README.md#quick-start). It goes from a cle
 
 - OVPN Desk: desktop app for operators, [with a demo in the browser](https://agentram.github.io/ovpn/demo/)
 - O Tunnel: phone app for Android and iPhone, [with a demo](https://agentram.github.io/ovpn/demo/#phones)
-
-Their source is not public yet.

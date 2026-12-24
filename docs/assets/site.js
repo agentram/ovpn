@@ -72,11 +72,10 @@ window.boxes = (text) => {
     }));
     place.hidden = !files.length;
   });
-  // data-app="desk" is a link to a repository; data-soon="desk" is the note until it is public.
+  // data-app="desk" is a link to a repository; it is shown once that repository is public.
   document.querySelectorAll("[data-app]").forEach((link) => {
     const { dataset: { app } } = link;
     link.hidden = !site?.public?.[app];
     if (!link.hidden) link.href = site.links[app];
   });
-  document.querySelectorAll("[data-soon]").forEach((note) => { note.hidden = Boolean(site?.public?.[note.dataset.soon]); });
 })();

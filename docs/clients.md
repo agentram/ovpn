@@ -2,7 +2,7 @@
 
 This guide shows how to connect with the personal `vless://` link or QR code that your administrator gave you.
 
-The project also has its own phone app, O Tunnel, for Android and iOS. It accepts the same links and QR codes, and setup codes that start with `OT1:`. It is not in the app stores yet, so the steps below are for apps that you can install today.
+The project also has its own phone app, O Tunnel, for Android and iOS. It accepts the same links and QR codes, and setup codes that start with `OT1:`. The steps below are for apps from other projects.
 
 ## Table of contents
 

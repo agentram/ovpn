@@ -20,6 +20,13 @@
     { name: "alex", uuid: "b27d90e4-1a6c-4f08-8d53-90c4e7f1a2b6", expiry: "", quota: 100, used: { frankfurt: [6.05, 81.4], helsinki: [1.1, 9.72] }, enabled: true },
   ];
 
+  const profiles = [
+    ["vless-reality-tcp-vision", "default", 443],
+    ["vless-tcp-tls-selfsni-web", "camouflage", 443],
+    ["vless-xhttp-vlessenc", "fallback", 13180],
+    ["vless-xhttp-plain", "fallback", 13179],
+  ];
+
   // ---- Tables in the style of the program.
   function table(head, rows, right = []) {
     const all = [head.map((cell) => cell.toUpperCase()), ...rows.map((row) => row.map(String))];
@@ -60,10 +67,9 @@
 
   // ---- Commands: the words, the flags they take, which are required, and the answer.
   const commands = {
-    "version": { run: () => ["1.21.1"] },
     "server list": {
       run: () => table(["ID", "Name", "Role", "Country", "Host", "Domain", "Xray", "State"],
-        servers.map((s) => [s.id, s.name, "vpn", s.country || "-", s.host, s.domain, "26.7.28", "enabled"]), [0]),
+        servers.map((s) => [s.id, s.name, "vpn", s.country || "-", s.host, s.domain, "current", "enabled"]), [0]),
     },
     "server add": {
       flags: ["name", "host", "domain", "ssh-user", "ssh-port", "ssh-identity"], need: ["name", "host", "domain"],
@@ -89,6 +95,22 @@
       run: (_, name, dry) => {
         live(name);
         return [dry ? "dry-run complete; no deploy revision recorded" : "deploy complete"];
+      },
+    },
+    "server profile list": {
+      arg: "server",
+      run: (_, name) => table(["Profile", "Status", "Port", "Enabled", "Primary"],
+        profiles.map(([id, status, port], i) => [id, status, port, !i || server(name).extra?.includes(id) ? "yes" : "-", i ? "-" : "yes"]), [2]),
+    },
+    "server profile enable": {
+      arg: "server",
+      run: (_, name, dry, id) => {
+        const item = live(name);
+        if (!id) note(t("Add a profile name: {command}", { command: `ovpn server profile enable ${name} vless-xhttp-vlessenc` }));
+        if (!profiles.some(([known]) => known === id)) fail(`unsupported transport profile "${id}"`);
+        if (id === "vless-tcp-tls-selfsni-web") note(t("TLS takes the place of REALITY on port 443, which this sample does not show. Try vless-xhttp-vlessenc."));
+        item.extra = [...new Set([...(item.extra || []), id])];
+        return [`enabled profile ${id} on ${name}`, "redeploy the server before using generated links for newly enabled profiles"];
       },
     },
     "doctor": {
@@ -179,7 +201,9 @@
     "server add": ["ovpn server init amsterdam", "ovpn server list"],
     "server init": ["ovpn doctor amsterdam", "ovpn --dry-run deploy amsterdam", "ovpn user list --server amsterdam"],
     "deploy": ["ovpn doctor frankfurt", "ovpn server list", "ovpn user add --username sofia"],
-    "doctor": ["ovpn user list --server frankfurt", "ovpn user add --username sofia", "ovpn user top --server frankfurt"],
+    "server profile list": ["ovpn server profile enable frankfurt vless-xhttp-vlessenc", "ovpn doctor frankfurt"],
+    "server profile enable": ["ovpn deploy frankfurt", "ovpn server profile list frankfurt"],
+    "doctor": ["ovpn user list --server frankfurt", "ovpn server profile list frankfurt", "ovpn user top --server frankfurt"],
     "user list": ["ovpn user add --username sofia", `ovpn user expiry-set --username daniel --date ${date(90)}`, "ovpn user quota-set --username alex --monthly-gb 200"],
     "user add": ["ovpn user link --server frankfurt --username sofia", "ovpn user list --server frankfurt", "ovpn user disable --username sofia"],
     "user link": ["ovpn user list --server frankfurt", "ovpn user disable --username emma", "ovpn doctor helsinki"],
@@ -209,7 +233,7 @@
       else if (name === "dry-run" || name === "help") flags[name] = "true";
       else flags[name] = value ?? words[(i += 1)] ?? "";
     }
-    const name = commands[plain.slice(0, 2).join(" ")] ? plain.slice(0, 2).join(" ") : plain[0];
+    const name = [3, 2].map((count) => plain.slice(0, count).join(" ")).find((words) => Object.hasOwn(commands, words)) || plain[0];
     const command = Object.hasOwn(commands, name || "") && commands[name];
     if (flags.help || !name || name === "help") {
       return { name: "", lines: [{ note: t("This sample knows these commands:") }, ...Object.entries(commands).map(([key, { arg, flags: list = [] }]) =>
@@ -224,7 +248,7 @@
     const arg = plain[name.split(" ").length];
     if (command.arg && !arg) note(t("Add a server name: {command}", { command: `ovpn ${name} frankfurt` }));
     if (dry && !command.dry) note(t("In this sample, --dry-run works with user add and deploy."));
-    return { name, lines: command.run(flags, arg, dry) };
+    return { name, lines: command.run(flags, arg, dry, plain[name.split(" ").length + 1]) };
   }
 
   // ---- The screen.

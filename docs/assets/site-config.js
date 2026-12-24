@@ -1,7 +1,7 @@
 // The only place to change when a companion app or a download becomes public.
 //
-// public: while an app is false, the site names it but links nowhere and says that it is
-// not public yet. Set it to true once its repository below is public.
+// public: while an app is false, the site shows it without a link to its repository.
+// Set it to true once the repository below is public.
 //
 // downloads: files on GitHub Releases. A list that is empty shows nothing at all. Add an
 // entry only when the file exists, for example:

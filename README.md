@@ -48,7 +48,7 @@ The list of servers, users and keys stays on your computer in `~/.ovpn`.
 
 **Choose something else if** you want a panel in the browser ([3x-ui](https://github.com/MHSanaei/3x-ui)), WireGuard ([wg-easy](https://github.com/wg-easy/wg-easy)) or ready-made store apps that set up the server ([Amnezia](https://github.com/amnezia-vpn/amnezia-client)).
 
-**Not available yet:** a ready-made download of Core, O Tunnel in the app stores, and a speed limit per person.
+**Limits:** Core ships as source, there is no speed limit per person, and the state is on one computer: back up `~/.ovpn`.
 
 ## The OVPN projects
 
@@ -58,7 +58,7 @@ The list of servers, users and keys stays on your computer in `~/.ovpn`.
 | **OVPN Desk** ([try it in the browser](https://agentram.github.io/ovpn/demo/)) | The same work in a desktop app for macOS, Windows and Linux, with Core built in |
 | **O Tunnel** ([see the demo](https://agentram.github.io/ovpn/demo/#phones)) | Phone app for Android and iPhone: scan a code and connect |
 
-You need only Core and any compatible client. The source of OVPN Desk will be opened first; O Tunnel follows later. Until then use an app from the [client guide](docs/clients.md).
+You need only Core. Your users can keep their VPN app: OVPN creates standard VLESS links and [subscriptions](docs/subscriptions.md) for Hiddify, Streisand, v2rayNG and others ([client guide](docs/clients.md)). A subscription is one link for all servers; the app refreshes the list by itself when you add or replace a server.
 
 ![OVPN Desk overview with demo servers and users](docs/images/desk-overview.png)
 
@@ -66,9 +66,9 @@ You need only Core and any compatible client. The source of OVPN Desk will be op
 
 ## What you need
 
-- A computer with Linux or macOS, Git, Make and Go `1.27.5+`. Core ships as source.
+- A computer with Linux or macOS, Git, Make and a current version of Go. Core ships as source.
 - A clean server with Debian `12+` or Ubuntu `22.04+` and SSH key access. The user must be `root` or have passwordless `sudo`.
-- Port `443/tcp` free on the server and open in the firewall: allow incoming TCP 443 in the provider's panel, and run `sudo ufw allow 443/tcp` if the server uses `ufw`.
+- Port `443/tcp` free on the server and open in the firewall: allow incoming TCP 443 in the provider's panel, and run `sudo ufw allow 443/tcp` if the server uses `ufw`. If a network blocks this port, [another profile](docs/transports.md) uses its own.
 - A domain name that points to the server. No domain yet? Use the IP address of the server in its place for a first try; [subscriptions](docs/subscriptions.md) and the [TLS profile](docs/transports.md) need a domain.
 
 ## Quick start
@@ -76,13 +76,14 @@ You need only Core and any compatible client. The source of OVPN Desk will be op
 ### 1. Build the command line
 
 ```bash
-git clone --branch 1.21.1 --depth 1 https://github.com/agentram/ovpn.git
+git clone https://github.com/agentram/ovpn.git
 cd ovpn
+git checkout "$(git describe --tags --abbrev=0)"
 make build
 ./ovpn version
 ```
 
-The last command prints `1.21.1`. The result is one file, `ovpn`; Docker is not needed on your computer.
+The third command picks the [latest release](https://github.com/agentram/ovpn/releases/latest), and the last one prints its version. The result is one file, `ovpn`; Docker is not needed on your computer.
 
 ### 2. Check that you can reach the server
 

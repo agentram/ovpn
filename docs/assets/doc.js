@@ -85,12 +85,13 @@
     .replace(/\s/g, "-") || "section";
   // Older links have single hyphens only.
   function find(hash) {
-    const wanted = decodeURIComponent(hash.slice(1));
+    let wanted = hash.slice(1);
+    try { wanted = decodeURIComponent(wanted); } catch { /* a broken address: take it as it is */ }
     const short = (id) => id.replace(/-+/g, "-").replace(/^-|-$/g, "");
     return document.getElementById(wanted) || [...content.querySelectorAll("[id]")].find(({ id }) => short(id) === short(wanted));
   }
 
-  const cells = (line) => line.trim().replace(/^\|/, "").replace(/(?<!\\)\|$/, "").split(/(?<!\\)\|/).map((cell) => cell.trim().replaceAll("\\|", "|"));
+  const cells = (line) => line.trim().replaceAll("\\|", "\u0001").replace(/^\|/, "").replace(/\|$/, "").split("|").map((cell) => cell.trim().replaceAll("\u0001", "|"));
   const delimiter = /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$/;
 
   function render(markdown) {
