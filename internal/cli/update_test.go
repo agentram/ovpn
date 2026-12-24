@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -663,6 +664,40 @@ func TestTargetXrayVersionKeepsTheOperatorsChoice(t *testing.T) {
 	} {
 		if got := targetXrayVersion(pin); got != want {
 			t.Errorf("targetXrayVersion(%q) = %q, want %q", pin, got, want)
+		}
+	}
+}
+
+// The command runs in a real shell; ss prints what it prints on a server.
+func TestMPTCPCheckIgnoresTheResolverOfDocker(t *testing.T) {
+	const resolver = "LISTEN 0      4096   127.0.0.11:34219 0.0.0.0:*\n"
+	for listeners, want := range map[string]bool{
+		"":       false,
+		resolver: false,
+		"LISTEN 0      4096   [::1]:34219 [::]:*\n":           false,
+		"LISTEN 0      4096            *:443         *:*\n":   true,
+		"LISTEN 0      4096      0.0.0.0:443   0.0.0.0:*\n":   true,
+		resolver + "LISTEN 0      4096   [::]:443   [::]:*\n": true,
+	} {
+		dir := t.TempDir()
+		for name, body := range map[string]string{
+			"sudo":    `shift; exec "$@"`,
+			"docker":  `if [ "$1" = inspect ]; then echo 4242; else echo IMAGE_ovpn-xray=example/xray:1; fi`,
+			"nsenter": "cat <<'EOF'\n" + listeners + "EOF",
+			"ss":      "exit 1",
+		} {
+			if err := os.WriteFile(filepath.Join(dir, name), []byte("#!/bin/sh\n"+body+"\n"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+		}
+		cmd := exec.Command("sh", "-c", runtimeVersionsCommand)
+		cmd.Env = append(os.Environ(), "PATH="+dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+		out, err := cmd.CombinedOutput()
+		if err != nil || !strings.Contains(string(out), "IMAGE_ovpn-xray=example/xray:1") {
+			t.Fatalf("%v\n%s", err, out)
+		}
+		if got := strings.Contains(string(out), "MPTCP=1"); got != want {
+			t.Errorf("listeners %q: MPTCP reported %v, want %v", listeners, got, want)
 		}
 	}
 }

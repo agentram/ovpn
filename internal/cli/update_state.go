@@ -47,13 +47,16 @@ type runtimeVersions struct {
 	MPTCP         bool              // the public port listens with MPTCP
 }
 
+// Docker's DNS resolver listens with MPTCP on 127.0.0.11 inside the container; only listeners that
+// can be reached from outside count.
 const runtimeVersionsCommand = `set -eu
 names=$(sudo -n docker ps --format 'IMAGE_{{.Names}}={{.Image}}')
 printf '%s\n' "$names" | grep '^IMAGE_ovpn-' || true
 if [ -e /var/run/reboot-required ]; then echo RESTART_NEEDED=1; fi
 pid=$(sudo -n docker inspect -f '{{.State.Pid}}' ovpn-xray 2>/dev/null || echo 0)
 if [ "$pid" -gt 0 ] && command -v ss >/dev/null 2>&1; then
-  if [ -n "$(sudo -n nsenter -t "$pid" -n ss -HlMn 2>/dev/null || true)" ]; then echo MPTCP=1; fi
+  listeners=$(sudo -n nsenter -t "$pid" -n ss -HlMn 2>/dev/null || true)
+  if printf '%s\n' "$listeners" | awk 'NF && $4 !~ /^(127\.|\[::1\])/ {found=1} END {exit !found}'; then echo MPTCP=1; fi
 fi`
 
 // readRuntimeVersions reads the running images and the host state in one session. It changes nothing.
