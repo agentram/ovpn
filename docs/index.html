@@ -375,6 +375,8 @@
               <div><dt><code>server init</code></dt><dd>install the stack on a new host</dd></div>
               <div><dt><code>deploy</code></dt><dd>apply the local state to a server</dd></div>
               <div><dt><code>doctor</code></dt><dd>check a server from SSH to Xray</dd></div>
+              <div><dt><code>update</code></dt><dd>show which servers are behind the release</dd></div>
+              <div><dt><code>update apply</code></dt><dd>update servers one at a time, with a way back</dd></div>
               <div><dt><code>server backup</code></dt><dd>save a remote and a local copy</dd></div>
               <div><dt><code>server set-host</code></dt><dd>move to a new address, keep users and keys</dd></div>
               <div><dt><code>server cleanup</code></dt><dd>remove OVPN from a server, keep its backups</dd></div>
@@ -395,7 +397,7 @@
             <div><h3>Topology</h3><dl>
               <div><dt><code>server profile enable</code></dt><dd>offer another connection profile</dd></div>
               <div><dt><code>server backend attach</code></dt><dd>put a server behind an entry server</dd></div>
-              <div><dt><code>update apply</code></dt><dd>update servers one at a time, with a way back</dd></div>
+              <div><dt><code>server set-xray-version</code></dt><dd>choose the Xray version of one server</dd></div>
               <div><dt><code>server monitor up</code></dt><dd>start Prometheus and Grafana</dd></div>
             </dl></div>
           </div>
@@ -530,7 +532,7 @@
             <div><dt><b class="lamp" aria-hidden="true"></b>Checks</dt><dd><code>user probe</code> sends an HTTPS request through a user’s REALITY or TLS access, the way a client does. Automatic checks repeat it from your computer. <a href="doc.html?doc=probes.md">Traffic probes</a></dd></div>
             <div><dt><b class="lamp" aria-hidden="true"></b>Monitoring</dt><dd>Prometheus, Grafana and Alertmanager with alerts in Telegram. Optional, not open to the internet, and tuned for hosts with 1 GB of memory. <a href="doc.html?doc=monitoring.md">Monitoring guide</a></dd></div>
             <div><dt><b class="lamp" aria-hidden="true"></b>Backups</dt><dd><code>server backup</code> keeps the last 7 copies on the server and on your computer. <code>server restore</code> puts one back. Desk makes a backup before it changes a server.</dd></div>
-            <div><dt><b class="lamp" aria-hidden="true"></b>Updates</dt><dd>A release about once a month brings current versions of Xray, the container images and the libraries. Fixes for security problems on an open port come sooner. A server changes only when you deploy, and you can go back. Every change to the code is scanned with govulncheck, Trivy and gitleaks. <a href="https://github.com/agentram/ovpn/releases">Releases</a></dd></div>
+            <div><dt><b class="lamp" aria-hidden="true"></b>Updates</dt><dd>A release about once a month brings current versions of Xray, the container images and the libraries. Fixes for security problems on an open port come sooner. <code>ovpn update</code> shows which servers are behind. A server changes only when you run <code>update apply</code> or <code>deploy</code>: servers go one at a time, and a failed update returns to the backup. Every change to the code is scanned with govulncheck, Trivy and gitleaks. <a href="https://github.com/agentram/ovpn/releases">Releases</a></dd></div>
             <div><dt><b class="lamp" aria-hidden="true"></b>Tests</dt><dd>More than 700 Go tests. Docker tests connect real client cores, and take servers of a pool away and bring them back. <a href="doc.html?doc=testing.md">Testing</a></dd></div>
           </dl>
         </div>
