@@ -23,7 +23,7 @@ const inline = new Set(["a", "b", "code", "em", "i", "span", "strong"]);
 const spoken = /\s(?:alt|aria-label|placeholder|title)="([^"]*)"/g;
 const metas = /<meta (?:name|property)="(?:description|og:title|og:description|og:image:alt)" content="([^"]*)">/;
 const tidy = (text) => text.replace(/\s+/g, " ").trim();
-const names = new Set(["amsterdam", "Hiddify", "Streisand", "Happ", "iPhone", "Android", "v2rayN", "v2rayNG", "Windows, macOS, Linux", "Android, iPhone, Windows, macOS", "Android, iPhone, Windows, macOS, Linux",
+const names = new Set(["amsterdam", "iPhone", "Android",
   "OVPN", "OVPN Desk", "O Tunnel", "GitHub", "SSH", "frankfurt", "helsinki", "emma"]);
 const wordy = (text) => !names.has(tidy(text)) && /\p{L}{2}|\d s\b/u.test(text.replace(/<[^>]*>|&\w+;|\{\w+\}/g, ""));
 

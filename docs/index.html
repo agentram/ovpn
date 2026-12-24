@@ -127,7 +127,7 @@
           <dl class="facts">
             <div><dt>Engine</dt><dd>Xray with VLESS: REALITY, TLS or XHTTP</dd></div>
             <div><dt>Subscriptions</dt><dd>One link for all servers, updates itself</dd></div>
-            <div><dt>Clients</dt><dd>Hiddify, Streisand and other VLESS apps</dd></div>
+            <div><dt>Clients</dt><dd>Any app with VLESS support</dd></div>
             <div><dt>Servers</dt><dd>Debian 12+, Ubuntu 22.04+</dd></div>
             <div><dt>Failover</dt><dd>HAProxy in front of a pool</dd></div>
             <div><dt>Source</dt><dd>Go, Apache-2.0</dd></div>
@@ -167,7 +167,7 @@
               <svg class="tier-icon" aria-hidden="true"><use href="#i-phone"/></svg>
               <h3>Your users</h3>
               <dl>
-                <div><dt>VLESS clients</dt><dd>v2rayNG, Hiddify, Streisand and others</dd></div>
+                <div><dt>VLESS clients</dt><dd>any app with VLESS support</dd></div>
                 <div><dt>O Tunnel</dt><dd>the project’s own app for Android and iOS</dd></div>
               </dl>
             </article>
@@ -243,15 +243,13 @@
           <div class="any-client">
             <div>
               <h3>Your users can keep their VPN app</h3>
-              <p>OVPN creates standard VLESS links and subscriptions. You can use it only to set up and run servers, and connect with apps from other projects.</p>
+              <p>OVPN creates standard VLESS links and subscriptions. You can use it only to set up and run servers, and connect with any app that supports VLESS.</p>
               <p><a href="doc.html?doc=clients.md">Client guide</a></p>
             </div>
             <dl>
-              <div><dt>Hiddify</dt><dd>Android, iPhone, Windows, macOS, Linux</dd></div>
-              <div><dt>Streisand</dt><dd>iPhone</dd></div>
-              <div><dt>v2rayNG</dt><dd>Android</dd></div>
-              <div><dt>v2rayN</dt><dd>Windows, macOS, Linux</dd></div>
-              <div><dt>Happ</dt><dd>Android, iPhone, Windows, macOS</dd></div>
+              <div><dt>On a phone</dt><dd>Scan the QR code or open the link</dd></div>
+              <div><dt>On a computer</dt><dd>Paste the link or the subscription</dd></div>
+              <div><dt>All servers at once</dt><dd>One subscription that updates itself</dd></div>
               <div><dt>O Tunnel</dt><dd>Android and iPhone, the project’s own app</dd></div>
             </dl>
           </div>
@@ -504,7 +502,7 @@
             </div>
             <div role="tabpanel" id="panel-link" aria-labelledby="way-link" tabindex="0" hidden>
               <div class="chat"><p class="mono" translate="no">vless://c041496d-8e1f…@fra.example.com:443</p></div>
-              <p>A standard VLESS link for one server and one profile. Hiddify, v2rayNG, v2rayN and Streisand import it as it is.</p>
+              <p>A standard VLESS link for one server and one profile. Any app with VLESS support imports it as it is.</p>
             </div>
             <div role="tabpanel" id="panel-sub" aria-labelledby="way-sub" tabindex="0" hidden>
               <div class="chat"><p class="mono" translate="no">https://fra.example.com/sub/…</p>
@@ -549,7 +547,6 @@
               <li>There is no speed limit per user.</li>
               <li>The state is on one computer. Without a backup of <code>~/.ovpn</code> you lose control of the servers, though they keep running.</li>
             </ul></dd></div>
-            <div><dt>Other tools</dt><dd>For a panel in the browser see <a href="https://github.com/MHSanaei/3x-ui">3x-ui</a>, for WireGuard <a href="https://github.com/wg-easy/wg-easy">wg-easy</a>, for store apps that set up the server <a href="https://github.com/amnezia-vpn/amnezia-client">Amnezia</a>.</dd></div>
           </dl>
         </div>
       </section>
@@ -596,7 +593,7 @@ curl -fL https://github.com/agentram/ovpn/releases/latest/download/ovpn-macos-ar
             </li>
             <li>
               <h3>Connect a client</h3>
-              <p>Scan the QR code in the terminal with v2rayNG or Hiddify on Android, or Streisand on iPhone. The <a href="doc.html?doc=clients.md">client guide</a> has the official links. Connect and open a website. If it does not load, see <a href="support/">what to check</a>.</p>
+              <p>Scan the QR code in the terminal with a VPN app that supports VLESS. The <a href="doc.html?doc=clients.md">client guide</a> shows which one to install and how. Connect and open a website. If it does not load, see <a href="support/">what to check</a>.</p>
             </li>
           </ol>
         </div>
