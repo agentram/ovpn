@@ -10,7 +10,8 @@
 .doc-nav ul ul a { padding-left: 32px; font-size: 0.9375rem; color: var(--soft); }
 .doc-nav ul ul a:hover { color: var(--text); }
 
-#doc-content { min-height: 60vh; }
+/* The text arrives after the page: what is below it stays out of sight until then. */
+#doc-content { min-height: 100vh; }
 #doc-content > * + * { margin-top: 1.1em; }
 #doc-content h1 { font-size: clamp(2.25rem, 5vw, 3.5rem); font-weight: 800; letter-spacing: -0.02em; margin-bottom: 0.6em; }
 #doc-content h2 { margin-top: 2em; font-size: 1.875rem; font-weight: 750; line-height: 1.15; }

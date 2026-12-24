@@ -72,16 +72,20 @@
   // The light follows the scroll position softly instead of jumping with the wheel.
   let shown = 0;
   let frame = 0;
+  let last = 0;
   const target = () => (still ? line.end : clamp(window.scrollY - main.offsetTop + document.documentElement.clientHeight * 0.62, line.start, line.end));
   function draw() {
     lit.style.clipPath = `inset(0 0 ${Math.max(0, main.offsetHeight - shown)}px 0)`;
     for (const { lamp, y } of headings) lamp.classList.toggle("is-lit", y <= shown + 1);
   }
-  function step() {
+  // By time, not by frame: the same speed on a screen with 120 Hz.
+  function step(now) {
     const left = target() - shown;
-    shown += Math.abs(left) < 0.5 ? left : left * 0.14;
+    const near = Math.abs(left) < 0.5;
+    shown += near ? left : left * (1 - Math.exp(-Math.min(50, now - (last || now - 16)) / 110));
+    last = near ? 0 : now;
     draw();
-    frame = Math.abs(left) < 0.5 ? 0 : requestAnimationFrame(step);
+    frame = near ? 0 : requestAnimationFrame(step);
   }
   const follow = () => { frame ||= requestAnimationFrame(step); };
   function again() {
