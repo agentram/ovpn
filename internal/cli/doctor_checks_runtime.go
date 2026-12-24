@@ -283,6 +283,7 @@ func addRemoteSkips(report *doctor.Report, includeSSH bool) {
 		"Xray config validation",
 		"Xray API and ovpn-agent health",
 		"Disk and filesystem health",
+		versionsCheckName,
 	}
 	if includeSSH {
 		names = append([]string{"SSH connectivity"}, names...)

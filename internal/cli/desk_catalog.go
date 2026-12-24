@@ -11,12 +11,12 @@ import (
 	"github.com/spf13/pflag"
 )
 
-var deskAreas = map[string]string{"user": "users", "subscription": "users", "server": "servers", "deploy": "servers", "restart": "servers", "config": "servers", "stats": "overview", "doctor": "servers", "observe": "activity", "version": "settings"}
+var deskAreas = map[string]string{"user": "users", "subscription": "users", "server": "servers", "deploy": "servers", "restart": "servers", "update": "servers", "config": "servers", "stats": "overview", "doctor": "servers", "observe": "activity", "version": "settings"}
 var deskRead = map[string]bool{
 	"subscription.list": true,
 	"server.inspect":    true, "server.test": true, "server.list": true, "server.status": true, "server.profile.list": true, "server.backend.list": true, "server.logs": true, "server.monitor.status": true,
 	"user.list": true, "user.show": true, "user.top": true, "user.link": true, "user.diagnose": true, "user.debug.list": true, "user.debug.show": true, "user.plan": true, "user.probe": true,
-	"stats": true, "stats.user": true, "config.render": true, "config.validate": true, "doctor": true, "observe.status": true, "version": true, "subscription.serve": true, "observe.run": true,
+	"stats": true, "stats.user": true, "config.render": true, "config.validate": true, "doctor": true, "update": true, "observe.status": true, "version": true, "subscription.serve": true, "observe.run": true,
 }
 var deskTitles = map[string]string{
 	"server.subscription": "Publish server in subscriptions", "server.delivery": "Serve subscriptions from server", "subscription.sync": "Refresh subscriptions",
@@ -32,7 +32,7 @@ var deskTitles = map[string]string{
 	"server.profile.list": "Connection methods", "server.profile.enable": "Enable connection method", "server.profile.disable": "Disable connection method", "server.profile.switch": "Choose default connection method",
 	"server.backend.attach": "Add backend", "server.backend.detach": "Remove backend", "server.backend.list": "Backend pool",
 	"server.monitor.up": "Enable server monitoring", "server.monitor.down": "Stop server monitoring", "server.monitor.status": "Monitoring status", "server.monitor.telegram-setup": "Set up Telegram alerts",
-	"deploy": "Apply server configuration", "restart": "Restart services", "doctor": "Find connection problems", "config.render": "Preview server configuration", "config.validate": "Validate configuration", "stats": "Traffic totals", "stats.user": "Daily traffic", "stats.sync": "Refresh traffic",
+	"deploy": "Apply server configuration", "restart": "Restart services", "update": "Check for updates", "update.apply": "Update servers", "doctor": "Find connection problems", "config.render": "Preview server configuration", "config.validate": "Validate configuration", "stats": "Traffic totals", "stats.user": "Daily traffic", "stats.sync": "Refresh traffic",
 	"observe.status": "Check history", "observe.run": "Start continuous checks", "observe.install": "Install diagnostic tool", "observe.tool-set": "Choose diagnostic tool", "observe.policy.add": "Add custom checks", "observe.policy.pause": "Pause custom checks", "observe.policy.rm": "Remove custom checks", "observe.once": "Run custom checks", "observe.diagnose": "Run advanced diagnostics", "version": "Application version",
 }
 

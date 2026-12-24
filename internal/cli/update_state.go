@@ -1,0 +1,335 @@
+package cli
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"ovpn/internal/defaults"
+	"ovpn/internal/doctor"
+	"ovpn/internal/model"
+	"ovpn/internal/ssh"
+	"ovpn/internal/version"
+)
+
+// latestReleaseURL is the public API of the project's releases; tests replace it.
+var latestReleaseURL = "https://api.github.com/repos/agentram/ovpn/releases/latest"
+
+// deployImages are the images a deploy from this workspace uses, by container name.
+func deployImages(xrayVersion string) map[string]string {
+	return map[string]string{
+		"ovpn-xray":          defaults.DefaultXrayImage(normalizeXrayVersionTag(xrayVersion)),
+		"ovpn-agent":         defaults.DefaultAgentImage,
+		"ovpn-delivery":      defaults.DefaultAgentImage,
+		"ovpn-web":           defaults.DefaultWebImage,
+		"ovpn-haproxy":       envOr("OVPN_HAPROXY_IMAGE", defaults.DefaultHAProxyImage),
+		"ovpn-telegram-bot":  envOr("OVPN_TELEGRAM_BOT_IMAGE", defaults.DefaultTelegramBotImage),
+		"ovpn-prometheus":    envOr("OVPN_PROMETHEUS_IMAGE", defaults.DefaultPrometheusImage),
+		"ovpn-alertmanager":  envOr("OVPN_ALERTMANAGER_IMAGE", defaults.DefaultAlertmanagerImage),
+		"ovpn-grafana":       envOr("OVPN_GRAFANA_IMAGE", defaults.DefaultGrafanaImage),
+		"ovpn-node-exporter": envOr("OVPN_NODE_EXPORTER_IMAGE", defaults.DefaultNodeExporterImage),
+		"ovpn-cadvisor":      envOr("OVPN_CADVISOR_IMAGE", defaults.DefaultCAdvisorImage),
+	}
+}
+
+// runtimeVersions is what a server runs now.
+type runtimeVersions struct {
+	Images        map[string]string // by container name, running containers of the stack only
+	RestartNeeded bool              // the system waits for a restart after its own updates
+	MPTCP         bool              // the public port listens with MPTCP
+}
+
+const runtimeVersionsCommand = `set -eu
+names=$(sudo -n docker ps --format 'IMAGE_{{.Names}}={{.Image}}')
+printf '%s\n' "$names" | grep '^IMAGE_ovpn-' || true
+if [ -e /var/run/reboot-required ]; then echo RESTART_NEEDED=1; fi
+pid=$(sudo -n docker inspect -f '{{.State.Pid}}' ovpn-xray 2>/dev/null || echo 0)
+if [ "$pid" -gt 0 ] && command -v ss >/dev/null 2>&1; then
+  if [ -n "$(sudo -n nsenter -t "$pid" -n ss -HlMn 2>/dev/null || true)" ]; then echo MPTCP=1; fi
+fi`
+
+// readRuntimeVersions reads the running images and the host state in one session. It changes nothing.
+func (a *App) readRuntimeVersions(runner *ssh.Runner, cfg ssh.Config) (runtimeVersions, error) {
+	res, err := a.execRemote(runner, cfg, 25*time.Second, runtimeVersionsCommand)
+	if err != nil {
+		return runtimeVersions{}, err
+	}
+	kv := doctor.ParseKV(res.Stdout)
+	out := runtimeVersions{Images: map[string]string{}, RestartNeeded: kv["RESTART_NEEDED"] == "1", MPTCP: kv["MPTCP"] == "1"}
+	known := deployImages("")
+	for key, image := range kv {
+		if name, ok := strings.CutPrefix(key, "IMAGE_"); ok && known[name] != "" {
+			out.Images[name] = image
+		}
+	}
+	return out, nil
+}
+
+// securityWarnings explains the known security problems of the running versions.
+func (v runtimeVersions) securityWarnings() []string {
+	var out []string
+	for _, name := range sortedKeys(v.Images) {
+		reason := defaults.SecurityProblem(v.Images[name])
+		if name == "ovpn-xray" && v.MPTCP {
+			reason = "MPTCP is on for the public port; it exposes a Linux kernel bug (CVE-2026-98432)"
+		}
+		if reason != "" {
+			out = append(out, fmt.Sprintf("%s: %s", strings.TrimPrefix(name, "ovpn-"), reason))
+		}
+	}
+	return out
+}
+
+type versionChange struct {
+	Component string `json:"component"`
+	From      string `json:"from"`
+	To        string `json:"to"`
+}
+
+// serverUpdate compares a server with what this CLI deploys.
+type serverUpdate struct {
+	Name          string          `json:"server"`
+	Role          string          `json:"role"`
+	State         string          `json:"state"`
+	Changes       []versionChange `json:"changes"`
+	Security      []string        `json:"security"`
+	RestartNeeded bool            `json:"restart_needed"`
+	Note          string          `json:"note,omitempty"`
+
+	server     model.Server
+	targetXray string
+}
+
+// States of a server in `ovpn update`.
+const (
+	updateCurrent     = "current"
+	updateAvailable   = "update"
+	updatePending     = "pending"
+	updateNotDeployed = "not deployed"
+	updateUnreachable = "unreachable"
+	updateNewerCLI    = "newer cli"
+)
+
+// targetXrayVersion moves an older pin to the version of this release. A newer pin and a tag
+// that is not a version were chosen by the operator, so they stay.
+func targetXrayVersion(pin string) string {
+	if order, ok := defaults.CompareVersions(normalizeXrayVersionTag(pin), defaults.DefaultXrayVersion); ok && order < 0 {
+		return defaults.DefaultXrayVersion
+	}
+	return pin
+}
+
+// deployedCore returns the OVPN version of the last recorded deploy, or an empty string.
+func (a *App) deployedCore(serverID int64) (string, error) {
+	rev, err := a.store.LatestDeployRevision(a.ctx, serverID)
+	if err != nil || rev == nil {
+		return "", err
+	}
+	for _, field := range strings.Fields(rev.Description) {
+		if core, ok := strings.CutPrefix(field, "core="); ok {
+			return core, nil
+		}
+	}
+	return "", nil
+}
+
+// localUpdateState checks what the workspace alone can tell. State is empty when the server
+// itself has to be asked.
+func (a *App) localUpdateState(srv model.Server) (serverUpdate, error) {
+	u := serverUpdate{Name: srv.Name, Role: srv.NormalizedRole(), Changes: []versionChange{}, Security: []string{}, server: srv, targetXray: targetXrayVersion(srv.XrayVersion)}
+	if srv.LastDeployAt == nil {
+		u.State = updateNotDeployed
+		return u, nil
+	}
+	core, err := a.deployedCore(srv.ID)
+	if err != nil {
+		return u, err
+	}
+	if core != version.Current() {
+		from := core
+		if from == "" {
+			from = "unknown"
+		}
+		u.Changes = append(u.Changes, versionChange{"ovpn", from, version.Current()})
+	}
+	if order, ok := defaults.CompareVersions(core, version.Current()); ok && order > 0 {
+		u.State, u.Note = updateNewerCLI, fmt.Sprintf("deployed with OVPN %s; upgrade this CLI first", core)
+		return u, nil
+	}
+	state, err := a.store.ServerDeployState(a.ctx, srv.ID)
+	if err != nil {
+		return u, err
+	}
+	if state.Deploy == model.DeployPending {
+		u.State, u.Note = updatePending, fmt.Sprintf("saved settings are not deployed; run `ovpn deploy %s` first", srv.Name)
+	}
+	return u, nil
+}
+
+// updateState compares a server with this release. A server that cannot be read is reported as
+// unreachable, not as an error.
+func (a *App) updateState(srv model.Server) (serverUpdate, error) {
+	u, err := a.localUpdateState(srv)
+	if err != nil || u.State == updateNotDeployed {
+		return u, err
+	}
+	// A preview reads the servers too: reading changes nothing.
+	versions, err := a.readRuntimeVersions(&ssh.Runner{DryRun: a.offlineSSH, Logger: a.log()}, sshFromServer(srv))
+	if err != nil {
+		u.State, u.Note = updateUnreachable, fmt.Sprintf("not reachable; see `ovpn doctor %s`", srv.Name)
+		return u, nil
+	}
+	want := deployImages(u.targetXray)
+	for _, name := range sortedKeys(versions.Images) {
+		if have := versions.Images[name]; have != want[name] {
+			_, from := defaults.SplitImage(have)
+			_, to := defaults.SplitImage(want[name])
+			u.Changes = append(u.Changes, versionChange{strings.TrimPrefix(name, "ovpn-"), from, to})
+		}
+	}
+	u.Security = append(u.Security, versions.securityWarnings()...)
+	u.RestartNeeded = versions.RestartNeeded
+	if u.State == "" {
+		u.State = updateCurrent
+		if len(u.Changes) > 0 || versions.Images["ovpn-xray"] == "" {
+			u.State = updateAvailable
+		}
+	}
+	return u, nil
+}
+
+// updateStates reads the servers at the same time; each has its own connection.
+func (a *App) updateStates(servers []model.Server) ([]serverUpdate, error) {
+	out := make([]serverUpdate, len(servers))
+	errs := make([]error, len(servers))
+	var wg sync.WaitGroup
+	for i, srv := range servers {
+		wg.Go(func() { out[i], errs[i] = a.updateState(srv) })
+	}
+	wg.Wait()
+	return out, errors.Join(errs...)
+}
+
+// updateTargets returns the servers to update in the order of the update: VPN servers first,
+// then the pool entries, which need their backends. It refuses when a server cannot be updated.
+func (a *App) updateTargets(names []string, all bool) ([]model.Server, error) {
+	if all == (len(names) > 0) {
+		return nil, errors.New("name the servers to update or pass --all")
+	}
+	servers, err := a.store.ListServers(a.ctx)
+	if err != nil {
+		return nil, err
+	}
+	var targets []model.Server
+	for _, srv := range servers {
+		if all && srv.Enabled && srv.LastDeployAt != nil || slices.Contains(names, srv.Name) {
+			targets = append(targets, srv)
+		}
+	}
+	for _, name := range names {
+		if !slices.ContainsFunc(targets, func(srv model.Server) bool { return srv.Name == name }) {
+			return nil, fmt.Errorf("server %q not found; see `ovpn server list`", name)
+		}
+	}
+	if len(targets) == 0 {
+		return nil, errors.New("no enabled server is deployed yet")
+	}
+	var problems []string
+	for _, srv := range targets {
+		u, err := a.localUpdateState(srv)
+		if err != nil {
+			return nil, err
+		}
+		switch u.State {
+		case updateNotDeployed:
+			problems = append(problems, fmt.Sprintf("%s: not deployed yet; run `ovpn server init %s`", srv.Name, srv.Name))
+		case "":
+		default:
+			problems = append(problems, srv.Name+": "+u.Note)
+		}
+	}
+	if len(problems) > 0 {
+		return nil, fmt.Errorf("nothing was updated:\n- %s", strings.Join(problems, "\n- "))
+	}
+	slices.SortStableFunc(targets, func(x, y model.Server) int {
+		if x.IsProxy() == y.IsProxy() {
+			return 0
+		}
+		if x.IsProxy() {
+			return 1
+		}
+		return -1
+	})
+	return targets, nil
+}
+
+// latestRelease asks GitHub for the newest OVPN release.
+func latestRelease(ctx context.Context) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, latestReleaseURL, nil)
+	if err != nil {
+		return "", err
+	}
+	req.Header.Set("Accept", "application/vnd.github+json")
+	req.Header.Set("User-Agent", "ovpn")
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return "", err
+	}
+	defer res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		return "", fmt.Errorf("unexpected response %d", res.StatusCode)
+	}
+	var release struct {
+		Tag string `json:"tag_name"`
+	}
+	if err := json.NewDecoder(io.LimitReader(res.Body, 1<<20)).Decode(&release); err != nil {
+		return "", err
+	}
+	tag := strings.TrimPrefix(release.Tag, "v")
+	return tag, version.Validate(tag)
+}
+
+// checkVersions warns about versions with a known security problem and a host that waits for a
+// restart. A server that is only behind the release passes.
+func (a *App) checkVersions(runner *ssh.Runner, cfg ssh.Config, srv model.Server) doctor.Check {
+	check := doctor.Check{Name: versionsCheckName, Status: doctor.StatusPass, Message: "no known security problem in the running versions"}
+	versions, err := a.readRuntimeVersions(runner, cfg)
+	if err != nil {
+		check.Status, check.Message = doctor.StatusWarn, "running versions could not be read"
+		check.Details = []string{err.Error()}
+		return check
+	}
+	for _, name := range sortedKeys(versions.Images) {
+		check.Details = append(check.Details, fmt.Sprintf("%s=%s", strings.TrimPrefix(name, "ovpn-"), versions.Images[name]))
+	}
+	if versions.RestartNeeded {
+		check.Status, check.Message = doctor.StatusWarn, "the host waits for a restart to finish its system updates"
+		check.Hint = "Restart the host at a quiet time; the services start by themselves. In a pool, restart one server at a time."
+	}
+	if warnings := versions.securityWarnings(); len(warnings) > 0 {
+		check.Status, check.Message = doctor.StatusWarn, "running versions have known security problems"
+		check.Details = append(check.Details, warnings...)
+		check.Hint = fmt.Sprintf("Run `ovpn update` to review and `ovpn update apply %s` to update.", srv.Name)
+	}
+	return check
+}
+
+const versionsCheckName = "Versions and host updates"
+
+func sortedKeys(m map[string]string) []string {
+	keys := make([]string, 0, len(m))
+	for key := range m {
+		keys = append(keys, key)
+	}
+	slices.Sort(keys)
+	return keys
+}
