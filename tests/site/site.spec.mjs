@@ -738,12 +738,23 @@ test.describe("companion apps", () => {
 });
 
 test.describe("downloads", () => {
+  test("of the command line are the files that a release has", async ({ page }) => {
+    const names = execFileSync("python3", ["-B", "-c", "import package_release as p; print(*map(p.archive_name, p.TARGETS))"],
+      { encoding: "utf8", cwd: fileURLToPath(new URL("../../scripts", import.meta.url)) }).trim().split(" ");
+    await open(page, "");
+    const buttons = page.locator('[data-download="core"] a');
+    await expect(buttons).toHaveCount(names.length);
+    for (const [index, name] of names.entries()) {
+      await expect(buttons.nth(index)).toHaveAttribute("href", `https://github.com/agentram/ovpn/releases/latest/download/${name}`);
+    }
+  });
+
   test("have no button before there is a file", async ({ page }) => {
     const config = read("assets/site-config.js");
-    test.skip(!/core: \[\],\s+desk: \[\],\s+android: \[\],/.test(config), "there are files");
+    test.skip(!/desk: \[\],\s+android: \[\],/.test(config), "there are files");
     await open(page, "");
     await expect(page.locator("[data-download]")).toHaveCount(2);
-    for (const place of await page.locator("[data-download]").all()) await expect(place).toBeHidden();
+    for (const app of ["desk", "android"]) for (const place of await page.locator(`[data-download="${app}"]`).all()) await expect(place).toBeHidden();
   });
 
   test("appear from one list", async ({ page }) => {
@@ -753,9 +764,9 @@ test.describe("downloads", () => {
       body: read("assets/site-config.js").replace(/^ {4}desk: \[.*$/m, `    desk: [{ system: "macOS", href: "${href}" }],`),
     }));
     await open(page, "");
-    await expect(page.getByRole("link", { name: "Download for macOS" })).toHaveAttribute("href", href);
+    await expect(page.locator('[data-download="desk"]').getByRole("link", { name: "Download for macOS" })).toHaveAttribute("href", href);
     await open(page, "ru/");
-    await expect(page.getByRole("link", { name: "Скачать для macOS" })).toBeVisible();
+    await expect(page.locator('[data-download="desk"]').getByRole("link", { name: "Скачать для macOS" })).toBeVisible();
   });
 });
 
