@@ -24,7 +24,7 @@ const spoken = /\s(?:alt|aria-label|placeholder|title)="([^"]*)"/g;
 const metas = /<meta (?:name|property)="(?:description|og:title|og:description|og:image:alt)" content="([^"]*)">/;
 const tidy = (text) => text.replace(/\s+/g, " ").trim();
 const names = new Set(["OVPN", "OVPN Desk", "O Tunnel", "GitHub", "SSH", "frankfurt", "helsinki", "emma"]);
-const wordy = (text) => !names.has(tidy(text)) && /\p{L}{2}/u.test(text.replace(/<[^>]*>|&\w+;|\{\w+\}/g, ""));
+const wordy = (text) => !names.has(tidy(text)) && /\p{L}{2}|\d s\b/u.test(text.replace(/<[^>]*>|&\w+;|\{\w+\}/g, ""));
 
 // Splits a page into tags, comments and text, and hands every run of text with its inline
 // tags to `use`, which returns what to put there.

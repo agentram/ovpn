@@ -447,5 +447,8 @@
   "Install the server first: {command}": "请先安装服务器：{command}",
   "There is already a server {name}. Pick another name.": "服务器 {name} 已存在，请换一个名称。",
   "Give an address such as {example}.": "请填写地址，例如 {example}。",
-  "In this sample, --dry-run works with user add and deploy.": "在本示例中，--dry-run 可用于 user add 和 deploy。"
+  "In this sample, --dry-run works with user add and deploy.": "在本示例中，--dry-run 可用于 user add 和 deploy。",
+  "5 s": "5 秒",
+  "1.4 s": "1.4 秒",
+  "6.9 s": "6.9 秒"
 }

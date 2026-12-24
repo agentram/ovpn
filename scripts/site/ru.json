@@ -447,5 +447,8 @@
   "Install the server first: {command}": "Сначала установите сервер: {command}",
   "There is already a server {name}. Pick another name.": "Сервер {name} уже есть. Выберите другое имя.",
   "Give an address such as {example}.": "Укажите адрес, например {example}.",
-  "In this sample, --dry-run works with user add and deploy.": "В этом примере --dry-run работает с user add и deploy."
+  "In this sample, --dry-run works with user add and deploy.": "В этом примере --dry-run работает с user add и deploy.",
+  "5 s": "5 с",
+  "1.4 s": "1,4 с",
+  "6.9 s": "6,9 с"
 }

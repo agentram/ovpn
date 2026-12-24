@@ -407,9 +407,9 @@
             <p class="fine">入口服务器只有一台。它停机时，只知道它地址的客户端会断线。<a href="doc.html?doc=ha.md">高可用指南</a></p>
           </div>
           <dl class="measured">
-            <div><dt>5 s</dt><dd>每台服务器两次检查的间隔</dd></div>
-            <div><dt>1.4 s</dt><dd>Xray 停止后，&#8203;新连接失败的时长</dd></div>
-            <div><dt>6.9 s</dt><dd>服务器从网络消失后，&#8203;新连接失败的时长</dd></div>
+            <div><dt>5 秒</dt><dd>每台服务器两次检查的间隔</dd></div>
+            <div><dt>1.4 秒</dt><dd>Xray 停止后，&#8203;新连接失败的时长</dd></div>
+            <div><dt>6.9 秒</dt><dd>服务器从网络消失后，&#8203;新连接失败的时长</dd></div>
           </dl>
           <p class="fine measured-how">在 Docker 中按此版本的设置测得：每秒 10 个新连接，每种情况运行五次，结果一致。<code>make e2e-ha</code> 会测试服务器池能否切换、在所有服务器停机时停止服务，并在之后恢复。</p>
         </div>
