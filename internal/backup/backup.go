@@ -208,6 +208,7 @@ func RemoteRestore(ctx context.Context, runner *ssh.Runner, cfg ssh.Config, serv
 }
 
 // buildRemoteRestoreScript renders the shell script that restores a backup archive into the runtime directory.
+// Archives do not hold logs, and Xray does not start when it cannot write its access log.
 func buildRemoteRestoreScript(archiveRemotePath, snapshotPath, serverName string) string {
 	return "set -e\n" + remoteSnapshotFunction() + fmt.Sprintf(`
 if sudo test -f %[1]s.sha256; then sudo sha256sum -c %[1]s.sha256 >/dev/null; fi
@@ -223,6 +224,7 @@ if sudo test -f %[2]s/docker-compose.yml; then (cd %[2]s && sudo docker compose 
 sudo rm -rf %[2]s
 sudo mkdir -p %[2]s
 sudo cp -a "$TMP/stack/." %[2]s/
+sudo install -d -m 0770 -o %[4]d -g %[4]d %[2]s/logs
 (cd %[2]s && sudo docker compose --env-file .env -f docker-compose.yml create)
 VOLUME=$(sudo docker volume ls -q --filter label=com.docker.compose.project=ovpn --filter label=com.docker.compose.volume=ovpn-agent-data)
 if [ -d "$TMP/stats" ] && [ -z "$VOLUME" ]; then echo 'Backup volume unavailable' >&2; exit 1; fi
@@ -233,7 +235,7 @@ if [ -n "$VOLUME" ] && [ -d "$TMP/stats" ]; then
 fi
 cd %[2]s
 sudo docker compose --env-file .env -f docker-compose.yml up -d --force-recreate
-`, archiveRemotePath, deploy.RemoteDir, snapshotPath) + remotePruneScript(serverName)
+`, archiveRemotePath, deploy.RemoteDir, snapshotPath, deploy.XrayRuntimeGID) + remotePruneScript(serverName)
 }
 
 // pruneMatchingBackups keeps only the newest keep archives matching pattern in dir.

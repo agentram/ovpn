@@ -136,7 +136,7 @@ func (a *App) runDoctor(serverName string, opts doctorOptions) (doctor.Report, e
 	case delivery:
 		checks = append(checks, addServer(a.checkSubscriptionDelivery))
 	}
-	checks = append(checks, add(a.checkDisk))
+	checks = append(checks, add(a.checkDisk), addServer(a.checkVersions))
 	for _, check := range runReadOnly(a.ctx, checks) {
 		report.Add(check)
 	}
@@ -278,7 +278,7 @@ func checkLocalConfig(srv model.Server) doctor.Check {
 	if srv.IsTransportProfileEnabled(model.TransportProfileRealityTCPVision) {
 		minimum := srv.RealityMinClientVersion
 		if minimum == "" {
-			minimum = "Xray default (third-party client cores may be refused)"
+			minimum = "not set (Xray 26.7.28 may refuse third-party client cores)"
 		} else {
 			warns = append(warns, "custom REALITY minimum client version is enabled; keep client TLS fingerprints current")
 		}

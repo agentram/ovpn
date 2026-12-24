@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"ovpn/internal/defaults"
 	"ovpn/internal/ssh"
 )
 
@@ -35,6 +36,7 @@ var (
 	deployBackupTimeout          = 30 * time.Second
 	deployComposeValidateTimeout = 30 * time.Second
 	deployTLSSelfSNITimeout      = 30 * time.Second
+	deployPullTimeout            = 15 * time.Minute
 	deployXrayValidateTimeout    = 60 * time.Second
 	deployApplyTimeout           = 30 * time.Second
 	deployUpTimeout              = 5 * time.Minute
@@ -172,6 +174,16 @@ func buildDeployXrayTestCommand(dir string) string {
 	return fmt.Sprintf("set -e; cd %[1]s; . ./.env; sudo mkdir -p %[1]s/logs; sudo chown %[2]d:%[2]d %[1]s/logs; sudo chmod 770 %[1]s/logs; extra_mounts=''; if [ -f %[1]s/geodata/geosite.dat ]; then extra_mounts=\"$extra_mounts -v %[1]s/geodata/geosite.dat:/usr/local/share/xray/geosite.dat:ro\"; fi; if [ -f %[1]s/geodata/geoip.dat ]; then extra_mounts=\"$extra_mounts -v %[1]s/geodata/geoip.dat:/usr/local/share/xray/geoip.dat:ro\"; fi; tls_selfsni_cert_dir=${OVPN_TLS_SELFSNI_CERT_DIR:-/opt/ovpn/certs}; if [ -d \"$tls_selfsni_cert_dir\" ]; then extra_mounts=\"$extra_mounts -v $tls_selfsni_cert_dir:/etc/xray/certs:ro\"; fi; eval sudo docker run --rm -v %[1]s/xray/config.json:/etc/xray/config.json:ro -v %[1]s/logs:/var/log/ovpn $extra_mounts $XRAY_IMAGE run -test -config /etc/xray/config.json", dir, XrayRuntimeGID)
 }
 
+// buildDeployPullCommand renders the script that downloads the images a staged bundle needs and
+// the host does not have yet. Everything keeps running meanwhile, so the restart is short and a
+// registry problem stops the deploy before anything changes.
+func buildDeployPullCommand(dir string) string {
+	return fmt.Sprintf(
+		"set -e; cd %[1]s; %[2]s; images=$(eval sudo docker compose --env-file .env -f docker-compose.yml $monitor_files config --images); for image in $images; do sudo docker image inspect \"$image\" >/dev/null 2>&1 || sudo docker pull -q \"$image\"; done",
+		dir, monitoringFilesScript,
+	)
+}
+
 // isLikelyXrayVersionTagError reports whether likely xray version tag error.
 func isLikelyXrayVersionTagError(errText string) bool {
 	return strings.Contains(errText, "xray-core:v") && strings.Contains(errText, "not found")
@@ -212,14 +224,17 @@ func buildDeployApplyCommand() string {
 	)
 }
 
+// monitoringFilesScript sets $monitor_files when this host runs the optional monitoring stack.
+const monitoringFilesScript = "monitor_files=''; monitor_services='ovpn-prometheus|ovpn-alertmanager|ovpn-grafana|ovpn-node-exporter|ovpn-cadvisor|ovpn-telegram-bot'; if [ -f docker-compose.monitoring.yml ] && sudo docker ps -a --format '{{.Names}}' | grep -Eq \"^($monitor_services)$\"; then monitor_files='-f docker-compose.monitoring.yml --profile monitoring'; fi"
+
 // buildDeployUpCommand renders the `docker compose up` that force-recreates services, preserving an already-enabled monitoring stack.
 func buildDeployUpCommand() string {
 	// Force recreate so updated binaries/config mounts are guaranteed to be picked up
 	// by running containers on every deploy. Preserve an already-enabled monitoring stack
 	// by including the monitoring compose file only when monitoring containers already exist.
 	return fmt.Sprintf(
-		"set -e; cd %[1]s; monitor_files=''; monitor_services='ovpn-prometheus|ovpn-alertmanager|ovpn-grafana|ovpn-node-exporter|ovpn-cadvisor|ovpn-telegram-bot'; if [ -f docker-compose.monitoring.yml ] && sudo docker ps -a --format '{{.Names}}' | grep -Eq \"^($monitor_services)$\"; then monitor_files='-f docker-compose.monitoring.yml --profile monitoring'; fi; if [ -n \"$monitor_files\" ] && [ ! -s monitoring/secrets/telegram_bot_token ]; then eval sudo docker compose --env-file .env -f docker-compose.yml $monitor_files up -d --force-recreate --remove-orphans --scale ovpn-telegram-bot=0; else eval sudo docker compose --env-file .env -f docker-compose.yml $monitor_files up -d --force-recreate --remove-orphans; fi",
-		RemoteDir,
+		"set -e; cd %[1]s; %[2]s; if [ -n \"$monitor_files\" ] && [ ! -s monitoring/secrets/telegram_bot_token ]; then eval sudo docker compose --env-file .env -f docker-compose.yml $monitor_files up -d --force-recreate --remove-orphans --scale ovpn-telegram-bot=0; else eval sudo docker compose --env-file .env -f docker-compose.yml $monitor_files up -d --force-recreate --remove-orphans; fi",
+		RemoteDir, monitoringFilesScript,
 	)
 }
 
@@ -292,6 +307,14 @@ func DeployRemote(ctx context.Context, runner Runner, cfg ssh.Config) error {
 	if _, err := runner.Exec(tlsSelfSNICtx, cfg, withRemoteTimeout(deployTLSSelfSNITimeout, tlsSelfSNICmd)); err != nil {
 		return fmt.Errorf("validate TLS self-SNI prerequisites on %s: %w", cfg.Host, err)
 	}
+	pullCtx, cancelPull := ssh.TimeoutCtx(ctx, deployPullTimeout)
+	defer cancelPull()
+	if _, err := runner.Exec(pullCtx, cfg, withRemoteTimeout(deployPullTimeout, buildDeployPullCommand(RemoteStageDir))); err != nil {
+		if isLikelyXrayVersionTagError(err.Error()) {
+			return fmt.Errorf("download images on %s: %w; hint: use xray version without 'v' prefix (example: %s)", cfg.Host, err, defaults.DefaultXrayVersion)
+		}
+		return fmt.Errorf("download images on %s: %w", cfg.Host, err)
+	}
 	xrayTestCmd := buildDeployXrayTestCommand(RemoteStageDir)
 	xrayCtx, cancelXray := ssh.TimeoutCtx(ctx, deployXrayValidateTimeout)
 	defer cancelXray()
@@ -303,7 +326,7 @@ func DeployRemote(ctx context.Context, runner Runner, cfg ssh.Config) error {
 			return fmt.Errorf("validate xray config in container on %s: %w; hint: check geodata read permissions for the Xray runtime user", cfg.Host, err)
 		}
 		if isLikelyXrayVersionTagError(err.Error()) {
-			return fmt.Errorf("validate xray config in container on %s: %w; hint: use xray version without 'v' prefix (example: 26.7.28)", cfg.Host, err)
+			return fmt.Errorf("validate xray config in container on %s: %w; hint: use xray version without 'v' prefix (example: %s)", cfg.Host, err, defaults.DefaultXrayVersion)
 		}
 		if isLikelyXrayGeositeResourceError(err.Error()) {
 			return fmt.Errorf("validate xray config in container on %s: %w; hint: set OVPN_SECURITY_PROFILE=off and redeploy if this Xray image lacks geosite resources", cfg.Host, err)
@@ -314,20 +337,35 @@ func DeployRemote(ctx context.Context, runner Runner, cfg ssh.Config) error {
 	applyCtx, cancelApply := ssh.TimeoutCtx(ctx, deployApplyTimeout)
 	defer cancelApply()
 	if _, err := runner.Exec(applyCtx, cfg, withRemoteTimeout(deployApplyTimeout, applyCmd)); err != nil {
-		return fmt.Errorf("apply validated bundle on %s: %w", cfg.Host, err)
+		return &AppliedError{fmt.Errorf("apply validated bundle on %s: %w", cfg.Host, err)}
 	}
-	upCmd := buildDeployUpCommand()
-	upCtx, cancelUp := ssh.TimeoutCtx(ctx, deployUpTimeout)
-	defer cancelUp()
-	if _, err := runner.Exec(upCtx, cfg, withRemoteTimeout(deployUpTimeout, upCmd)); err != nil {
-		return fmt.Errorf("compose up on %s: %w", cfg.Host, err)
+	if err := UpRemote(ctx, runner, cfg); err != nil {
+		return &AppliedError{err}
 	}
 	statusCmd := buildDeployStatusCommand()
 	statusCtx, cancelStatus := ssh.TimeoutCtx(ctx, deployStatusTimeout)
 	defer cancelStatus()
 	_, err := runner.Exec(statusCtx, cfg, withRemoteTimeout(deployStatusTimeout, statusCmd))
 	if err != nil {
-		return fmt.Errorf("read post-deploy status on %s: %w", cfg.Host, err)
+		return &AppliedError{fmt.Errorf("read post-deploy status on %s: %w", cfg.Host, err)}
+	}
+	return nil
+}
+
+// AppliedError marks a deploy that failed after it began to replace the live runtime.
+// Any other deploy error leaves the running services as they were.
+type AppliedError struct{ Err error }
+
+func (e *AppliedError) Error() string { return e.Err.Error() }
+func (e *AppliedError) Unwrap() error { return e.Err }
+
+// UpRemote recreates the services from the files in the live runtime directory, with the
+// monitoring stack when the host runs it.
+func UpRemote(ctx context.Context, runner Runner, cfg ssh.Config) error {
+	upCtx, cancelUp := ssh.TimeoutCtx(ctx, deployUpTimeout)
+	defer cancelUp()
+	if _, err := runner.Exec(upCtx, cfg, withRemoteTimeout(deployUpTimeout, buildDeployUpCommand())); err != nil {
+		return fmt.Errorf("compose up on %s: %w", cfg.Host, err)
 	}
 	return nil
 }

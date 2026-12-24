@@ -31,6 +31,12 @@ type App struct {
 	operationTarget int64
 	// haApply lets an HA entry deploy with no backends; only ha-apply stops routing that way.
 	haApply bool
+	// runtimeChanged is set once a deploy began to replace the live runtime of its server.
+	runtimeChanged bool
+	// live receives the steps of a long operation while it runs; nil keeps them in the result.
+	live io.Writer
+	// updateArchive is the backup on the server that a failed update returns to.
+	updateArchive string
 	// allowEmptyDelivery lets server init finish when subscriptions were not copied.
 	allowEmptyDelivery bool
 	ctx                context.Context
@@ -172,6 +178,7 @@ func newRootCmd(app *App) *cobra.Command {
 	cmd.AddCommand(app.configCmd())
 	cmd.AddCommand(app.deployCmd())
 	cmd.AddCommand(app.restartCmd())
+	cmd.AddCommand(app.updateCmd())
 	cmd.AddCommand(app.versionCmd())
 	cmd.AddCommand(app.machineCmd())
 	cmd.AddCommand(app.observeCmd())

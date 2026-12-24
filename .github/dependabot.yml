@@ -9,6 +9,9 @@ updates:
       go-dependencies:
         patterns:
           - "*"
+    ignore:
+      # Moves together with the Xray image: scripts/versions.py update xray
+      - dependency-name: "github.com/xtls/xray-core"
 
   - package-ecosystem: github-actions
     directory: "/"
@@ -17,5 +20,16 @@ updates:
     open-pull-requests-limit: 3
     groups:
       github-actions:
+        patterns:
+          - "*"
+
+  # Ansible tools of the CI
+  - package-ecosystem: pip
+    directory: "/.github"
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 1
+    groups:
+      ansible-tools:
         patterns:
           - "*"

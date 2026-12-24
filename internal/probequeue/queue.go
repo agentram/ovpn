@@ -30,23 +30,15 @@ func peer(config clientcfg.Config) (string, string) {
 	var projection struct {
 		Outbounds []struct {
 			Settings struct {
-				Vnext []struct {
-					Address string `json:"address"`
-					Users   []struct {
-						ID string `json:"id"`
-					} `json:"users"`
-				} `json:"vnext"`
+				Address string `json:"address"`
+				ID      string `json:"id"`
 			} `json:"settings"`
 		} `json:"outbounds"`
 	}
 	raw, _ := config.JSON()
 	_ = json.Unmarshal(raw, &projection)
-	if len(projection.Outbounds) > 0 && len(projection.Outbounds[0].Settings.Vnext) > 0 {
-		p := projection.Outbounds[0].Settings.Vnext[0]
-		if len(p.Users) > 0 {
-			return p.Address, p.Users[0].ID
-		}
-		return p.Address, ""
+	if len(projection.Outbounds) > 0 && projection.Outbounds[0].Settings.Address != "" {
+		return projection.Outbounds[0].Settings.Address, projection.Outbounds[0].Settings.ID
 	}
 	return "unknown", ""
 }

@@ -3,6 +3,7 @@ package local
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"time"
 
 	"ovpn/internal/model"
@@ -109,4 +110,22 @@ func (s *Store) ListStatsCache(ctx context.Context, serverID int64, windowType s
 		out = append(out, t)
 	}
 	return out, rows.Err()
+}
+
+// LatestDeployRevision returns the last recorded deploy of a server, or nil when there is none.
+func (s *Store) LatestDeployRevision(ctx context.Context, serverID int64) (*model.DeployRevision, error) {
+	var rev model.DeployRevision
+	var appliedAt string
+	err := s.db.QueryRowContext(ctx, `
+		SELECT id, server_id, revision, config_hash, applied_by, applied_at, status, description
+		FROM deploy_revisions WHERE server_id=? ORDER BY id DESC LIMIT 1
+	`, serverID).Scan(&rev.ID, &rev.ServerID, &rev.Revision, &rev.ConfigHash, &rev.AppliedBy, &appliedAt, &rev.Status, &rev.Description)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	rev.AppliedAt, _ = time.Parse(time.RFC3339, appliedAt)
+	return &rev, nil
 }

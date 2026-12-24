@@ -812,4 +812,4 @@ func captureStdoutStderr(t *testing.T, fn func() error) (string, string, error) 
 	return stdout, stderr, runErr
 }
 
-const testAliceVLESSLink = "vless://11111111-1111-1111-1111-111111111111@example.com:443?security=reality&encryption=none&pbk=pub&fp=firefox&type=tcp&flow=xtls-rprx-vision&sni=www.microsoft.com&sid=abcd1234&spx=%2Fassets%2F08ac542059c2.js#ovpn-alice"
+const testAliceVLESSLink = "vless://11111111-1111-1111-1111-111111111111@example.com:443?security=reality&encryption=none&pbk=pub&fp=firefox&type=tcp&flow=xtls-rprx-vision&sni=www.microsoft.com&sid=abcd1234&spx=%2Fassets%2F08ac542059c2.js&support-x25519mlkem768=true#ovpn-alice"

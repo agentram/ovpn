@@ -378,6 +378,8 @@
               <div><dt><code>server init</code></dt><dd>установить службы на новый сервер</dd></div>
               <div><dt><code>deploy</code></dt><dd>применить локальное состояние к серверу</dd></div>
               <div><dt><code>doctor</code></dt><dd>проверить сервер, от SSH до Xray</dd></div>
+              <div><dt><code>update</code></dt><dd>показать, какие серверы отстают от выпуска</dd></div>
+              <div><dt><code>update apply</code></dt><dd>обновить серверы по одному, с возвратом при сбое</dd></div>
               <div><dt><code>server backup</code></dt><dd>сохранить копию на сервере и у себя</dd></div>
               <div><dt><code>server set-host</code></dt><dd>сменить адрес, сохранив пользователей и ключи</dd></div>
               <div><dt><code>server cleanup</code></dt><dd>удалить OVPN с сервера, сохранив его копии</dd></div>
@@ -533,7 +535,7 @@
             <div><dt><b class="lamp" aria-hidden="true"></b>Проверки</dt><dd><code>user probe</code> отправляет HTTPS-запрос через доступ пользователя по REALITY или TLS, так же, как клиент. Автоматические проверки повторяют его с вашего компьютера. <a href="doc.html?doc=probes.md">Проверка трафика</a></dd></div>
             <div><dt><b class="lamp" aria-hidden="true"></b>Мониторинг</dt><dd>Prometheus, Grafana и Alertmanager с уведомлениями в Telegram. Включаются по желанию, не открыты в интернет и рассчитаны на серверы с 1 ГБ памяти. <a href="doc.html?doc=monitoring.md">Руководство по мониторингу</a></dd></div>
             <div><dt><b class="lamp" aria-hidden="true"></b>Резервные копии</dt><dd><code>server backup</code> хранит последние 7 копий на сервере и на вашем компьютере. <code>server restore</code> возвращает одну из них. Desk делает копию перед каждым изменением сервера.</dd></div>
-            <div><dt><b class="lamp" aria-hidden="true"></b>Обновления</dt><dd>Примерно раз в месяц выходит выпуск со свежими версиями Xray, образов контейнеров и библиотек. Исправления уязвимостей на открытом порту выходят раньше. Сервер меняется только тогда, когда вы запускаете deploy, и можно вернуться назад. Каждое изменение кода проверяют govulncheck, Trivy и gitleaks. <a href="https://github.com/agentram/ovpn/releases">Выпуски</a></dd></div>
+            <div><dt><b class="lamp" aria-hidden="true"></b>Обновления</dt><dd>Примерно раз в месяц выходит выпуск со свежими версиями Xray, образов контейнеров и библиотек. Исправления уязвимостей на открытом порту выходят раньше. <code>ovpn update</code> показывает, какие серверы отстают. Сервер меняется только тогда, когда вы запускаете <code>update apply</code> или <code>deploy</code>: серверы обновляются по одному, а при сбое сервер возвращается к резервной копии. Каждое изменение кода проверяют govulncheck, Trivy и gitleaks. <a href="https://github.com/agentram/ovpn/releases">Выпуски</a></dd></div>
             <div><dt><b class="lamp" aria-hidden="true"></b>Тесты</dt><dd>Больше 700 тестов на Go. Тесты в Docker подключают настоящие клиентские ядра, отключают серверы группы и возвращают их. <a href="doc.html?doc=testing.md">Тестирование</a></dd></div>
           </dl>
         </div>

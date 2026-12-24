@@ -25,26 +25,26 @@
   },
   "knife/linux/amd64": {
     "file": "Xray-knife-linux-64.zip",
-    "sha256": "696444dbaefd00aca548404b86048a29ea9ade89aef454a628541c1e9d789a89"
+    "sha256": "6bc5050868db3df6bb11235264de24691236c6b862f1c83f3e4a698864bb2975"
   },
   "knife/linux/arm64": {
     "file": "Xray-knife-linux-arm64-v8a.zip",
-    "sha256": "26bf7361360f8c6c6991a6b77f34c2d5172ae5b1afb445a57632f0f6da1e6aee"
+    "sha256": "7c929446ecf21e86d40de193e1d86567b50d450d4c441f01d5890ad58c6bf8f6"
   },
   "knife/darwin/amd64": {
     "file": "Xray-knife-macos-64.zip",
-    "sha256": "1726977df48cadea5fd692f2d20ff351639759c7959608cf956a32418ea0d9f5"
+    "sha256": "d838f903d689fb3d3f6cdc0bfef5b2c09e99e4c9af4fca2b04aabfc79a191745"
   },
   "knife/darwin/arm64": {
     "file": "Xray-knife-macos-arm64-v8a.zip",
-    "sha256": "f7d72b3e86733cab818963571564537bfa6dccec96ceca45ebeefb78ff42f00d"
+    "sha256": "22935934aa5da178b69b032192b3b5811f9cc258fb1a7579d8241b6f15f4a4be"
   },
   "knife/windows/amd64": {
     "file": "Xray-knife-windows-64.zip",
-    "sha256": "25247805bd2ea7909e89208c215e6233a572922e56720a03a156154704d6e97b"
+    "sha256": "6222f748e5a4d8b533efc1617c51c4f071bd6aecaf5b437584ed38160035192e"
   },
   "knife/windows/arm64": {
     "file": "Xray-knife-windows-arm64-v8a.zip",
-    "sha256": "96c0f3ec46f78d535755da4d8c95a44ed57ec45159e5498fef7b123ba76a3713"
+    "sha256": "d7e4b00e298891f6864d2eebd847305bb41afef6f0ffe7196593daf94b3888cc"
   }
 }

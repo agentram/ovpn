@@ -26,16 +26,15 @@ func TestFromLinkPreservesClientTransports(t *testing.T) {
 			if stream["security"] != tc.security || stream["network"] != tc.network {
 				t.Fatalf("wrong stream: %#v", stream)
 			}
-			target := cfg.Outbounds[0]["settings"].(map[string]any)["vnext"].([]any)[0].(map[string]any)
+			target := cfg.Outbounds[0]["settings"].(map[string]any)
 			if target["address"] != "2001:db8::1" || target["port"] != 443 {
 				t.Fatal("endpoint changed")
 			}
 			query, _ := url.ParseQuery(tc.query)
-			user := target["users"].([]any)[0].(map[string]any)
-			if user["id"] != "11111111-1111-1111-1111-111111111111" || user["encryption"] != query.Get("encryption") || cfg.Remarks != "test" {
+			if target["id"] != "11111111-1111-1111-1111-111111111111" || target["encryption"] != query.Get("encryption") || cfg.Remarks != "test" {
 				t.Fatal("client identity, encryption or remark changed")
 			}
-			if flow := query.Get("flow"); flow != "" && user["flow"] != flow {
+			if flow := query.Get("flow"); flow != "" && target["flow"] != flow {
 				t.Fatal("Vision flow was lost")
 			}
 			if tc.security == "reality" {

@@ -41,6 +41,9 @@ type deskControl struct {
 	dataDir     string
 	interactive bool
 	template    *App
+	// updateBackups holds the archive that this job made for a server, by target ID. A failed
+	// update returns to it and never to an older one.
+	updateBackups map[string]string
 }
 type controlSnapshot struct {
 	Servers  []model.Server       `json:"servers"`
@@ -273,6 +276,24 @@ func (d *deskControl) Prepare(ctx context.Context, request operations.Request) (
 		}
 		stopOnFailure = true
 	}
+	if request.Action == "update.apply" {
+		st, e := local.OpenReadOnly(ctx, d.dataDir)
+		if e != nil {
+			return operations.Plan{}, operations.ErrUnavailable
+		}
+		defer st.Close()
+		all, _ := strconv.ParseBool(request.Values["all"])
+		dropOldClients, _ := strconv.ParseBool(request.Values["drop-old-clients"])
+		servers, e := (&App{ctx: ctx, store: st}).updateTargets(request.Arguments, all, dropOldClients)
+		if e != nil {
+			return operations.Plan{}, e
+		}
+		targets = nil
+		for _, server := range servers {
+			targets = append(targets, operations.Target{ID: fmt.Sprintf("node-%d", server.ID), Name: server.Name, XrayImage: logx.Sanitize(deployImages(targetXrayVersion(server.XrayVersion))["ovpn-xray"])})
+		}
+		stopOnFailure = true
+	}
 	if global && len(targets) == 0 {
 		return operations.Plan{}, errors.New("NO_ENABLED_SERVERS")
 	}
@@ -434,6 +455,10 @@ func (d *deskControl) instance(ctx context.Context, target operations.Target, ac
 		a.sleepHook = d.template.sleepHook
 		a.deliveryCheckHook = d.template.deliveryCheckHook
 		a.offlineSSH = d.template.offlineSSH
+		// The worker of Desk speaks its protocol on the output, so it gets no progress text.
+		if action == "update.apply" && !d.interactive {
+			a.live = d.template.output()
+		}
 	}
 	if strings.HasPrefix(target.ID, "node-") {
 		a.operationTarget, _ = strconv.ParseInt(strings.TrimPrefix(target.ID, "node-"), 10, 64)
@@ -488,6 +513,14 @@ func (d *deskControl) Backup(ctx context.Context, p operations.Plan, target oper
 			return errors.New("BACKUP_FAILED")
 		}
 	}
+	if p.Action == "update.apply" {
+		d.updateBackups = nil
+		// Nothing changes on a server that is up to date; Apply reports it.
+		if state, err := a.updateState(*server); err == nil && state.State == updateCurrent {
+			return nil
+		}
+		a.say(server.Name, "creating a backup")
+	}
 
 	cmd := a.newServerBackupCmd()
 	if err := cmd.RunE(cmd, []string{server.Name}); err != nil {
@@ -506,6 +539,9 @@ func (d *deskControl) Backup(ctx context.Context, p operations.Plan, target oper
 	sum, err := util.SHA256File(record.Path)
 	if err != nil || sum != record.SHA256 {
 		return errors.New("BACKUP_FAILED")
+	}
+	if p.Action == "update.apply" {
+		d.updateBackups = map[string]string{target.ID: record.RemotePath}
 	}
 	return nil
 }
@@ -580,6 +616,10 @@ func (d *deskControl) Apply(ctx context.Context, p operations.Plan, target opera
 	}()
 	output := &boundedOutput{}
 	a.writer = output
+	if p.Action == "update.apply" {
+		a.updateArchive = d.updateBackups[target.ID]
+		d.updateBackups = nil
+	}
 	request := p.Request
 	managedAction := request.Action
 	if target.ID != "workspace" && subscriptionUserAction(request.Action) != request.Action {
@@ -628,6 +668,11 @@ func (d *deskControl) Apply(ctx context.Context, p operations.Plan, target opera
 	}
 	err = cmd.RunE(cmd, request.Arguments)
 	text := strings.TrimSpace(output.String())
+	if a.live != nil && text != "" {
+		// A job keeps one result, the last one, so each server prints its own.
+		fmt.Fprintln(a.live, logx.Sanitize(text))
+		text = ""
+	}
 	result := operations.Result{Text: logx.Sanitize(text), Data: a.sharedData}
 	if request.Action == "doctor" && request.Values["json"] == "true" {
 		result.Text = sanitizeDeskDoctorJSON(text)
@@ -671,8 +716,11 @@ func (d *deskControl) Apply(ctx context.Context, p operations.Plan, target opera
 // updateSubscriptionsAfter records what a verified operation changed for managed subscriptions
 // and refreshes them.
 func (a *App) updateSubscriptionsAfter(action string) error {
+	if action == "update.apply" && !a.runtimeChanged {
+		return nil
+	}
 	switch action {
-	case "server.ha-apply", "server.init", "deploy":
+	case "server.ha-apply", "server.init", "deploy", "update.apply":
 		srv, err := a.store.GetServerByID(a.ctx, a.operationTarget)
 		if err != nil {
 			return err
@@ -932,7 +980,7 @@ func remoteMutation(action string) bool {
 		return true
 	}
 	switch action {
-	case "server.ha-apply", "deploy", "restart", "server.init", "server.restore", "server.cleanup", "server.backup", "server.monitor.up", "server.monitor.down", "server.monitor.telegram-setup", "user.debug.start", "user.debug.stop":
+	case "server.ha-apply", "deploy", "update.apply", "restart", "server.init", "server.restore", "server.cleanup", "server.backup", "server.monitor.up", "server.monitor.down", "server.monitor.telegram-setup", "user.debug.start", "user.debug.stop":
 		return true
 	}
 	return false

@@ -14,7 +14,6 @@ import (
 	"strings"
 	"time"
 
-	"ovpn/internal/defaults"
 	"ovpn/internal/deploy"
 	"ovpn/internal/model"
 	"ovpn/internal/progress"
@@ -115,7 +114,10 @@ func (a *App) deployServer(srv model.Server, bootstrap bool) (err error) {
 		return fmt.Errorf("upload bundle to %s for server %s: %w", srv.Host, srv.Name, err)
 	}
 	a.log().Info("applying staged bundle on remote host", "server", srv.Name, "host", srv.Host)
-	if err := deploy.DeployRemote(a.ctx, runner, sshCfg); err != nil {
+	err = deploy.DeployRemote(a.ctx, runner, sshCfg)
+	var applied *deploy.AppliedError
+	a.runtimeChanged = a.runtimeChanged || err == nil || errors.As(err, &applied)
+	if err != nil {
 		return fmt.Errorf("deploy remote stack on %s for server %s: %w", srv.Host, srv.Name, err)
 	}
 	if err := a.syncPolicies(srv); err != nil {
@@ -151,7 +153,9 @@ func (a *App) deployServer(srv model.Server, bootstrap bool) (err error) {
 	}
 	a.detectServerCountry(srv, bootstrap)
 	a.log().Info("deploy workflow completed", "server", srv.Name, "host", srv.Host, "config_hash", rev.ConfigHash, "build", rev.Description)
-	fmt.Fprintln(a.output(), "deploy complete")
+	if a.live == nil {
+		fmt.Fprintln(a.output(), "deploy complete")
+	}
 	return nil
 }
 
@@ -266,6 +270,7 @@ func (a *App) buildDeployInput(
 			return deploy.Input{}, fmt.Errorf("subscription delivery on %s: %w (or run `ovpn server delivery %s --disable`)", srv.Name, err, srv.Name)
 		}
 	}
+	images := deployImages(srv.XrayVersion)
 	input := deploy.Input{
 		Server:                       srv,
 		SubscriptionDelivery:         delivery,
@@ -276,10 +281,10 @@ func (a *App) buildDeployInput(
 		RealityLimitFallbackDownload: fallbackDownload,
 		AgentBinaryPath:              agentBinary,
 		TelegramBotBinaryPath:        telegramBotBinary,
-		XrayImage:                    defaults.DefaultXrayImage(normalizeXrayVersionTag(srv.XrayVersion)),
-		AgentImage:                   defaults.DefaultAgentImage,
-		TelegramBotImage:             envOr("OVPN_TELEGRAM_BOT_IMAGE", defaults.DefaultTelegramBotImage),
-		HAProxyImage:                 envOr("OVPN_HAPROXY_IMAGE", defaults.DefaultHAProxyImage),
+		XrayImage:                    images["ovpn-xray"],
+		AgentImage:                   images["ovpn-agent"],
+		TelegramBotImage:             images["ovpn-telegram-bot"],
+		HAProxyImage:                 images["ovpn-haproxy"],
 		AgentLogLevel:                a.agentLogLevel(),
 		AgentToken:                   agentToken,
 		AgentHostPort:                a.agentHostPort(),
@@ -290,11 +295,11 @@ func (a *App) buildDeployInput(
 		ConnectionDiagnostics:        envOr("OVPN_CONNECTION_DIAGNOSTICS", "basic"),
 		XrayAccessLogPath:            envOr("OVPN_XRAY_ACCESS_LOG", "/var/log/ovpn/xray-access.log"),
 		XrayAccessLogMaxBytes:        envOr("OVPN_XRAY_ACCESS_LOG_MAX_BYTES", "31457280"),
-		PrometheusImage:              envOr("OVPN_PROMETHEUS_IMAGE", defaults.DefaultPrometheusImage),
-		AlertmanagerImage:            envOr("OVPN_ALERTMANAGER_IMAGE", defaults.DefaultAlertmanagerImage),
-		GrafanaImage:                 envOr("OVPN_GRAFANA_IMAGE", defaults.DefaultGrafanaImage),
-		NodeExporterImage:            envOr("OVPN_NODE_EXPORTER_IMAGE", defaults.DefaultNodeExporterImage),
-		CAdvisorImage:                envOr("OVPN_CADVISOR_IMAGE", defaults.DefaultCAdvisorImage),
+		PrometheusImage:              images["ovpn-prometheus"],
+		AlertmanagerImage:            images["ovpn-alertmanager"],
+		GrafanaImage:                 images["ovpn-grafana"],
+		NodeExporterImage:            images["ovpn-node-exporter"],
+		CAdvisorImage:                images["ovpn-cadvisor"],
 		GrafanaAdminUser:             envOr("OVPN_GRAFANA_ADMIN_USER", "ovpn"),
 		GrafanaAdminPassword:         envOr("OVPN_GRAFANA_ADMIN_PASSWORD", "change-me-now"),
 		GrafanaPort:                  envOr("OVPN_GRAFANA_PORT", "3000"),

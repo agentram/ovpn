@@ -225,10 +225,10 @@ validation, and rollback sequence.
 
 ## REALITY Client Version Policy
 
-Xray `26.7.28` rejects older client version identifiers by default, including
-those sent by some sing-box based clients. If updated clients still time out
-and their logs show REALITY verification failures, an operator can opt in to a
-lower minimum:
+By default the server sets no minimum version. It still needs a client that sends a post-quantum
+key; see [old client apps](upgrades.md#old-client-apps). Xray 26.7.28 and some earlier versions
+refuse clients that report an old version, including some based on sing-box. On such a server
+update Xray, or set the minimum explicitly:
 
 ```bash
 ovpn server backup <server>
@@ -237,23 +237,21 @@ ovpn deploy <server>
 ovpn doctor <server>
 ```
 
-Existing links remain valid. The setting survives init, redeploy and user
-changes; new servers inherit it from the first enabled server of the same role
-unless `server add --reality-min-client-version <x.y.z|default>` is supplied.
-To restore upstream behavior, set `default` and deploy again. This affects only
-REALITY ingress, on either VPN or proxy servers; no Ansible change is needed.
+Existing links remain valid. The setting survives init, redeploy, updates and user changes; new
+servers inherit it from the first enabled server of the same role unless
+`server add --reality-min-client-version <x.y.z|default>` is supplied. `default` removes it.
+A minimum that refuses old clients keeps out TLS fingerprints that are easier to identify.
 
-Lowering this gate admits clients with older TLS fingerprints that can be
-easier to identify. Keep clients updated and enable it deliberately. It does
-not fix an unreachable target, unsupported transport or network filtering.
+The setting affects only REALITY, on VPN servers and entries. It does not fix an unreachable target,
+an unsupported transport or network filtering.
 
 ## Client Compatibility
 
-REALITY TCP/Vision and TCP/TLS self-SNI HTTPS traffic are regression-tested
-with Xray `26.7.28`, sing-box `1.14.3` and Mihomo `1.19.32`, using Chrome and
-Firefox fingerprints with the explicit `1.0.0` minimum for REALITY. Run
-`make client-compatibility` with Docker to repeat the matrix. These are core-level tests using generated link values;
-GUI import, system VPN mode and individual device builds need separate checks.
+REALITY TCP/Vision and TCP/TLS self-SNI HTTPS traffic are regression-tested with the pinned Xray,
+sing-box and Mihomo versions, using Chrome and Firefox fingerprints with the explicit `1.0.0`
+minimum for REALITY. Run `make client-compatibility` with Docker to repeat the matrix. These are
+core-level tests using generated link values; GUI import, system VPN mode and individual device
+builds need separate checks.
 
 Client support differs by transport and version:
 

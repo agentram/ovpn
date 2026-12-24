@@ -49,6 +49,14 @@ func (a *App) fetchRemoteHTTP(srv model.Server, method, url string, payload any)
 	return []byte(strings.TrimSpace(body)), nil
 }
 
+// agentError is an answer of the agent that is not a success.
+type agentError struct {
+	status int
+	text   string
+}
+
+func (e *agentError) Error() string { return e.text }
+
 // agentStatusError describes an answer that is not a success.
 func agentStatusError(srv model.Server, method, url string, status int, body string) error {
 	msg := strings.TrimSpace(body)
@@ -58,9 +66,9 @@ func agentStatusError(srv model.Server, method, url string, status int, body str
 	if status == http.StatusUnauthorized {
 		// A 401 is always an agent auth-token mismatch, not a transient runtime error. Spell out
 		// the likely cause so the operator fixes the token/version skew instead of assuming a flake.
-		return fmt.Errorf("remote http call %s %s on %s returned 401: %s; the ovpn-agent rejected the auth token — ensure this CLI and the deployed agent are the same ovpn version and run `ovpn deploy %s` to re-sync OVPN_AGENT_TOKEN", method, url, srv.Host, msg, srv.Name)
+		return &agentError{status, fmt.Sprintf("remote http call %s %s on %s returned 401: %s; the ovpn-agent rejected the auth token — ensure this CLI and the deployed agent are the same ovpn version and run `ovpn deploy %s` to re-sync OVPN_AGENT_TOKEN", method, url, srv.Host, msg, srv.Name)}
 	}
-	return fmt.Errorf("remote http call %s %s on %s returned %d: %s", method, url, srv.Host, status, msg)
+	return &agentError{status, fmt.Sprintf("remote http call %s %s on %s returned %d: %s", method, url, srv.Host, status, msg)}
 }
 
 // agentTokenPrelude reads the agent token on the host into a shell variable.

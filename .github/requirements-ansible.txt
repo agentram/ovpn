@@ -1,2 +1,2 @@
-ansible-core==2.20.7
-ansible-lint==26.4.0
+ansible-core==2.22.1
+ansible-lint==26.11.1

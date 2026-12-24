@@ -3,7 +3,10 @@ package cli
 import (
 	"errors"
 	"fmt"
+	"os"
+	"os/signal"
 	"strings"
+	"syscall"
 	"time"
 
 	"ovpn/internal/operations"
@@ -42,7 +45,14 @@ func attachOperationHandlers(root *cobra.Command, a *App) {
 						return original(command, args)
 					}
 				}
-				service := operations.New(command.Context(), journalDir, &deskControl{dataDir: a.dataDir, template: a})
+				ctx := command.Context()
+				restoreSignals := func() {}
+				if id == "update.apply" {
+					// An interrupted update still returns its server to the backup.
+					ctx, restoreSignals = signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
+				}
+				defer restoreSignals()
+				service := operations.New(ctx, journalDir, &deskControl{dataDir: a.dataDir, template: a})
 				defer service.Close()
 				plan, err := service.Plan(command.Context(), request)
 				if errors.Is(err, errDeliveryHostActive) && len(args) > 0 {
@@ -59,13 +69,20 @@ func attachOperationHandlers(root *cobra.Command, a *App) {
 				if err != nil {
 					return err
 				}
+				done, interrupted := ctx.Done(), false
 				ticker := time.NewTicker(50 * time.Millisecond)
 				defer ticker.Stop()
 				for {
 					select {
-					case <-command.Context().Done():
+					case <-done:
 						_ = service.Cancel(job.ID)
-						return command.Context().Err()
+						if id != "update.apply" {
+							return ctx.Err()
+						}
+						// From here a second signal ends the process at once.
+						restoreSignals()
+						done, interrupted = nil, true
+						fmt.Fprintln(a.output(), "Stopping. A server in the middle of its update returns to the backup first; wait for it.")
 					case <-ticker.C:
 						row, err := service.Job(job.ID)
 						if err != nil {
@@ -86,6 +103,9 @@ func attachOperationHandlers(root *cobra.Command, a *App) {
 						if row.State != "succeeded" {
 							if original := service.Failure(job.ID); original != nil {
 								return original
+							}
+							if interrupted {
+								return errors.New("the update was interrupted; run `ovpn update` to see the servers")
 							}
 							return fmt.Errorf("operation %s: %s (%s)", row.ID, row.State, row.Code)
 						}

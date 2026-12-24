@@ -21,7 +21,7 @@ Xray is the VPN server program. VLESS is its protocol, and REALITY makes the tra
 
 There is no web panel to expose and no account to create: servers, users and keys are kept on your computer.
 
-[Quick start](#quick-start) · [Documentation](docs/README.md) · [Client setup](docs/clients.md) · [Project site](https://agentram.github.io/ovpn/) · [Release 1.21.1](https://github.com/agentram/ovpn/releases/tag/1.21.1)
+[Quick start](#quick-start) · [Documentation](docs/README.md) · [Client setup](docs/clients.md) · [Project site](https://agentram.github.io/ovpn/) · [Release 1.22.0](https://github.com/agentram/ovpn/releases/tag/1.22.0)
 
 ## How it works
 
@@ -144,7 +144,8 @@ Something does not work? See [troubleshooting](docs/troubleshooting.md).
 | Put one entry address in front of several servers | `ovpn server backend attach` | [High availability](docs/ha.md) |
 | See graphs and get Telegram alerts | `ovpn server monitor up` | [Monitoring](docs/monitoring.md) |
 | Find out why a person cannot connect | `ovpn user diagnose` | [Troubleshooting](docs/troubleshooting.md) |
-| Back up, restore, upgrade or remove a server | `ovpn server backup` | [Upgrades and recovery](docs/upgrades.md) |
+| Update servers | `ovpn update` | [Update your servers](docs/upgrades.md#update-your-servers) |
+| Back up, restore or remove a server | `ovpn server backup` | [Upgrades and recovery](docs/upgrades.md) |
 | Move a server to a new address | `ovpn server set-host` | [Server lifecycle](docs/cli.md#move-a-server-to-a-new-address) |
 | Harden a production host | Ansible playbooks | [Host setup](README.ansible.md) |
 

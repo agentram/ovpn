@@ -377,6 +377,8 @@
               <div><dt><code>server init</code></dt><dd>在新主机上安装服务</dd></div>
               <div><dt><code>deploy</code></dt><dd>把本地状态应用到服务器</dd></div>
               <div><dt><code>doctor</code></dt><dd>检查服务器，&#8203;从 SSH 到 Xray</dd></div>
+              <div><dt><code>update</code></dt><dd>显示哪些服务器落后于当前版本</dd></div>
+              <div><dt><code>update apply</code></dt><dd>逐台更新服务器，&#8203;失败时自动恢复</dd></div>
               <div><dt><code>server backup</code></dt><dd>在远端和本地各存一份备份</dd></div>
               <div><dt><code>server set-host</code></dt><dd>迁移到新地址，&#8203;保留用户和密钥</dd></div>
               <div><dt><code>server cleanup</code></dt><dd>从服务器移除 OVPN，&#8203;保留其备份</dd></div>
@@ -532,7 +534,7 @@
             <div><dt><b class="lamp" aria-hidden="true"></b>检查</dt><dd><code>user probe</code> 通过用户的 REALITY 或 TLS 访问发送 HTTPS 请求，方式与客户端相同。自动检查会从你的电脑定期重复。<a href="doc.html?doc=probes.md">流量探测</a></dd></div>
             <div><dt><b class="lamp" aria-hidden="true"></b>监控</dt><dd>Prometheus、Grafana 和 Alertmanager，告警发送到 Telegram。可选安装，不对公网开放，并针对 1 GB 内存的主机做了调整。<a href="doc.html?doc=monitoring.md">监控指南</a></dd></div>
             <div><dt><b class="lamp" aria-hidden="true"></b>备份</dt><dd><code>server backup</code> 在服务器和你的电脑上各保留最近 7 份。<code>server restore</code> 可恢复其中一份。Desk 在更改服务器之前会先备份。</dd></div>
-            <div><dt><b class="lamp" aria-hidden="true"></b>更新</dt><dd>大约每月发布一次新版本，包含最新的 Xray、容器镜像和库。开放端口上的安全问题会更早修复。只有在你执行 deploy 时服务器才会改变，而且可以回退。每次代码变更都经过 govulncheck、Trivy 和 gitleaks 扫描。<a href="https://github.com/agentram/ovpn/releases">版本发布</a></dd></div>
+            <div><dt><b class="lamp" aria-hidden="true"></b>更新</dt><dd>大约每月发布一次新版本，包含最新的 Xray、容器镜像和库。开放端口上的安全问题会更早修复。<code>ovpn update</code> 显示哪些服务器版本落后。只有在你执行 <code>update apply</code> 或 <code>deploy</code> 时服务器才会改变：服务器逐台更新，更新失败时会恢复到备份。每次代码变更都经过 govulncheck、Trivy 和 gitleaks 扫描。<a href="https://github.com/agentram/ovpn/releases">版本发布</a></dd></div>
             <div><dt><b class="lamp" aria-hidden="true"></b>测试</dt><dd>超过 700 个 Go 测试。Docker 测试会连接真实的客户端核心，并让池中的服务器下线再恢复。<a href="doc.html?doc=testing.md">测试</a></dd></div>
           </dl>
         </div>

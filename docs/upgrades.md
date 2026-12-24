@@ -2,65 +2,115 @@
 
 How to change a running server with low risk, and how to go back.
 
-## Principles
+## Update your servers
 
-- explicit version pins
-- no unattended runtime upgrades
-- backup before change
-- validate after each change
+One OVPN release contains the versions of everything that runs on a server: Xray, HAProxy, the
+agent and monitoring. To update, get the new release and apply it.
 
-## Xray version policy
+1. Get the release: check out the new tag and run `make build`, or install the new OVPN Desk. If you
+   use both, update both before you change servers: an older one next to it writes the Xray
+   configuration in a format that the new Xray refuses at its next start.
+2. See what would change. The command reads the servers and changes nothing:
 
-The repository default is currently **26.7.28**. Keep Xray versions explicitly
-pinned. Do not promote a prerelease merely because it has a larger version
-number; test it on an unused server first and check the client versions and
-transport profiles that the server must support.
+   ```bash
+   ./ovpn update
+   ```
 
-The Xray image is selected per server, so an isolated upgrade does not change
-the image used by other servers. The repository default remains the stable
-pin until a newer upstream release is reviewed and the compatibility tests
-pass.
+3. Update one server, look at it, then update the rest:
 
-For a REALITY upgrade, read the Xray startup log after deployment. Xray may
-warn about its minimum client version, the configured REALITY target, or
-client compatibility. These warnings are operational input, not proof that a
-client link is invalid. Keep the previous image version available for a
-rollback and do not rotate `reality_target` or `reality_server_name` in the
-same change as an image upgrade. Those values are per-server and can be tested
-on an unused server without changing another server's target.
+   ```bash
+   ./ovpn update apply <server>
+   ./ovpn update apply --all
+   ```
 
-## Ownership boundaries
+For each server `update apply`:
 
-- `ovpn` runtime layer: Xray pin, runtime compose, monitoring stack, backup/restore, cleanup
-- Ansible host layer: Docker packages, SSH/firewall/fail2ban policy
-- CI/tooling layer: Actions, linters, scanners
+1. runs `doctor` and stops if a check already fails;
+2. makes a backup and verifies it;
+3. downloads the new images while the old version keeps working;
+4. checks the new configuration and restarts the services: expect a few seconds without a
+   connection on that server;
+5. checks again. If a check fails, it returns the server to the backup.
 
-## Xray upgrade runbook
+Users, links, keys and settings stay as they are. One case needs a decision from you:
+[old client apps](#old-client-apps). With `--all`, servers are updated one at a
+time, VPN servers first and pool entries last. The first failure stops the rest. Behind an entry,
+a VPN server is restarted only while the pool has another available server. `--dry-run` shows the
+order without changes. Ctrl-C stops the update; a server in the middle of it returns to the backup
+first.
+
+Once a month is enough. Update sooner when `ovpn update` or `ovpn doctor` shows a line with
+`security`, or the release notes say so.
+
+### When an update stops
+
+| Message | What to do |
+| --- | --- |
+| `it already has a problem` | Nothing was changed. Fix what `ovpn doctor <server>` shows and repeat. |
+| `saved settings are not deployed` | Run `ovpn deploy <server>`, which also brings the new versions, or revert the setting. |
+| `old apps connect to it now` | Nothing was changed. See [old client apps](#old-client-apps). |
+| `no other server of the pool is available` | Nothing was changed. Bring another pool server back first. |
+| `failed and was rolled back` | The server works on the previous version. Run `ovpn doctor <server>` and report the reason in an Issue. |
+| `the return to the backup failed too` | The server did not answer for several minutes. When it does, run the `ovpn server restore` command from the message, then `ovpn doctor <server>`. |
+| The computer lost power during an update | Run `ovpn deploy <server>`: it completes the update. |
+
+A return to the backup loses the traffic counted since the backup, a few minutes, so quotas are
+lower by that amount. A server keeps its seven newest archives and every failed update adds two:
+fix the reason before you try again and again.
+
+### Old client apps
+
+Xray 26.9.8 and later accept a REALITY connection only when the app sends a post-quantum key
+(X25519MLKEM768) in its first packet. These apps do:
+
+| App core | Works with the new Xray |
+| --- | --- |
+| Xray (v2rayNG, v2rayN, O Tunnel and others) | 26.3.27 and later; the app shows its core version in the settings or on the About page |
+| sing-box | 1.14.6 and later; Hiddify 5.9.15 and later |
+| Mihomo | with a link or subscription from OVPN 1.22.0 or later; before Mihomo 1.19.35 the link also needs `--fingerprint chrome` |
+
+Most servers already refuse older apps. If yours lets them in, because you lowered
+`set-reality-min-client-version` or it runs an Xray from before July 2026, `update apply` stops
+and tells you. Then choose:
+
+- ask the users to update their apps, publish the subscriptions again with
+  `ovpn subscription sync`, and repeat with `--drop-old-clients`;
+- or run `ovpn deploy <server>`: it updates everything except Xray, also turns MPTCP off, and old
+  apps keep working. Move Xray later.
+
+If users lose access after the update, return Xray to its previous version as described in
+[choose a version yourself](#choose-a-version-yourself). Other profiles are not affected.
+
+### The host itself
+
+Ubuntu security updates install themselves when the host was prepared with Ansible. Two things
+stay manual, because both interrupt connections:
+
+- a restart, when `ovpn update` or `ovpn doctor` says that the host waits for one;
+- Docker packages: `sudo apt-get install --only-upgrade docker-ce docker-ce-cli containerd.io docker-compose-plugin`.
+
+## Choose a version yourself
+
+`ovpn update` never goes back: a server pinned to an Xray version newer than the release keeps it.
+To pin a version, for example to test it on an unused server or to go back:
 
 ```bash
 ./ovpn server backup <server>
-./ovpn server set-xray-version <server> 26.7.28
-./ovpn config validate --server <server>
+./ovpn server set-xray-version <server> <version>
 ./ovpn deploy <server>
 ./ovpn doctor <server>
-./ovpn server status <server>
 ```
 
-Replace `26.7.28` with the reviewed release tag when upgrading later. The
-value must be an Xray image tag without the leading `v`. `set-xray-version`
-changes local desired state only; `deploy` is what updates the remote image.
-The stack restarts during deployment, so expect a short interruption. Existing
-links do not need to be regenerated for an image-only upgrade.
+The version is an Xray image tag without the leading `v`. `set-xray-version` changes only the
+local record; `deploy` changes the server. Do not change the REALITY target, SNI or keys in the
+same step: those need new links, a version does not.
 
-The short `xhttp` profile alias was removed in 1.8.0 because it could silently
-select the plaintext fallback after the REALITY-XHTTP profile was removed. Use
-the explicit name `vless-xhttp-plain` in scripts and profile commands.
+Other images can be replaced for one deploy with `OVPN_HAPROXY_IMAGE`, `OVPN_PROMETHEUS_IMAGE`,
+`OVPN_ALERTMANAGER_IMAGE`, `OVPN_GRAFANA_IMAGE`, `OVPN_NODE_EXPORTER_IMAGE`,
+`OVPN_CADVISOR_IMAGE` and `OVPN_TELEGRAM_BOT_IMAGE`. Set the same variables for every later
+`deploy` and `update`, or the defaults return.
 
-Ansible is not required for an image-only Xray upgrade. Run the Ansible
-maintenance playbook separately only when host packages, firewall rules, or
-other host policy also changed.
-
-For a failed REALITY connection, collect evidence before changing links:
+If a REALITY connection fails after a change, collect evidence before changing links:
 
 ```bash
 ./ovpn server logs <server> --tail 120
@@ -68,48 +118,7 @@ For a failed REALITY connection, collect evidence before changing links:
 ./ovpn user diagnose --server <server> --username <user> --since 30m
 ```
 
-From the server, verify that the configured target is reachable and that its
-certificate/SNI are consistent. Use the Xray `tls ping` diagnostic described
-in [transport profiles](transports.md#xray-version-and-reality-failures). A successful target check does not prove that every
-operator will pass the REALITY handshake: some networks drop large or
-fragmented ClientHello packets or classify the transport independently.
-
-If the upgrade is not suitable, roll back the image without changing the
-server's users or transport state:
-
-```bash
-./ovpn server set-xray-version <server> <known-good-version>
-./ovpn config validate --server <server>
-./ovpn deploy <server>
-./ovpn doctor <server>
-```
-
-Existing client links should be preserved during an image-only rollback. A
-change to REALITY target, SNI, keys, or profile parameters is a separate
-rollout and requires newly generated links.
-
-For example, changing the REALITY target to `www.trip.com` is a separate
-server configuration change: deploy it, verify the target from the server, and
-generate new REALITY links. It does not affect clients using
-`vless-xhttp-plain`.
-
-## Monitoring image update runbook
-
-Set image overrides and roll monitoring:
-
-```bash
-export OVPN_PROMETHEUS_IMAGE=<image:tag>
-export OVPN_ALERTMANAGER_IMAGE=<image:tag>
-export OVPN_GRAFANA_IMAGE=<image:tag>
-export OVPN_NODE_EXPORTER_IMAGE=<image:tag>
-export OVPN_CADVISOR_IMAGE=<image:tag>
-export OVPN_TELEGRAM_BOT_IMAGE=<image:tag>
-
-./ovpn deploy <server>
-./ovpn server monitor down <server>
-./ovpn server monitor up <server>
-./ovpn server monitor status <server>
-```
+Then check the target as described in [transport profiles](transports.md#xray-version-and-reality-failures).
 
 ## Runtime security profile rollback
 
@@ -155,19 +164,15 @@ The maintenance playbook must not reboot the host. If `/var/run/reboot-required`
 
 ## Rollback runbook
 
-```bash
-./ovpn deploy <server>
-./ovpn doctor <server>
-./ovpn server status <server>
-```
-
-If still unhealthy, restore from backup:
+`ovpn update apply` rolls back by itself. To return a server to an earlier backup by hand:
 
 ```bash
 ./ovpn server restore <server> --remote-path /opt/ovpn-backups/<archive>.tgz
-./ovpn restart <server>
 ./ovpn doctor <server>
 ```
+
+OVPN releases before 1.22.0 could leave Xray restarting after a restore, because its log directory
+was missing. `ovpn doctor <server>` creates the directory and Xray starts within a minute.
 
 Managed subscriptions keep the profiles of the last verified deploy. If the archive is older
 than that deploy, those profiles and access changes made since the archive apply again only
@@ -214,11 +219,32 @@ Quota semantics are rolling 30d. Updated public fields/metrics:
   - `ovpn_agent_user_window_30d_usage_bytes`
   - `ovpn_agent_user_window_30d_quota_bytes`
 
-## Dependency pins
+## For maintainers
 
-Go and library versions are defined in `go.mod`; runtime images are defined in
-`internal/defaults/images.go`. Updated image defaults take effect on deployment.
-Keep Xray API dependencies aligned with the pinned runtime revision.
+Every version is pinned in the repository. A weekly workflow, `updates.yml`, compares the pins with
+upstream, scans the images and keeps one Issue labelled `version-updates`. It comments only when an
+update fixes a new problem in a component that faces the internet. Go modules, GitHub Actions and
+Ansible tools come as monthly Dependabot pull requests.
 
-gRPC remains on patched `1.83.2` because [GO-2026-6443](https://pkg.go.dev/vuln/GO-2026-6443)
-lists `1.84.0` as affected.
+To make an update release, about once a month and not more often than every two weeks:
+
+```bash
+python3 scripts/versions.py check --scan   # what is behind, and what it fixes (needs Docker)
+python3 scripts/versions.py update         # rewrite the pins; add names to update only some
+make ci-local
+make client-compatibility
+make e2e-ha
+make e2e-tools
+```
+
+Read the upstream release notes, add the entry to `CHANGELOG.md`, bump `VERSION` and open the pull
+request. Release out of turn only for a security problem on a public port or a production fault. If
+an update fixes such a problem, add it to `internal/defaults/known_problems.go`, so that `update`
+and `doctor` name the servers that still run the affected version.
+
+Rules for the pins:
+
+- stay on the current release line; a new line (Grafana 13, another HAProxy branch) is a change of
+  its own with its own tests;
+- the Xray image and the `xray-core` module always move together, and a test compares them;
+- update, then test: do not take a prerelease because its number is larger.

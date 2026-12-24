@@ -1,6 +1,4 @@
 ---
-ovpn_xray_version: "26.7.28"
-ovpn_xray_image: "ghcr.io/xtls/xray-core:{{ ovpn_xray_version }}"
 ovpn_xray_config_path: "{{ ovpn_deploy_root }}/xray/config.json"
 ovpn_xray_api_port: 10085
 ovpn_xray_inbound_port: 443

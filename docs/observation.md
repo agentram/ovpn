@@ -34,7 +34,7 @@ ovpn observe policy pause <policy-id>
 
 Status and completed jobs use credential-free JSON. A finite check exits unsuccessfully if any result did not pass. Another process can read status/history while an owner is running; stop that owner before changing policies or tools from another process.
 
-For a separately obtained supported binary, `observe tool-set --engine <checker|knife> --binary <absolute-path> --sha256 <binary-digest>` checks its hash and version. Automatic installation pins Checker 1.3.1 and Knife 11.5.0 archives for Linux/macOS/Windows amd64/arm64, extracts only the executable and retains upstream license/source notices. Platform archive availability does not establish native validation on every platform.
+For a separately obtained supported binary, `observe tool-set --engine <checker|knife> --binary <absolute-path> --sha256 <binary-digest>` checks its hash and version. Automatic installation uses the pinned Checker and Knife archives for Linux/macOS/Windows amd64/arm64, extracts only the executable and retains upstream license/source notices. Platform archive availability does not establish native validation on every platform.
 
 ## Limits and evidence
 
@@ -49,4 +49,4 @@ For a separately obtained supported binary, `observe tool-set --engine <checker|
 
 Checker runs one cycle with measured latency, finite concurrency and subscription updates disabled. A private tokenized loopback receiver ingests its metric result; its dashboard server is not started. No external IP lookup or geodata download is needed for these generated profiles. Knife returns allowlisted JSONL results bound to the exact prepared link, including all-failed jobs that exit nonzero.
 
-Contracts reviewed: [Checker 1.3.1](https://github.com/kutovoys/xray-checker/tree/v1.3.1) and [Knife 11.5.0](https://github.com/lilendian0x00/xray-knife/tree/v11.5.0). Their upstream licenses apply to the downloaded tools.
+Tools: [Checker](https://github.com/kutovoys/xray-checker) and [Knife](https://github.com/lilendian0x00/xray-knife); the pinned versions are in `internal/integrations/releases.json`. Their upstream licenses apply to the downloaded tools.

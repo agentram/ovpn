@@ -107,12 +107,12 @@ ovpn_disable_motd_news: true
 ovpn_prepare_base_stack: false
 ovpn_base_stack_compose_filename: "docker-compose.base.yml"
 ovpn_base_bundle_src: ""
-ovpn_agent_image: "alpine:3.24.2"
+ovpn_agent_image: "alpine:3.25.1"
 ovpn_agent_log_level: "info"
 
 # Xray/runtime defaults (kept in all.yml so bootstrap has required vars even
 # when no dedicated xray inventory group is used)
-ovpn_xray_version: "26.7.28"
+ovpn_xray_version: "26.12.22"
 ovpn_xray_image: "ghcr.io/xtls/xray-core:{{ ovpn_xray_version }}"
 ovpn_xray_config_path: "{{ ovpn_deploy_root }}/xray/config.json"
 ovpn_xray_api_port: 10085

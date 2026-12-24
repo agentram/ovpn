@@ -54,6 +54,7 @@ If the probe works, the server is fine: look at the client, its network and the 
 - **Disabled, expired or over the limit.** Use `user enable`, `user expiry-set` or `user quota-set`.
 - **Never seen by the server.** Send a new link or QR code, make sure the right profile is selected and try another network.
 - **Seen and rejected.** The link is old or belongs to another server. Create a new one.
+- **An app stopped connecting after the server was updated.** It may be too old for the new Xray: see [old client apps](upgrades.md#old-client-apps).
 - **REALITY errors in the client log.** Read [Xray version and REALITY failures](transports.md#xray-version-and-reality-failures) and [the client version policy](transports.md#reality-client-version-policy).
 
 ## Connected, but nothing opens

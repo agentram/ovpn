@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"ovpn/internal/defaults"
 	"ovpn/internal/model"
 	"ovpn/internal/ssh"
 	"ovpn/internal/xraycfg"
@@ -239,7 +240,7 @@ func TestRenderBundleWithOverride(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(bundle.Dir, "logs")); err != nil {
 		t.Fatalf("expected logs dir in bundle: %v", err)
 	}
-	if !strings.Contains(string(gotEnv), "PROMETHEUS_IMAGE=prom/prometheus:v3.15.0") {
+	if !strings.Contains(string(gotEnv), "PROMETHEUS_IMAGE="+defaults.DefaultPrometheusImage) {
 		t.Fatalf("missing prometheus image in env: %q", string(gotEnv))
 	}
 	for _, p := range []string{
@@ -476,7 +477,7 @@ func TestRenderBundleIncludesTLSSelfSNIWebSidecar(t *testing.T) {
 	}
 	env := string(envRaw)
 	for _, want := range []string{
-		"OVPN_WEB_IMAGE=nginx:1.30.5-alpine",
+		"OVPN_WEB_IMAGE=" + defaults.DefaultWebImage,
 		"OVPN_TLS_SELFSNI_CERT_DIR=/opt/ovpn/certs",
 		"OVPN_CAMOUFLAGE_SITE_DIR=/opt/ovpn/camouflage-site",
 	} {
@@ -578,11 +579,11 @@ func TestRenderBundleAppliesMonitoringAndTelegramDefaults(t *testing.T) {
 	}
 	env := string(envRaw)
 	for _, want := range []string{
-		"PROMETHEUS_IMAGE=prom/prometheus:v3.15.0",
-		"ALERTMANAGER_IMAGE=prom/alertmanager:v0.34.1",
-		"GRAFANA_IMAGE=grafana/grafana:12.4.12",
+		"PROMETHEUS_IMAGE=" + defaults.DefaultPrometheusImage,
+		"ALERTMANAGER_IMAGE=" + defaults.DefaultAlertmanagerImage,
+		"GRAFANA_IMAGE=" + defaults.DefaultGrafanaImage,
 		"OVPN_AGENT_HOST_PORT=19000",
-		"OVPN_TELEGRAM_BOT_IMAGE=alpine:3.24.2",
+		"OVPN_TELEGRAM_BOT_IMAGE=" + defaults.DefaultTelegramBotImage,
 		"OVPN_TELEGRAM_BOT_HOST_PORT=19001",
 		"OVPN_TELEGRAM_CLIENTS_PDF_PATH=/opt/ovpn-telegram-bot/assets/clients.pdf",
 		"OVPN_TELEGRAM_CLIENTS_RU_PDF_PATH=/opt/ovpn-telegram-bot/assets/clients-ru.pdf",
@@ -671,7 +672,7 @@ func TestRenderBundleProxyIncludesHAProxyAndGeodata(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read env: %v", err)
 	}
-	if !strings.Contains(string(gotEnv), "HAPROXY_IMAGE=haproxy:3.2.25-alpine3.24") {
+	if !strings.Contains(string(gotEnv), "HAPROXY_IMAGE="+defaults.DefaultHAProxyImage) {
 		t.Fatalf("expected haproxy image in env, got:\n%s", string(gotEnv))
 	}
 	if !strings.Contains(string(gotEnv), "OVPN_TELEGRAM_HAPROXY_URL=http://haproxy:8404/metrics") {
@@ -843,8 +844,8 @@ func TestDeployRemoteCommandSequence(t *testing.T) {
 	if err := DeployRemote(context.Background(), r, ssh.Config{}); err != nil {
 		t.Fatalf("deploy remote: %v", err)
 	}
-	if len(r.execCmds) != 7 {
-		t.Fatalf("expected 7 commands, got %d", len(r.execCmds))
+	if len(r.execCmds) != 8 {
+		t.Fatalf("expected 8 commands, got %d", len(r.execCmds))
 	}
 	if !strings.Contains(r.execCmds[0], "/opt/ovpn-backups/ovpn-") {
 		t.Fatalf("first command should backup stack, got %q", r.execCmds[0])
@@ -865,65 +866,69 @@ func TestDeployRemoteCommandSequence(t *testing.T) {
 		!strings.Contains(r.execCmds[2], "ovpn_camouflage_enabled=true") {
 		t.Fatalf("third command should preflight TLS self-SNI certificate files with a clear hint, got %q", r.execCmds[2])
 	}
-	if !strings.Contains(r.execCmds[4], "rm -f /opt/ovpn/agent/ovpn-agent") {
-		t.Fatalf("fifth command should unlink agent binary before copy, got %q", r.execCmds[4])
+	if pull := r.execCmds[3]; !strings.Contains(pull, "cd /opt/ovpn/.incoming") || !strings.Contains(pull, "config --images") ||
+		!strings.Contains(pull, "docker image inspect") || !strings.Contains(pull, "docker pull") {
+		t.Fatalf("fourth command should download missing images before anything changes, got %q", pull)
 	}
-	if !strings.Contains(r.execCmds[4], "rm -f /opt/ovpn/agent/ovpn-agent /opt/ovpn/monitoring/telegram-bot/ovpn-telegram-bot") {
-		t.Fatalf("fifth command should unlink agent+telegram bot binaries before copy, got %q", r.execCmds[4])
+	if !strings.Contains(r.execCmds[5], "rm -f /opt/ovpn/agent/ovpn-agent") {
+		t.Fatalf("sixth command should unlink agent binary before copy, got %q", r.execCmds[5])
 	}
-	if !strings.Contains(r.execCmds[4], "sudo cp -a /opt/ovpn/.incoming/. /opt/ovpn/") {
-		t.Fatalf("fifth command should apply validated staged bundle under sudo (to read root-owned config.json), got %q", r.execCmds[4])
+	if !strings.Contains(r.execCmds[5], "rm -f /opt/ovpn/agent/ovpn-agent /opt/ovpn/monitoring/telegram-bot/ovpn-telegram-bot") {
+		t.Fatalf("sixth command should unlink agent+telegram bot binaries before copy, got %q", r.execCmds[5])
 	}
-	if !strings.Contains(r.execCmds[4], "chmod 600 /opt/ovpn/.env") {
-		t.Fatalf("fifth command should lock down .env after copy, got %q", r.execCmds[4])
+	if !strings.Contains(r.execCmds[5], "sudo cp -a /opt/ovpn/.incoming/. /opt/ovpn/") {
+		t.Fatalf("sixth command should apply validated staged bundle under sudo (to read root-owned config.json), got %q", r.execCmds[5])
 	}
-	if strings.Contains(r.execCmds[4], "chown root:root /opt/ovpn/.env") {
-		t.Fatalf("fifth command must not force .env to root ownership (breaks non-root deployers), got %q", r.execCmds[4])
+	if !strings.Contains(r.execCmds[5], "chmod 600 /opt/ovpn/.env") {
+		t.Fatalf("sixth command should lock down .env after copy, got %q", r.execCmds[5])
 	}
-	if !strings.Contains(r.execCmds[4], "sudo chown 0:65532 /opt/ovpn/xray/config.json") || !strings.Contains(r.execCmds[4], "sudo chmod 640 /opt/ovpn/xray/config.json") {
-		t.Fatalf("fifth command should lock down xray config to the xray runtime group, got %q", r.execCmds[4])
+	if strings.Contains(r.execCmds[5], "chown root:root /opt/ovpn/.env") {
+		t.Fatalf("sixth command must not force .env to root ownership (breaks non-root deployers), got %q", r.execCmds[5])
 	}
-	if !strings.Contains(r.execCmds[4], "sudo chown 65532:65532 /opt/ovpn/logs") || !strings.Contains(r.execCmds[4], "sudo chmod 770 /opt/ovpn/logs") {
-		t.Fatalf("fifth command should make access log directory writable by xray runtime, got %q", r.execCmds[4])
+	if !strings.Contains(r.execCmds[5], "sudo chown 0:65532 /opt/ovpn/xray/config.json") || !strings.Contains(r.execCmds[5], "sudo chmod 640 /opt/ovpn/xray/config.json") {
+		t.Fatalf("sixth command should lock down xray config to the xray runtime group, got %q", r.execCmds[5])
 	}
-	if !strings.Contains(r.execCmds[5], "docker compose --env-file .env -f docker-compose.yml") || !strings.Contains(r.execCmds[5], "up -d --force-recreate --remove-orphans") {
-		t.Fatalf("expected compose up command, got %q", r.execCmds[5])
+	if !strings.Contains(r.execCmds[5], "sudo chown 65532:65532 /opt/ovpn/logs") || !strings.Contains(r.execCmds[5], "sudo chmod 770 /opt/ovpn/logs") {
+		t.Fatalf("sixth command should make access log directory writable by xray runtime, got %q", r.execCmds[5])
 	}
-	if !strings.Contains(r.execCmds[5], "timeout 300 sh -c") {
-		t.Fatalf("expected compose up command to use bounded remote timeout, got %q", r.execCmds[5])
+	if !strings.Contains(r.execCmds[6], "docker compose --env-file .env -f docker-compose.yml") || !strings.Contains(r.execCmds[6], "up -d --force-recreate --remove-orphans") {
+		t.Fatalf("expected compose up command, got %q", r.execCmds[6])
 	}
-	if !strings.Contains(r.execCmds[5], "docker ps -a --format") || !strings.Contains(r.execCmds[5], "docker-compose.monitoring.yml") || !strings.Contains(r.execCmds[5], "--profile monitoring") {
-		t.Fatalf("expected compose up command to preserve active monitoring stack, got %q", r.execCmds[5])
+	if !strings.Contains(r.execCmds[6], "timeout 300 sh -c") {
+		t.Fatalf("expected compose up command to use bounded remote timeout, got %q", r.execCmds[6])
 	}
-	if !strings.Contains(r.execCmds[5], "--scale ovpn-telegram-bot=0") {
-		t.Fatalf("expected compose up command to guard empty telegram token when monitoring is active, got %q", r.execCmds[5])
+	if !strings.Contains(r.execCmds[6], "docker ps -a --format") || !strings.Contains(r.execCmds[6], "docker-compose.monitoring.yml") || !strings.Contains(r.execCmds[6], "--profile monitoring") {
+		t.Fatalf("expected compose up command to preserve active monitoring stack, got %q", r.execCmds[6])
 	}
-	if !strings.Contains(r.execCmds[5], "--remove-orphans") {
-		t.Fatalf("expected remove-orphans in deploy command, got %q", r.execCmds[5])
+	if !strings.Contains(r.execCmds[6], "--scale ovpn-telegram-bot=0") {
+		t.Fatalf("expected compose up command to guard empty telegram token when monitoring is active, got %q", r.execCmds[6])
 	}
-	if !strings.Contains(r.execCmds[5], "--force-recreate") {
-		t.Fatalf("expected force-recreate in deploy command, got %q", r.execCmds[5])
+	if !strings.Contains(r.execCmds[6], "--remove-orphans") {
+		t.Fatalf("expected remove-orphans in deploy command, got %q", r.execCmds[6])
 	}
-	if !strings.Contains(r.execCmds[6], "docker compose ps") {
-		t.Fatalf("expected final status command, got %q", r.execCmds[6])
+	if !strings.Contains(r.execCmds[6], "--force-recreate") {
+		t.Fatalf("expected force-recreate in deploy command, got %q", r.execCmds[6])
 	}
-	if !strings.Contains(r.execCmds[3], "$XRAY_IMAGE run -test -config /etc/xray/config.json") {
-		t.Fatalf("fourth command should validate xray config with image entrypoint-aware syntax, got %q", r.execCmds[3])
+	if !strings.Contains(r.execCmds[7], "docker compose ps") {
+		t.Fatalf("expected final status command, got %q", r.execCmds[7])
 	}
-	if !strings.Contains(r.execCmds[3], "-v /opt/ovpn/.incoming/logs:/var/log/ovpn") ||
-		!strings.Contains(r.execCmds[3], "sudo chown 65532:65532 /opt/ovpn/.incoming/logs") {
-		t.Fatalf("fourth command should mount a writable access log directory for xray validation, got %q", r.execCmds[3])
+	if !strings.Contains(r.execCmds[4], "$XRAY_IMAGE run -test -config /etc/xray/config.json") {
+		t.Fatalf("fourth command should validate xray config with image entrypoint-aware syntax, got %q", r.execCmds[4])
+	}
+	if !strings.Contains(r.execCmds[4], "-v /opt/ovpn/.incoming/logs:/var/log/ovpn") ||
+		!strings.Contains(r.execCmds[4], "sudo chown 65532:65532 /opt/ovpn/.incoming/logs") {
+		t.Fatalf("fourth command should mount a writable access log directory for xray validation, got %q", r.execCmds[4])
 	}
 	for _, want := range []string{
 		"OVPN_TLS_SELFSNI_CERT_DIR",
 		":/etc/xray/certs:ro",
 	} {
-		if !strings.Contains(r.execCmds[3], want) {
-			t.Fatalf("fourth command should mount TLS self-SNI cert dir when present; missing %q in %q", want, r.execCmds[3])
+		if !strings.Contains(r.execCmds[4], want) {
+			t.Fatalf("fourth command should mount TLS self-SNI cert dir when present; missing %q in %q", want, r.execCmds[4])
 		}
 	}
-	if strings.Contains(r.execCmds[3], "$XRAY_IMAGE xray run -test") {
-		t.Fatalf("xray test command should not include duplicate leading 'xray': %q", r.execCmds[3])
+	if strings.Contains(r.execCmds[4], "$XRAY_IMAGE xray run -test") {
+		t.Fatalf("xray test command should not include duplicate leading 'xray': %q", r.execCmds[4])
 	}
 }
 

@@ -203,3 +203,20 @@ func TestBuildDeliveryProbeCommandQuotesDomain(t *testing.T) {
 		}
 	}
 }
+
+// The web server answers on the public port of the self-SNI profile.
+func TestDoctorNeedsTheWebServerOfTheProfile(t *testing.T) {
+	app := newDoctorDeliveryApp(t, false)
+	app.remoteExecHook = func(cfg ssh.Config, timeout time.Duration, cmd string) (ssh.Result, error) {
+		res, err := successfulDoctorExecHook(cfg, timeout, cmd)
+		res.Stdout = strings.Replace(res.Stdout, `{"Service":"ovpn-web","State":"running"`, `{"Service":"ovpn-web","State":"exited"`, 1)
+		return res, err
+	}
+	report, err := app.runDoctor("main", doctorOptions{tail: 5})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if check, ok := findDoctorCheck(report, "Compose stack state"); !ok || check.Status != doctor.StatusFail {
+		t.Fatalf("check = %+v", check)
+	}
+}

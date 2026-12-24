@@ -2,6 +2,7 @@ package deploy
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -99,7 +100,7 @@ func TestDeployRemoteSelfSNICertificatePermissionHint(t *testing.T) {
 					t.Fatalf("missing recovery detail %q: %v", want, err)
 				}
 			}
-			if len(r.execCmds) != 4 {
+			if len(r.execCmds) != 5 {
 				t.Fatal("certificate failure must stop before applying or restarting the runtime")
 			}
 			if strings.Contains(err.Error(), "OVPN_SECURITY_PROFILE=off") {
@@ -119,5 +120,28 @@ func TestSelfSNICertificatePermissionHintIsSpecific(t *testing.T) {
 		if isXraySelfSNICertificatePermissionError(message) {
 			t.Fatalf("unrelated error classified as a certificate permission failure: %s", message)
 		}
+	}
+}
+
+func TestDeployRemoteTellsWhetherTheRuntimeChanged(t *testing.T) {
+	for _, tc := range []struct {
+		name, failOn string
+		applied      bool
+	}{
+		{"backup", "/opt/ovpn-backups/ovpn-", false},
+		{"image download", "config --images", false},
+		{"xray config", "run -test -config", false},
+		{"apply", "sudo cp -a /opt/ovpn/.incoming/.", true},
+		{"restart", "up -d --force-recreate", true},
+		{"status", "docker compose ps", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := &failingRunner{failOn: tc.failOn, err: errors.New("failed")}
+			err := DeployRemote(context.Background(), r, ssh.Config{Host: "example-host"})
+			var applied *AppliedError
+			if err == nil || errors.As(err, &applied) != tc.applied {
+				t.Fatalf("applied = %v, want %v (%v)", applied != nil, tc.applied, err)
+			}
+		})
 	}
 }
