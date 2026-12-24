@@ -684,7 +684,7 @@ func TestRenderBundleProxyIncludesHAProxyAndGeodata(t *testing.T) {
 		t.Fatalf("read haproxy config: %v", err)
 	}
 	haproxyCfg := string(gotHAProxy)
-	for _, want := range []string{"bind 0.0.0.0:15443", "198.51.100.10:443", "203.0.113.20:443", "prometheus-exporter"} {
+	for _, want := range []string{"bind 0.0.0.0:15443", "198.51.100.10:443", "203.0.113.20:443", "prometheus-exporter", "option redispatch 1", "timeout connect 2s"} {
 		if !strings.Contains(haproxyCfg, want) {
 			t.Fatalf("expected haproxy config to contain %q, got:\n%s", want, haproxyCfg)
 		}
