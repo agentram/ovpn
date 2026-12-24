@@ -1,4 +1,4 @@
-.PHONY: build fmt-check vet test test-cover test-race lint gosec govulncheck docker-validate client-compatibility ansible-lint ansible-syntax repo-hygiene templates-validate actionlint docs-pdf ci-local
+.PHONY: build fmt-check vet test test-cover test-race lint gosec govulncheck docker-validate client-compatibility ansible-lint ansible-syntax repo-hygiene templates-validate actionlint docs-pdf site-serve site-translate site-test ci-local
 
 # Build ./ovpn for this workstation with the Linux runtime assets embedded,
 # the same way as release binaries.
@@ -76,6 +76,18 @@ actionlint:
 
 docs-pdf:
 	./scripts/build_clients_pdf.sh
+
+# View the project site as GitHub Pages serves it: http://127.0.0.1:4173/ovpn/
+site-serve:
+	node tests/site/serve.mjs
+
+# Write the Russian and Chinese pages from the English ones and scripts/site/*.json.
+site-translate:
+	node scripts/site/translate.mjs
+
+# Check the project site in Chromium (CI also runs WebKit): links, layout, keyboard, contrast, motion and donation addresses.
+site-test:
+	cd tests/site && npm ci --ignore-scripts --no-audit --no-fund && npx playwright install chromium && npx playwright test --project=chromium
 
 ci-local: repo-hygiene templates-validate fmt-check vet test docker-validate ansible-lint ansible-syntax
 	@echo "Local CI checks passed"

@@ -4,6 +4,19 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog and this repository uses plain semantic versions without a `v` prefix.
 
+## 1.21.1
+
+- The project site is new (#119) and written for people who run servers. The home page shows how OVPN is built, what `server init` and `deploy` do step by step, the main commands, subscriptions with one link for all servers, the VPN apps of other projects that work with it, how to switch on another connection profile when a provider blocks the default one, failover with measured times, access, operation, known limits and a quick start. The first screen compares a connection without a VPN and with OVPN: the phone, the server and the websites stand still, and only the line between them changes. With reduced motion the page is still, and nothing shifts while it loads.
+- Separate pages for the demo, documentation, support and donations. Donation addresses, QR files and public URLs are unchanged, and old `doc.html?doc=` links keep working.
+- A demo page lets visitors try OVPN Desk 0.14.5 with sample data, a sample terminal that also adds, installs and deploys servers, and O Tunnel on an iPhone and an Android phone. Nothing in the demos is real: made-up names, `203.0.113.x` addresses, `example.com` and one fixed QR code marked "DEMO · NO ACCESS". The pages may not connect anywhere, and a test fails on any outside request.
+- The site is available in English, Russian and Simplified Chinese (`/ru/` and `/zh/`). `make site-translate` writes these pages from the English ones and `scripts/site/*.json`; a test fails when a text is missing or a page is out of date. The guides stay in English, except the client guide, which also exists in Russian.
+- The README is shorter and follows one path from a clean server to a connected client (#120). `docs/README.md` is an index of the guides, `docs/troubleshooting.md` is new, and reference text moved from the README to the guides without duplicates. The order of steps for an entry server, the swap size and the rules of the Telegram bot are corrected, and the store addresses in the client guides are links.
+- Links to OVPN Desk, O Tunnel for Android and O Tunnel for iOS each sit behind a switch of their own in `docs/assets/site-config.js`, so nothing points at a private repository. A download button appears only when a file is listed there.
+- The documentation viewer renders nested lists, multi-line list items, addresses in angle brackets and `|` inside a table cell. Links between guides stay on the site. Tables drawn with box characters keep straight borders, and wide tables scroll on a phone.
+- The site stays static: no build step, no trackers and no outside requests, with self-hosted fonts and scripts under a strict Content Security Policy. It works from 360 px, with a keyboard and, except for the documentation viewer and the demos, without scripts.
+- `make site-serve` shows the site locally the way GitHub Pages serves it. `make site-test` checks links, layout, languages, keyboard use, accessibility, motion, page weight, donation details and the demos, that commands, ports and times on the pages match the code, that typed code is never run, and that the pages name no version that goes out of date. The new Site workflow runs the checks in Chromium and WebKit.
+- The commands, the agent and the workspace database are unchanged.
+
 ## 1.21.0
 
 - Client profiles show the flag of the server's country (#117). The next deploy of a server whose country is unknown, also of an existing one, and every `server init` detect the country: the server asks a public service which country its own address belongs to (Cloudflare, then ipinfo.io and country.is), so the request carries no workspace data. Names of published profiles and new links then start with the flag, for example `🇩🇪 example-node · REALITY`; clients such as Happ use it as the server icon. A failed lookup never fails the deploy.

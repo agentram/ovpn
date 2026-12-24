@@ -1,6 +1,8 @@
 # Руководство по подключению VPN (iOS, Android, Windows, macOS)
 
-Документ описывает подключение по персональной ссылке `vless://` для сервиса `ovpn`.
+Здесь показано, как подключиться по персональной ссылке `vless://` или QR-коду, которые дал администратор.
+
+У проекта есть своё приложение O Tunnel для Android и iOS. Оно принимает те же ссылки и QR-коды, а также коды подключения, которые начинаются с `OT1:`. Ниже описаны приложения других проектов.
 
 ## Оглавление русской версии
 
@@ -12,8 +14,7 @@
 - [6. Windows: v2rayN или Hiddify](#section-6)
 - [7. macOS: Hiddify](#section-7)
 - [8. Частые вопросы](#section-8)
-- [9. Практические заметки из сообществ](#section-9)
-- [10. Официальные источники](#section-10)
+- [9. Официальные источники](#section-9)
 
 <a id="section-1"></a>
 ## 1. Безопасность: используйте только официальные клиенты
@@ -22,21 +23,21 @@
 Устанавливайте приложения только по официальным ссылкам:
 
 - iOS: Streisand (App Store)
-  `https://apps.apple.com/us/app/streisand/id6450534064`
+  <https://apps.apple.com/us/app/streisand/id6450534064>
 - Android: v2rayNG (GitHub Releases)
-  `https://github.com/2dust/v2rayNG/releases`
+  <https://github.com/2dust/v2rayNG/releases>
 - Android / iOS / Windows / macOS: Hiddify (официальный GitHub)
-  `https://github.com/hiddify/hiddify-app`
+  <https://github.com/hiddify/hiddify-app>
 - iOS / macOS: Hiddify (App Store)
-  `https://apps.apple.com/us/app/hiddify-proxy-vpn/id6596777532`
-- Android / iOS / Windows / macOS: Hiddify (Google Play)
-  `https://play.google.com/store/apps/details?id=app.hiddify.com`
+  <https://apps.apple.com/us/app/hiddify-proxy-vpn/id6596777532>
+- Android: Hiddify (Google Play)
+  <https://play.google.com/store/apps/details?id=app.hiddify.com>
 - Android / iOS / Windows / macOS: Hiddify (GitHub Releases)
-  `https://github.com/hiddify/hiddify-app/releases`
+  <https://github.com/hiddify/hiddify-app/releases>
 - Windows / Linux / macOS: v2rayN (официальный GitHub)
-  `https://github.com/2dust/v2rayN`
+  <https://github.com/2dust/v2rayN>
 - Windows / Linux / macOS: v2rayN (GitHub Releases)
-  `https://github.com/2dust/v2rayN/releases`
+  <https://github.com/2dust/v2rayN/releases>
 
 Перед установкой всегда проверяйте:
 
@@ -67,7 +68,7 @@
 
 1. Откройте App Store.
 2. Откройте официальную ссылку Streisand:
-   `https://apps.apple.com/us/app/streisand/id6450534064`
+   <https://apps.apple.com/us/app/streisand/id6450534064>
 3. Нажмите `Get` / `Загрузить`.
 
 ### Шаг 2. Импорт ссылки
@@ -87,7 +88,7 @@
 ### Шаг 4. Проверка
 
 1. Откройте браузер.
-2. Перейдите на `https://ifconfig.me` или `https://ipinfo.io`.
+2. Перейдите на <https://ifconfig.me> или <https://ipinfo.io>.
 3. Убедитесь, что IP-адрес изменился.
 
 ### Шаг 5. Если не подключается
@@ -135,21 +136,6 @@
 - ZIP: `<5 цифр, например 10001>`
 - Phone: `+1` + `<10 цифр>`
 
-Примеры формата, если выбран способ оплаты `None` (`No Payment Method`):
-
-1. New York, NY
-   - Street: `123 Main St`
-   - City: `New York`
-   - State: `NY`
-   - ZIP: `10001`
-   - Phone: `+1 212 555 0137`
-2. Los Angeles, CA
-   - Street: `742 Evergreen Terrace`
-   - City: `Los Angeles`
-   - State: `CA`
-   - ZIP: `90001`
-   - Phone: `+1 213 555 0142`
-
 <a id="section-5"></a>
 ## 5. Android: v2rayNG или Hiddify
 
@@ -158,9 +144,9 @@
 #### Установка
 
 1. Откройте официальный репозиторий:
-   `https://github.com/2dust/v2rayNG`
+   <https://github.com/2dust/v2rayNG>
 2. Для прямой загрузки из GitHub используйте:
-   `https://github.com/2dust/v2rayNG/releases`
+   <https://github.com/2dust/v2rayNG/releases>
 3. Установите актуальную официальную версию.
 
 #### Импорт и подключение
@@ -177,11 +163,11 @@
 #### Установка
 
 1. Откройте Google Play или официальный GitHub:
-   `https://github.com/hiddify/hiddify-app`
+   <https://github.com/hiddify/hiddify-app>
 2. Google Play (прямая ссылка):
-   `https://play.google.com/store/apps/details?id=app.hiddify.com`
+   <https://play.google.com/store/apps/details?id=app.hiddify.com>
 3. GitHub Releases (прямая ссылка):
-   `https://github.com/hiddify/hiddify-app/releases`
+   <https://github.com/hiddify/hiddify-app/releases>
 4. Установите официальную версию.
 
 #### Импорт и подключение
@@ -195,7 +181,7 @@
 
 ### Проверка
 
-1. Откройте `https://ifconfig.me`.
+1. Откройте <https://ifconfig.me>.
 2. Проверьте, что IP-адрес изменился.
 
 ### Если приложение недоступно в Google Play
@@ -215,9 +201,9 @@ Google указывает, что доступ зависит от страны 
 #### Шаг 1. Установка
 
 1. Откройте официальный репозиторий:
-   `https://github.com/2dust/v2rayN`
+   <https://github.com/2dust/v2rayN>
 2. Прямая ссылка на релизы:
-   `https://github.com/2dust/v2rayN/releases`
+   <https://github.com/2dust/v2rayN/releases>
 3. Скачайте архив с ядром (обычно `v2rayN-With-Core...zip`).
 4. Распакуйте в отдельную папку.
 5. Запустите `v2rayN.exe`.
@@ -236,7 +222,7 @@ Google указывает, что доступ зависит от страны 
 
 #### Шаг 4. Проверка
 
-1. Откройте `https://ifconfig.me`.
+1. Откройте <https://ifconfig.me>.
 2. Убедитесь, что IP изменился.
 
 #### Шаг 5. Если не работает
@@ -252,9 +238,9 @@ Google указывает, что доступ зависит от страны 
 #### Шаг 1. Установка
 
 1. Откройте официальный репозиторий:
-   `https://github.com/hiddify/hiddify-app`
+   <https://github.com/hiddify/hiddify-app>
 2. Прямая ссылка на релизы:
-   `https://github.com/hiddify/hiddify-app/releases`
+   <https://github.com/hiddify/hiddify-app/releases>
 3. Скачайте и установите Windows-версию.
 
 #### Шаг 2. Импорт и подключение
@@ -267,7 +253,7 @@ Google указывает, что доступ зависит от страны 
 
 #### Шаг 3. Проверка
 
-1. Откройте `https://ipinfo.io` или `https://ifconfig.me`.
+1. Откройте <https://ipinfo.io> или <https://ifconfig.me>.
 2. Проверьте, что IP-адрес изменился.
 
 <a id="section-7"></a>
@@ -276,11 +262,11 @@ Google указывает, что доступ зависит от страны 
 ### Шаг 1. Установка
 
 1. Откройте официальный репозиторий:
-   `https://github.com/hiddify/hiddify-app`
+   <https://github.com/hiddify/hiddify-app>
 2. Прямая ссылка на релизы:
-   `https://github.com/hiddify/hiddify-app/releases`
+   <https://github.com/hiddify/hiddify-app/releases>
 3. Для версии из App Store (если нужна) используйте:
-   `https://apps.apple.com/us/app/hiddify-proxy-vpn/id6596777532`
+   <https://apps.apple.com/us/app/hiddify-proxy-vpn/id6596777532>
 4. Установите приложение.
 
 ### Шаг 2. Импорт ссылки
@@ -298,7 +284,7 @@ Google указывает, что доступ зависит от страны 
 
 ### Шаг 4. Проверка
 
-1. Откройте `https://ipinfo.io`.
+1. Откройте <https://ipinfo.io>.
 2. Проверьте, что IP изменился.
 
 <a id="section-8"></a>
@@ -319,56 +305,45 @@ Google указывает, что доступ зависит от страны 
 Подробный чеклист: `docs/troubleshooting-v2rayn-youtube-instagram-ru.md`.
 
 <a id="section-9"></a>
-## 9. Практические заметки из сообществ
-
-По обсуждениям в Apple Community и Reddit чаще всего встречаются такие причины проблем:
-
-1. Не удаётся сменить регион App Store из-за активных подписок или остатка баланса.
-2. Ошибка `payment method is not valid in this store` при несовпадении страны карты/адреса.
-3. Смена страны в Google Play недоступна сразу и может потребовать ожидания.
-
-Это не официальные правила, но типовые кейсы пользователей совпадают с ограничениями из официальных справок Apple/Google.
-
-<a id="section-10"></a>
-## 10. Официальные источники
+## 9. Официальные источники
 
 - Apple: Change your Apple Account country or region
-  `https://support.apple.com/en-us/118283`
+  <https://support.apple.com/en-us/118283>
 - Apple: Payment methods that you can use with your Apple Account
-  `https://support.apple.com/en-us/111741`
+  <https://support.apple.com/en-us/111741>
 - Google Play Help: How to change your Google Play country
-  `https://support.google.com/googleplay/answer/7431675`
+  <https://support.google.com/googleplay/answer/7431675>
 - Project X (официальный клиентский раздел)
-  `https://xtls.github.io/ru/document/level-0/ch08-xray-clients.html`
+  <https://xtls.github.io/ru/document/level-0/ch08-xray-clients.html>
 
 Официальные страницы клиентов:
 
 - Streisand (iOS)
-  `https://apps.apple.com/us/app/streisand/id6450534064`
+  <https://apps.apple.com/us/app/streisand/id6450534064>
 - v2rayNG
-  `https://github.com/2dust/v2rayNG`
+  <https://github.com/2dust/v2rayNG>
 - v2rayNG (Releases)
-  `https://github.com/2dust/v2rayNG/releases`
+  <https://github.com/2dust/v2rayNG/releases>
 - v2rayN
-  `https://github.com/2dust/v2rayN`
+  <https://github.com/2dust/v2rayN>
 - v2rayN (Releases)
-  `https://github.com/2dust/v2rayN/releases`
+  <https://github.com/2dust/v2rayN/releases>
 - Hiddify
-  `https://github.com/hiddify/hiddify-app`
+  <https://github.com/hiddify/hiddify-app>
 - Hiddify (App Store)
-  `https://apps.apple.com/us/app/hiddify-proxy-vpn/id6596777532`
+  <https://apps.apple.com/us/app/hiddify-proxy-vpn/id6596777532>
 - Hiddify (Google Play)
-  `https://play.google.com/store/apps/details?id=app.hiddify.com`
+  <https://play.google.com/store/apps/details?id=app.hiddify.com>
 - Hiddify (Releases)
-  `https://github.com/hiddify/hiddify-app/releases`
+  <https://github.com/hiddify/hiddify-app/releases>
 
 Полезные обсуждения (сообщества):
 
 - Apple Community: проблемы смены региона
-  `https://discussions.apple.com/thread/256239483`
+  <https://discussions.apple.com/thread/256239483>
 - Apple Community: частые причины блокировки смены региона
-  `https://discussions.apple.com/thread/255055483`
+  <https://discussions.apple.com/thread/255055483>
 - Reddit (Google Play): сложности смены страны
-  `https://www.reddit.com/r/googleplay/comments/terz1a/changing_country_on_google_play_store_account/`
+  <https://www.reddit.com/r/googleplay/comments/terz1a/changing_country_on_google_play_store_account/>
 
 Английская версия: [`docs/clients.md`](clients.md).

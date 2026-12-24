@@ -1,6 +1,8 @@
-# Ansible bootstrap for ovpn
+# Host setup with Ansible
 
-This document covers host-layer automation only.
+Use these playbooks to prepare and harden a production host before you install OVPN on it. They are optional: `ovpn server init` can install Docker on a clean host by itself.
+
+You need Ansible on your computer and SSH access to the host.
 
 ## Responsibility split
 
@@ -22,7 +24,7 @@ This split also applies to `proxy` hosts used for HA. A proxy host is prepared b
 - Unattended upgrades install security updates only by default.
 - Normal Ubuntu updates, Docker updates, and reboots remain manual maintenance tasks.
 - Journald disk limits are enforced (`200M` system, `100M` runtime).
-- Swapfile is enabled by default (`1GB`, `vm.swappiness=10`).
+- Swapfile is enabled by default (`2GB`, `vm.swappiness=10`).
 
 ## Minimal bootstrap runbook
 
@@ -64,7 +66,7 @@ ovpn_manage_firewall: true
 
 # Clean-server optimization defaults.
 ovpn_enable_swapfile: true
-ovpn_swapfile_size_mb: 1024
+ovpn_swapfile_size_mb: 2048
 ovpn_swapfile_swappiness: 10
 ovpn_journald_system_max_use: "200M"
 ovpn_journald_runtime_max_use: "100M"
@@ -80,6 +82,13 @@ ovpn_unattended_auto_reboot: false
 ovpn_unattended_package_blacklist: []
 ```
 
+Before you change a host that is already in use, look at its open ports and containers:
+
+```bash
+ssh root@<server-ip> 'sudo ss -lntup'
+ssh root@<server-ip> 'sudo docker ps --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"'
+```
+
 ### 2. Validate and apply bootstrap
 
 ```bash
@@ -88,6 +97,8 @@ ANSIBLE_CONFIG=ansible.cfg ansible-playbook -i inventories/example/hosts.yml pla
 ANSIBLE_CONFIG=ansible.cfg ansible-playbook -i inventories/production/hosts.yml playbooks/bootstrap.yml --limit <host> --check --diff
 ANSIBLE_CONFIG=ansible.cfg ansible-playbook -i inventories/production/hosts.yml playbooks/bootstrap.yml --limit <host>
 ```
+
+For a host that already runs OVPN, use [host maintenance](docs/upgrades.md#host-update-runbook-ansible) instead.
 
 ### 3. Optional: apply security playbook
 
@@ -138,29 +149,10 @@ apt full-upgrade
 reboot
 ```
 
-## Handoff to ovpn runtime
+## Install OVPN on the host
 
-After host bootstrap:
-
-```bash
-./ovpn server add --name <server> --host <server-ip> --domain <domain> --ssh-user root --ssh-port 22
-./ovpn server init <server>
-./ovpn deploy <server>
-./ovpn doctor <server>
-```
-
-Proxy host handoff:
-
-```bash
-./ovpn server add --name <proxy> --role proxy --proxy-preset <preset> --host <proxy-ip> --domain <proxy-domain> --ssh-user root --ssh-port 22
-./ovpn server init <proxy>
-./ovpn server backend attach --proxy <proxy> --backend <vpn-backend>
-./ovpn deploy <vpn-backend>
-./ovpn deploy <proxy>
-./ovpn doctor <proxy>
-```
-
-Attach-first is not enough on its own. The backend should be redeployed after attachment so its Xray runtime includes the proxy relay service identity before the proxy starts sending traffic to it.
+- VPN server: continue with [step 3 of the quick start](README.md#3-install-the-server).
+- Entry server for high availability: follow the [HA rollout](docs/ha.md#step-by-step-rollout). Attach and deploy a backend before you initialize the entry server.
 
 Default `ovpn-agent` host bind is `127.0.0.1:19000`. If that loopback port is occupied:
 
@@ -176,7 +168,6 @@ export OVPN_AGENT_HOST_PORT=19001
 
 ## Related docs
 
-- [`README.md`](README.md)
-- [`docs/ha.md`](docs/ha.md)
-- [`docs/security.md`](docs/security.md)
-- [`docs/upgrades.md`](docs/upgrades.md)
+- [Security model](docs/security.md)
+- [Upgrades, backup and recovery](docs/upgrades.md)
+- [All documentation](docs/README.md)

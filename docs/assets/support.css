@@ -1,0 +1,36 @@
+/* Support page. The two sides of the connection share one frame. */
+h1 { font-size: clamp(3rem, 7.4vw, 6.75rem); font-weight: 800; line-height: 0.97; letter-spacing: -0.035em; }
+h2 { font-size: clamp(2rem, 3.6vw, 3rem); font-weight: 800; line-height: 1; letter-spacing: -0.02em; }
+.actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.support-top { padding: clamp(28px, 6vh, 72px) 0 48px; }
+.support-top .wrap { display: grid; gap: 24px; }
+.support-top p { font-size: 1.3125rem; color: var(--soft); }
+.sides .wrap { display: grid; grid-template-columns: 1fr 1fr; }
+.side { display: grid; gap: 24px; align-content: start; padding: 44px 44px 36px; border: 2px solid var(--cobalt); }
+.side-phone { border-right: 0; border-radius: 14px 0 0 14px; }
+.side-server { border-left: 2px dashed var(--line-strong); border-radius: 0 14px 14px 0; }
+.side ol { display: grid; gap: 18px; margin: 0; padding-left: 1.3em; color: var(--soft); }
+.side li::marker { color: var(--text); font-weight: 700; }
+.side strong, .side a { color: var(--text); }
+.side code { display: block; margin-top: 8px; padding: 10px 14px 6px; border-radius: 8px; background: var(--ink); color: var(--text); overflow-wrap: anywhere; }
+.side code span { white-space: nowrap; }
+.ask { padding: 112px 0 80px; }
+.ask .wrap, .back .wrap { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 32px 72px; }
+.ask-first { padding: 4px 0 0 20px; border-left: 5px solid var(--amber); }
+.ask dl { margin: 32px 0 0; }
+.ask dl > div { display: grid; grid-template-columns: 12rem minmax(0, 1fr); gap: 4px 24px; padding: 20px 0 14px; border-top: 2px solid var(--line); }
+.ask dt { font-size: 1.25rem; font-weight: 700; }
+.ask dd { margin: 0; color: var(--soft); }
+.ask dd :is(a, code) { color: var(--text); }
+.back { padding: 24px 0 104px; }
+.back .actions { grid-column: 2; }
+@media (max-width: 940px) {
+  .sides .wrap, .ask .wrap, .back .wrap { grid-template-columns: minmax(0, 1fr); }
+  .side { padding: 32px 24px 26px; }
+  .side-phone { border-right: 2px solid var(--cobalt); border-bottom: 0; border-radius: 14px 14px 0 0; }
+  .side-server { border-left: 2px solid var(--cobalt); border-top: 2px dashed var(--line-strong); border-radius: 0 0 14px 14px; }
+  .ask { padding: 80px 0 56px; }
+  .back { padding: 0 0 72px; }
+  .back .actions { grid-column: 1; }
+}
+@media (max-width: 520px) { .ask dl > div { grid-template-columns: minmax(0, 1fr); } }

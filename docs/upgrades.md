@@ -1,6 +1,6 @@
 # Upgrades, rollback, and cleanup
 
-This document defines low-risk runtime and host change procedures.
+How to change a running server with low risk, and how to go back.
 
 ## Principles
 
@@ -70,7 +70,7 @@ For a failed REALITY connection, collect evidence before changing links:
 
 From the server, verify that the configured target is reachable and that its
 certificate/SNI are consistent. Use the Xray `tls ping` diagnostic described
-in `docs/transports.md`. A successful target check does not prove that every
+in [transport profiles](transports.md#xray-version-and-reality-failures). A successful target check does not prove that every
 operator will pass the REALITY handshake: some networks drop large or
 fragmented ClientHello packets or classify the transport independently.
 
