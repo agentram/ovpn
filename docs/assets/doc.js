@@ -151,7 +151,7 @@
           const body = [];
           for (i += 2; i < rows.length && rows[i].includes("|"); i += 1) body.push(cells(rows[i]));
           i -= 1;
-          html.push(`<div class="table" tabindex="0" role="region" aria-label="${t("Table")}"><table><thead><tr>${head.map((cell) => `<th>${inline(cell)}</th>`).join("")}</tr></thead><tbody>${body.map((row) => `<tr>${row.map((cell) => `<td>${inline(cell)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`);
+          html.push(`<div class="table" tabindex="0" role="region" aria-label="${t("Table")}"><table><thead><tr>${head.map((cell) => `<th>${inline(cell)}</th>`).join("")}</tr></thead><tbody>${body.map((row) => `<tr>${row.map((cell, i) => `<td data-label="${escapeHtml(plain(head[i] || ""))}">${inline(cell)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`);
           continue;
         }
         const heading = line.match(/^(#{1,6})\s+(.+)$/);
@@ -190,9 +190,9 @@
               const more = after && item(after);
               const same = more && more[1].length === depth && /\d/.test(more[2]) === ordered;
               if (!after || !(indent(after) > depth || same)) break;
-              items.at(-1).push("");
+              items[items.length - 1].push("");
             } else if (indent(rows[i]) > depth || !/^(#|```|>|<a )/.test(rows[i])) {
-              items.at(-1).push(rows[i]);
+              items[items.length - 1].push(rows[i]);
             } else break;
           }
           i -= 1;

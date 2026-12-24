@@ -265,7 +265,9 @@ img.out { margin-top: 14px; border-radius: 6px; }
 @media (min-width: 941px) {
   /* Every stage sits in the same sticky place; the active step decides which one shows. */
   .js .stage { grid-row: 1 / 5; align-self: start; position: sticky; top: 96px; min-height: 400px; opacity: 0; visibility: hidden; transition: opacity var(--calm) var(--even), visibility var(--calm); }
-  .js .stage.is-active { opacity: 1; visibility: visible; }
+  /* The old text is gone before the new one appears, so they never lie on each other. */
+  .js .stage:not(.is-active) { transition-duration: 120ms; }
+  .js .stage.is-active { opacity: 1; visibility: visible; transition-delay: 120ms; }
   .js .step:not(.is-active) h3 { color: var(--soft); }
 }
 @media (max-width: 940px) {

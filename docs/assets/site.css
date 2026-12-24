@@ -145,6 +145,13 @@ a[href^="https://"]::after { content: "\2060"; padding-left: 0.95em; background:
   .js .site-nav.is-open { display: flex; }
   .js .site-nav a { padding: 12px 14px 8px; font-size: 1.25rem; }
 }
+/* Without scripts there is no menu button: the links take rows of their own. */
+@media (max-width: 960px) {
+  html:not(.js) .site-header { position: static; }
+  html:not(.js) .site-header .wrap { flex-wrap: wrap; padding-block: 12px 6px; }
+  html:not(.js) .site-nav { order: 3; width: 100%; margin: 0 -10px; }
+  html:not(.js) .site-nav a { padding-inline: 10px; }
+}
 @media (max-width: 520px) {
   .wrap { width: calc(100% - 44px); }
   .site-header .wrap { gap: 8px; }

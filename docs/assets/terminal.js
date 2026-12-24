@@ -273,7 +273,7 @@
   }
   function run(line) {
     if (!line.trim()) return last;
-    if (history.at(-1) !== line) history.push(line);
+    if (history[history.length - 1] !== line) history.push(line);
     at = history.length;
     input.value = "";
     waiting += 1;

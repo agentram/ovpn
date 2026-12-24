@@ -194,6 +194,8 @@ test.describe("home page", () => {
     await page.goto("http://127.0.0.1:4179/ovpn/");
     await expect(page.locator(".site-nav")).toBeVisible();
     for (const stage of await page.locator(".stage").all()) await expect(stage).toBeVisible();
+    await page.setViewportSize({ width: 390, height: 844 });
+    expect(await page.locator(".site-header").evaluate((header) => header.offsetHeight)).toBeLessThan(200);
     // The switch of the first screen is made of plain radio buttons.
     await page.locator(".vpn-switch label").last().click();
     await expect(page.locator(".rack").getByText("Xray, VLESS + REALITY")).toBeVisible();
@@ -275,6 +277,13 @@ test.describe("home page", () => {
     for (const [, command] of home.matchAll(/<code>(?:ovpn )?((?:server|user|observe) [a-z -]+|deploy|doctor)<\/code>/g)) {
       for (const word of command.split(" ")) expect(program, command).toMatch(new RegExp(`(?:Use:\\s+|command\\()"${word}\\b`));
     }
+  });
+
+  test("a table reads as blocks on a phone", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await open(page, "doc.html?doc=transports.md");
+    const table = page.locator(".table").first();
+    expect(await table.evaluate((frame) => [frame.scrollWidth - frame.clientWidth, getComputedStyle(frame.querySelector("td:nth-child(4)"), "::before").content])).toEqual([0, '"Use case"']);
   });
 
   test("a link to a section lands on it", async ({ page }) => {
@@ -407,6 +416,14 @@ test.describe("demo", () => {
       await expect(phone.getByText("Code recognized")).toBeVisible({ timeout: 4000 });
       await expect(phone.getByRole("button", { name: "Amsterdam · REALITY" })).toBeVisible({ timeout: 4000 });
       await expect(verdict).toHaveText(off);
+      // The third profile scrolls inside its row; the screen keeps its width.
+      expect(await phone.evaluate((body) => [...body.querySelectorAll("*")].filter((part) => !part.closest(".p-chips") && part.getBoundingClientRect().right > body.getBoundingClientRect().right + 6).length)).toBe(0);
+
+      // Help connects with the other profile, and the settings do not cancel connecting.
+      await phone.getByRole("button", { name: "Something not working?" }).click();
+      await phone.getByRole("button", { name: /^Try / }).click();
+      await phone.getByRole("button", { name: "Settings" }).click();
+      await expect(verdict).toHaveText("VPN is on", { timeout: 8000 });
     }
     const { violations } = await new AxeBuilder({ page }).include(".demo-phones").analyze();
     expect(violations.map(({ id, nodes }) => `${id}: ${nodes.map(({ target }) => target).join(" | ")}`)).toEqual([]);
