@@ -1,6 +1,6 @@
 # Security model
 
-This document defines the practical security posture for `ovpn`.
+What OVPN opens, blocks and stores, and how to keep it safe.
 
 ## Scope
 
@@ -124,14 +124,7 @@ Keep the fallback site ordinary. Do not put VPN branding, operator notes, hidden
 The goal is a normal HTTPS response for accidental traffic and simple probes, not a public control surface.
 
 The profile conflicts with `vless-reality-tcp-vision` because both use `443/tcp`.
-Ansible only prepares certificates, firewall access, and the fallback site; it does not enable the Xray profile by itself. Use `server profile switch`, then deploy and verify:
-
-```bash
-./ovpn server profile switch <server> vless-tcp-tls-selfsni-web
-./ovpn deploy <server>
-./ovpn doctor <server>
-curl --fail --show-error https://<domain>/
-```
+Ansible only prepares certificates, firewall access, and the fallback site; it does not enable the Xray profile by itself. To switch and verify, follow [enable and test](transports.md#enable-and-test).
 
 Users need new links only when they switch to this profile.
 
@@ -146,17 +139,7 @@ ovpn_firewall_extra_tcp_ports:
   - 13180
 ```
 
-Then apply host maintenance, enable the profile, deploy, and validate:
-
-```bash
-cd ansible
-ANSIBLE_CONFIG=ansible.cfg ansible-playbook -i inventories/production/hosts.yml playbooks/host-maintenance.yml --limit <server-hostname>
-cd ..
-
-./ovpn server profile enable <server> vless-xhttp-vlessenc
-./ovpn deploy <server>
-./ovpn doctor <server>
-```
+Then follow [enable and test](transports.md#enable-and-test).
 
 The generated client link contains an `encryption` value. The matching server `decryption` value is kept encrypted in local ovpn state and must never be sent to users, logged, or pasted into a client. The confirmed clients are O Tunnel and Mihomo; treat other clients as unconfirmed until they have passed an import and traffic test. Do not combine this VLESS Encryption setting with the self-SNI profile because its TLS fallback path requires a normal VLESS inbound without `decryption`.
 
@@ -249,22 +232,14 @@ export OVPN_TELEGRAM_BOT_HOST_PORT=19002
 - Remote server backup archives: keep latest `7`.
 - Local backup archives: keep latest `7`.
 - Remote pre-deploy snapshots (`ovpn-*`): keep latest `7`.
-- Monitoring defaults are tuned for small 1GB-class hosts:
-  - Prometheus scrape/evaluation interval `60s`
-  - Prometheus TSDB retention `10d` with a `512MB` size cap
-  - Prometheus WAL compression enabled
-  - cAdvisor housekeeping `60s`, max `5m`
-  - Critical host memory guard at `MemAvailable < 64MiB` for `2m`
-  - Container OOM events alerted from cAdvisor
-  - Grafana background reporting and update checks disabled
-  - Warning memory/collector alerts use longer windows before firing, but still send resolved Telegram notifications.
+- Prometheus data: see [monitoring runtime defaults](monitoring.md#start-and-check), sized for hosts with 1 GB of memory.
 
 ## Telegram bot boundaries
 
 - Use file-backed secret token (`monitoring/secrets/telegram_bot_token`).
 - Restrict operator access with owner-only policy (`OVPN_TELEGRAM_OWNER_USER_ID`).
-- Keep Telegram UX read-only (menu/buttons + slash fallback).
-- Bot must not expose write/admin actions or shell execution.
+- The bot is read-only by default and never runs shell commands.
+- `/restart` and `/heal` work only when you set an admin token. They are owner-only and ask for a second confirmation. The token gives the bot container access to the Docker socket.
 - Full VLESS links are owner-only:
   - `OVPN_TELEGRAM_OWNER_USER_ID`
   - value must be exactly one numeric Telegram user ID

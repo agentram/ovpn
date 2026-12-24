@@ -1,6 +1,6 @@
 # Contributing
 
-Use the [OVPN GitHub workflow](docs/github-workflow.md) for issues, pull requests, reviews, and handoffs.
+The [GitHub workflow](docs/github-workflow.md) describes Issues, pull requests and reviews. The [development guide](DEVELOPMENT.md) explains the architecture and the code layout.
 
 ## Before you open a PR
 

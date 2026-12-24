@@ -4,7 +4,7 @@ A subscription groups a user's active server profiles behind one URL. Publish a 
 
 ## Managed subscriptions
 
-In Desk, open **Users → Create subscription** to create a VPN user and issue either a one-time setup code or a personal HTTPS link. The user imports it from **Add subscription** in O Tunnel. The same link works in clients that accept a Base64 list of VLESS links. Subscriptions use the existing per-server traffic quotas.
+In Desk, open **Users** and select **Create and share** to create a VPN user and issue either a one-time setup code or a personal HTTPS link. The user scans it or enters it in O Tunnel. The same link works in clients that accept a Base64 list of VLESS links. Subscriptions use the existing per-server traffic quotas.
 
 1. Choose where subscriptions are served. On a server with the self-SNI TLS profile and a domain, run `ovpn server delivery <server> --enable` and deploy it: the server then answers `/sub/`, `/activate` and `/device/` on its own HTTPS origin. Otherwise run the delivery service with access to the workspace's `delivery/bundles` and `delivery/invites` directories behind HTTPS.
 2. Opt in each public entrypoint with `ovpn server subscription <server>`, then deploy it. Pass `--publish=false` to remove a server from managed subscriptions. For HA, opt in to the proxy and any backends you intend to offer as separate direct connections.

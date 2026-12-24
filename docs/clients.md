@@ -1,6 +1,8 @@
 # VPN client guide (iOS, Android, Windows, macOS)
 
-This guide describes client setup with a personal `vless://` link for the `ovpn` service.
+This guide shows how to connect with the personal `vless://` link or QR code that your administrator gave you.
+
+The project also has its own phone app, O Tunnel, for Android and iOS. It accepts the same links and QR codes, and setup codes that start with `OT1:`. The steps below are for apps from other projects.
 
 ## Table of contents
 
@@ -12,8 +14,7 @@ This guide describes client setup with a personal `vless://` link for the `ovpn`
 - [6. Windows: v2rayN or Hiddify](#en-section-6)
 - [7. macOS: Hiddify](#en-section-7)
 - [8. FAQ](#en-section-8)
-- [9. Practical community notes](#en-section-9)
-- [10. Official sources](#en-section-10)
+- [9. Official sources](#en-section-9)
 
 <a id="en-section-1"></a>
 ## 1. Security: use official clients only
@@ -22,21 +23,21 @@ App stores and download sites may contain apps with similar names.
 Install clients only from official links:
 
 - iOS: Streisand (App Store)
-  `https://apps.apple.com/us/app/streisand/id6450534064`
+  <https://apps.apple.com/us/app/streisand/id6450534064>
 - Android: v2rayNG (GitHub Releases)
-  `https://github.com/2dust/v2rayNG/releases`
+  <https://github.com/2dust/v2rayNG/releases>
 - Android / iOS / Windows / macOS: Hiddify (official GitHub)
-  `https://github.com/hiddify/hiddify-app`
+  <https://github.com/hiddify/hiddify-app>
 - iOS / macOS: Hiddify (App Store)
-  `https://apps.apple.com/us/app/hiddify-proxy-vpn/id6596777532`
-- Android / iOS / Windows / macOS: Hiddify (Google Play)
-  `https://play.google.com/store/apps/details?id=app.hiddify.com`
+  <https://apps.apple.com/us/app/hiddify-proxy-vpn/id6596777532>
+- Android: Hiddify (Google Play)
+  <https://play.google.com/store/apps/details?id=app.hiddify.com>
 - Android / iOS / Windows / macOS: Hiddify (GitHub Releases)
-  `https://github.com/hiddify/hiddify-app/releases`
+  <https://github.com/hiddify/hiddify-app/releases>
 - Windows / Linux / macOS: v2rayN (official GitHub)
-  `https://github.com/2dust/v2rayN`
+  <https://github.com/2dust/v2rayN>
 - Windows / Linux / macOS: v2rayN (GitHub Releases)
-  `https://github.com/2dust/v2rayN/releases`
+  <https://github.com/2dust/v2rayN/releases>
 
 Before installing, check:
 
@@ -67,7 +68,7 @@ Important:
 
 1. Open the App Store.
 2. Open the official Streisand link:
-   `https://apps.apple.com/us/app/streisand/id6450534064`
+   <https://apps.apple.com/us/app/streisand/id6450534064>
 3. Tap `Get`.
 
 ### Step 2. Import the link
@@ -87,7 +88,7 @@ Important:
 ### Step 4. Check
 
 1. Open a browser.
-2. Visit `https://ifconfig.me` or `https://ipinfo.io`.
+2. Visit <https://ifconfig.me> or <https://ipinfo.io>.
 3. Check that the IP address changed.
 
 ### Step 5. If it does not connect
@@ -133,21 +134,6 @@ Field format:
 - ZIP: `<5 digits, for example 10001>`
 - Phone: `+1` + `<10 digits>`
 
-Examples of the expected field format when payment method `None` (`No Payment Method`) is available:
-
-1. New York, NY
-   - Street: `123 Main St`
-   - City: `New York`
-   - State: `NY`
-   - ZIP: `10001`
-   - Phone: `+1 212 555 0137`
-2. Los Angeles, CA
-   - Street: `742 Evergreen Terrace`
-   - City: `Los Angeles`
-   - State: `CA`
-   - ZIP: `90001`
-   - Phone: `+1 213 555 0142`
-
 <a id="en-section-5"></a>
 ## 5. Android: v2rayNG or Hiddify
 
@@ -156,9 +142,9 @@ Examples of the expected field format when payment method `None` (`No Payment Me
 #### Install
 
 1. Open the official repository:
-   `https://github.com/2dust/v2rayNG`
+   <https://github.com/2dust/v2rayNG>
 2. Use GitHub Releases for direct downloads:
-   `https://github.com/2dust/v2rayNG/releases`
+   <https://github.com/2dust/v2rayNG/releases>
 3. Install the current official version.
 
 #### Import and connect
@@ -175,11 +161,11 @@ Examples of the expected field format when payment method `None` (`No Payment Me
 #### Install
 
 1. Open Google Play or the official GitHub repository:
-   `https://github.com/hiddify/hiddify-app`
+   <https://github.com/hiddify/hiddify-app>
 2. Google Play:
-   `https://play.google.com/store/apps/details?id=app.hiddify.com`
+   <https://play.google.com/store/apps/details?id=app.hiddify.com>
 3. GitHub Releases:
-   `https://github.com/hiddify/hiddify-app/releases`
+   <https://github.com/hiddify/hiddify-app/releases>
 4. Install the official version.
 
 #### Import and connect
@@ -193,7 +179,7 @@ Examples of the expected field format when payment method `None` (`No Payment Me
 
 ### Check
 
-1. Open `https://ifconfig.me`.
+1. Open <https://ifconfig.me>.
 2. Check that the IP address changed.
 
 ### If the app is not available in Google Play
@@ -213,9 +199,9 @@ Changing the country may require:
 #### Step 1. Install
 
 1. Open the official repository:
-   `https://github.com/2dust/v2rayN`
+   <https://github.com/2dust/v2rayN>
 2. Open Releases:
-   `https://github.com/2dust/v2rayN/releases`
+   <https://github.com/2dust/v2rayN/releases>
 3. Download the archive with the core, usually named like `v2rayN-With-Core...zip`.
 4. Extract it to a separate folder.
 5. Run `v2rayN.exe`.
@@ -234,7 +220,7 @@ Changing the country may require:
 
 #### Step 4. Check
 
-1. Open `https://ifconfig.me`.
+1. Open <https://ifconfig.me>.
 2. Check that the IP address changed.
 
 #### Step 5. If it does not work
@@ -250,9 +236,9 @@ Changing the country may require:
 #### Step 1. Install
 
 1. Open the official repository:
-   `https://github.com/hiddify/hiddify-app`
+   <https://github.com/hiddify/hiddify-app>
 2. Open Releases:
-   `https://github.com/hiddify/hiddify-app/releases`
+   <https://github.com/hiddify/hiddify-app/releases>
 3. Download and install the Windows version.
 
 #### Step 2. Import and connect
@@ -265,7 +251,7 @@ Changing the country may require:
 
 #### Step 3. Check
 
-1. Open `https://ipinfo.io` or `https://ifconfig.me`.
+1. Open <https://ipinfo.io> or <https://ifconfig.me>.
 2. Check that the IP address changed.
 
 <a id="en-section-7"></a>
@@ -274,11 +260,11 @@ Changing the country may require:
 ### Step 1. Install
 
 1. Open the official repository:
-   `https://github.com/hiddify/hiddify-app`
+   <https://github.com/hiddify/hiddify-app>
 2. Open Releases:
-   `https://github.com/hiddify/hiddify-app/releases`
+   <https://github.com/hiddify/hiddify-app/releases>
 3. If you prefer the App Store version, use:
-   `https://apps.apple.com/us/app/hiddify-proxy-vpn/id6596777532`
+   <https://apps.apple.com/us/app/hiddify-proxy-vpn/id6596777532>
 4. Install the app.
 
 ### Step 2. Import the link
@@ -296,7 +282,7 @@ Changing the country may require:
 
 ### Step 4. Check
 
-1. Open `https://ipinfo.io`.
+1. Open <https://ipinfo.io>.
 2. Check that the IP address changed.
 
 <a id="en-section-8"></a>
@@ -316,47 +302,36 @@ The usual reason is routing mode or the system proxy setting in the client.
 For `v2rayN` on Windows, check `TUN` first, then switch `System Proxy` / `TUN` mode and test the IP again.
 
 <a id="en-section-9"></a>
-## 9. Practical community notes
-
-Based on common Apple Community and Reddit discussions, users most often hit these issues:
-
-1. App Store region cannot be changed because of active subscriptions or remaining account balance.
-2. Payment method is rejected because the card/address country does not match the selected store.
-3. Google Play country change is not immediately available and may require waiting.
-
-These are not official project rules, but they match the limitations described in Apple and Google help pages.
-
-<a id="en-section-10"></a>
-## 10. Official sources
+## 9. Official sources
 
 - Apple: Change your Apple Account country or region
-  `https://support.apple.com/en-us/118283`
+  <https://support.apple.com/en-us/118283>
 - Apple: Payment methods that you can use with your Apple Account
-  `https://support.apple.com/en-us/111741`
+  <https://support.apple.com/en-us/111741>
 - Google Play Help: How to change your Google Play country
-  `https://support.google.com/googleplay/answer/7431675`
+  <https://support.google.com/googleplay/answer/7431675>
 - Project X client documentation
-  `https://xtls.github.io/document/level-0/ch08-xray-clients.html`
+  <https://xtls.github.io/document/level-0/ch08-xray-clients.html>
 
 Official client pages:
 
 - Streisand (iOS)
-  `https://apps.apple.com/us/app/streisand/id6450534064`
+  <https://apps.apple.com/us/app/streisand/id6450534064>
 - v2rayNG
-  `https://github.com/2dust/v2rayNG`
+  <https://github.com/2dust/v2rayNG>
 - v2rayNG (Releases)
-  `https://github.com/2dust/v2rayNG/releases`
+  <https://github.com/2dust/v2rayNG/releases>
 - v2rayN
-  `https://github.com/2dust/v2rayN`
+  <https://github.com/2dust/v2rayN>
 - v2rayN (Releases)
-  `https://github.com/2dust/v2rayN/releases`
+  <https://github.com/2dust/v2rayN/releases>
 - Hiddify
-  `https://github.com/hiddify/hiddify-app`
+  <https://github.com/hiddify/hiddify-app>
 - Hiddify (App Store)
-  `https://apps.apple.com/us/app/hiddify-proxy-vpn/id6596777532`
+  <https://apps.apple.com/us/app/hiddify-proxy-vpn/id6596777532>
 - Hiddify (Google Play)
-  `https://play.google.com/store/apps/details?id=app.hiddify.com`
+  <https://play.google.com/store/apps/details?id=app.hiddify.com>
 - Hiddify (Releases)
-  `https://github.com/hiddify/hiddify-app/releases`
+  <https://github.com/hiddify/hiddify-app/releases>
 
 Russian version: [`docs/clients-ru.md`](clients-ru.md).

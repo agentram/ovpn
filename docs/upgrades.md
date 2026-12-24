@@ -1,6 +1,6 @@
 # Upgrades, rollback, and cleanup
 
-This document defines low-risk runtime and host change procedures.
+How to change a running server with low risk, and how to go back.
 
 ## Update your servers
 

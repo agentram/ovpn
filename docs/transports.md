@@ -1,4 +1,4 @@
-# Transport Profiles
+# Connection profiles
 
 `ovpn` keeps the original TCP/REALITY profile for compatibility:
 
@@ -14,10 +14,10 @@ Transport profiles make that explicit: keep the default compatibility profile li
 
 | Profile | Status | Port | Use case |
 | --- | --- | ---: | --- |
-| `vless-reality-tcp-vision` | default | `443/tcp` | Original VLESS + REALITY profile. Best compatibility baseline and kept for existing links. |
-| `vless-tcp-tls-selfsni-web` | camouflage | `443/tcp` | TCP/TLS profile with a real certificate and fallback to an internal static web service. Conflicts with `vless-reality-tcp-vision` because both own `443/tcp`. |
-| `vless-xhttp-vlessenc` | fallback | `13180/tcp` | XHTTP with VLESS Encryption. Same XHTTP shape as plain XHTTP with PFS, replay protection, and a ticket-based client handshake; not a standalone DPI defence. |
-| `vless-xhttp-plain` | fallback | `13179/tcp` | Plain XHTTP shape for affected networks; no transport security unless fronted by TLS separately. Last fallback. |
+| `vless-reality-tcp-vision` | default | `443/tcp` | VLESS + REALITY. Works with the most clients. |
+| `vless-tcp-tls-selfsni-web` | camouflage | `443/tcp` | TLS with a real certificate and an ordinary web page for other visitors. Cannot run next to REALITY: both need `443/tcp`. |
+| `vless-xhttp-vlessenc` | fallback | `13180/tcp` | XHTTP with VLESS Encryption: forward secrecy and replay protection. Not a defence against traffic analysis by itself. |
+| `vless-xhttp-plain` | fallback | `13179/tcp` | XHTTP without transport security, for affected networks. The last fallback. |
 
 The former `vless-reality-xhttp` and `vless-ws-tls-web` profiles are removed from the supported profile set. When an old local database contains one of those names, `ovpn` drops it while normalizing the server record; it is not listed, rendered, or available for new links. No manual cleanup command is required.
 
@@ -225,9 +225,9 @@ validation, and rollback sequence.
 
 ## REALITY Client Version Policy
 
-By default the server sets no minimum version. It still needs a client that sends a post-quantum key; see
-[old client apps](upgrades.md#old-client-apps). Xray 26.7.28 and some
-earlier versions refuse clients that report an old version, including some based on sing-box. On such a server
+By default the server sets no minimum version. It still needs a client that sends a post-quantum
+key; see [old client apps](upgrades.md#old-client-apps). Xray 26.7.28 and some earlier versions
+refuse clients that report an old version, including some based on sing-box. On such a server
 update Xray, or set the minimum explicitly:
 
 ```bash

@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'none'; frame-src 'self'; media-src 'self'; base-uri 'none'; form-action 'none'">
+    <title>OVPN demo: try the apps in your browser</title>
+    <meta name="description" content="Click through OVPN Desk, a sample terminal and the O Tunnel phone app. Made-up servers and users, nothing to install.">
+    <link rel="canonical" href="https://agentram.github.io/ovpn/demo/">
+    <link rel="alternate" hreflang="en" href="https://agentram.github.io/ovpn/demo/">
+    <link rel="alternate" hreflang="ru" href="https://agentram.github.io/ovpn/ru/demo/">
+    <link rel="alternate" hreflang="zh-Hans" href="https://agentram.github.io/ovpn/zh/demo/">
+    <link rel="alternate" hreflang="x-default" href="https://agentram.github.io/ovpn/demo/">
+    <meta name="theme-color" content="#0c1222">
+    <link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+    <link rel="icon" href="../assets/icon-48.png" sizes="48x48" type="image/png">
+    <link rel="apple-touch-icon" href="../assets/icon-180.png">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="OVPN">
+    <meta property="og:url" content="https://agentram.github.io/ovpn/demo/">
+    <meta property="og:locale" content="en_US">
+    <meta property="og:title" content="OVPN demo: try the apps in your browser">
+    <meta property="og:description" content="Click through OVPN Desk, a sample terminal and the O Tunnel phone app. Made-up servers and users, nothing to install.">
+    <meta property="og:image" content="https://agentram.github.io/ovpn/assets/social.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="A thin green line runs from a phone through a server to three websites.">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:site" content="@OVPN_project">
+    <link rel="preload" href="../assets/fonts/overpass-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <script src="../assets/early.js"></script>
+    <link rel="stylesheet" href="../assets/site.css">
+    <link rel="stylesheet" href="../assets/phone.css">
+    <link rel="stylesheet" href="../assets/demo.css">
+    <script src="../assets/site-config.js" defer></script>
+    <script src="../assets/site.js" defer></script>
+    <script src="../assets/phone.js" defer></script>
+    <script src="../assets/terminal.js" defer></script>
+    <script src="../assets/demo.js" defer></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <svg width="0" height="0" class="visually-hidden" aria-hidden="true"><symbol id="mark" viewBox="0 0 100 116"><path fill="currentColor" d="M40 114V71.2a28 28 0 1 1 20 0V114h13V81a42 42 0 1 0-46 0v33Z"/></symbol><symbol id="flag-de" viewBox="0 0 24 16"><path fill="#1c1c1c" d="M0 0h24v6H0z"/><path fill="#d8232a" d="M0 5.3h24v5.4H0z"/><path fill="#ffce00" d="M0 10.7h24V16H0z"/></symbol>
+      <symbol id="flag-fi" viewBox="0 0 24 16"><path fill="#fff" d="M0 0h24v16H0z"/><path fill="#0b4ea2" d="M6.5 0H11v16H6.5zM0 5.8h24v4.4H0z"/></symbol>
+      <symbol id="flag-nl" viewBox="0 0 24 16"><path fill="#fff" d="M0 0h24v16H0z"/><path fill="#c8102e" d="M0 0h24v5.3H0z"/><path fill="#21468b" d="M0 10.7h24V16H0z"/></symbol></svg>
+    <header class="site-header">
+      <div class="wrap">
+        <a class="brand" href="../" aria-label="OVPN, home"><svg aria-hidden="true"><use href="#mark"/></svg><span>OVPN</span></a>
+        <nav class="languages" aria-label="Language"><a href="./" lang="en" hreflang="en" aria-label="EN – English" aria-current="true">EN</a><a href="../ru/demo/" lang="ru" hreflang="ru" aria-label="Рус – Русский">Рус</a><a href="../zh/demo/" lang="zh-Hans" hreflang="zh-Hans" aria-label="中文 – 简体中文">中文</a></nav>
+        <button class="menu-button" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
+        <nav class="site-nav" id="site-nav" aria-label="Main">
+          <a href="../">Product</a>
+          <a href="../demo/" aria-current="page">Demo</a>
+          <a href="../doc.html">Docs</a>
+          <a href="../support/">Support</a>
+          <a href="../donate/">Donate</a>
+          <a href="https://github.com/agentram/ovpn">GitHub</a>
+        </nav>
+      </div>
+    </header>
+    <main id="main" tabindex="-1">
+      <section class="demo-top">
+        <div class="wrap">
+          <h1>Try it without a&nbsp;server</h1>
+          <div class="demo-lede">
+            <p>The desktop app, the command line and the phone app, with made-up servers and users. Nothing leaves your browser, and a reload puts everything back.</p>
+            <nav class="demo-jump" aria-label="On this page"><a href="#desk"><b class="lamp"></b>Desktop app</a><a href="#cli"><b class="lamp"></b>Command line</a><a href="#phones"><b class="lamp"></b>Phone app</a></nav>
+          </div>
+        </div>
+      </section>
+
+      <section class="demo-desk" id="desk">
+        <div class="wrap">
+          <div class="demo-head">
+            <h2>OVPN Desk</h2>
+            <p class="for-window">The real interface of the desktop app. The servers behind it are simulated, so you can change and break anything.</p>
+            <p class="for-small">The desktop app needs a computer screen, so this is a recording: a user is added on four servers and gets a QR code.</p>
+          </div>
+          <div class="window" id="desk-window">
+            <div class="window-bar"><svg aria-hidden="true"><use href="#mark"/></svg><span>OVPN Desk, sample data</span><a class="needs-script" href="desk/?theme=dark&amp;lang=en" target="_blank" rel="noopener">Open full screen</a></div>
+            <div class="window-body">
+              <img src="../assets/desk/overview-960.webp" width="960" height="600" alt="">
+              <button class="button primary window-start" type="button" hidden>Start the desktop app</button>
+              <noscript><p class="window-note">The live app needs JavaScript.</p></noscript>
+            </div>
+          </div>
+          <div class="desk-small">
+            <video controls muted playsinline preload="none" width="760" height="920" poster="../assets/desk/add-person-narrow.webp" aria-label="Screen recording of OVPN Desk: a user is added on four demo servers, then their QR code appears. No sound.">
+              <source src="../assets/desk/add-person-narrow.mp4" type="video/mp4">
+              <source src="../assets/desk/add-person-narrow.webm" type="video/webm">
+            </video>
+            <p class="needs-script">You can still <a href="desk/?theme=dark&amp;lang=en">open the live app on this screen</a>. It will be cramped.</p>
+          </div>
+          <div class="missions">
+            <h3>Three things to try</h3>
+            <ul>
+              <li>Daniel’s access ends in a few days. Press <strong>Extend</strong> and choose a later date.</li>
+              <li>Open <strong>Users</strong>, add one and follow the change from server to server.</li>
+              <li>Open <strong>Servers</strong>, choose one and look at its connections and backups.</li>
+            </ul>
+          </div>
+          <p class="demo-licenses"><a href="desk/licenses.md">Licenses of the libraries in this demo</a></p>
+        </div>
+      </section>
+
+      <section class="demo-cli" id="cli">
+        <div class="wrap">
+          <div class="demo-head">
+            <h2>Command line</h2>
+            <p>A sample terminal. The commands and the format of the answers are those of the real program; the data is made up. Try adding a server of your own.</p>
+          </div>
+          <div class="terminal" id="terminal">
+            <pre tabindex="0"><code>$ ovpn user add --username sofia
+user added on 2 servers: sofia</code></pre>
+          </div>
+          <div class="terminal-next" id="terminal-next" role="group" aria-label="Commands to try"></div>
+          <p class="demo-more">Every command and flag is in the <a href="../doc.html?doc=cli.md">command guide</a>.</p>
+        </div>
+      </section>
+
+      <section class="demo-phones" id="phones">
+        <div class="wrap">
+          <div class="demo-head">
+            <h2>O Tunnel</h2>
+            <p>What your users see. The phones are drawn after the real apps and connect to nothing.</p>
+            <ul>
+              <li>Turn the VPN off and on with the big button.</li>
+              <li>Change the profile while it is connected.</li>
+              <li>Open the settings, switch the theme and add another access.</li>
+            </ul>
+          </div>
+          <div class="phones">
+            <div data-phone="ios"><img src="../assets/phone/ios.webp" width="600" height="1245" loading="lazy" alt="O Tunnel on an iPhone. It says VPN is on, internet works."></div>
+            <div data-phone="android"><img src="../assets/phone/android.webp" width="600" height="1231" loading="lazy" alt="O Tunnel on an Android phone. It says VPN is on."></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="demo-end">
+        <div class="wrap">
+          <h2>Install it on a server</h2>
+          <p class="actions"><a class="button primary" href="../#quick-start">Quick start</a><a class="button" href="../doc.html">Read the docs</a></p>
+        </div>
+      </section>
+    </main>
+    <footer class="site-footer">
+      <div class="wrap">
+        <p>OVPN is open source under the <a href="https://github.com/agentram/ovpn/blob/main/LICENSE">Apache License 2.0</a>.</p>
+        <nav aria-label="Footer"><a href="../demo/">Demo</a><a href="../doc.html">Docs</a><a href="../support/">Support</a><a href="../donate/">Donate</a><a href="https://github.com/agentram/ovpn">GitHub</a><a href="https://x.com/OVPN_project">X</a></nav>
+      </div>
+    </footer>
+  </body>
+</html>

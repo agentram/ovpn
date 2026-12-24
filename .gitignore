@@ -61,3 +61,4 @@ backup-artifact/
 /apps/desktop/frontend/test-results/
 /apps/desktop/frontend/playwright-report/
 __pycache__/
+/tests/site/test-results/
