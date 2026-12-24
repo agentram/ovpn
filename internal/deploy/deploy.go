@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 
@@ -141,7 +142,7 @@ func withRemoteTimeout(timeout time.Duration, cmd string) string {
 func UploadBundle(ctx context.Context, runner Runner, cfg ssh.Config, bundleDir string) error {
 	tarPath := filepath.Join(os.TempDir(), fmt.Sprintf("ovpn-%d.tar.gz", time.Now().UnixNano()))
 	defer os.Remove(tarPath)
-	if err := createTarGz(tarPath, bundleDir); err != nil {
+	if err := createTarGz(tarPath, bundleDir, runtime.GOOS); err != nil {
 		return fmt.Errorf("create bundle archive: %w", err)
 	}
 	uploadCtx, cancel := ssh.TimeoutCtx(ctx, uploadCopyTimeout+uploadExtractTimeout)

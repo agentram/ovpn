@@ -2,6 +2,7 @@
 
 import hashlib
 from pathlib import Path
+import re
 import sys
 import tarfile
 import tempfile
@@ -45,6 +46,10 @@ class ReleaseNotesTest(unittest.TestCase):
         for name in names:
             self.assertIn(f"/releases/download/2.0.0/{name})", text)
         self.assertNotIn("## Download", release_notes.notes(CHANGELOG, "2.0.0", files=False))
+
+    def test_every_archive_is_tried(self):
+        workflow = (ROOT / ".github/workflows/release-files.yml").read_text()
+        self.assertEqual(re.findall(r"- \{ target: ([\w-]+),", workflow), list(package_release.TARGETS))
 
     def test_unknown_version_fails(self):
         with self.assertRaises(SystemExit):

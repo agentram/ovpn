@@ -1,6 +1,10 @@
 package deploy
 
 import (
+	"archive/tar"
+	"compress/gzip"
+	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -148,5 +152,48 @@ func TestBundleModesMatchTheFiles(t *testing.T) {
 		if err != nil || seen < 30 {
 			t.Fatalf("%d entries, %v", seen, err)
 		}
+	}
+}
+
+func TestArchiveMadeOnWindowsHasServerPathsAndModes(t *testing.T) {
+	dir := t.TempDir()
+	want := map[string]int64{"agent": 0o755, "agent/ovpn-agent": 0o755, "xray": 0o755, "xray/config.json": 0o600, "docker-compose.yml": 0o644}
+	for name := range want {
+		if path := filepath.Join(dir, filepath.FromSlash(name)); filepath.Ext(name) != "" || strings.Contains(name, "/") {
+			if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+				t.Fatal(err)
+			}
+			// Windows reports 0666 for every file.
+			if err := os.WriteFile(path, []byte("x"), 0o666); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	archive := filepath.Join(t.TempDir(), "bundle.tgz")
+	if err := createTarGz(archive, dir, "windows"); err != nil {
+		t.Fatal(err)
+	}
+	file, err := os.Open(archive)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	packed, err := gzip.NewReader(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]int64{}
+	for reader := tar.NewReader(packed); ; {
+		header, err := reader.Next()
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		got[strings.TrimSuffix(header.Name, "/")] = header.Mode & 0o777
+	}
+	if !maps.Equal(got, want) {
+		t.Errorf("archive %v, want %v", got, want)
 	}
 }

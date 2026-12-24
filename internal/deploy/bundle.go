@@ -7,7 +7,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 
 	"ovpn/internal/defaults"
@@ -503,7 +502,7 @@ func CleanupBundle(b *Bundle) {
 }
 
 // createTarGz prepares create tar gz files and filesystem state.
-func createTarGz(tarPath, srcDir string) error {
+func createTarGz(tarPath, srcDir, goos string) error {
 	f, err := os.Create(tarPath)
 	if err != nil {
 		return err
@@ -529,7 +528,7 @@ func createTarGz(tarPath, srcDir string) error {
 			return err
 		}
 		hdr.Name = filepath.ToSlash(rel)
-		if runtime.GOOS == "windows" {
+		if goos == "windows" {
 			hdr.Mode = int64(bundleMode(hdr.Name, info.IsDir()))
 		}
 		if err := tw.WriteHeader(hdr); err != nil {

@@ -181,9 +181,6 @@ func TestKnownHostsPathWithSpaces(t *testing.T) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(path, nil, 0o600); err != nil {
-		t.Fatal(err)
-	}
 	for value, want := range map[string]string{
 		path:                             `"` + filepath.ToSlash(path) + `"`,
 		"/etc/hosts_a /etc/hosts_b":      "/etc/hosts_a /etc/hosts_b",
