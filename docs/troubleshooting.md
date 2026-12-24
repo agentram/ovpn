@@ -4,6 +4,7 @@ Find the symptom, run the commands in order and stop at the first one that shows
 
 | Symptom | Go to |
 | --- | --- |
+| `ovpn` is blocked or cannot be opened | [The program does not start](#the-program-does-not-start) |
 | `server init` or `deploy` stops | [The server does not install](#the-server-does-not-install) |
 | `doctor` shows `FAIL` | [The server is unhealthy](#the-server-is-unhealthy) |
 | A new user cannot connect | [A person cannot connect](#a-person-cannot-connect) |
@@ -11,6 +12,14 @@ Find the symptom, run the commands in order and stop at the first one that shows
 | It works on one network and not on another | [Only some networks fail](#only-some-networks-fail) |
 | A subscription does not update | [A subscription does not update](#a-subscription-does-not-update) |
 | One person uses far more traffic than expected | [Unexpected traffic](#unexpected-traffic) |
+
+## The program does not start
+
+The files in a release are not signed by Apple or Microsoft. If you are not sure that a file is the original, compare its SHA-256 with `checksums.txt` in the [release](https://github.com/agentram/ovpn/releases/latest): `shasum -a 256 <file>` on macOS, `sha256sum <file>` on Linux, `Get-FileHash <file>` on Windows.
+
+- **macOS says that the developer cannot be verified.** This happens after a download in a browser. Run `xattr -d com.apple.quarantine ovpn` in the folder with the program.
+- **Windows shows "Windows protected your PC".** Choose **More info**, then **Run anyway**, or run `Unblock-File ovpn.exe` in PowerShell.
+- **`exec format error` or `bad CPU type`.** The file is for another processor. `uname -m` shows yours: `arm64` or `aarch64` needs an `arm64` file, `x86_64` an `amd64` one.
 
 ## The server does not install
 

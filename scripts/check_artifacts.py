@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Fail when files meant for upload carry data about the build environment.
 
-Checked in every file, including binaries and files inside .tar.gz archives:
+Checked in every file, including binaries and files inside .tar.gz and .zip archives:
 the runner's home, workspace, temp and tool-cache paths, its host name, and
 macOS or Linux home-directory paths of a workstation. Text files are also
 checked for IPv4 addresses outside loopback and the documentation ranges.
@@ -15,6 +15,7 @@ import re
 import socket
 import sys
 import tarfile
+import zipfile
 
 ALLOWED_NETWORKS = [ipaddress.ip_network(n) for n in (
     "127.0.0.0/8", "0.0.0.0/32", "192.0.2.0/24", "198.51.100.0/24", "203.0.113.0/24",
@@ -73,6 +74,9 @@ def scan_file(path, markers):
                 if member.isfile():
                     found += findings(f"{path}!{member.name}", archive.extractfile(member).read(), markers)
         return found
+    if path.endswith(".zip"):
+        with zipfile.ZipFile(path) as archive:
+            return [line for name in archive.namelist() for line in findings(f"{path}!{name}", archive.read(name), markers)]
     with open(path, "rb") as handle:
         return findings(path, handle.read(), markers)
 

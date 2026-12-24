@@ -547,7 +547,7 @@
           <dl class="fit-list">
             <div class="fit-yes"><dt>Подходит</dt><dd>Вы ведёте серверы Linux, хотите Xray без веб-панели на них и управляете несколькими машинами с одного компьютера.</dd></div>
             <div><dt>Известные ограничения</dt><dd><ul>
-              <li>Core поставляется исходным кодом: вы собираете его на Linux или macOS.</li>
+              <li>Программы не подписаны Apple и Microsoft, поэтому система может переспросить перед запуском.</li>
               <li>У входного сервера группы нет резерва.</li>
               <li>Нет ограничения скорости для пользователя.</li>
               <li>Состояние хранится на одном компьютере. Без копии <code>~/.ovpn</code> вы потеряете управление серверами, хотя работать они продолжат.</li>
@@ -561,23 +561,22 @@
         <div class="wrap">
           <div class="start-need">
             <h2>Быстрый старт</h2>
-            <p class="actions downloads" data-download="core" hidden></p>
             <p>Для начала понадобятся три вещи.</p>
             <ul>
               <li><strong>Чистый сервер x86-64</strong> с Debian 12, Ubuntu 22.04 или новее и ключом SSH для <code>root</code> или для пользователя с <code>sudo</code> без пароля. Порт 443 должен быть свободен и открыт. У пользователей он заблокирован? <a href="#profiles">Другие профили</a> используют другие порты.</li>
               <li><strong>Домен</strong>, который на него указывает. Домена ещё нет? Для первой пробы подойдёт IP-адрес сервера.</li>
-              <li><strong>Компьютер с macOS или Linux</strong>, на котором есть Git, Make и свежая версия Go, чтобы собрать программу.</li>
+              <li><strong>Компьютер</strong> с macOS, Linux или Windows.</li>
             </ul>
             <p>Сначала один раз подключитесь к серверу через <code>ssh</code> и сверьте ключ хоста: незнакомый сервер OVPN не примет. Для рабочей среды подготовьте машину <a href="https://github.com/agentram/ovpn/blob/main/README.ansible.md">плейбуками Ansible</a>.</p>
+            <p class="actions downloads" data-download="core" hidden></p>
           </div>
           <ol class="commands">
             <li>
-              <h3>Соберите программу</h3>
-              <div class="copy"><pre tabindex="0"><code>git clone https://github.com/agentram/ovpn.git
-cd ovpn
-git checkout "$(git describe --tags --abbrev=0)"
-make build</code></pre></div>
-              <p>Третья строка выбирает <a href="https://github.com/agentram/ovpn/releases/latest">последний выпуск</a>.</p>
+              <h3>Скачайте программу</h3>
+              <div class="copy"><pre tabindex="0"><code>mkdir -p ovpn-cli &amp;&amp; cd ovpn-cli
+curl -fL https://github.com/agentram/ovpn/releases/latest/download/ovpn-macos-arm64.tar.gz | tar -xz
+./ovpn version</code></pre></div>
+              <p>Это команды для Mac с процессором Apple. Для другого компьютера возьмите файл по кнопкам и распакуйте его. В PowerShell на Windows пишите команды ниже в одну строку, без <code>\</code>. Программу можно и <a href="doc.html?doc=upgrades.md#build-from-source">собрать из исходного кода</a>.</p>
             </li>
             <li>
               <h3>Установите сервер</h3>

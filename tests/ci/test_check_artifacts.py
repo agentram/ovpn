@@ -7,6 +7,7 @@ import sys
 import tarfile
 import tempfile
 import unittest
+import zipfile
 
 SCRIPT = os.path.join(os.path.dirname(__file__), "..", "..", "scripts", "check_artifacts.py")
 
@@ -46,6 +47,14 @@ class ArtifactCheckTest(unittest.TestCase):
                 result = run([path])
                 self.assertEqual(result.returncode, 1, result.stdout)
                 self.assertIn(name, result.stderr)
+
+    def test_files_inside_zip_are_checked(self):
+        path = os.path.join(self.dir.name, "release.zip")
+        with zipfile.ZipFile(path, "w") as archive:
+            archive.writestr("ovpn.exe", b"\0built in /Users/someone/git/ovpn\0")
+        result = run([path])
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("release.zip!ovpn.exe", result.stderr)
 
     def test_binaries_are_checked_for_paths_but_not_addresses(self):
         clean = self.write("clean.bin", b"\0\x01ELF dns 1.1.1.1 /opt/ovpn /tmp/ovpn-delivery-\0")

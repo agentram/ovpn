@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -30,8 +31,16 @@ type Mux struct {
 
 type muxKey struct{}
 
-// NewMux returns a connection sharer, or nil when reuse is turned off.
+// NewMux returns a connection sharer, or nil when reuse is turned off. OpenSSH for Windows
+// cannot share connections and fails when it is asked to.
 func NewMux() *Mux {
+	return newMux(runtime.GOOS)
+}
+
+func newMux(goos string) *Mux {
+	if goos == "windows" {
+		return nil
+	}
 	switch strings.ToLower(strings.TrimSpace(os.Getenv(MultiplexEnv))) {
 	case "0", "false", "off", "no":
 		return nil

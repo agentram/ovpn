@@ -1,0 +1,113 @@
+name: Release Files
+
+# Builds the archives of a release and tries them on every system they are for. The release
+# workflow publishes exactly these files; a pull request that touches them runs the same checks.
+on:
+  workflow_dispatch:
+  workflow_call:
+    outputs:
+      tried:
+        description: The word yes when every archive was tried on its own system
+        value: ${{ jobs.try.outputs.tried }}
+  pull_request:
+    paths:
+      - .github/workflows/release-files.yml
+      - scripts/package_release.py
+      - scripts/release_notes.py
+      - scripts/third_party_notices.py
+      - go.mod
+      - go.sum
+      - internal/ssh/**
+      - internal/deploy/bundle.go
+      - internal/backup/**
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-files-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        # actions/checkout v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Setup Go
+        # actions/setup-go v7.1.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Build the archives
+        run: |
+          python3 scripts/package_release.py --out dist
+          python3 -I scripts/check_artifacts.py dist
+          python3 -I scripts/release_notes.py "$(cat VERSION)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Test with the embedded programs
+        run: go test -tags runtimeassets ./internal/runtimeassets ./internal/cli
+
+      - name: Upload the archives
+        # actions/upload-artifact v7.0.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: release-files
+          path: dist
+          if-no-files-found: error
+          retention-days: 7
+
+  try:
+    name: Try on ${{ matrix.target }}
+    needs: build
+    # A release may skip the job before this workflow; that must not skip the trial.
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    outputs:
+      tried: ${{ steps.try.outputs.tried }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: macos-arm64, runner: macos-15 }
+          - { target: macos-amd64, runner: macos-15-intel }
+          - { target: linux-amd64, runner: ubuntu-24.04 }
+          - { target: linux-arm64, runner: ubuntu-24.04-arm }
+          - { target: windows-amd64, runner: windows-2025 }
+    steps:
+      - name: Download the archives
+        # actions/download-artifact v8.0.2
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: release-files
+
+      - name: Unpack as the quick start says and use the program
+        id: try
+        shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          set -euo pipefail
+          tar=tar
+          if [ "$RUNNER_OS" = "Windows" ]; then tar=/c/Windows/System32/tar.exe; fi
+          mkdir "ovpn folder" && "$tar" -xf ovpn-"$TARGET".* -C "ovpn folder" && cd "ovpn folder"
+          test -s LICENSE && test -s NOTICE && test -s THIRD_PARTY_NOTICES.txt
+          ./ovpn version
+          # No Go and no source here: the programs for the server must come from the archive.
+          run() { env -u GOROOT PATH="/usr/bin:/bin:/c/Windows/System32/OpenSSH" ./ovpn --data-dir "$PWD/data" "$@"; }
+          run server add --name home --host 192.0.2.10 --domain vpn.example.test --ssh-user root
+          run --dry-run deploy home
+          run server list
+          # Removing a server first makes a backup of the local database.
+          run server remove home --confirm home
+          test -n "$(ls data/backups)"
+          echo "tried=yes" >> "$GITHUB_OUTPUT"

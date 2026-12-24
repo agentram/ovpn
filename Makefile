@@ -15,6 +15,13 @@ build:
 	done
 	CGO_ENABLED=0 go build -tags runtimeassets -trimpath -ldflags="$(BUILD_LDFLAGS)" -o ovpn ./cmd/ovpn
 
+.PHONY: release-files
+# The archives of a release for every system, in dist/.
+release-files:
+	rm -rf dist
+	python3 scripts/package_release.py --out dist
+	python3 -I scripts/check_artifacts.py dist
+
 fmt-check:
 	@files="$$(gofmt -l $$(git ls-files '*.go'))"; \
 	if [ -n "$$files" ]; then \

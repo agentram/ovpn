@@ -1,12 +1,15 @@
 package cli
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -17,6 +20,7 @@ import (
 
 	"github.com/spf13/cobra"
 	cryptossh "golang.org/x/crypto/ssh"
+	"golang.org/x/crypto/ssh/knownhosts"
 )
 
 type hostKey struct {
@@ -34,6 +38,9 @@ func scanHostKeys(cmd *cobra.Command, host string, port int) ([]hostKey, error) 
 				return nil, fmt.Errorf("invalid SSH address")
 			}
 		}
+	}
+	if runtime.GOOS == "windows" {
+		return readHostKeys(cmd.Context(), net.JoinHostPort(host, strconv.Itoa(port)))
 	}
 	out, err := exec.CommandContext(cmd.Context(), "ssh-keyscan", "-T", "5", "-p", strconv.Itoa(port), host).Output()
 	if err != nil {
@@ -56,6 +63,40 @@ func scanHostKeys(cmd *cobra.Command, host string, port int) ([]hostKey, error) 
 	}
 	return keys, nil
 }
+
+// readHostKeys asks a server for its host keys without ssh-keyscan: the one in Windows cannot
+// agree on a key exchange with current servers.
+func readHostKeys(ctx context.Context, address string) ([]hostKey, error) {
+	keys := []hostKey{}
+	for _, algorithms := range [][]string{
+		{cryptossh.KeyAlgoED25519},
+		{cryptossh.KeyAlgoECDSA256, cryptossh.KeyAlgoECDSA384, cryptossh.KeyAlgoECDSA521},
+		{cryptossh.KeyAlgoRSASHA512, cryptossh.KeyAlgoRSASHA256},
+	} {
+		conn, err := (&net.Dialer{Timeout: 5 * time.Second}).DialContext(ctx, "tcp", address)
+		if err != nil {
+			break
+		}
+		_ = conn.SetDeadline(time.Now().Add(5 * time.Second))
+		// The callback runs after the server has proved that it holds the key. Its error ends the
+		// connection there, before any attempt to log in.
+		_, _, _, _ = cryptossh.NewClientConn(conn, address, &cryptossh.ClientConfig{
+			HostKeyAlgorithms: algorithms,
+			HostKeyCallback: func(_ string, _ net.Addr, key cryptossh.PublicKey) error {
+				keys = append(keys, hostKey{Fingerprint: cryptossh.FingerprintSHA256(key), Line: knownhosts.Line([]string{address}, key)})
+				return errHostKeyRead
+			},
+		})
+		_ = conn.Close()
+	}
+	if len(keys) == 0 {
+		return nil, fmt.Errorf("SSH_HOST_UNREACHABLE")
+	}
+	return keys, nil
+}
+
+var errHostKeyRead = errors.New("host key read")
+
 func (a *App) newServerInspectCmd() *cobra.Command {
 	var host string
 	var port int

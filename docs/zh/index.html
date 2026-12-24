@@ -546,7 +546,7 @@
           <dl class="fit-list">
             <div class="fit-yes"><dt>适合你</dt><dd>你管理 Linux 服务器，希望使用 Xray 而不在上面放网页面板，并从一台电脑管理多台主机。</dd></div>
             <div><dt>已知限制</dt><dd><ul>
-              <li>Core 以源代码形式提供：&#8203;需要在 Linux 或 macOS 上自行编译。</li>
+              <li>程序没有 Apple 或 Microsoft 的签名，&#8203;系统可能会在打开前询问。</li>
               <li>服务器池的入口服务器没有备用机。</li>
               <li>不支持按用户限速。</li>
               <li>状态只保存在一台电脑上。如果没有 <code>~/.ovpn</code> 的备份，你会失去对服务器的控制，不过它们仍会继续运行。</li>
@@ -560,23 +560,22 @@
         <div class="wrap">
           <div class="start-need">
             <h2>快速开始</h2>
-            <p class="actions downloads" data-download="core" hidden></p>
             <p>开始之前需要准备三样东西。</p>
             <ul>
               <li><strong>一台全新的 x86-64 服务器</strong>，运行 Debian 12、Ubuntu 22.04 或更高版本，并配置好 <code>root</code> 或免密 <code>sudo</code> 用户的 SSH 密钥。443 端口必须空闲且已开放。用户所在网络封锁了它？<a href="#profiles">其他配置</a>使用其他端口。</li>
               <li><strong>一个域名</strong>，指向这台服务器。还没有域名？初次试用时可以用服务器的 IP 地址代替。</li>
-              <li><strong>一台 Mac 或 Linux 电脑</strong>，装有 Git、Make 和较新版本的 Go，用于构建程序。</li>
+              <li><strong>一台电脑</strong>，&#8203;系统为 macOS、Linux 或 Windows。</li>
             </ul>
             <p>请先用 <code>ssh</code> 连接一次服务器并核对主机密钥：OVPN 会拒绝未知的服务器。用于生产环境时，请用 <a href="https://github.com/agentram/ovpn/blob/main/README.ansible.md">Ansible playbook</a> 准备主机。</p>
+            <p class="actions downloads" data-download="core" hidden></p>
           </div>
           <ol class="commands">
             <li>
-              <h3>编译命令行程序</h3>
-              <div class="copy"><pre tabindex="0"><code>git clone https://github.com/agentram/ovpn.git
-cd ovpn
-git checkout "$(git describe --tags --abbrev=0)"
-make build</code></pre></div>
-              <p>第三行选择<a href="https://github.com/agentram/ovpn/releases/latest">最新版本</a>。</p>
+              <h3>获取命令行程序</h3>
+              <div class="copy"><pre tabindex="0"><code>mkdir -p ovpn-cli &amp;&amp; cd ovpn-cli
+curl -fL https://github.com/agentram/ovpn/releases/latest/download/ovpn-macos-arm64.tar.gz | tar -xz
+./ovpn version</code></pre></div>
+              <p>以上命令适用于 Apple 芯片的 Mac。其他电脑请通过按钮下载对应文件并解压。在 Windows 的 PowerShell 中，请把下面的命令写成一行，不要使用 <code>\</code>。也可以<a href="doc.html?doc=upgrades.md#build-from-source">从源代码编译</a>。</p>
             </li>
             <li>
               <h3>安装服务器</h3>

@@ -2,6 +2,11 @@ package ssh
 
 import (
 	"context"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -139,5 +144,51 @@ func TestTimeoutCtxUsesProvidedDuration(t *testing.T) {
 	remaining := time.Until(deadline)
 	if remaining < 4*time.Second || remaining > 6*time.Second {
 		t.Fatalf("expected timeout around 5s, got %s", remaining)
+	}
+}
+
+func TestWindowsUsesNoSharedConnection(t *testing.T) {
+	t.Setenv(MultiplexEnv, "")
+	if newMux("windows") != nil {
+		t.Error("OpenSSH for Windows refuses to share a connection")
+	}
+	if newMux("linux") == nil || newMux("darwin") == nil {
+		t.Error("connections are not shared")
+	}
+}
+
+func TestLongCommandsTravelAsInputOnWindows(t *testing.T) {
+	long := "printf '%s' '" + strings.Repeat("x", windowsCommandLimit) + "' | wc -c; cat; echo end"
+	for goos, moved := range map[string]bool{"windows": true, "linux": false} {
+		if cmd, input := commandInput(long, goos); (input != nil) != moved || (cmd == long) == moved {
+			t.Errorf("%s: moved %v, want %v", goos, input != nil, moved)
+		}
+	}
+	if cmd, input := commandInput("true", "windows"); cmd != "true" || input != nil {
+		t.Error("a short command was moved")
+	}
+	remote, input := commandInput(long, "windows")
+	run := exec.Command("sh", "-c", remote)
+	run.Stdin = input
+	out, err := run.CombinedOutput()
+	if got := strings.Fields(string(out)); err != nil || len(got) != 2 || got[0] != fmt.Sprint(windowsCommandLimit) || got[1] != "end" {
+		t.Errorf("%v: %.200s", err, out)
+	}
+}
+
+func TestKnownHostsPathWithSpaces(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "anna smith", "known_hosts")
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for value, want := range map[string]string{
+		path:                             `"` + filepath.ToSlash(path) + `"`,
+		"/etc/hosts_a /etc/hosts_b":      "/etc/hosts_a /etc/hosts_b",
+		`"/home/anna smith/known_hosts"`: `"/home/anna smith/known_hosts"`,
+		"/home/anna/.ssh/known_hosts":    "/home/anna/.ssh/known_hosts",
+	} {
+		if args := sshArgs(Config{Host: "203.0.113.5", KnownHostsFile: value}); !slices.Contains(args, "UserKnownHostsFile="+want) {
+			t.Errorf("%q has no %s", args, want)
+		}
 	}
 }
