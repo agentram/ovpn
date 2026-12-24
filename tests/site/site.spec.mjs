@@ -726,7 +726,8 @@ test.describe("companion apps", () => {
       body: read("assets/site-config.js").replace(/public: \{.*\}/, "public: { desk: false, android: false, ios: false }"),
     }));
     await open(page, "");
-    for (const name of repositories) await expect(page.locator(`a[href*="${name}"]`)).toHaveCount(0);
+    // OVPN Desk is public for good: its downloads and their guide are ordinary links.
+    for (const name of repositories.slice(1)) await expect(page.locator(`a[href*="${name}"]`)).toHaveCount(0);
     for (const link of await page.locator("[data-app]").all()) await expect(link).toBeHidden();
   });
 
@@ -749,20 +750,31 @@ test.describe("downloads", () => {
     }
   });
 
+  const withDesk = (list) => read("assets/site-config.js").replace(/^ {4}desk: \[[\s\S]*?\],$/m, `    desk: ${list},`);
+  const useConfig = (page, body) => page.route("**/assets/site-config.js", (route) => route.fulfill({ contentType: "text/javascript", body }));
+
   test("have no button before there is a file", async ({ page }) => {
-    const config = read("assets/site-config.js");
-    test.skip(!/desk: \[\],\s+android: \[\],/.test(config), "there are files");
+    await useConfig(page, withDesk("[]"));
     await open(page, "");
     await expect(page.locator("[data-download]")).toHaveCount(2);
     for (const app of ["desk", "android"]) for (const place of await page.locator(`[data-download="${app}"]`).all()) await expect(place).toBeHidden();
   });
 
+  test("offer OVPN Desk for every system in every language", async ({ page }) => {
+    const latest = "https://github.com/agentram/ovpn-desktop-manager/releases/latest/download/";
+    for (const [folder, label] of [["", "Download for {system}"], ["ru/", "Скачать для {system}"], ["zh/", "下载 {system} 版"]]) {
+      await open(page, folder);
+      const buttons = page.locator('[data-download="desk"] a');
+      await expect(buttons).toHaveText(["macOS ARM", "macOS Intel", "Windows x86-64", "Linux x86-64"].map((system) => label.replace("{system}", system)));
+      expect(await buttons.evaluateAll((links) => links.map((link) => link.href))).toEqual(
+        ["macos-arm64.tar.gz", "macos-amd64.tar.gz", "windows-amd64.zip", "linux-amd64.tar.gz"].map((file) => `${latest}ovpn-desk-${file}`));
+      await expect(page.locator('.get-app a[href$="/docs/install.md#download"]')).toBeVisible();
+    }
+  });
+
   test("appear from one list", async ({ page }) => {
     const href = "https://github.com/agentram/ovpn/releases/download/9.9.9/example.dmg";
-    await page.route("**/assets/site-config.js", (route) => route.fulfill({
-      contentType: "text/javascript",
-      body: read("assets/site-config.js").replace(/^ {4}desk: \[.*$/m, `    desk: [{ system: "macOS", href: "${href}" }],`),
-    }));
+    await useConfig(page, withDesk(`[{ system: "macOS", href: "${href}" }]`));
     await open(page, "");
     await expect(page.locator('[data-download="desk"]').getByRole("link", { name: "Download for macOS" })).toHaveAttribute("href", href);
     await open(page, "ru/");

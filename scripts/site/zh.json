@@ -333,6 +333,7 @@
   "Lock, backup, change, check: every server reports its step.": "锁定、备份、变更、检查：每台服务器都会报告进度。",
   "Try OVPN Desk in the browser": "在浏览器中试用 OVPN Desk",
   "Source code of OVPN Desk": "OVPN Desk 源代码",
+  "The packages are not signed or notarized, so your system warns you. <1>How to check and open them</1>": "安装包未经签名，也未经 Apple 公证，因此系统会显示警告。<1>如何校验并打开</1>",
   "An entry server runs HAProxy in front of two or more VPN servers, and clients keep one address. Switch a server off to see where new connections go.": "入口服务器运行 HAProxy，后面是两台或更多 VPN 服务器，客户端始终使用同一个地址。关掉一台服务器，看看新连接会去哪里。",
   "Clients": "客户端",
   "The entry server is one machine. While it is down, clients that know only its address are offline. <1>High availability guide</1>": "入口服务器只有一台。它停机时，只知道它地址的客户端会断线。<1>高可用指南</1>",
