@@ -332,6 +332,7 @@
   "Follow the change": "Следите за изменением",
   "Lock, backup, change, check: every server reports its step.": "Блокировка, копия, изменение, проверка: каждый сервер сообщает о своём шаге.",
   "Try OVPN Desk in the browser": "Открыть OVPN Desk в браузере",
+  "O Tunnel for Android on GitHub": "O Tunnel для Android на GitHub",
   "Source code of OVPN Desk": "Исходный код OVPN Desk",
   "The packages are not signed or notarized, so your system warns you. <1>How to check and open them</1>": "Пакеты не подписаны и не заверены Apple, поэтому система покажет предупреждение. <1>Как проверить и открыть пакет</1>",
   "An entry server runs HAProxy in front of two or more VPN servers, and clients keep one address. Switch a server off to see where new connections go.": "На входном сервере работает HAProxy, за ним стоят два или больше VPN-серверов, а у клиентов один адрес. Выключите сервер и посмотрите, куда пойдут новые соединения.",

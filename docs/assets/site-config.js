@@ -6,7 +6,7 @@
 // downloads: files on GitHub Releases. A list that is empty shows nothing at all. Add an
 // entry only when the file exists. File names without a version keep working after a release.
 window.OVPN_SITE = {
-  public: { desk: true, android: false, ios: false },
+  public: { desk: true, android: true, ios: false },
   links: {
     desk: "https://github.com/agentram/ovpn-desktop-manager",
     android: "https://github.com/agentram/ovpn-android-client",
@@ -26,6 +26,8 @@ window.OVPN_SITE = {
       { system: "Windows x86-64", href: "https://github.com/agentram/ovpn-desktop-manager/releases/latest/download/ovpn-desk-windows-amd64.zip" },
       { system: "Linux x86-64", href: "https://github.com/agentram/ovpn-desktop-manager/releases/latest/download/ovpn-desk-linux-amd64.tar.gz" },
     ],
-    android: [],
+    android: [
+      { system: "Android", href: "https://github.com/agentram/ovpn-android-client/releases/latest/download/o-tunnel-android.apk" },
+    ],
   },
 };

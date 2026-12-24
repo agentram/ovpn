@@ -188,7 +188,8 @@ h3 { font-size: 1.5rem; font-weight: 750; line-height: 1.15; }
 .way-picture { height: 332px; margin-bottom: 26px; }
 .trio h3 { font-size: 1.75rem; font-weight: 750; }
 .trio h3 + p { margin-top: 10px; color: var(--soft); }
-.trio p:last-child { margin-top: 12px; font-weight: 700; }
+.trio h3 ~ p + p { margin-top: 12px; font-weight: 700; }
+.trio h3 ~ p.actions { margin-top: 20px; }
 .way-cli .term { height: 100%; min-height: 0; padding: 22px 20px; }
 .way-cli .term code { font-size: 0.875rem; }
 .way-desk img { width: 100%; height: 100%; object-fit: cover; object-position: top left; border: 1px solid var(--line-strong); border-radius: 12px; }

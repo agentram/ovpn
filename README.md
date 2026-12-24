@@ -59,7 +59,7 @@ The list of servers, users and keys stays on your computer in `~/.ovpn`.
 | --- | --- |
 | **OVPN Core** (this repository) | The command line and everything that runs on the server |
 | **[OVPN Desk](https://github.com/agentram/ovpn-desktop-manager)** ([try it in the browser](https://agentram.github.io/ovpn/demo/)) | The same work in a desktop app for macOS, Windows and Linux, with Core built in |
-| **O Tunnel** ([see the demo](https://agentram.github.io/ovpn/demo/#phones)) | Phone app for Android and iPhone: scan a code and connect |
+| **[O Tunnel for Android](https://github.com/agentram/ovpn-android-client)** ([see the demo](https://agentram.github.io/ovpn/demo/#phones)) | Phone app: scan a code and connect ([download the APK](https://github.com/agentram/ovpn-android-client/releases/latest/download/o-tunnel-android.apk)). A version for iPhone is in development |
 
 You need only Core. Your users can keep their VPN app: OVPN creates standard VLESS links and [subscriptions](docs/subscriptions.md) that any app with VLESS support accepts ([client guide](docs/clients.md)). A subscription is one link for all servers; the app refreshes the list by itself when you add or replace a server.
 
