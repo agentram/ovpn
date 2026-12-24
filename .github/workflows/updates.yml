@@ -25,7 +25,6 @@ jobs:
       issues: write
     env:
       TRIVY_VERSION: v0.77.0
-      GH_TOKEN: ${{ github.token }}
       REPOSITORY: ${{ github.repository }}
 
     steps:
@@ -38,15 +37,19 @@ jobs:
       - name: Install Trivy CLI
         run: |
           set -euo pipefail
-          curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh \
+          curl -sfL "https://raw.githubusercontent.com/aquasecurity/trivy/$TRIVY_VERSION/contrib/install.sh" \
             | sh -s -- -b "$HOME/.local/bin" "$TRIVY_VERSION"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
       - name: Compare with upstream and scan the images
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           python3 -I scripts/versions.py check --scan --markdown report.md
           cat report.md >> "$GITHUB_STEP_SUMMARY"
 
       - name: Update the Issue
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: python3 -I scripts/update_issue.py report.md "$REPOSITORY"

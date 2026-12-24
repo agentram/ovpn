@@ -343,7 +343,7 @@ func successfulDoctorExecHook(_ ssh.Config, _ time.Duration, cmd string) (ssh.Re
 	case strings.Contains(cmd, "config -q"):
 		return ssh.Result{}, nil
 	case strings.Contains(cmd, "ps --all --format json"):
-		return ssh.Result{Stdout: `[{"Service":"xray","State":"running","Status":"Up 1m"},{"Service":"ovpn-agent","State":"running","Status":"Up 1m"}]`}, nil
+		return ssh.Result{Stdout: `[{"Service":"xray","State":"running","Status":"Up 1m"},{"Service":"ovpn-agent","State":"running","Status":"Up 1m"},{"Service":"ovpn-web","State":"running","Status":"Up 1m"}]`}, nil
 	case strings.Contains(cmd, "VLESSENC_LISTEN"):
 		return ssh.Result{Stdout: "VLESSENC_LISTEN=1\nVLESSENC_UFW=allowed\n"}, nil
 	case strings.Contains(cmd, "run -test"):

@@ -16,6 +16,7 @@ import (
 	"ovpn/internal/defaults"
 	"ovpn/internal/doctor"
 	"ovpn/internal/model"
+	"ovpn/internal/operations"
 	"ovpn/internal/ssh"
 	"ovpn/internal/version"
 )
@@ -345,6 +346,134 @@ func TestUpdateRollsBackWhenThePoolLosesTheServer(t *testing.T) {
 	_, err := f.run(t, "update", "apply", f.first.Name)
 	if err == nil || !strings.Contains(err.Error(), "cannot use "+f.first.Name) || !strings.Contains(err.Error(), "rolled back") {
 		t.Fatal(err)
+	}
+}
+
+// An agent from before 1.13.0 answers 404; its pool cannot be checked before the update, but is after it.
+func TestUpdateOfAPoolWithAnOldEntry(t *testing.T) {
+	for _, healthy := range []bool{true, false} {
+		f := newUpdateFixture(t)
+		f.poolDown[f.first.ID], f.poolDown[f.second.ID] = !healthy, !healthy
+		f.app.remoteHTTPHook = func(srv model.Server, method, url string, body any) ([]byte, error) {
+			if strings.Contains(url, "/ha/status") && f.commands(t, f.entry, upCommand) == 0 {
+				return nil, agentStatusError(srv, method, url, http.StatusNotFound, "404 page not found")
+			}
+			return f.remoteHTTP(srv, method, url, body)
+		}
+		if out, err := f.run(t, "update", "apply", f.first.Name); err != nil || !strings.Contains(out, "so the pool is not checked") {
+			t.Fatalf("%v\n%s", err, out)
+		}
+		out, err := f.run(t, "update", "apply", f.entry.Name)
+		if healthy && err != nil {
+			t.Fatalf("%v\n%s", err, out)
+		}
+		if !healthy && (err == nil || !strings.Contains(err.Error(), "cannot use any server of its pool")) {
+			t.Fatalf("err = %v\n%s", err, out)
+		}
+	}
+}
+
+func TestUpdateRollsBackWhenAServiceKeepsRestarting(t *testing.T) {
+	f := newUpdateFixture(t)
+	f.exec = func(host, cmd string) (string, bool) {
+		if host != f.entry.Host || !strings.Contains(cmd, "ps --all --format json") || f.commands(t, f.entry, upCommand) == 0 {
+			return "", false
+		}
+		return `[{"Service":"xray","State":"running"},{"Service":"ovpn-agent","State":"running"},{"Service":"haproxy","State":"restarting"}]`, true
+	}
+	if _, err := f.run(t, "update", "apply", f.entry.Name); err == nil || !strings.Contains(err.Error(), servicesRestarting) || !strings.Contains(err.Error(), "rolled back") {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+// Ctrl-C after the restart still returns the server to the backup and leaves the others alone.
+func TestUpdateInterruptedRollsBack(t *testing.T) {
+	f := newUpdateFixture(t)
+	var once sync.Once
+	f.exec = func(host, cmd string) (string, bool) {
+		if host == f.main.Host && strings.Contains(cmd, "ps --all --format json") && f.commands(t, f.main, upCommand) > 0 {
+			once.Do(func() {
+				self, err := os.FindProcess(os.Getpid())
+				if err == nil {
+					err = self.Signal(os.Interrupt)
+				}
+				if err != nil {
+					t.Error(err)
+				}
+				time.Sleep(300 * time.Millisecond) // the signal arrives while the check runs
+			})
+		}
+		return "", false
+	}
+	f.broken[f.main.Host] = true
+	out, err := f.run(t, "update", "apply", "--all")
+	if err == nil || !strings.Contains(err.Error(), "rolled back") || !strings.Contains(out, "Stopping.") {
+		t.Fatalf("err = %v\n%s", err, out)
+	}
+	if got := f.server(t, f.main.ID).XrayVersion; got != f.main.XrayVersion || f.commands(t, f.main, "sudo tar -xzf") != 1 {
+		t.Fatalf("the server did not return to the backup, Xray %s", got)
+	}
+	// The connection that held the lock ended with the interrupt.
+	if n := f.commands(t, f.main, "ovpn-control.lock"); n != 2 {
+		t.Fatalf("the lock was taken %d times, want 2", n)
+	}
+	if f.commands(t, f.first, upCommand) != 0 {
+		t.Fatal("the next server was updated after an interrupt")
+	}
+}
+
+func TestUpdateRollbackWaitsForTheConnection(t *testing.T) {
+	f := newUpdateFixture(t)
+	f.broken[f.main.Host] = true
+	down, waited := false, 0
+	f.exec = func(host, cmd string) (string, bool) {
+		if !down && host == f.main.Host && strings.Contains(cmd, "ps --all --format json") && f.commands(t, f.main, upCommand) > 0 {
+			down = true
+			if err := os.WriteFile(f.fail, []byte("root@"+f.main.Host), 0o600); err != nil {
+				t.Error(err)
+			}
+		}
+		return "", false
+	}
+	f.app.sleepHook = func(d time.Duration) {
+		if d == updateReconnectDelay {
+			if waited++; waited == 3 {
+				_ = os.Remove(f.fail)
+			}
+		}
+	}
+	out, err := f.run(t, "update", "apply", "main")
+	if err == nil || !strings.Contains(err.Error(), "was rolled back") || waited != 3 {
+		t.Fatalf("waited %d times: %v\n%s", waited, err, out)
+	}
+}
+
+// Desk reads JSON lines from the output of its worker, so an update must not write to it.
+func TestUpdateFromDeskKeepsTheProtocolClean(t *testing.T) {
+	f := newUpdateFixture(t)
+	a := f.app
+	template := &App{ctx: a.ctx, dataDir: filepath.Join(a.dataDir, "data"), remoteExecHook: a.remoteExecHook, remoteHTTPHook: a.remoteHTTPHook, sleepHook: a.sleepHook}
+	control := &deskControl{dataDir: template.dataDir, template: template, interactive: true}
+	target := operations.Target{ID: fmt.Sprintf("node-%d", f.main.ID), Name: f.main.Name}
+	plan := operations.Plan{Action: "update.apply", Mutation: true, Targets: []operations.Target{target}, Request: operations.Request{Action: "update.apply", Arguments: []string{"main"}, Values: map[string]string{}}}
+	var result operations.Result
+	stdout, _, err := captureStdoutStderr(t, func() (err error) {
+		if err = control.Backup(a.ctx, plan, target); err == nil {
+			result, err = control.Apply(a.ctx, plan, target, false)
+		}
+		return err
+	})
+	if err != nil || stdout != "" {
+		t.Fatalf("err = %v, output %q", err, stdout)
+	}
+	if !strings.Contains(result.Text, "main: updated") {
+		t.Fatalf("the job result has no report: %q", result.Text)
+	}
+	// Without a backup of this job there is nothing to return to.
+	control = &deskControl{dataDir: template.dataDir, template: template, interactive: true}
+	target = operations.Target{ID: fmt.Sprintf("node-%d", f.first.ID), Name: f.first.Name}
+	if _, err := control.Apply(a.ctx, plan, target, false); err == nil || !strings.Contains(err.Error(), "no fresh backup") {
+		t.Fatalf("err = %v", err)
 	}
 }
 

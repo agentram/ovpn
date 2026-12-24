@@ -41,6 +41,9 @@ type deskControl struct {
 	dataDir     string
 	interactive bool
 	template    *App
+	// updateBackups holds the archive that this job made for a server, by target ID. A failed
+	// update returns to it and never to an older one.
+	updateBackups map[string]string
 }
 type controlSnapshot struct {
 	Servers  []model.Server       `json:"servers"`
@@ -452,7 +455,8 @@ func (d *deskControl) instance(ctx context.Context, target operations.Target, ac
 		a.sleepHook = d.template.sleepHook
 		a.deliveryCheckHook = d.template.deliveryCheckHook
 		a.offlineSSH = d.template.offlineSSH
-		if action == "update.apply" {
+		// The worker of Desk speaks its protocol on the output, so it gets no progress text.
+		if action == "update.apply" && !d.interactive {
 			a.live = d.template.output()
 		}
 	}
@@ -535,6 +539,9 @@ func (d *deskControl) Backup(ctx context.Context, p operations.Plan, target oper
 	if err != nil || sum != record.SHA256 {
 		return errors.New("BACKUP_FAILED")
 	}
+	if p.Action == "update.apply" {
+		d.updateBackups = map[string]string{target.ID: record.RemotePath}
+	}
 	return nil
 }
 
@@ -608,6 +615,9 @@ func (d *deskControl) Apply(ctx context.Context, p operations.Plan, target opera
 	}()
 	output := &boundedOutput{}
 	a.writer = output
+	if p.Action == "update.apply" {
+		a.updateArchive = d.updateBackups[target.ID]
+	}
 	request := p.Request
 	managedAction := request.Action
 	if target.ID != "workspace" && subscriptionUserAction(request.Action) != request.Action {
@@ -656,6 +666,11 @@ func (d *deskControl) Apply(ctx context.Context, p operations.Plan, target opera
 	}
 	err = cmd.RunE(cmd, request.Arguments)
 	text := strings.TrimSpace(output.String())
+	if a.live != nil && text != "" {
+		// A job keeps one result, the last one, so each server prints its own.
+		fmt.Fprintln(a.live, logx.Sanitize(text))
+		text = ""
+	}
 	result := operations.Result{Text: logx.Sanitize(text), Data: a.sharedData}
 	if request.Action == "doctor" && request.Values["json"] == "true" {
 		result.Text = sanitizeDeskDoctorJSON(text)

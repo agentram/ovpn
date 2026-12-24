@@ -101,6 +101,14 @@ class Issue(unittest.TestCase):
         self.assertEqual(self.actions(old, issue), ["edit"])
         self.assertEqual(self.actions(self.report({}), issue), ["edit", "close"])
 
+    def test_a_component_that_was_not_read(self):
+        issue = {"number": 1, "body": self.report({"nginx": ("new", ["CVE-2026-0001"])})}
+        partial = self.report({}).replace("<!-- unread:  -->", "<!-- unread: nginx -->")
+        plan = update_issue.plan(partial, issue)
+        self.assertEqual([name for name, _ in plan], ["edit"])
+        self.assertIn("<!-- security: nginx:CVE-2026-0001 -->", plan[0][1])
+        self.assertEqual(self.actions(self.report({"nginx": ("new", ["CVE-2026-0001"])}), {"number": 1, "body": plan[0][1]}), ["edit"])
+
     def test_only_new_problems_of_exposed_components_notify(self):
         issue = {"number": 1, "body": self.report({"nginx": ("new", ["CVE-2026-0001"])})}
         self.assertEqual(self.actions(self.report({"nginx": ("new", ["CVE-2026-0001"]), "grafana": ("new", ["CVE-2026-0002"])}), issue), ["edit"])

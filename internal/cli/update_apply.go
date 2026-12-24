@@ -5,6 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
+	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -18,7 +21,14 @@ import (
 )
 
 // updateRollbackTimeout bounds the return to the backup after a failed update.
-const updateRollbackTimeout = 15 * time.Minute
+const updateRollbackTimeout = 25 * time.Minute
+
+// updateReconnects and updateReconnectDelay bound the wait for a server that stopped answering
+// during its update.
+const (
+	updateReconnects     = 30
+	updateReconnectDelay = 10 * time.Second
+)
 
 // updateCheckRetries and updateCheckDelay give services that have just started time to settle.
 const (
@@ -87,7 +97,8 @@ func (a *App) updateServer(srv model.Server) error {
 		return nil
 	}
 	a.say(srv.Name, "the update failed; returning to the backup")
-	if e := a.keepingContext(func() error { return a.rollbackUpdate(srv, before) }); e != nil {
+	lease := a.ctx
+	if e := a.keepingContext(func() error { return a.rollbackUpdate(lease, srv, before) }); e != nil {
 		return fmt.Errorf("the update of %s failed: %w; the return to the backup failed too: %w; restore it with `ovpn server restore %s --remote-path %s`", srv.Name, err, e, srv.Name, before.archive)
 	}
 	a.say(srv.Name, "works again on the previous version")
@@ -111,13 +122,17 @@ func (a *App) updateHealth(name string, attempts int) error {
 		if attempt > 0 {
 			a.sleep(updateCheckDelay)
 		}
+		if err := a.ctx.Err(); err != nil {
+			return errors.New("the command was interrupted or lost the connection")
+		}
 		report, err := a.runDoctor(name, doctorOptions{})
 		if err != nil {
 			return err
 		}
 		var problems []string
 		for _, check := range report.Checks {
-			if check.Status == doctor.StatusFail {
+			// A service that restarts again and again is only a warning for doctor.
+			if check.Status == doctor.StatusFail || check.Message == servicesRestarting {
 				problems = append(problems, fmt.Sprintf("%s: %s", check.Name, check.Message))
 			}
 		}
@@ -136,6 +151,16 @@ func (a *App) verifyUpdate(srv model.Server, pools []updatePool) error {
 	if err := a.updateHealth(srv.Name, updateCheckRetries); err != nil {
 		return err
 	}
+	if srv.IsProxy() && len(pools) == 0 {
+		// The entry did not report its pool before. It does now.
+		backends, err := a.attachedBackendServers(srv)
+		if err != nil {
+			return err
+		}
+		if len(backends) > 0 {
+			pools = append(pools, updatePool{entry: srv, needAny: true})
+		}
+	}
 	for _, pool := range pools {
 		if err := a.waitForPool(pool); err != nil {
 			return err
@@ -149,6 +174,8 @@ type updatePool struct {
 	entry model.Server
 	// need are the pool servers that the entry must report as available after the update.
 	need map[string]string
+	// needAny asks for at least one available server when the state before is not known.
+	needAny bool
 }
 
 func poolServerID(id int64) string { return fmt.Sprintf("node-%d", id) }
@@ -157,6 +184,10 @@ func poolServerID(id int64) string { return fmt.Sprintf("node-%d", id) }
 // false when the entry was deployed by a version that does not report them.
 func (a *App) availableBackends(entry model.Server) (map[string]bool, bool, error) {
 	body, err := a.fetchRemoteAgent(entry, "GET", a.agentURL("/ha/status"), nil)
+	var answer *agentError
+	if errors.As(err, &answer) && answer.status == http.StatusNotFound {
+		return nil, false, nil // an agent from before 1.13.0
+	}
 	if err != nil {
 		return nil, false, err
 	}
@@ -245,12 +276,18 @@ func (a *App) waitForPool(pool updatePool) error {
 				missing = append(missing, pool.need[key])
 			}
 		}
+		if pool.needAny && !slices.Contains(slices.Collect(maps.Values(available)), true) {
+			missing = append(missing, "any server of its pool")
+		}
 		if err == nil && supported && len(missing) == 0 {
 			return nil
 		}
 		if a.ctx.Err() != nil || time.Now().After(deadline) {
 			if err != nil {
 				return fmt.Errorf("entry %s does not report its pool: %w", pool.entry.Name, err)
+			}
+			if !supported {
+				return fmt.Errorf("entry %s does not report its pool", pool.entry.Name)
 			}
 			return fmt.Errorf("entry %s cannot use %s", pool.entry.Name, strings.Join(missing, ", "))
 		}
@@ -266,25 +303,21 @@ type updateRestorePoint struct {
 }
 
 func (a *App) updateRestorePoint(srv model.Server) (updateRestorePoint, error) {
-	var point updateRestorePoint
-	records, err := a.store.ListBackupRecords(a.ctx, srv.ID)
-	if err != nil {
-		return point, err
-	}
-	for _, record := range records {
-		if record.ServerID == srv.ID && record.RemotePath != "" {
-			point.archive = record.RemotePath
-			break
-		}
-	}
+	point := updateRestorePoint{archive: a.updateArchive}
 	if point.archive == "" {
-		return point, errors.New("there is no backup to return to")
+		return point, errors.New("it changed while the update started and has no fresh backup; run the update again")
 	}
 	state, err := a.store.ServerDeployState(a.ctx, srv.ID)
 	if err != nil {
 		return point, err
 	}
-	if state.Deploy == model.DeployCurrent {
+	// The deploy can add users that the backup does not have. After a rollback the server then
+	// differs from the local record, so it is not recorded as deployed.
+	_, updates, adds, err := a.canonicalUsersOnServer(srv)
+	if err != nil {
+		return point, err
+	}
+	if state.Deploy == model.DeployCurrent && len(updates)+len(adds) == 0 {
 		if point.settings, err = a.store.DeploySettingsHash(a.ctx, srv); err != nil {
 			return point, err
 		}
@@ -293,8 +326,40 @@ func (a *App) updateRestorePoint(srv model.Server) (updateRestorePoint, error) {
 	return point, err
 }
 
-// rollbackUpdate returns the server and its local record to the state before the update.
-func (a *App) rollbackUpdate(srv model.Server, point updateRestorePoint) (err error) {
+// reconnect waits until the server answers again and returns the release of the operation lock,
+// which it takes again when the connection that held it is gone.
+func (a *App) reconnect(lease context.Context, srv model.Server) (func(), error) {
+	keep := func() {}
+	runner, cfg := a.newRunner("update.reconnect"), sshFromServer(srv)
+	for attempt := 1; ; attempt++ {
+		_, err := runner.Exec(a.ctx, cfg, "true")
+		if err == nil {
+			break
+		}
+		if attempt == updateReconnects || a.ctx.Err() != nil {
+			return keep, fmt.Errorf("the server does not answer: %w", err)
+		}
+		if attempt == 1 {
+			a.say(srv.Name, "the server does not answer; trying again for a few minutes")
+		}
+		a.sleep(updateReconnectDelay)
+	}
+	if lease.Err() == nil {
+		return keep, nil
+	}
+	for range 3 {
+		if _, release, err := runner.Lock(a.ctx, cfg); err == nil {
+			return release, nil
+		}
+		a.sleep(updateCheckDelay)
+	}
+	// The server can keep the lock of a dead connection for a long time. It is ours.
+	return keep, nil
+}
+
+// rollbackUpdate returns the server and its local record to the state before the update. The
+// lease is the context of the operation lock; it ends when the connection is lost.
+func (a *App) rollbackUpdate(lease context.Context, srv model.Server, point updateRestorePoint) (err error) {
 	defer func() {
 		event := telegrambot.NotifyEvent{Event: "restore", Status: "success", Severity: "warning", Source: "ovpn-cli", Message: fmt.Sprintf("server=%s host=%s update rolled back", srv.Name, srv.Host)}
 		if err != nil {
@@ -310,6 +375,11 @@ func (a *App) rollbackUpdate(srv model.Server, point updateRestorePoint) (err er
 	if err := a.store.ClearDeploySettings(a.ctx, srv.ID); err != nil {
 		return err
 	}
+	release, err := a.reconnect(lease, srv)
+	if err != nil {
+		return err
+	}
+	defer release()
 	runner, cfg := a.newRunner("update.rollback"), sshFromServer(srv)
 	if err := backup.RemoteRestore(a.ctx, runner, cfg, srv, point.archive); err != nil {
 		return err

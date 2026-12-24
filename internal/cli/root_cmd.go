@@ -35,6 +35,8 @@ type App struct {
 	runtimeChanged bool
 	// live receives the steps of a long operation while it runs; nil keeps them in the result.
 	live io.Writer
+	// updateArchive is the backup on the server that a failed update returns to.
+	updateArchive string
 	// allowEmptyDelivery lets server init finish when subscriptions were not copied.
 	allowEmptyDelivery bool
 	ctx                context.Context

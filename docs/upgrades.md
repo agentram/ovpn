@@ -7,7 +7,9 @@ This document defines low-risk runtime and host change procedures.
 One OVPN release contains the versions of everything that runs on a server: Xray, HAProxy, the
 agent and monitoring. To update, get the new release and apply it.
 
-1. Get the release: check out the new tag and run `make build`, or install the new OVPN Desk.
+1. Get the release: check out the new tag and run `make build`, or install the new OVPN Desk. If you
+   use both, update both before you change servers: an older one next to it writes the Xray
+   configuration in a format that the new Xray refuses at its next start.
 2. See what would change. The command reads the servers and changes nothing:
 
    ```bash
@@ -34,7 +36,8 @@ Users, links, keys and settings stay as they are. One case needs a decision from
 [old client apps](#old-client-apps). With `--all`, servers are updated one at a
 time, VPN servers first and pool entries last. The first failure stops the rest. Behind an entry,
 a VPN server is restarted only while the pool has another available server. `--dry-run` shows the
-order without changes.
+order without changes. Ctrl-C stops the update; a server in the middle of it returns to the backup
+first.
 
 Once a month is enough. Update sooner when `ovpn update` or `ovpn doctor` shows a line with
 `security`, or the release notes say so.
@@ -48,8 +51,12 @@ Once a month is enough. Update sooner when `ovpn update` or `ovpn doctor` shows 
 | `old apps connect to it now` | Nothing was changed. See [old client apps](#old-client-apps). |
 | `no other server of the pool is available` | Nothing was changed. Bring another pool server back first. |
 | `failed and was rolled back` | The server works on the previous version. Run `ovpn doctor <server>` and report the reason in an Issue. |
-| `the return to the backup failed too` | Run the `ovpn server restore` command from the message. |
-| The computer lost power or the network | Run `ovpn deploy <server>`: it completes the update. |
+| `the return to the backup failed too` | The server did not answer for several minutes. When it does, run the `ovpn server restore` command from the message, then `ovpn doctor <server>`. |
+| The computer lost power during an update | Run `ovpn deploy <server>`: it completes the update. |
+
+A return to the backup loses the traffic counted since the backup, a few minutes, so quotas are
+lower by that amount. A server keeps its seven newest archives and every failed update adds two:
+fix the reason before you try again and again.
 
 ### Old client apps
 
@@ -58,8 +65,8 @@ Xray 26.9.8 and later accept a REALITY connection only when the app sends a post
 
 | App core | Works with the new Xray |
 | --- | --- |
-| Xray | 26.3.27 and later: current v2rayNG, v2rayN, Happ and O Tunnel builds |
-| sing-box | 1.14.6 and later; Hiddify needs a build from November 2026 or later |
+| Xray (v2rayNG, v2rayN, O Tunnel and others) | 26.3.27 and later; the app shows its core version in the settings or on the About page |
+| sing-box | 1.14.6 and later; Hiddify 5.9.15 and later |
 | Mihomo | with a link or subscription from OVPN 1.22.0 or later; before Mihomo 1.19.35 the link also needs `--fingerprint chrome` |
 
 Most servers already refuse older apps. If yours lets them in, because you lowered

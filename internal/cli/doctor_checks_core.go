@@ -252,6 +252,8 @@ func (a *App) checkProxyServiceRuntimeIdentity(runner *ssh.Runner, cfg ssh.Confi
 	return check
 }
 
+const servicesRestarting = "one or more services are restarting"
+
 // checkComposeState verifies that the required compose services are running.
 func (a *App) checkComposeState(runner *ssh.Runner, cfg ssh.Config, srv model.Server) doctor.Check {
 	validateCmd := withRemoteTimeout(10, fmt.Sprintf("set -e; cd %s; sudo -n docker compose --env-file .env -f docker-compose.yml config -q", shellQuote(deploy.RemoteDir)))
@@ -292,6 +294,9 @@ func (a *App) checkComposeState(runner *ssh.Runner, cfg ssh.Config, srv model.Se
 		byService[st.Service] = st
 	}
 	required := []string{"xray", "ovpn-agent"}
+	if srv.IsTransportProfileEnabled(model.TransportProfileTLSSelfSNIWeb) {
+		required = append(required, "ovpn-web")
+	}
 	if srv.IsProxy() {
 		required = append(required, "haproxy")
 	}
@@ -315,7 +320,7 @@ func (a *App) checkComposeState(runner *ssh.Runner, cfg ssh.Config, srv model.Se
 		case strings.Contains(lower, "restarting"):
 			if status != doctor.StatusFail {
 				status = doctor.StatusWarn
-				message = "one or more services are restarting"
+				message = servicesRestarting
 			}
 			if hint == "" {
 				hint = "Inspect service logs with `ovpn server logs <server> --service " + svc + " --tail 200`."

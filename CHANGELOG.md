@@ -7,7 +7,7 @@ The format is based on Keep a Changelog and this repository uses plain semantic 
 ## 1.22.0
 
 - `ovpn update` shows which servers are behind this release, which image versions would change, which running versions have a known security problem and whether the host waits for a restart. It changes nothing. `--json` prints the report, `--offline` does not ask GitHub for the newest release.
-- `ovpn update apply <server>` and `ovpn update apply --all` update servers one at a time, VPN servers first and pool entries last (#124). Each one is checked, backed up, updated and checked again; a failed check returns the server to the backup and stops the rest. A server behind an entry is restarted only while the pool has another available server. The command refuses servers with undeployed settings, and a server pinned to a newer Xray keeps it.
+- `ovpn update apply <server>` and `ovpn update apply --all` update servers one at a time, VPN servers first and pool entries last (#124). Each one is checked, backed up, updated and checked again; a failed check or Ctrl-C returns the server to the backup and stops the rest. A server behind an entry is restarted only while the pool has another available server. The command refuses servers with undeployed settings, and a server pinned to a newer Xray keeps it.
 - Xray 26.12.22 replaces 26.7.28 (#123). Existing links, keys and users stay as they are. Xray no longer listens with MPTCP on the public port, which exposed servers to a bug in the Linux kernel (CVE-2026-98432). Generated Xray configurations use the flat outbound format, which old and new Xray versions accept. Xray no longer sets a default minimum client version for REALITY, but it refuses apps that do not send a post-quantum key: sing-box before 1.14.6 and builds based on Xray before 26.3.27. Where a server lets such apps in today, `update apply` stops until `--drop-old-clients` is given; `ovpn deploy` updates such a server without moving Xray. See [old client apps](docs/upgrades.md#old-client-apps).
 - REALITY links and subscriptions carry `support-x25519mlkem768=true`, which Mihomo needs for the new Xray. Existing links keep working in other apps; Mihomo users need a new link or a refreshed subscription.
 - New versions of HAProxy 3.2, nginx 1.30, Alpine 3.25, Prometheus, Alertmanager, Grafana 12.4, node-exporter, cAdvisor and Knife, of the Go libraries, and of the CI tools. Almost every image update fixes published vulnerabilities.
@@ -15,7 +15,8 @@ The format is based on Keep a Changelog and this repository uses plain semantic 
 - `server restore` creates the log directory of Xray with the right owner. Before, Xray kept restarting after a restore of a server that records connections, until `doctor` or `deploy` ran.
 - `doctor` has a check for known security problems in the running versions and for a pending host restart.
 - For maintainers: `scripts/versions.py` compares every pin with upstream and rewrites it in all places, and a weekly workflow keeps one Issue with the result. The [update guide](docs/upgrades.md) has a short path for operators and one for maintainers.
-- The workspace database is unchanged.
+- `doctor` also checks the web server of the self-SNI profile.
+- The workspace database is unchanged. Update OVPN Desk together with the CLI: after a server moved to the new Xray, a user change made with an older Desk or CLI saves the configuration of a pool entry in the old format, and Xray does not start with it after the next restart. Older versions also publish subscriptions without the option for Mihomo.
 
 ## 1.21.0
 

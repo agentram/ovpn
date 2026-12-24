@@ -26,9 +26,16 @@ def marker(text, name):
 def plan(report, issue):
     """Return the actions for the report: create, edit, comment or close."""
     outdated = marker(report, "outdated") != ["0"]
+    unread = set(marker(report, "unread"))
     if issue is None:
         return [("create", report)] if outdated else []
-    if not outdated:
+    # Keep what was reported about a component that could not be read this time, so that the
+    # next complete run does not report it as new.
+    kept = [e for e in marker(issue["body"], "security") if e.split(":")[0] in unread]
+    if kept:
+        merged = sorted(set(marker(report, "security")) | set(kept))
+        report = re.sub(r"<!-- security: ?.*? ?-->", f"<!-- security: {' '.join(merged)} -->", report)
+    if not outdated and not unread:
         return [("edit", report), ("close", "Every pinned version is current.")]
     actions = [("edit", report)]
     new = sorted(set(marker(report, "security")) - set(marker(issue["body"], "security")))

@@ -236,7 +236,8 @@ def markdown(rows, scanned):
               "see [Maintainer updates](https://github.com/agentram/ovpn/blob/main/docs/upgrades.md#for-maintainers)."]
     # The Issue script comments on new entries here, so only the exposed components count.
     security = sorted(f"{r['component'].name}:{i}" for r in rows if r["component"].group == "public" for i in r["fixed"])
-    lines += ["", f"<!-- outdated: {len(outdated)} -->", f"<!-- security: {' '.join(security)} -->"]
+    lines += ["", f"<!-- outdated: {len(outdated)} -->", f"<!-- security: {' '.join(security)} -->",
+              f"<!-- unread: {' '.join(r['component'].name for r in rows if r['error'])} -->"]
     return "\n".join(lines) + "\n"
 
 
