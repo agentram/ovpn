@@ -12,7 +12,9 @@ import (
 	"log/slog"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -56,7 +58,30 @@ func (r *Runner) Exec(ctx context.Context, cfg Config, remoteCmd string) (Result
 	if r.DryRun {
 		return Result{Stdout: fmt.Sprintf("DRY-RUN ssh %s", strings.Join(args, " "))}, nil
 	}
-	return r.run(ctx, cfg, log, append(withMux(ctx, cfg, sshArgs(cfg)), target(cfg), remoteCmd), nil)
+	remoteCmd, input := commandInput(remoteCmd, runtime.GOOS)
+	return r.run(ctx, cfg, log, append(withMux(ctx, cfg, sshArgs(cfg)), target(cfg), remoteCmd), input)
+}
+
+// windowsCommandLimit leaves room for the other arguments: Windows starts no program whose
+// whole command line is longer than 32767 characters.
+const windowsCommandLimit = 24000
+
+// commandInput moves a long command to the input of a remote shell where the local system could
+// not start ssh with it.
+func commandInput(remoteCmd, goos string) (string, io.Reader) {
+	if goos != "windows" || len(remoteCmd) <= windowsCommandLimit {
+		return remoteCmd, nil
+	}
+	// The script is read to its end first, so a program in it cannot consume the rest.
+	return `sh -c "$(cat)"`, strings.NewReader(remoteCmd)
+}
+
+// optionPath writes a path for an ssh option, which splits its value at spaces.
+func optionPath(path string) string {
+	if strings.ContainsAny(path, " \t") {
+		return `"` + filepath.ToSlash(path) + `"`
+	}
+	return path
 }
 
 // ExecInput runs a remote command over SSH with input on its stdin, so a file and the
@@ -178,7 +203,7 @@ func sshArgs(cfg Config) []string {
 		args = append(args, "-i", cfg.IdentityFile)
 	}
 	if cfg.KnownHostsFile != "" {
-		args = append(args, "-o", fmt.Sprintf("UserKnownHostsFile=%s", cfg.KnownHostsFile))
+		args = append(args, "-o", "UserKnownHostsFile="+optionPath(cfg.KnownHostsFile))
 	}
 	if cfg.StrictHostKey {
 		args = append(args, "-o", "StrictHostKeyChecking=yes")

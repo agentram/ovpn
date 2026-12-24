@@ -38,19 +38,14 @@ Automatic release flow:
 3. prepend the matching changelog entry
 4. merge to `main`
 5. `release.yml` validates both files
-6. if both files changed together and the release and tag are absent, the
-   workflow follows `RELEASE_FORMAT`
+6. if both files changed together and the release and tag are absent,
+   `release-files.yml` builds the archives and tries each one on its own system
+7. the tag and the release are published with the archives, `checksums.txt` and
+   the short changelog
 
-In `source` mode, GitHub publishes the tagged source archives. The runtime
-build, binary packaging and checksum jobs are skipped. Use `workflow_dispatch`
-with the version in `VERSION` to retry a missing source release. If the tag
-already exists, it must point to the dispatch commit.
-
-In `binary` mode, the workflow builds and publishes platform archives.
-Manual dispatch with the version in `VERSION` creates a missing release or
-rebuilds assets for an existing release. Resume binary distribution only
-after verifying the notices and corresponding source required by the
-statically linked and embedded dependencies.
+A published release is immutable. Use `workflow_dispatch` with the version in
+`VERSION` to retry a release that was not published. If the tag already exists,
+it must point to the dispatch commit.
 
 ## Required secrets and repository settings
 

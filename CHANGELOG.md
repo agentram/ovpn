@@ -4,6 +4,21 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog and this repository uses plain semantic versions without a `v` prefix.
 
+## 1.23.0
+
+- Releases have ready-made programs for macOS, Linux and Windows again, with checksums and the
+  licenses of every library inside (#122). They were missing since 1.13.2, because Xray contained
+  libraries under the GPL; it no longer does.
+- The page of a release shows a short version of the changelog.
+- Servers can be installed and updated from Windows. The archive for the server had wrong paths and
+  no permissions there, connections could not be opened with the SSH client of Windows, and the
+  backup of the local database failed.
+- A path to the known hosts file may contain spaces.
+- `doctor` no longer warns about MPTCP because of the DNS service of Docker (#129).
+- The quick start begins with a download; building from source moved to the upgrade guide.
+- For maintainers: `make release-files` builds the same archives, and a workflow tries each one on
+  its own system before a release. A library under the GPL stops the build.
+
 ## 1.22.0
 
 - `ovpn update` shows which servers are behind this release, which image versions would change, which running versions have a known security problem and whether the host waits for a restart. It changes nothing. `--json` prints the report, `--offline` does not ask GitHub for the newest release.

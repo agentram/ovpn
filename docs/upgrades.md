@@ -7,8 +7,8 @@ How to change a running server with low risk, and how to go back.
 One OVPN release contains the versions of everything that runs on a server: Xray, HAProxy, the
 agent and monitoring. To update, get the new release and apply it.
 
-1. Get the release: check out the new tag and run `make build`, or install the new OVPN Desk. If you
-   use both, update both before you change servers: an older one next to it writes the Xray
+1. [Download the release](../README.md#1-get-the-command-line) and replace the program `ovpn`, or
+   install the new OVPN Desk. Your data in `~/.ovpn` stays in place. If you use both, update both before you change servers: an older one next to it writes the Xray
    configuration in a format that the new Xray refuses at its next start.
 2. See what would change. The command reads the servers and changes nothing:
 
@@ -41,6 +41,21 @@ first.
 
 Once a month is enough. Update sooner when `ovpn update` or `ovpn doctor` shows a line with
 `security`, or the release notes say so.
+
+### Build from source
+
+You need Git, Make and a current version of Go on macOS or Linux. The third command picks the latest
+release:
+
+```bash
+git clone https://github.com/agentram/ovpn.git
+cd ovpn
+git checkout "$(git describe --tags --abbrev=0)"
+make build
+./ovpn version
+```
+
+For a later release run `git fetch --tags`, then the last three commands again.
 
 ### When an update stops
 

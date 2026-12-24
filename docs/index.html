@@ -544,7 +544,7 @@
           <dl class="fit-list">
             <div class="fit-yes"><dt>A good match</dt><dd>You run Linux servers, want Xray without a web panel on them, and manage several hosts from one computer.</dd></div>
             <div><dt>Known limits</dt><dd><ul>
-              <li>Core comes as source: you build it on Linux or macOS.</li>
+              <li>The programs are not signed by Apple or Microsoft, so the system may ask before it opens them.</li>
               <li>The entry server of a pool has no standby.</li>
               <li>There is no speed limit per user.</li>
               <li>The state is on one computer. Without a backup of <code>~/.ovpn</code> you lose control of the servers, though they keep running.</li>
@@ -558,23 +558,22 @@
         <div class="wrap">
           <div class="start-need">
             <h2>Quick start</h2>
-            <p class="actions downloads" data-download="core" hidden></p>
             <p>You need three things before you begin.</p>
             <ul>
               <li><strong>A clean x86-64 server</strong> with Debian 12 or Ubuntu 22.04, or later, with an SSH key for <code>root</code> or for a user with passwordless <code>sudo</code>. Port 443 must be free and open. Is it blocked where your users are? <a href="#profiles">Other profiles</a> use other ports.</li>
               <li><strong>A domain name</strong> that points to it. No domain yet? Use the IP address of the server in its place for a first try.</li>
-              <li><strong>A Mac or Linux computer</strong> with Git, Make and a current version of Go, to build the program.</li>
+              <li><strong>A computer</strong> with macOS, Linux or Windows.</li>
             </ul>
             <p>Connect to the server once with <code>ssh</code> first and check its host key: OVPN refuses a server it does not know. For production, prepare the host with the <a href="https://github.com/agentram/ovpn/blob/main/README.ansible.md">Ansible playbooks</a>.</p>
+            <p class="actions downloads" data-download="core" hidden></p>
           </div>
           <ol class="commands">
             <li>
-              <h3>Build the command line</h3>
-              <div class="copy"><pre tabindex="0"><code>git clone https://github.com/agentram/ovpn.git
-cd ovpn
-git checkout "$(git describe --tags --abbrev=0)"
-make build</code></pre></div>
-              <p>The third line picks the <a href="https://github.com/agentram/ovpn/releases/latest">latest release</a>.</p>
+              <h3>Get the command line</h3>
+              <div class="copy"><pre tabindex="0"><code>mkdir ovpn &amp;&amp; cd ovpn
+curl -fL https://github.com/agentram/ovpn/releases/latest/download/ovpn-macos-arm64.tar.gz | tar -xz
+./ovpn version</code></pre></div>
+              <p>This is for a Mac with Apple silicon. For another computer take the file from the buttons and unpack it. In PowerShell on Windows, write the commands below on one line without <code>\</code>. You can also <a href="doc.html?doc=upgrades.md#build-from-source">build it from source</a>.</p>
             </li>
             <li>
               <h3>Install the server</h3>

@@ -3,10 +3,12 @@ package deploy
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
 	"ovpn/internal/model"
+	"ovpn/internal/xraycfg"
 )
 
 func renderDeliveryBundle(t *testing.T, profiles string, delivery bool) (compose, nginx string, dir string) {
@@ -97,5 +99,54 @@ func TestRenderBundleRefusesDeliveryWithoutSelfSNIOrigin(t *testing.T) {
 				t.Fatalf("error does not name the delivery problem: %v", err)
 			}
 		})
+	}
+}
+
+// Windows keeps no Unix modes. The modes for archives made there must be the ones that the
+// files have elsewhere.
+func TestBundleModesMatchTheFiles(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("no Unix modes to compare with")
+	}
+	program := filepath.Join(t.TempDir(), "program")
+	if err := os.WriteFile(program, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, role := range []string{model.ServerRoleVPN, model.ServerRoleProxy} {
+		profiles, delivery := "vless-reality-tcp-vision", false
+		if role == model.ServerRoleVPN {
+			profiles, delivery = "vless-tcp-tls-selfsni-web", true
+		}
+		bundle, err := RenderBundle(Input{
+			Server: model.Server{ID: 1, Name: "main", Role: role, Host: "192.0.2.10", Domain: "vpn.example.test", XrayVersion: "26.12.22",
+				RealityPrivateKey: "key", RealityPublicKey: "key", RealityShortIDs: "abcd", RealityServerName: "www.example.com", RealityTarget: "www.example.com:443",
+				EnabledProfiles: profiles, PrimaryProfile: profiles},
+			ProxyRelay:           &xraycfg.ProxyRelay{Closed: true},
+			SubscriptionDelivery: delivery, AgentBinaryPath: program, TelegramBotBinaryPath: program,
+			ProxyGeoSitePath: program, ProxyGeoIPPath: program, TelegramClientsPDFSource: program, TelegramClientsRUPDFSource: program,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer CleanupBundle(bundle)
+		seen := 0
+		err = filepath.WalkDir(bundle.Dir, func(path string, entry os.DirEntry, err error) error {
+			if err != nil || path == bundle.Dir {
+				return err
+			}
+			info, err := entry.Info()
+			if err != nil {
+				return err
+			}
+			seen++
+			name, _ := filepath.Rel(bundle.Dir, path)
+			if got := bundleMode(filepath.ToSlash(name), entry.IsDir()); got != info.Mode().Perm() {
+				t.Errorf("%s: %s: %v for Windows, %v on disk", role, name, got, info.Mode().Perm())
+			}
+			return nil
+		})
+		if err != nil || seen < 30 {
+			t.Fatalf("%d entries, %v", seen, err)
+		}
 	}
 }

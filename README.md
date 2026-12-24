@@ -21,7 +21,7 @@ Xray is the VPN server program. VLESS is its protocol, and REALITY makes the tra
 
 There is no web panel to expose and no account to create: servers, users and keys are kept on your computer.
 
-[Quick start](#quick-start) · [Documentation](docs/README.md) · [Client setup](docs/clients.md) · [Project site](https://agentram.github.io/ovpn/) · [Release 1.22.0](https://github.com/agentram/ovpn/releases/tag/1.22.0)
+[Quick start](#quick-start) · [Documentation](docs/README.md) · [Client setup](docs/clients.md) · [Project site](https://agentram.github.io/ovpn/) · [Release 1.23.0](https://github.com/agentram/ovpn/releases/tag/1.23.0)
 
 ## How it works
 
@@ -48,7 +48,7 @@ The list of servers, users and keys stays on your computer in `~/.ovpn`.
 
 **Choose something else if** you want a panel in the browser ([3x-ui](https://github.com/MHSanaei/3x-ui)), WireGuard ([wg-easy](https://github.com/wg-easy/wg-easy)) or ready-made store apps that set up the server ([Amnezia](https://github.com/amnezia-vpn/amnezia-client)).
 
-**Limits:** Core ships as source, there is no speed limit per person, and the state is on one computer: back up `~/.ovpn`.
+**Limits:** there is no speed limit per person, and the state is on one computer: back up `~/.ovpn`.
 
 ## The OVPN projects
 
@@ -66,24 +66,43 @@ You need only Core. Your users can keep their VPN app: OVPN creates standard VLE
 
 ## What you need
 
-- A computer with Linux or macOS, Git, Make and a current version of Go. Core ships as source.
+- A computer with macOS, Linux or Windows. Docker is not needed on it.
 - A clean server with Debian `12+` or Ubuntu `22.04+` and SSH key access. The user must be `root` or have passwordless `sudo`.
 - Port `443/tcp` free on the server and open in the firewall: allow incoming TCP 443 in the provider's panel, and run `sudo ufw allow 443/tcp` if the server uses `ufw`. If a network blocks this port, [another profile](docs/transports.md) uses its own.
 - A domain name that points to the server. No domain yet? Use the IP address of the server in its place for a first try; [subscriptions](docs/subscriptions.md) and the [TLS profile](docs/transports.md) need a domain.
 
 ## Quick start
 
-### 1. Build the command line
+### 1. Get the command line
+
+| Your computer | File |
+| --- | --- |
+| macOS, Apple silicon | [ovpn-macos-arm64.tar.gz](https://github.com/agentram/ovpn/releases/latest/download/ovpn-macos-arm64.tar.gz) |
+| macOS, Intel | [ovpn-macos-amd64.tar.gz](https://github.com/agentram/ovpn/releases/latest/download/ovpn-macos-amd64.tar.gz) |
+| Linux, x86-64 | [ovpn-linux-amd64.tar.gz](https://github.com/agentram/ovpn/releases/latest/download/ovpn-linux-amd64.tar.gz) |
+| Linux, ARM64 | [ovpn-linux-arm64.tar.gz](https://github.com/agentram/ovpn/releases/latest/download/ovpn-linux-arm64.tar.gz) |
+| Windows, x86-64 | [ovpn-windows-amd64.zip](https://github.com/agentram/ovpn/releases/latest/download/ovpn-windows-amd64.zip) |
+
+On macOS and Linux these commands download and unpack it. Put the name of your file in the second line:
 
 ```bash
-git clone https://github.com/agentram/ovpn.git
-cd ovpn
-git checkout "$(git describe --tags --abbrev=0)"
-make build
+mkdir ovpn && cd ovpn
+curl -fL https://github.com/agentram/ovpn/releases/latest/download/ovpn-macos-arm64.tar.gz | tar -xz
 ./ovpn version
 ```
 
-The third command picks the [latest release](https://github.com/agentram/ovpn/releases/latest), and the last one prints its version. The result is one file, `ovpn`; Docker is not needed on your computer.
+On Windows, in PowerShell:
+
+```powershell
+mkdir ovpn; cd ovpn
+curl.exe -fLO https://github.com/agentram/ovpn/releases/latest/download/ovpn-windows-amd64.zip
+tar -xf ovpn-windows-amd64.zip
+./ovpn version
+```
+
+The result is one program that needs nothing else on your computer except `ssh`, which all three systems have. In PowerShell, write the commands below on one line without `\`, and use `$HOME` instead of `~`.
+
+The files are not signed by Apple or Microsoft: if the system refuses to open one, see [the program does not start](docs/troubleshooting.md#the-program-does-not-start). You can also [build it from source](docs/upgrades.md#build-from-source).
 
 ### 2. Check that you can reach the server
 

@@ -8,13 +8,14 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
-	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
 
 	_ "modernc.org/sqlite"
+
+	"ovpn/internal/util"
 )
 
 // SQLite's online snapshot includes committed WAL pages while collectors continue.
@@ -82,7 +83,7 @@ func writeSnapshot(dataDir, outDir, archive string) (err error) {
 		source := path
 		if strings.HasSuffix(name, ".db") {
 			source = filepath.Join(stage, fmt.Sprint(time.Now().UnixNano())+".db")
-			u := url.URL{Scheme: "file", Path: path}
+			u := util.FileURL(path)
 			q := u.Query()
 			q.Set("mode", "ro")
 			q.Add("_pragma", "busy_timeout(5000)")

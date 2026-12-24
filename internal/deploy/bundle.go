@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 
 	"ovpn/internal/defaults"
@@ -527,7 +528,10 @@ func createTarGz(tarPath, srcDir string) error {
 		if err != nil {
 			return err
 		}
-		hdr.Name = rel
+		hdr.Name = filepath.ToSlash(rel)
+		if runtime.GOOS == "windows" {
+			hdr.Mode = int64(bundleMode(hdr.Name, info.IsDir()))
+		}
 		if err := tw.WriteHeader(hdr); err != nil {
 			return err
 		}
@@ -542,6 +546,25 @@ func createTarGz(tarPath, srcDir string) error {
 		_, err = io.Copy(tw, file)
 		return err
 	})
+}
+
+// bundleMode is the mode of a bundle entry on the server. Windows keeps no Unix modes, so an
+// archive made there takes them from here; elsewhere the files themselves have the same modes.
+func bundleMode(name string, dir bool) os.FileMode {
+	switch {
+	case dir && (name == "delivery" || strings.HasPrefix(name, "delivery/")):
+		return 0o700
+	case dir:
+		return 0o755
+	}
+	switch name {
+	case "agent/ovpn-agent", "monitoring/telegram-bot/ovpn-telegram-bot":
+		return 0o755
+	case ".env", "xray/config.json", "monitoring/telegram-bot/link-config.json",
+		"monitoring/secrets/telegram_bot_token", "monitoring/secrets/telegram_admin_token":
+		return 0o600
+	}
+	return 0o644
 }
 
 // copyFile copies src to dst with the given file mode.
