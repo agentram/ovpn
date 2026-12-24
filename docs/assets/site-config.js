@@ -7,7 +7,7 @@
 // entry only when the file exists, for example:
 //   desk: [{ system: "macOS", href: "https://github.com/agentram/ovpn-desktop-manager/releases/download/1.0.0/OVPN-Desk.dmg" }],
 window.OVPN_SITE = {
-  public: { desk: false, android: false, ios: false },
+  public: { desk: true, android: false, ios: false },
   links: {
     desk: "https://github.com/agentram/ovpn-desktop-manager",
     android: "https://github.com/agentram/ovpn-android-client",

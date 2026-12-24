@@ -721,17 +721,16 @@ test.describe("companion apps", () => {
   const repositories = ["ovpn-desktop-manager", "ovpn-android-client", "ovpn-ios-client"];
 
   test("are named but not linked while the repositories are private", async ({ page }) => {
-    test.skip(!/desk: false, android: false, ios: false/.test(read("assets/site-config.js")), "an app is public");
+    await page.route("**/assets/site-config.js", (route) => route.fulfill({
+      contentType: "text/javascript",
+      body: read("assets/site-config.js").replace(/public: \{.*\}/, "public: { desk: false, android: false, ios: false }"),
+    }));
     await open(page, "");
     for (const name of repositories) await expect(page.locator(`a[href*="${name}"]`)).toHaveCount(0);
     for (const link of await page.locator("[data-app]").all()) await expect(link).toBeHidden();
   });
 
-  test("each gets its links from its own switch", async ({ page }) => {
-    await page.route("**/assets/site-config.js", (route) => route.fulfill({
-      contentType: "text/javascript",
-      body: read("assets/site-config.js").replace(/public: \{.*\}/, "public: { desk: true, android: false, ios: false }"),
-    }));
+  test("OVPN Desk is public and linked, the phone apps are not", async ({ page }) => {
     await open(page, "");
     await expect(page.locator('a[href="https://github.com/agentram/ovpn-desktop-manager"]')).toBeVisible();
     for (const name of repositories.slice(1)) await expect(page.locator(`a[href*="${name}"]`)).toHaveCount(0);
