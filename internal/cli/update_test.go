@@ -44,10 +44,10 @@ func newUpdateFixture(t *testing.T) *updateFixture {
 	f.log, f.fail = filepath.Join(dir, "log"), filepath.Join(dir, "fail")
 	script := `#!/bin/sh
 printf '%s\n' "$*" >> '` + f.log + `'
+if [ -s '` + f.fail + `' ]; then case "$*" in *"$(cat '` + f.fail + `')"*) [ ! -e '` + f.fail + `.once' ] || rm '` + f.fail + `'; exit 1;; esac; fi
 case "$*" in
-  *ovpn-control.lock*) printf 'OVPN_LOCKED\n'; cat >/dev/null; exit 0;;
+  *"flock -n"*) printf 'OVPN_LOCKED\n'; cat >/dev/null; exit 0;;
 esac
-if [ -s '` + f.fail + `' ]; then case "$*" in *"$(cat '` + f.fail + `')"*) exit 1;; esac; fi
 exit 0
 `
 	for _, name := range []string{"ssh", "scp"} {
@@ -261,6 +261,14 @@ func TestUpdateRollsBackAndStopsAtTheFirstFailure(t *testing.T) {
 			return "Compose stack state"
 		}},
 		{"the services do not start", func(f *updateFixture) string {
+			for name, text := range map[string]string{f.fail: upCommand, f.fail + ".once": "1"} {
+				if err := os.WriteFile(name, []byte(text), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			return "exit status 1"
+		}},
+		{"the agent refuses the users", func(f *updateFixture) string {
 			// Only the deploy: the rollback uses the same command afterwards.
 			f.app.remoteHTTPHook = func(srv model.Server, method, url string, body any) ([]byte, error) {
 				if srv.ID == f.main.ID && strings.Contains(url, "/users/sync") {
@@ -388,11 +396,24 @@ func TestUpdateRollsBackWhenAServiceKeepsRestarting(t *testing.T) {
 
 // Ctrl-C after the restart still returns the server to the backup and leaves the others alone.
 func TestUpdateInterruptedRollsBack(t *testing.T) {
+	for _, busy := range []bool{false, true} {
+		t.Run(fmt.Sprintf("another writer %t", busy), func(t *testing.T) { testUpdateInterrupted(t, busy) })
+	}
+}
+
+func testUpdateInterrupted(t *testing.T, busy bool) {
 	f := newUpdateFixture(t)
 	var once sync.Once
 	f.exec = func(host, cmd string) (string, bool) {
 		if host == f.main.Host && strings.Contains(cmd, "ps --all --format json") && f.commands(t, f.main, upCommand) > 0 {
 			once.Do(func() {
+				// The signal also ends the SSH sessions, so the check fails.
+				f.broken[f.main.Host] = true
+				if busy {
+					if err := os.WriteFile(f.fail, []byte("flock -n"), 0o600); err != nil {
+						t.Error(err)
+					}
+				}
 				self, err := os.FindProcess(os.Getpid())
 				if err == nil {
 					err = self.Signal(os.Interrupt)
@@ -405,8 +426,14 @@ func TestUpdateInterruptedRollsBack(t *testing.T) {
 		}
 		return "", false
 	}
-	f.broken[f.main.Host] = true
 	out, err := f.run(t, "update", "apply", "--all")
+	if busy {
+		// Never two writers at once: the operator gets the command instead.
+		if err == nil || !strings.Contains(err.Error(), "another command changes this server now") || !strings.Contains(err.Error(), "ovpn server restore main") || f.commands(t, f.main, "sudo tar -xzf") != 0 {
+			t.Fatalf("err = %v\n%s", err, out)
+		}
+		return
+	}
 	if err == nil || !strings.Contains(err.Error(), "rolled back") || !strings.Contains(out, "Stopping.") {
 		t.Fatalf("err = %v\n%s", err, out)
 	}
@@ -414,7 +441,7 @@ func TestUpdateInterruptedRollsBack(t *testing.T) {
 		t.Fatalf("the server did not return to the backup, Xray %s", got)
 	}
 	// The connection that held the lock ended with the interrupt.
-	if n := f.commands(t, f.main, "ovpn-control.lock"); n != 2 {
+	if n := f.commands(t, f.main, "flock -n"); n != 2 {
 		t.Fatalf("the lock was taken %d times, want 2", n)
 	}
 	if f.commands(t, f.first, upCommand) != 0 {
@@ -469,9 +496,10 @@ func TestUpdateFromDeskKeepsTheProtocolClean(t *testing.T) {
 	if !strings.Contains(result.Text, "main: updated") {
 		t.Fatalf("the job result has no report: %q", result.Text)
 	}
-	// Without a backup of this job there is nothing to return to.
-	control = &deskControl{dataDir: template.dataDir, template: template, interactive: true}
-	target = operations.Target{ID: fmt.Sprintf("node-%d", f.first.ID), Name: f.first.Name}
+	// The worker lives for days. An archive of an earlier job is not a backup of this one.
+	if err := os.Remove(f.log); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := control.Apply(a.ctx, plan, target, false); err == nil || !strings.Contains(err.Error(), "no fresh backup") {
 		t.Fatalf("err = %v", err)
 	}
@@ -502,6 +530,24 @@ func TestUpdateRefusesServersThatAreNotReady(t *testing.T) {
 	}
 	if _, err := os.Stat(f.log); !os.IsNotExist(err) {
 		t.Fatal("a refused update reached a server")
+	}
+}
+
+// An entry is a REALITY client of its pool, so one that is too old goes before the pool servers.
+func TestUpdateStartsWithAnEntryThatIsTooOld(t *testing.T) {
+	f := newUpdateFixture(t)
+	entry := f.server(t, f.entry.ID)
+	entry.XrayVersion = "26.2.6"
+	if err := f.app.store.UpdateServer(f.app.ctx, &entry); err != nil {
+		t.Fatal(err)
+	}
+	f.markDeployed(t, &entry, "1.20.0")
+	if _, err := f.run(t, "update", "apply", f.first.Name); err == nil || !strings.Contains(err.Error(), "ovpn update apply "+f.entry.Name) || f.commands(t, f.first, upCommand) != 0 {
+		t.Fatalf("err = %v", err)
+	}
+	out, err := f.run(t, "update", "apply", "--all", "--drop-old-clients")
+	if err != nil || strings.Index(out, f.entry.Name+": updated") > strings.Index(out, f.first.Name+": updated") {
+		t.Fatalf("%v\n%s", err, out)
 	}
 }
 

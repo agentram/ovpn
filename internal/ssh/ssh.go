@@ -260,6 +260,9 @@ func sanitizeRemoteCmd(cmd string) string {
 	return trimmed
 }
 
+// LockFile is the lock on a server that every command which changes it takes.
+const LockFile = "/var/lock/ovpn-control.lock"
+
 // Lock keeps a remote kernel lock until release or context cancellation. It also
 // excludes writers using another local workspace; an interrupted SSH releases it.
 func (r *Runner) Lock(ctx context.Context, cfg Config) (context.Context, func(), error) {
@@ -267,7 +270,7 @@ func (r *Runner) Lock(ctx context.Context, cfg Config) (context.Context, func(),
 		return ctx, func() {}, nil
 	}
 	lockCtx, cancel := context.WithCancel(ctx)
-	args := append(withMux(ctx, cfg, sshArgs(cfg)), target(cfg), "sudo -n flock -n /var/lock/ovpn-control.lock sh -c 'printf \"OVPN_LOCKED\\n\"; cat >/dev/null'")
+	args := append(withMux(ctx, cfg, sshArgs(cfg)), target(cfg), "sudo -n flock -n "+LockFile+" sh -c 'printf \"OVPN_LOCKED\\n\"; cat >/dev/null'")
 	cmd := exec.CommandContext(lockCtx, "ssh", args...)
 	input, err := cmd.StdinPipe()
 	if err != nil {

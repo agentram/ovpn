@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -128,20 +129,35 @@ func targetXrayVersion(pin string) string {
 	return pin
 }
 
+// needsPostQuantumKey is the first Xray whose REALITY server refuses clients without the key, and
+// sendsPostQuantumKey is the first one that sends it with every fingerprint.
+const (
+	needsPostQuantumKey = "26.9.8"
+	sendsPostQuantumKey = "26.3.27"
+)
+
+func xrayOlder(version, than string) bool {
+	order, ok := defaults.CompareVersions(normalizeXrayVersionTag(version), than)
+	return ok && order < 0
+}
+
+// entryTooOld reports whether a pool entry could not connect to a pool server with the target Xray:
+// the entry is a REALITY client of its servers.
+func entryTooOld(entry model.Server, target string) bool {
+	return entry.IsProxy() && xrayOlder(entry.XrayVersion, sendsPostQuantumKey) && !xrayOlder(target, needsPostQuantumKey)
+}
+
 // dropsOldClients reports whether moving to the target Xray cuts off clients that the server lets
 // in now. Since 26.9.8 a REALITY server needs a post-quantum key (X25519MLKEM768) in the first
 // packet. Clients older than 26.3.27 may not send it. From 26.7.11 until then Xray refused such
 // clients by default, so only an older pin or a lowered minimum version lets them in.
 func dropsOldClients(srv model.Server, target string) bool {
-	older := func(version, than string) bool {
-		order, ok := defaults.CompareVersions(normalizeXrayVersionTag(version), than)
-		return ok && order < 0
-	}
-	if !srv.IsTransportProfileEnabled(model.TransportProfileRealityTCPVision) || !older(srv.XrayVersion, "26.9.8") || older(target, "26.9.8") {
+	older := xrayOlder
+	if !srv.IsTransportProfileEnabled(model.TransportProfileRealityTCPVision) || !older(srv.XrayVersion, needsPostQuantumKey) || older(target, needsPostQuantumKey) {
 		return false
 	}
 	if minimum := strings.TrimSpace(srv.RealityMinClientVersion); minimum != "" {
-		return older(minimum, "26.3.27")
+		return older(minimum, sendsPostQuantumKey)
 	}
 	return older(srv.XrayVersion, "26.7.11")
 }
@@ -241,7 +257,8 @@ func (a *App) updateStates(servers []model.Server) ([]serverUpdate, error) {
 }
 
 // updateTargets returns the servers to update in the order of the update: VPN servers first,
-// then the pool entries, which need their backends. It refuses when a server cannot be updated.
+// then the pool entries, which need their backends. Only an entry too old for the new Xray goes
+// first. It refuses when a server cannot be updated.
 func (a *App) updateTargets(names []string, all, dropOldClients bool) ([]model.Server, error) {
 	if all == (len(names) > 0) {
 		return nil, errors.New("name the servers to update or pass --all")
@@ -285,15 +302,19 @@ func (a *App) updateTargets(names []string, all, dropOldClients bool) ([]model.S
 		return nil, fmt.Errorf("nothing was updated:\n- %s", strings.Join(problems, "\n- "))
 	}
 	slices.SortStableFunc(targets, func(x, y model.Server) int {
-		if x.IsProxy() == y.IsProxy() {
-			return 0
-		}
-		if x.IsProxy() {
-			return 1
-		}
-		return -1
+		return cmp.Compare(updateTurn(x), updateTurn(y))
 	})
 	return targets, nil
+}
+
+func updateTurn(srv model.Server) int {
+	switch {
+	case entryTooOld(srv, targetXrayVersion(srv.XrayVersion)):
+		return 0
+	case !srv.IsProxy():
+		return 1
+	}
+	return 2
 }
 
 // latestRelease asks GitHub for the newest OVPN release.

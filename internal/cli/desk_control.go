@@ -514,6 +514,7 @@ func (d *deskControl) Backup(ctx context.Context, p operations.Plan, target oper
 		}
 	}
 	if p.Action == "update.apply" {
+		d.updateBackups = nil
 		// Nothing changes on a server that is up to date; Apply reports it.
 		if state, err := a.updateState(*server); err == nil && state.State == updateCurrent {
 			return nil
@@ -617,6 +618,7 @@ func (d *deskControl) Apply(ctx context.Context, p operations.Plan, target opera
 	a.writer = output
 	if p.Action == "update.apply" {
 		a.updateArchive = d.updateBackups[target.ID]
+		d.updateBackups = nil
 	}
 	request := p.Request
 	managedAction := request.Action

@@ -16,6 +16,7 @@ import (
 	"ovpn/internal/doctor"
 	"ovpn/internal/haproxy"
 	"ovpn/internal/model"
+	"ovpn/internal/ssh"
 	"ovpn/internal/telegrambot"
 	"ovpn/internal/util"
 )
@@ -64,7 +65,7 @@ func (a *App) updateServer(srv model.Server) error {
 	if err := a.updateHealth(srv.Name, 1); err != nil {
 		return fmt.Errorf("%s was not changed: it already has a problem: %w; fix it first, see `ovpn doctor %s`", srv.Name, err, srv.Name)
 	}
-	pools, err := a.updatePools(srv)
+	pools, err := a.updatePools(srv, u.targetXray)
 	if err != nil {
 		return fmt.Errorf("%s was not changed: %w", srv.Name, err)
 	}
@@ -210,7 +211,7 @@ func (a *App) availableBackends(entry model.Server) (map[string]bool, bool, erro
 
 // updatePools reads the pools that the update of srv touches. It refuses to restart a pool
 // server while no other one can take its users.
-func (a *App) updatePools(srv model.Server) ([]updatePool, error) {
+func (a *App) updatePools(srv model.Server, targetXray string) ([]updatePool, error) {
 	entries := []int64{srv.ID}
 	if !srv.IsProxy() {
 		var err error
@@ -226,6 +227,9 @@ func (a *App) updatePools(srv model.Server) ([]updatePool, error) {
 		}
 		if !entry.Enabled || entry.LastDeployAt == nil {
 			continue
+		}
+		if !srv.IsProxy() && entryTooOld(*entry, targetXray) {
+			return nil, fmt.Errorf("the entry %s runs Xray %s, which cannot connect to the new one; run `ovpn update apply %s` first", entry.Name, entry.XrayVersion, entry.Name)
 		}
 		backends, err := a.attachedBackendServers(*entry)
 		if err != nil {
@@ -297,13 +301,14 @@ func (a *App) waitForPool(pool updatePool) error {
 
 // updateRestorePoint is what a rollback needs.
 type updateRestorePoint struct {
-	archive  string // on the server
-	settings string // fingerprint of the deployed settings; empty when it is not known
+	archive  string    // on the server
+	started  time.Time // by the wall clock, which goes on while the computer sleeps
+	settings string    // fingerprint of the deployed settings; empty when it is not known
 	revision *model.DeployRevision
 }
 
 func (a *App) updateRestorePoint(srv model.Server) (updateRestorePoint, error) {
-	point := updateRestorePoint{archive: a.updateArchive}
+	point := updateRestorePoint{archive: a.updateArchive, started: time.Now().Round(0)}
 	if point.archive == "" {
 		return point, errors.New("it changed while the update started and has no fresh backup; run the update again")
 	}
@@ -328,7 +333,7 @@ func (a *App) updateRestorePoint(srv model.Server) (updateRestorePoint, error) {
 
 // reconnect waits until the server answers again and returns the release of the operation lock,
 // which it takes again when the connection that held it is gone.
-func (a *App) reconnect(lease context.Context, srv model.Server) (func(), error) {
+func (a *App) reconnect(lease context.Context, srv model.Server, started time.Time) (func(), error) {
 	keep := func() {}
 	runner, cfg := a.newRunner("update.reconnect"), sshFromServer(srv)
 	for attempt := 1; ; attempt++ {
@@ -347,14 +352,32 @@ func (a *App) reconnect(lease context.Context, srv model.Server) (func(), error)
 	if lease.Err() == nil {
 		return keep, nil
 	}
-	for range 3 {
-		if _, release, err := runner.Lock(a.ctx, cfg); err == nil {
+	for attempt := 1; ; attempt++ {
+		// The server can keep the lock of a dead connection for hours. This update had the lock
+		// all the time, so a holder that is older than the update is its own lost session.
+		if _, err := runner.Exec(a.ctx, cfg, dropStaleLockCommand(time.Since(started))); err != nil {
+			a.log().Debug("look for a lost session with the lock", "server", srv.Name, "error", err)
+		}
+		_, release, err := runner.Lock(a.ctx, cfg)
+		if err == nil {
 			return release, nil
 		}
-		a.sleep(updateCheckDelay)
+		if attempt == updateReconnects || a.ctx.Err() != nil {
+			return keep, errors.New("another command changes this server now")
+		}
+		a.sleep(updateReconnectDelay)
 	}
-	// The server can keep the lock of a dead connection for a long time. It is ours.
-	return keep, nil
+}
+
+// dropStaleLockCommand ends the processes that hold the operation lock and are at least that old.
+func dropStaleLockCommand(age time.Duration) string {
+	return fmt.Sprintf(`sudo -n sh -c 'for d in /proc/[0-9]*; do for f in "$d"/fd/*; do
+if [ "$f" -ef %s ]; then
+  age=$(ps -o etimes= -p "${d#/proc/}" | tr -d " ")
+  if [ "${age:-0}" -gt %d ]; then kill "${d#/proc/}"; fi
+  break
+fi
+done; done'`, ssh.LockFile, int(age.Seconds())+1)
 }
 
 // rollbackUpdate returns the server and its local record to the state before the update. The
@@ -375,7 +398,7 @@ func (a *App) rollbackUpdate(lease context.Context, srv model.Server, point upda
 	if err := a.store.ClearDeploySettings(a.ctx, srv.ID); err != nil {
 		return err
 	}
-	release, err := a.reconnect(lease, srv)
+	release, err := a.reconnect(lease, srv, point.started)
 	if err != nil {
 		return err
 	}
@@ -388,6 +411,9 @@ func (a *App) rollbackUpdate(lease context.Context, srv model.Server, point upda
 	if err := deploy.UpRemote(a.ctx, runner, cfg); err != nil {
 		return err
 	}
+	if err := a.verifyServerOperation(); err != nil {
+		return err
+	}
 	if point.settings != "" {
 		if err := a.store.RecordDeploy(a.ctx, srv.ID, point.settings); err != nil {
 			return err
@@ -397,8 +423,5 @@ func (a *App) rollbackUpdate(lease context.Context, srv model.Server, point upda
 	if point.revision != nil {
 		revision.ConfigHash, revision.AppliedBy, revision.Description = point.revision.ConfigHash, point.revision.AppliedBy, point.revision.Description
 	}
-	if err := a.store.AddDeployRevision(a.ctx, revision); err != nil {
-		return err
-	}
-	return a.verifyServerOperation()
+	return a.store.AddDeployRevision(a.ctx, revision)
 }
