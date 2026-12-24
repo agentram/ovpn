@@ -16,6 +16,7 @@ The format is based on Keep a Changelog and this repository uses plain semantic 
 - `doctor` has a check for known security problems in the running versions and for a pending host restart.
 - For maintainers: `scripts/versions.py` compares every pin with upstream and rewrites it in all places, and a weekly workflow keeps one Issue with the result. The [update guide](docs/upgrades.md) has a short path for operators and one for maintainers.
 - `doctor` also checks the web server of the self-SNI profile.
+- [OVPN Desk](https://github.com/agentram/ovpn-desktop-manager) is public, and the site and the README link to it (#128).
 - The workspace database is unchanged. Update OVPN Desk together with the CLI: after a server moved to the new Xray, a user change made with an older Desk or CLI saves the configuration of a pool entry in the old format, and Xray does not start with it after the next restart. Older versions also publish subscriptions without the option for Mihomo.
 
 ## 1.21.1
