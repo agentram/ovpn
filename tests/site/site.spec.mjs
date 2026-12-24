@@ -617,6 +617,7 @@ test.describe("demo", () => {
     await page.getByRole("button", { name: "Start the desktop app" }).click();
     const desk = page.frameLocator("#desk-window iframe");
     await expect(desk.getByRole("heading", { name: "Access works" })).toBeVisible({ timeout: 15000 });
+    await page.locator("#desk-window").evaluate((element) => element.scrollIntoView({ block: "end", behavior: "instant" }));
     for (const view of ["Servers", "Activity", "Users"]) await desk.getByRole("button", { name: view, exact: true }).first().click();
     await desk.getByRole("button", { name: /Create and share/ }).click();
     const dialog = desk.getByRole("dialog");
@@ -652,6 +653,8 @@ test.describe("demo", () => {
 
     await page.getByRole("button", { name: "Start the desktop app" }).click();
     const desk = page.frameLocator("#desk-window iframe");
+    // A click inside the frame does not always scroll the page around it.
+    await page.locator("#desk-window").evaluate((element) => element.scrollIntoView({ block: "end", behavior: "instant" }));
     await desk.getByRole("button", { name: "Users", exact: true }).first().click({ timeout: 15000 });
     await desk.getByRole("button", { name: /Create and share/ }).click();
     await desk.getByRole("dialog").getByLabel("User", { exact: true }).fill(attack);
