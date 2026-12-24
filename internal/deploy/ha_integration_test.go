@@ -9,6 +9,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -119,7 +121,56 @@ func TestHAProxyFailover(t *testing.T) {
 	if !seen["first"] || !seen["second"] {
 		t.Fatal("traffic did not reach both pool members")
 	}
-	run("stop", "--time", "1", first)
+	// New connections must keep working while a backend is gone and HAProxy has not noticed yet.
+	survives := func(what string, lose func()) {
+		t.Helper()
+		patient := &http.Client{Timeout: 15 * time.Second, Transport: &http.Transport{DisableKeepAlives: true, Proxy: nil}}
+		defer patient.CloseIdleConnections()
+		var wg sync.WaitGroup
+		var total, failed, slowest atomic.Int64
+		began := time.Now()
+		var affected atomic.Int64
+		send := func() {
+			defer wg.Done()
+			start := time.Now()
+			response, err := patient.Get(traffic)
+			if err == nil {
+				_, err = io.Copy(io.Discard, response.Body)
+				_ = response.Body.Close()
+			}
+			took := time.Since(start)
+			total.Add(1)
+			if err != nil {
+				failed.Add(1)
+			}
+			if err != nil || took > 500*time.Millisecond {
+				affected.Store(max(affected.Load(), int64(start.Sub(began))))
+			}
+			for {
+				seen := slowest.Load()
+				if int64(took) <= seen || slowest.CompareAndSwap(seen, int64(took)) {
+					break
+				}
+			}
+		}
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			lose()
+		}()
+		for range 120 {
+			wg.Add(1)
+			go send()
+			time.Sleep(100 * time.Millisecond)
+		}
+		wg.Wait()
+		t.Logf("%s: %d of %d new connections failed, slowest %v, last affected after %v", what, failed.Load(), total.Load(),
+			time.Duration(slowest.Load()).Round(100*time.Millisecond), time.Duration(affected.Load()).Round(100*time.Millisecond))
+		if failed.Load() != 0 {
+			t.Fatalf("%s: %d new connections failed while another backend was healthy", what, failed.Load())
+		}
+	}
+	survives("backend stops", func() { run("stop", "--time", "1", first) })
 	until("degraded")
 	for range 3 {
 		body, err := request()
@@ -137,5 +188,9 @@ func TestHAProxyFailover(t *testing.T) {
 	if body, err := request(); err != nil || body != "first" {
 		t.Fatal("recovered backend did not restore traffic")
 	}
+	run("start", second)
+	until("online")
+	survives("backend drops off the network", func() { run("network", "disconnect", name, second) })
+	until("degraded")
 	t.Log("PASS: healthy pool, backend loss, all-down fail-closed, and backend recovery")
 }

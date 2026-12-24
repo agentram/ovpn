@@ -463,7 +463,9 @@ func renderHAProxyConfig(backends []model.Server) string {
 defaults
   log global
   mode tcp
-  timeout connect 5s
+  retries 3
+  option redispatch 1
+  timeout connect 2s
   timeout client 2m
   timeout server 2m
   option tcp-check
