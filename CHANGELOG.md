@@ -11,8 +11,8 @@ The format is based on Keep a Changelog and this repository uses plain semantic 
   libraries under the GPL; it no longer does.
 - The page of a release shows a short version of the changelog.
 - Servers can be installed and updated from Windows. The archive for the server had wrong paths and
-  no permissions there, connections could not be opened with the SSH client of Windows, and the
-  backup of the local database failed.
+  no permissions there, connections could not be opened with the SSH client of Windows, the host key
+  of a new server could not be read, and the backup of the local database failed.
 - A path to the known hosts file may contain spaces.
 - `doctor` no longer warns about MPTCP because of the DNS service of Docker (#129).
 - The quick start begins with a download; building from source moved to the upgrade guide.
