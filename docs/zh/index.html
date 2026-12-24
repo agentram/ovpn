@@ -333,6 +333,7 @@
               <div><dt><code>doctor</code></dt><dd>检查服务器，&#8203;从 SSH 到 Xray</dd></div>
               <div><dt><code>server backup</code></dt><dd>在远端和本地各存一份备份</dd></div>
               <div><dt><code>server set-host</code></dt><dd>迁移到新地址，&#8203;保留用户和密钥</dd></div>
+              <div><dt><code>server cleanup</code></dt><dd>从服务器移除 OVPN，&#8203;保留其备份</dd></div>
             </dl></div>
             <div><h3>用户</h3><dl>
               <div><dt><code>user add</code></dt><dd>在每台服务器上创建用户</dd></div>
@@ -496,7 +497,7 @@
               <li>不支持按用户限速。</li>
               <li>状态只保存在一台电脑上。如果没有 <code>~/.ovpn</code> 的备份，你会失去对服务器的控制，不过它们仍会继续运行。</li>
             </ul></dd></div>
-            <div><dt>其他工具更合适</dt><dd>如果你想要浏览器面板（<a href="https://github.com/MHSanaei/3x-ui">3x-ui</a>）、WireGuard（<a href="https://github.com/wg-easy/wg-easy">wg-easy</a>），或能自动配置服务器的商店应用（<a href="https://github.com/amnezia-vpn/amnezia-client">Amnezia</a>）。</dd></div>
+            <div><dt>其他工具</dt><dd>浏览器面板可选 <a href="https://github.com/MHSanaei/3x-ui">3x-ui</a>，WireGuard 可选 <a href="https://github.com/wg-easy/wg-easy">wg-easy</a>，能自动配置服务器的商店应用可选 <a href="https://github.com/amnezia-vpn/amnezia-client">Amnezia</a>。</dd></div>
           </dl>
         </div>
       </section>
@@ -508,7 +509,7 @@
             <p class="actions downloads" data-download="core" hidden></p>
             <p>开始之前需要准备三样东西。</p>
             <ul>
-              <li><strong>一台全新服务器</strong>，运行 Debian 12、Ubuntu 22.04 或更高版本，并配置好 <code>root</code> 或免密 <code>sudo</code> 用户的 SSH 密钥。443 端口必须空闲且已开放。</li>
+              <li><strong>一台全新的 x86-64 服务器</strong>，运行 Debian 12、Ubuntu 22.04 或更高版本，并配置好 <code>root</code> 或免密 <code>sudo</code> 用户的 SSH 密钥。443 端口必须空闲且已开放。</li>
               <li><strong>一个域名</strong>，指向这台服务器。还没有域名？初次试用时可以用服务器的 IP 地址代替。</li>
               <li><strong>一台 Mac 或 Linux 电脑</strong>，装有 Git、Make 和 Go 1.27.5 或更高版本，用来编译程序。</li>
             </ul>

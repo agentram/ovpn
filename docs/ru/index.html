@@ -334,6 +334,7 @@
               <div><dt><code>doctor</code></dt><dd>проверить сервер, от SSH до Xray</dd></div>
               <div><dt><code>server backup</code></dt><dd>сохранить копию на сервере и у себя</dd></div>
               <div><dt><code>server set-host</code></dt><dd>сменить адрес, сохранив пользователей и ключи</dd></div>
+              <div><dt><code>server cleanup</code></dt><dd>удалить OVPN с сервера, сохранив его копии</dd></div>
             </dl></div>
             <div><h3>Пользователи</h3><dl>
               <div><dt><code>user add</code></dt><dd>создать пользователя на всех серверах</dd></div>
@@ -497,7 +498,7 @@
               <li>Нет ограничения скорости для пользователя.</li>
               <li>Состояние хранится на одном компьютере. Без копии <code>~/.ovpn</code> вы потеряете управление серверами, хотя работать они продолжат.</li>
             </ul></dd></div>
-            <div><dt>Лучше подойдёт другое,</dt><dd>если нужна панель в браузере (<a href="https://github.com/MHSanaei/3x-ui">3x-ui</a>), WireGuard (<a href="https://github.com/wg-easy/wg-easy">wg-easy</a>) или приложения из магазина, которые сами настраивают сервер (<a href="https://github.com/amnezia-vpn/amnezia-client">Amnezia</a>).</dd></div>
+            <div><dt>Другие инструменты</dt><dd>Панель в браузере&nbsp;– <a href="https://github.com/MHSanaei/3x-ui">3x-ui</a>, WireGuard&nbsp;– <a href="https://github.com/wg-easy/wg-easy">wg-easy</a>, приложения из магазина, которые сами настраивают сервер,&nbsp;– <a href="https://github.com/amnezia-vpn/amnezia-client">Amnezia</a>.</dd></div>
           </dl>
         </div>
       </section>
@@ -509,7 +510,7 @@
             <p class="actions downloads" data-download="core" hidden></p>
             <p>Для начала понадобятся три вещи.</p>
             <ul>
-              <li><strong>Чистый сервер</strong> с Debian 12, Ubuntu 22.04 или новее и ключом SSH для <code>root</code> или для пользователя с <code>sudo</code> без пароля. Порт 443 должен быть свободен и открыт.</li>
+              <li><strong>Чистый сервер x86-64</strong> с Debian 12, Ubuntu 22.04 или новее и ключом SSH для <code>root</code> или для пользователя с <code>sudo</code> без пароля. Порт 443 должен быть свободен и открыт.</li>
               <li><strong>Домен</strong>, который на него указывает. Домена ещё нет? Для первой пробы подойдёт IP-адрес сервера.</li>
               <li><strong>Компьютер с macOS или Linux</strong>, на котором есть Git, Make и Go 1.27.5 или новее, чтобы собрать программу.</li>
             </ul>

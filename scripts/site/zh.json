@@ -394,9 +394,6 @@
   "The entry server of a pool has no standby.": "服务器池的入口服务器没有备用机。",
   "There is no speed limit per user.": "不支持按用户限速。",
   "The state is on one computer. Without a backup of <1>~/.ovpn</1> you lose control of the servers, though they keep running.": "状态只保存在一台电脑上。如果没有 <1>~/.ovpn</1> 的备份，你会失去对服务器的控制，不过它们仍会继续运行。",
-  "Something else fits better": "其他工具更合适",
-  "if you want a panel in the browser (<1>3x-ui</1>), WireGuard (<2>wg-easy</2>) or store apps that set up the server (<3>Amnezia</3>).": "如果你想要浏览器面板（<1>3x-ui</1>）、WireGuard（<2>wg-easy</2>），或能自动配置服务器的商店应用（<3>Amnezia</3>）。",
-  "<1>A clean server</1> with Debian 12 or Ubuntu 22.04, or later, with an SSH key for <2>root</2> or for a user with passwordless <3>sudo</3>. Port 443 must be free and open.": "<1>一台全新服务器</1>，运行 Debian 12、Ubuntu 22.04 或更高版本，并配置好 <2>root</2> 或免密 <3>sudo</3> 用户的 SSH 密钥。443 端口必须空闲且已开放。",
   "Connect to the server once with <1>ssh</1> first and check its host key: OVPN refuses a server it does not know. For production, prepare the host with the <2>Ansible playbooks</2>.": "请先用 <1>ssh</1> 连接一次服务器并核对主机密钥：OVPN 会拒绝未知的服务器。用于生产环境时，请用 <2>Ansible playbook</2> 准备主机。",
   "Build the command line": "编译命令行程序",
   "Install the server": "安装服务器",
@@ -450,5 +447,9 @@
   "In this sample, --dry-run works with user add and deploy.": "在本示例中，--dry-run 可用于 user add 和 deploy。",
   "5 s": "5 秒",
   "1.4 s": "1.4 秒",
-  "6.9 s": "6.9 秒"
+  "6.9 s": "6.9 秒",
+  "remove OVPN from a server, keep its backups": "从服务器移除 OVPN，保留其备份",
+  "Other tools": "其他工具",
+  "For a panel in the browser see <1>3x-ui</1>, for WireGuard <2>wg-easy</2>, for store apps that set up the server <3>Amnezia</3>.": "浏览器面板可选 <1>3x-ui</1>，WireGuard 可选 <2>wg-easy</2>，能自动配置服务器的商店应用可选 <3>Amnezia</3>。",
+  "<1>A clean x86-64 server</1> with Debian 12 or Ubuntu 22.04, or later, with an SSH key for <2>root</2> or for a user with passwordless <3>sudo</3>. Port 443 must be free and open.": "<1>一台全新的 x86-64 服务器</1>，运行 Debian 12、Ubuntu 22.04 或更高版本，并配置好 <2>root</2> 或免密 <3>sudo</3> 用户的 SSH 密钥。443 端口必须空闲且已开放。"
 }

@@ -331,6 +331,7 @@
               <div><dt><code>doctor</code></dt><dd>check a server from SSH to Xray</dd></div>
               <div><dt><code>server backup</code></dt><dd>save a remote and a local copy</dd></div>
               <div><dt><code>server set-host</code></dt><dd>move to a new address, keep users and keys</dd></div>
+              <div><dt><code>server cleanup</code></dt><dd>remove OVPN from a server, keep its backups</dd></div>
             </dl></div>
             <div><h3>Users</h3><dl>
               <div><dt><code>user add</code></dt><dd>create a user on every server</dd></div>
@@ -494,7 +495,7 @@
               <li>There is no speed limit per user.</li>
               <li>The state is on one computer. Without a backup of <code>~/.ovpn</code> you lose control of the servers, though they keep running.</li>
             </ul></dd></div>
-            <div><dt>Something else fits better</dt><dd>if you want a panel in the browser (<a href="https://github.com/MHSanaei/3x-ui">3x-ui</a>), WireGuard (<a href="https://github.com/wg-easy/wg-easy">wg-easy</a>) or store apps that set up the server (<a href="https://github.com/amnezia-vpn/amnezia-client">Amnezia</a>).</dd></div>
+            <div><dt>Other tools</dt><dd>For a panel in the browser see <a href="https://github.com/MHSanaei/3x-ui">3x-ui</a>, for WireGuard <a href="https://github.com/wg-easy/wg-easy">wg-easy</a>, for store apps that set up the server <a href="https://github.com/amnezia-vpn/amnezia-client">Amnezia</a>.</dd></div>
           </dl>
         </div>
       </section>
@@ -506,7 +507,7 @@
             <p class="actions downloads" data-download="core" hidden></p>
             <p>You need three things before you begin.</p>
             <ul>
-              <li><strong>A clean server</strong> with Debian 12 or Ubuntu 22.04, or later, with an SSH key for <code>root</code> or for a user with passwordless <code>sudo</code>. Port 443 must be free and open.</li>
+              <li><strong>A clean x86-64 server</strong> with Debian 12 or Ubuntu 22.04, or later, with an SSH key for <code>root</code> or for a user with passwordless <code>sudo</code>. Port 443 must be free and open.</li>
               <li><strong>A domain name</strong> that points to it. No domain yet? Use the IP address of the server in its place for a first try.</li>
               <li><strong>A Mac or Linux computer</strong> with Git, Make and Go 1.27.5 or later, to build the program.</li>
             </ul>
