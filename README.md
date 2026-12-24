@@ -86,7 +86,7 @@ You need only Core. Your users can keep their VPN app: OVPN creates standard VLE
 On macOS and Linux these commands download and unpack it. Put the name of your file in the second line:
 
 ```bash
-mkdir ovpn && cd ovpn
+mkdir -p ovpn-cli && cd ovpn-cli
 curl -fL https://github.com/agentram/ovpn/releases/latest/download/ovpn-macos-arm64.tar.gz | tar -xz
 ./ovpn version
 ```
@@ -94,7 +94,7 @@ curl -fL https://github.com/agentram/ovpn/releases/latest/download/ovpn-macos-ar
 On Windows, in PowerShell:
 
 ```powershell
-mkdir ovpn; cd ovpn
+mkdir -Force ovpn-cli; cd ovpn-cli
 curl.exe -fLO https://github.com/agentram/ovpn/releases/latest/download/ovpn-windows-amd64.zip
 tar -xf ovpn-windows-amd64.zip
 ./ovpn version
@@ -110,7 +110,7 @@ The files are not signed by Apple or Microsoft: if the system refuses to open on
 ssh -i <ssh-private-key> root@<server-ip>
 ```
 
-No key yet? Run `ssh-keygen -t ed25519` and add the contents of `~/.ssh/id_ed25519.pub` in your provider's console; the private key is `~/.ssh/id_ed25519`. If the key has a passphrase, run `ssh-add ~/.ssh/id_ed25519` first, because OVPN cannot ask for it.
+No key yet? Run `ssh-keygen -t ed25519` and add the contents of `~/.ssh/id_ed25519.pub` in your provider's console; the private key is `~/.ssh/id_ed25519`. If the key has a passphrase, run `ssh-add ~/.ssh/id_ed25519` first, because OVPN cannot ask for it. On Windows, start the agent first in PowerShell as administrator: `Set-Service ssh-agent -StartupType Automatic; Start-Service ssh-agent`.
 
 On the first connection, compare the fingerprint with the one in your provider's console, accept it and log out. OVPN refuses servers whose key is not known.
 

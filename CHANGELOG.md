@@ -7,7 +7,7 @@ The format is based on Keep a Changelog and this repository uses plain semantic 
 ## 1.23.0
 
 - Releases have ready-made programs for macOS, Linux and Windows again, with checksums and the
-  licenses of every library inside (#122). They were missing since 1.13.2, because Xray contained
+  licenses of the libraries inside (#122). They were missing since 1.13.2, because Xray contained
   libraries under the GPL; it no longer does.
 - The page of a release shows a short version of the changelog.
 - Servers can be installed and updated from Windows. The archive for the server had wrong paths and

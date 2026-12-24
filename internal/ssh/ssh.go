@@ -76,10 +76,13 @@ func commandInput(remoteCmd, goos string) (string, io.Reader) {
 	return `sh -c "$(cat)"`, strings.NewReader(remoteCmd)
 }
 
-// optionPath writes a path for an ssh option, which splits its value at spaces.
+// optionPath quotes a path with spaces for an ssh option, which splits its value at them. A value
+// that names no file stays as it is: it may be a list of files or quoted already.
 func optionPath(path string) string {
 	if strings.ContainsAny(path, " \t") {
-		return `"` + filepath.ToSlash(path) + `"`
+		if _, err := os.Stat(path); err == nil {
+			return `"` + filepath.ToSlash(path) + `"`
+		}
 	}
 	return path
 }

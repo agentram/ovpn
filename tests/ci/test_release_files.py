@@ -86,5 +86,19 @@ class LicenseTest(unittest.TestCase):
             self.assertEqual(third_party_notices.strong_copyleft(text), refused, text)
 
 
+    def test_licenses_inside_a_module_count(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            used, unused = root / "a/b", root / "c"
+            used.mkdir(parents=True), unused.mkdir()
+            (root / "LICENSE").write_text("MIT root")
+            (root / "a/LICENSE").write_text("MIT nested")
+            (unused / "LICENSE").write_text("GNU General Public License")
+            text = third_party_notices.texts("example.org/m v1", root, {root, used})
+            self.assertEqual(text, "MIT root\n\na:\n\nMIT nested")
+            with self.assertRaises(SystemExit):
+                third_party_notices.texts("example.org/m v1", root, {root, unused})
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -38,14 +38,14 @@ Automatic release flow:
 3. prepend the matching changelog entry
 4. merge to `main`
 5. `release.yml` validates both files
-6. if both files changed together and the release and tag are absent,
+6. if both files changed together and the release is absent,
    `release-files.yml` builds the archives and tries each one on its own system
 7. the tag and the release are published with the archives, `checksums.txt` and
    the short changelog
 
-A published release is immutable. Use `workflow_dispatch` with the version in
-`VERSION` to retry a release that was not published. If the tag already exists,
-it must point to the dispatch commit.
+A published release is immutable. If a run fails before publishing, run it
+again. When `main` has moved on and the tag exists, start the workflow from the
+tag: `gh workflow run release.yml --ref <version> -f version=<version>`.
 
 ## Required secrets and repository settings
 

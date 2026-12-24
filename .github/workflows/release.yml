@@ -86,13 +86,8 @@ jobs:
                 changelog_changed=true
               fi
               if [ "${version_changed}" = "true" ] && [ "${changelog_changed}" = "true" ]; then
-                if git rev-parse -q --verify "refs/tags/${version}" >/dev/null; then
-                  echo "release tag ${version} already exists; skipping automatic release"
-                  mode="skip"
-                  echo "version=${target_version}" >> "$GITHUB_OUTPUT"
-                  echo "mode=${mode}" >> "$GITHUB_OUTPUT"
-                  exit 0
-                fi
+                # A tag without a release is left by a run that failed at the end. Publishing
+                # goes on with it and stops if the tag is on another commit.
                 if gh release view "${version}" >/dev/null 2>&1; then
                   echo "GitHub release ${version} already exists; skipping automatic release"
                   mode="skip"
@@ -176,7 +171,7 @@ jobs:
     needs:
       - resolve
       - files
-    if: ${{ !cancelled() && needs.files.result == 'success' }}
+    if: ${{ !cancelled() && needs.files.result == 'success' && needs.files.outputs.tried == 'yes' }}
     timeout-minutes: 10
     permissions:
       contents: write

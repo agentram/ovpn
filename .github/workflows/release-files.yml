@@ -5,12 +5,18 @@ name: Release Files
 on:
   workflow_dispatch:
   workflow_call:
+    outputs:
+      tried:
+        description: The word yes when every archive was tried on its own system
+        value: ${{ jobs.try.outputs.tried }}
   pull_request:
     paths:
       - .github/workflows/release-files.yml
       - scripts/package_release.py
       - scripts/release_notes.py
       - scripts/third_party_notices.py
+      - go.mod
+      - go.sum
       - internal/ssh/**
       - internal/deploy/bundle.go
       - internal/backup/**
@@ -62,8 +68,12 @@ jobs:
   try:
     name: Try on ${{ matrix.target }}
     needs: build
+    # A release may skip the job before this workflow; that must not skip the trial.
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 10
+    outputs:
+      tried: ${{ steps.try.outputs.tried }}
     strategy:
       fail-fast: false
       matrix:
@@ -81,6 +91,7 @@ jobs:
           name: release-files
 
       - name: Unpack as the quick start says and use the program
+        id: try
         shell: bash
         env:
           TARGET: ${{ matrix.target }}
@@ -94,6 +105,9 @@ jobs:
           # No Go and no source here: the programs for the server must come from the archive.
           run() { env -u GOROOT PATH="/usr/bin:/bin:/c/Windows/System32/OpenSSH" ./ovpn --data-dir "$PWD/data" "$@"; }
           run server add --name home --host 192.0.2.10 --domain vpn.example.test --ssh-user root
-          run user add --username anna --local-only 2>/dev/null || true
           run --dry-run deploy home
           run server list
+          # Removing a server first makes a backup of the local database.
+          run server remove home --confirm home
+          test -n "$(ls data/backups)"
+          echo "tried=yes" >> "$GITHUB_OUTPUT"

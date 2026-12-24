@@ -31,16 +31,33 @@ def strong_copyleft(text):
                 and "mozilla public license" not in text.lower() and "links statically or dynamically" not in text)
 
 
-def texts(folder):
-    files = sorted(path for path in Path(folder).iterdir() if path.is_file() and NAMES.match(path.name))
+def license_files(folder):
+    return sorted(path for path in Path(folder).iterdir() if path.is_file() and NAMES.match(path.name))
+
+
+def texts(name, root, packages):
+    """The license texts of a module and of the packages in it that carry their own."""
+    root = Path(root)
+    files = license_files(root)
     if not any(re.match(r"licen[cs]e|copying", path.name, re.I) for path in files):
-        sys.exit(f"No license text in {folder}")
-    return "\n\n".join(path.read_text(encoding="utf-8", errors="replace").strip() for path in files)
+        sys.exit(f"No license text in {name}")
+    folders = {parent for package in packages for parent in [package, *package.parents]
+               if parent != root and parent.is_relative_to(root)}
+    parts = []
+    for path in files + [path for folder in sorted(folders) for path in license_files(folder)]:
+        text = path.read_text(encoding="utf-8", errors="replace").strip()
+        if strong_copyleft(text):
+            sys.exit(f"{name}: {path.relative_to(root)} is under the GPL or the AGPL; the archives cannot be published with it")
+        if path.parent != root:
+            text = f"{path.parent.relative_to(root)}:\n\n{text}"
+        if text not in parts:
+            parts.append(text)
+    return "\n\n".join(parts)
 
 
 def modules():
-    raw = output("go", "list", "-deps", "-tags", "runtimeassets", "-json=Module", "./cmd/ovpn")
-    raw += output("go", "list", "-deps", "-json=Module", "./cmd/ovpn-agent", "./cmd/ovpn-telegram-bot", GOOS="linux")
+    raw = output("go", "list", "-deps", "-tags", "runtimeassets", "-json=Module,Dir", "./cmd/ovpn")
+    raw += output("go", "list", "-deps", "-json=Module,Dir", "./cmd/ovpn-agent", "./cmd/ovpn-telegram-bot", GOOS="linux")
     decoder, position, found = json.JSONDecoder(), 0, {}
     while raw[position:].strip():
         while raw[position].isspace():
@@ -49,13 +66,14 @@ def modules():
         module = package.get("Module")
         if module and not module.get("Main"):
             source = module.get("Replace") or module
-            found[f"{module['Path']} {module['Version']}"] = source["Dir"]
+            _, packages = found.setdefault(f"{module['Path']} {module['Version']}", (source["Dir"], set()))
+            packages.add(Path(package["Dir"]))
     if not found:
         sys.exit("The build has no third-party modules; check the package list")
     root = Path(output("go", "env", "GOROOT").strip())
     for folder in (root, root.parent):
         if (folder / "LICENSE").is_file():
-            found[f"Go standard library {output('go', 'env', 'GOVERSION').strip()}"] = folder
+            found[f"Go standard library {output('go', 'env', 'GOVERSION').strip()}"] = (folder, set())
             return found
     sys.exit("No license text for the Go standard library")
 
@@ -66,9 +84,7 @@ def main():
     args = parser.parse_args()
     parts, grouped = modules(), {}
     for name in sorted(parts, key=str.lower):
-        text = texts(parts[name])
-        if strong_copyleft(text):
-            sys.exit(f"{name} is under the GPL or the AGPL; the archives cannot be published under Apache-2.0 with it")
+        text = texts(name, *parts[name])
         grouped.setdefault(text, []).append(name)
     if any("GNU" in text for text in grouped):
         # The modules carry only the Lesser GPL, which refers to the GPL; both must come with the program.

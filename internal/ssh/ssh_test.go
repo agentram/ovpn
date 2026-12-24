@@ -3,7 +3,9 @@ package ssh
 import (
 	"context"
 	"fmt"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -175,11 +177,20 @@ func TestLongCommandsTravelAsInputOnWindows(t *testing.T) {
 }
 
 func TestKnownHostsPathWithSpaces(t *testing.T) {
-	for path, want := range map[string]string{
-		"/home/anna/.ssh/known_hosts":       "UserKnownHostsFile=/home/anna/.ssh/known_hosts",
-		"/home/anna smith/.ssh/known_hosts": `UserKnownHostsFile="/home/anna smith/.ssh/known_hosts"`,
+	path := filepath.Join(t.TempDir(), "anna smith", "known_hosts")
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for value, want := range map[string]string{
+		path:                             `"` + filepath.ToSlash(path) + `"`,
+		"/etc/hosts_a /etc/hosts_b":      "/etc/hosts_a /etc/hosts_b",
+		`"/home/anna smith/known_hosts"`: `"/home/anna smith/known_hosts"`,
+		"/home/anna/.ssh/known_hosts":    "/home/anna/.ssh/known_hosts",
 	} {
-		if args := sshArgs(Config{Host: "203.0.113.5", KnownHostsFile: path}); !slices.Contains(args, want) {
+		if args := sshArgs(Config{Host: "203.0.113.5", KnownHostsFile: value}); !slices.Contains(args, "UserKnownHostsFile="+want) {
 			t.Errorf("%q has no %s", args, want)
 		}
 	}

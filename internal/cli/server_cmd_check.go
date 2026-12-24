@@ -75,7 +75,7 @@ func readHostKeys(ctx context.Context, address string) ([]hostKey, error) {
 	} {
 		conn, err := (&net.Dialer{Timeout: 5 * time.Second}).DialContext(ctx, "tcp", address)
 		if err != nil {
-			return nil, fmt.Errorf("SSH_HOST_UNREACHABLE")
+			break
 		}
 		_ = conn.SetDeadline(time.Now().Add(5 * time.Second))
 		// The callback runs after the server has proved that it holds the key. Its error ends the

@@ -50,7 +50,7 @@ release:
 ```bash
 git clone https://github.com/agentram/ovpn.git
 cd ovpn
-git checkout "$(git describe --tags --abbrev=0)"
+git checkout "$(git describe --tags --abbrev=0 origin/main)"
 make build
 ./ovpn version
 ```
