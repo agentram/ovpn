@@ -130,7 +130,7 @@
           <dl class="facts">
             <div><dt>Ядро</dt><dd>Xray с VLESS: REALITY, TLS или XHTTP</dd></div>
             <div><dt>Подписки</dt><dd>Одна ссылка на все серверы</dd></div>
-            <div><dt>Клиенты</dt><dd>Hiddify, Streisand и другие с VLESS</dd></div>
+            <div><dt>Клиенты</dt><dd>Любое приложение с VLESS</dd></div>
             <div><dt>Серверы</dt><dd>Debian 12+, Ubuntu 22.04+</dd></div>
             <div><dt>Отказоустойчивость</dt><dd>HAProxy перед группой серверов</dd></div>
             <div><dt>Исходный код</dt><dd>Go, Apache-2.0</dd></div>
@@ -170,7 +170,7 @@
               <svg class="tier-icon" aria-hidden="true"><use href="#i-phone"/></svg>
               <h3>Ваши пользователи</h3>
               <dl>
-                <div><dt>Клиенты VLESS</dt><dd>v2rayNG, Hiddify, Streisand и другие</dd></div>
+                <div><dt>Клиенты VLESS</dt><dd>любое приложение с поддержкой VLESS</dd></div>
                 <div><dt>O Tunnel</dt><dd>приложение проекта для Android и iOS</dd></div>
               </dl>
             </article>
@@ -246,15 +246,13 @@
           <div class="any-client">
             <div>
               <h3>Пользователи могут остаться в своём VPN-приложении</h3>
-              <p>OVPN создаёт обычные ссылки VLESS и подписки. Можно использовать его только для установки и обслуживания серверов, а подключаться через приложения других проектов.</p>
+              <p>OVPN создаёт обычные ссылки и подписки VLESS. Можно использовать его только для настройки и работы серверов, а подключаться через любое приложение с поддержкой VLESS.</p>
               <p><a href="doc.html?doc=clients.md">Подключение клиентов</a></p>
             </div>
             <dl>
-              <div><dt>Hiddify</dt><dd>Android, iPhone, Windows, macOS, Linux</dd></div>
-              <div><dt>Streisand</dt><dd>iPhone</dd></div>
-              <div><dt>v2rayNG</dt><dd>Android</dd></div>
-              <div><dt>v2rayN</dt><dd>Windows, macOS, Linux</dd></div>
-              <div><dt>Happ</dt><dd>Android, iPhone, Windows, macOS</dd></div>
+              <div><dt>На телефоне</dt><dd>Отсканируйте QR-код или откройте ссылку</dd></div>
+              <div><dt>На компьютере</dt><dd>Вставьте ссылку или подписку</dd></div>
+              <div><dt>Все серверы сразу</dt><dd>Одна подписка, которая обновляется сама</dd></div>
               <div><dt>O Tunnel</dt><dd>Android и iPhone, собственное приложение проекта</dd></div>
             </dl>
           </div>
@@ -507,7 +505,7 @@
             </div>
             <div role="tabpanel" id="panel-link" aria-labelledby="way-link" tabindex="0" hidden>
               <div class="chat"><p class="mono" translate="no">vless://c041496d-8e1f…@fra.example.com:443</p></div>
-              <p>Обычная ссылка VLESS на один сервер и один профиль. Hiddify, v2rayNG, v2rayN и Streisand принимают её как есть.</p>
+              <p>Обычная ссылка VLESS на один сервер и один профиль. Любое приложение с поддержкой VLESS принимает её как есть.</p>
             </div>
             <div role="tabpanel" id="panel-sub" aria-labelledby="way-sub" tabindex="0" hidden>
               <div class="chat"><p class="mono" translate="no">https://fra.example.com/sub/…</p>
@@ -552,7 +550,6 @@
               <li>Нет ограничения скорости для пользователя.</li>
               <li>Состояние хранится на одном компьютере. Без копии <code>~/.ovpn</code> вы потеряете управление серверами, хотя работать они продолжат.</li>
             </ul></dd></div>
-            <div><dt>Другие инструменты</dt><dd>Панель в браузере&nbsp;– <a href="https://github.com/MHSanaei/3x-ui">3x-ui</a>, WireGuard&nbsp;– <a href="https://github.com/wg-easy/wg-easy">wg-easy</a>, приложения из магазина, которые сами настраивают сервер,&nbsp;– <a href="https://github.com/amnezia-vpn/amnezia-client">Amnezia</a>.</dd></div>
           </dl>
         </div>
       </section>
@@ -599,7 +596,7 @@ curl -fL https://github.com/agentram/ovpn/releases/latest/download/ovpn-macos-ar
             </li>
             <li>
               <h3>Подключите клиент</h3>
-              <p>Отсканируйте QR-код в терминале через v2rayNG или Hiddify на Android либо Streisand на iPhone. Официальные ссылки&nbsp;– в <a href="doc.html?doc=clients.md">инструкции по подключению</a>. Подключитесь и откройте сайт. Если он не загрузился, посмотрите, <a href="support/">что проверить</a>.</p>
+              <p>Отсканируйте QR-код в терминале приложением VPN с поддержкой VLESS. Какое установить и как, показано в <a href="doc.html?doc=clients.md">инструкции по подключению</a>. Подключитесь и откройте сайт. Если он не загружается, посмотрите, <a href="support/">что проверить</a>.</p>
             </li>
           </ol>
         </div>

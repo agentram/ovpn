@@ -44,9 +44,12 @@ The list of servers, users and keys stays on your computer in `~/.ovpn`.
 
 ## Is it for you?
 
-**Choose OVPN if** you want Xray without a web panel on the server, several servers managed from one computer, and checks that test a real person's access.
+**Choose OVPN if** you want:
 
-**Choose something else if** you want a panel in the browser ([3x-ui](https://github.com/MHSanaei/3x-ui)), WireGuard ([wg-easy](https://github.com/wg-easy/wg-easy)) or ready-made store apps that set up the server ([Amnezia](https://github.com/amnezia-vpn/amnezia-client)).
+- your own Xray servers without a web panel that the internet can reach;
+- one place for all servers and users: the command line, or [OVPN Desk](https://github.com/agentram/ovpn-desktop-manager) if you prefer a window;
+- [several connection profiles](docs/transports.md), so you can switch when a network blocks one: VLESS with REALITY, TLS on your own domain, or encrypted XHTTP;
+- checks that test a real person's access, and backups that bring a lost server back.
 
 **Limits:** there is no speed limit per person, and the state is on one computer: back up `~/.ovpn`.
 
@@ -58,7 +61,7 @@ The list of servers, users and keys stays on your computer in `~/.ovpn`.
 | **[OVPN Desk](https://github.com/agentram/ovpn-desktop-manager)** ([try it in the browser](https://agentram.github.io/ovpn/demo/)) | The same work in a desktop app for macOS, Windows and Linux, with Core built in |
 | **O Tunnel** ([see the demo](https://agentram.github.io/ovpn/demo/#phones)) | Phone app for Android and iPhone: scan a code and connect |
 
-You need only Core. Your users can keep their VPN app: OVPN creates standard VLESS links and [subscriptions](docs/subscriptions.md) for Hiddify, Streisand, v2rayNG and others ([client guide](docs/clients.md)). A subscription is one link for all servers; the app refreshes the list by itself when you add or replace a server.
+You need only Core. Your users can keep their VPN app: OVPN creates standard VLESS links and [subscriptions](docs/subscriptions.md) that any app with VLESS support accepts ([client guide](docs/clients.md)). A subscription is one link for all servers; the app refreshes the list by itself when you add or replace a server.
 
 ![OVPN Desk overview with demo servers and users](docs/images/desk-overview.png)
 

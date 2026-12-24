@@ -129,7 +129,7 @@
           <dl class="facts">
             <div><dt>核心</dt><dd>Xray + VLESS：&#8203;REALITY、TLS 或 XHTTP</dd></div>
             <div><dt>订阅</dt><dd>一个链接包含所有服务器，&#8203;自动更新</dd></div>
-            <div><dt>客户端</dt><dd>Hiddify、Streisand 及其他 VLESS 应用</dd></div>
+            <div><dt>客户端</dt><dd>任何支持 VLESS 的应用</dd></div>
             <div><dt>服务器</dt><dd>Debian 12+、Ubuntu 22.04+</dd></div>
             <div><dt>故障切换</dt><dd>服务器池前置 HAProxy</dd></div>
             <div><dt>源代码</dt><dd>Go，&#8203;Apache-2.0</dd></div>
@@ -169,7 +169,7 @@
               <svg class="tier-icon" aria-hidden="true"><use href="#i-phone"/></svg>
               <h3>你的用户</h3>
               <dl>
-                <div><dt>VLESS 客户端</dt><dd>v2rayNG、Hiddify、Streisand 等</dd></div>
+                <div><dt>VLESS 客户端</dt><dd>任何支持 VLESS 的应用</dd></div>
                 <div><dt>O Tunnel</dt><dd>本项目的 Android 和 iOS 应用</dd></div>
               </dl>
             </article>
@@ -245,15 +245,13 @@
           <div class="any-client">
             <div>
               <h3>用户可以继续使用自己的 VPN 应用</h3>
-              <p>OVPN 生成标准的 VLESS 链接和订阅。你可以只用它来安装和运行服务器，并用其他项目的应用连接。</p>
+              <p>OVPN 生成标准的 VLESS 链接和订阅。你可以只用它来搭建和管理服务器，再用任何支持 VLESS 的应用连接。</p>
               <p><a href="doc.html?doc=clients.md">客户端指南</a></p>
             </div>
             <dl>
-              <div><dt>Hiddify</dt><dd>Android, iPhone, Windows, macOS, Linux</dd></div>
-              <div><dt>Streisand</dt><dd>iPhone</dd></div>
-              <div><dt>v2rayNG</dt><dd>Android</dd></div>
-              <div><dt>v2rayN</dt><dd>Windows, macOS, Linux</dd></div>
-              <div><dt>Happ</dt><dd>Android, iPhone, Windows, macOS</dd></div>
+              <div><dt>在手机上</dt><dd>扫描二维码或打开链接</dd></div>
+              <div><dt>在电脑上</dt><dd>粘贴链接或订阅</dd></div>
+              <div><dt>一次获得所有服务器</dt><dd>一个会自动更新的订阅</dd></div>
               <div><dt>O Tunnel</dt><dd>Android 和 iPhone，&#8203;本项目自己的应用</dd></div>
             </dl>
           </div>
@@ -506,7 +504,7 @@
             </div>
             <div role="tabpanel" id="panel-link" aria-labelledby="way-link" tabindex="0" hidden>
               <div class="chat"><p class="mono" translate="no">vless://c041496d-8e1f…@fra.example.com:443</p></div>
-              <p>标准 VLESS 链接，对应一台服务器和一个配置。Hiddify、v2rayNG、v2rayN 和 Streisand 可直接导入。</p>
+              <p>标准 VLESS 链接，对应一台服务器和一个配置。任何支持 VLESS 的应用都可直接导入。</p>
             </div>
             <div role="tabpanel" id="panel-sub" aria-labelledby="way-sub" tabindex="0" hidden>
               <div class="chat"><p class="mono" translate="no">https://fra.example.com/sub/…</p>
@@ -551,7 +549,6 @@
               <li>不支持按用户限速。</li>
               <li>状态只保存在一台电脑上。如果没有 <code>~/.ovpn</code> 的备份，你会失去对服务器的控制，不过它们仍会继续运行。</li>
             </ul></dd></div>
-            <div><dt>其他工具</dt><dd>浏览器面板可选 <a href="https://github.com/MHSanaei/3x-ui">3x-ui</a>，WireGuard 可选 <a href="https://github.com/wg-easy/wg-easy">wg-easy</a>，能自动配置服务器的商店应用可选 <a href="https://github.com/amnezia-vpn/amnezia-client">Amnezia</a>。</dd></div>
           </dl>
         </div>
       </section>
@@ -598,7 +595,7 @@ curl -fL https://github.com/agentram/ovpn/releases/latest/download/ovpn-macos-ar
             </li>
             <li>
               <h3>连接客户端</h3>
-              <p>在 Android 上用 v2rayNG 或 Hiddify，在 iPhone 上用 Streisand 扫描终端里的二维码。官方链接见<a href="doc.html?doc=clients.md">客户端指南</a>。连接后打开一个网站。如果打不开，请看<a href="support/">检查事项</a>。</p>
+              <p>用支持 VLESS 的 VPN 应用扫描终端里的二维码。安装哪一个、如何安装，见<a href="doc.html?doc=clients.md">客户端指南</a>。连接后打开一个网站。如果打不开，请看<a href="support/">检查事项</a>。</p>
             </li>
           </ol>
         </div>
