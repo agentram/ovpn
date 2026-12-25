@@ -414,6 +414,11 @@ func safeCode(err error) string {
 		return err.Error()
 	}
 
+	// An error with its own stable code, such as a workspace that needs a newer program.
+	var coded interface{ Code() string }
+	if errors.As(err, &coded) {
+		return coded.Code()
+	}
 	for _, e := range []error{ErrBusy, ErrStale, ErrInvalid, ErrRuntimeAssetUnavailable} {
 		if errors.Is(err, e) {
 			return e.Error()

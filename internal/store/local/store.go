@@ -23,20 +23,27 @@ type Store struct {
 }
 
 // Open opens (creating and migrating as needed) the local SQLite state database under dataDir.
+// It closes the workspace to other accounts and refuses one that only a newer program may write.
 func Open(ctx context.Context, dataDir string) (*Store, error) {
-	if err := util.EnsureDir(dataDir); err != nil {
+	if err := util.EnsurePrivateDir(dataDir); err != nil {
 		return nil, err
 	}
+	protectWorkspace(dataDir)
 	dbPath, err := filepath.Abs(filepath.Join(dataDir, "ovpn.db"))
 	if err != nil {
 		return nil, err
 	}
+	createPrivate(dbPath)
 	db, err := sql.Open(sqliteDriver, sqliteDSN(dbPath))
 	if err != nil {
 		return nil, err
 	}
 	db.SetMaxOpenConns(1)
 	s := &Store{db: db}
+	if err := s.checkSchema(ctx); err != nil {
+		_ = db.Close()
+		return nil, err
+	}
 	if err := s.migrate(ctx); err != nil {
 		_ = db.Close()
 		return nil, err

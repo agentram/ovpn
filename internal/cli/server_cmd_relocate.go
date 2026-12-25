@@ -103,7 +103,7 @@ func (a *App) newServerSetHostCmd() *cobra.Command {
 			}
 			candidate.SSHPort = port
 		}
-		archive, _, err := backup.LocalBackup(a.dataDir, filepath.Join(a.dataDir, "backups"))
+		archive, _, err := backup.LocalBackup(a.dataDir, filepath.Join(a.dataDir, "backups"), backup.ReasonServer)
 		if err != nil {
 			return fmt.Errorf("local backup before address change: %w", err)
 		}
@@ -212,7 +212,7 @@ func (a *App) newServerRemoveCmd() *cobra.Command {
 		if confirm != srv.Name {
 			return fmt.Errorf("type the server name to confirm: --confirm %s", srv.Name)
 		}
-		archive, _, err := backup.LocalBackup(a.dataDir, filepath.Join(a.dataDir, "backups"))
+		archive, _, err := backup.LocalBackup(a.dataDir, filepath.Join(a.dataDir, "backups"), backup.ReasonServer)
 		if err != nil {
 			return fmt.Errorf("local backup before removal: %w", err)
 		}

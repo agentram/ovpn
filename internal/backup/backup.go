@@ -4,11 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"os"
 	"os/exec"
 	"path"
 	"path/filepath"
-	"sort"
 	"strings"
 	"time"
 
@@ -16,11 +16,6 @@ import (
 	"ovpn/internal/model"
 	"ovpn/internal/ssh"
 	"ovpn/internal/util"
-)
-
-const (
-	defaultLocalBackupRetention  = 7
-	defaultRemoteBackupRetention = 7
 )
 
 type Manifest struct {
@@ -53,8 +48,8 @@ func (m Manifest) JSON() ([]byte, error) {
 	return json.MarshalIndent(m, "", "  ")
 }
 
-// LocalBackup prepares local backup files and filesystem state.
-func LocalBackup(dataDir, outDir string) (string, string, error) {
+// LocalBackup archives the workspace into outDir and removes old archives there; see expired.
+func LocalBackup(dataDir, outDir string, reason Reason) (string, string, error) {
 	if outDir == "" {
 		outDir = filepath.Join(dataDir, "backups")
 	}
@@ -76,8 +71,8 @@ func LocalBackup(dataDir, outDir string) (string, string, error) {
 	if err := os.Chmod(outDir, 0o700); err != nil {
 		return "", "", err
 	}
-	ts := time.Now().UTC().Format("20060102T150405.000000000")
-	archive := filepath.Join(outDir, fmt.Sprintf("ovpn-local-%s.tgz", ts))
+	now := time.Now()
+	archive := filepath.Join(outDir, localArchiveName(reason, now))
 	if err := writeSnapshot(dataDir, outDir, archive); err != nil {
 		_ = os.Remove(archive)
 		return "", "", err
@@ -87,13 +82,15 @@ func LocalBackup(dataDir, outDir string) (string, string, error) {
 	if err != nil {
 		return "", "", err
 	}
-	_ = pruneMatchingBackups(outDir, "ovpn-local-*.tgz", defaultLocalBackupRetention)
+	if err := pruneLocal(outDir, now, archive); err != nil {
+		slog.Warn("old workspace backups were not removed", "path", outDir, "error", err)
+	}
 	return archive, h, nil
 }
 
 // LocalRestore prepares local restore files and filesystem state.
 func LocalRestore(dataDir, archive string) error {
-	if err := os.MkdirAll(dataDir, 0o755); err != nil {
+	if err := util.EnsurePrivateDir(dataDir); err != nil {
 		return err
 	}
 	cmd := exec.Command("tar", "-xzf", archive, "-C", dataDir)
@@ -103,24 +100,24 @@ func LocalRestore(dataDir, archive string) error {
 	return nil
 }
 
-// RemoteBackup creates a timestamped archive of the remote runtime directory and returns its remote path.
-func RemoteBackup(ctx context.Context, runner *ssh.Runner, cfg ssh.Config, server model.Server) (remotePath string, err error) {
-	remotePath = newRemoteArchive(server)
-	cmd := buildRemoteBackupScript(remotePath, archiveName(server.Name, server.ID))
-	_, err = runner.Exec(ctx, cfg, cmd)
+// RemoteBackup archives the remote runtime directory, removes old archives of the server there and
+// returns the remote path; see expired.
+func RemoteBackup(ctx context.Context, runner *ssh.Runner, cfg ssh.Config, server model.Server, reason Reason) (remotePath string, err error) {
+	remotePath = newRemoteArchive(server, reason)
+	res, err := runner.Exec(ctx, cfg, buildRemoteBackupScript(remotePath))
 	if err != nil {
 		return "", fmt.Errorf("remote backup on %s for server %s: %w", cfg.Host, server.Name, err)
 	}
-	return remotePath, err
+	pruneRemote(ctx, runner, cfg, server, res.Stdout, remotePath)
+	return remotePath, nil
 }
 
-func newRemoteArchive(server model.Server) string {
-	ts := time.Now().UTC().Format("20060102T150405.000000000")
-	return fmt.Sprintf("%s/%s-%s.tgz", deploy.RemoteBackupDir, archiveName(server.Name, server.ID), ts)
+func newRemoteArchive(server model.Server, reason Reason) string {
+	return deploy.RemoteBackupDir + "/" + remoteArchiveName(archiveName(server.Name, server.ID), reason, time.Now())
 }
 
-func buildRemoteBackupScript(remotePath, serverName string) string {
-	return "set -e\n" + remoteSnapshotFunction() + "snapshot " + remotePath + "\n" + remotePruneScript(serverName)
+func buildRemoteBackupScript(remotePath string) string {
+	return "set -e\n" + remoteSnapshotFunction() + "snapshot " + remotePath + "\n" + remoteListScript()
 }
 
 // A subshell gives staging and container recovery their own cleanup traps.
@@ -186,12 +183,46 @@ sudo sh -eu -c '
 `, deploy.RemoteBackupDir, deploy.RemoteDir)
 }
 
-func remotePruneScript(serverName string) string {
-	return fmt.Sprintf(`old_archives=$(sudo find %[1]s -maxdepth 1 -type f -name '%[2]s-*.tgz' -printf '%%T@ %%p\n' | sort -nr | awk 'NR>%[3]d {print $2}')
-for old in $old_archives; do
-  sudo rm -f -- "$old" "$old.sha256"
-done
-`, deploy.RemoteBackupDir, serverName, defaultRemoteBackupRetention)
+// remoteListScript prints the archives and the time of the server for parseRemoteList. A failure
+// here never fails the backup or restore that it follows.
+func remoteListScript() string {
+	return fmt.Sprintf(`if sudo test -d %[1]s; then
+  date '+NOW %%s' || true
+  sudo find %[1]s -maxdepth 1 -type f -name '*.tgz' -printf 'ARCHIVE %%T@ %%s %%p\n' || true
+fi
+`, deploy.RemoteBackupDir)
+}
+
+// ListRemote returns the backups of a server that are on it, newest first.
+func ListRemote(ctx context.Context, runner *ssh.Runner, cfg ssh.Config, server model.Server) ([]Archive, error) {
+	res, err := runner.Exec(ctx, cfg, "set -e\n"+remoteListScript())
+	if err != nil {
+		return nil, fmt.Errorf("list backups on %s: %w", cfg.Host, err)
+	}
+	archives, _ := parseRemoteList(res.Stdout, archiveName(server.Name, server.ID))
+	return archives, nil
+}
+
+// pruneRemote removes old archives, given the list that the server printed after the last change.
+// The change is done by then, so a failure is only logged; the next backup tries again.
+func pruneRemote(ctx context.Context, runner *ssh.Runner, cfg ssh.Config, server model.Server, listing string, keep ...string) {
+	archives, now := parseRemoteList(listing, archiveName(server.Name, server.ID))
+	if now.IsZero() {
+		return
+	}
+	old := expired(archives, now, keep...)
+	if len(old) == 0 {
+		return
+	}
+	var remove strings.Builder
+	remove.WriteString("sudo rm -f --")
+	for _, archive := range old {
+		// parseRemoteList accepts only names that need no quoting.
+		fmt.Fprintf(&remove, " %[1]s %[1]s.sha256", archive.Path)
+	}
+	if _, err := runner.Exec(ctx, cfg, remove.String()); err != nil {
+		slog.Warn("old backups were not removed from the server", "server", server.Name, "error", err)
+	}
 }
 
 // RemoteRestore unpacks a previously created backup archive over the remote runtime directory.
@@ -199,17 +230,18 @@ func RemoteRestore(ctx context.Context, runner *ssh.Runner, cfg ssh.Config, serv
 	if !safeArchivePath(archiveRemotePath) {
 		return fmt.Errorf("invalid remote archive path")
 	}
-	cmd := buildRemoteRestoreScript(archiveRemotePath, newRemoteArchive(server), archiveName(server.Name, server.ID))
-	_, err := runner.Exec(ctx, cfg, cmd)
+	before := newRemoteArchive(server, ReasonRestore)
+	res, err := runner.Exec(ctx, cfg, buildRemoteRestoreScript(archiveRemotePath, before))
 	if err != nil {
 		return fmt.Errorf("remote restore on %s from %s: %w", cfg.Host, archiveRemotePath, err)
 	}
+	pruneRemote(ctx, runner, cfg, server, res.Stdout, before, archiveRemotePath)
 	return nil
 }
 
 // buildRemoteRestoreScript renders the shell script that restores a backup archive into the runtime directory.
 // Archives do not hold logs, and Xray does not start when it cannot write its access log.
-func buildRemoteRestoreScript(archiveRemotePath, snapshotPath, serverName string) string {
+func buildRemoteRestoreScript(archiveRemotePath, snapshotPath string) string {
 	return "set -e\n" + remoteSnapshotFunction() + fmt.Sprintf(`
 if sudo test -f %[1]s.sha256; then sudo sha256sum -c %[1]s.sha256 >/dev/null; fi
 sudo tar -tzf %[1]s >/dev/null
@@ -235,28 +267,7 @@ if [ -n "$VOLUME" ] && [ -d "$TMP/stats" ]; then
 fi
 cd %[2]s
 sudo docker compose --env-file .env -f docker-compose.yml up -d --force-recreate
-`, archiveRemotePath, deploy.RemoteDir, snapshotPath, deploy.XrayRuntimeGID) + remotePruneScript(serverName)
-}
-
-// pruneMatchingBackups keeps only the newest keep archives matching pattern in dir.
-func pruneMatchingBackups(dir, pattern string, keep int) error {
-	if keep < 1 {
-		return nil
-	}
-	matches, err := filepath.Glob(filepath.Join(dir, pattern))
-	if err != nil {
-		return err
-	}
-	if len(matches) <= keep {
-		return nil
-	}
-	sort.Strings(matches)
-	for _, p := range matches[:len(matches)-keep] {
-		if err := os.Remove(p); err != nil && !os.IsNotExist(err) {
-			return err
-		}
-	}
-	return nil
+`, archiveRemotePath, deploy.RemoteDir, snapshotPath, deploy.XrayRuntimeGID) + remoteListScript()
 }
 
 func safeArchivePath(archive string) bool {

@@ -50,7 +50,7 @@ func (s ReadService) PlanUser(ctx context.Context, request dto.UserPlanRequest) 
 	}
 	st, err := s.open(ctx)
 	if err != nil {
-		return dto.UserPlan{}, &Error{Code: "WORKSPACE_UNAVAILABLE"}
+		return dto.UserPlan{}, openError(err)
 	}
 	defer st.Close()
 	targets, revision, conflict, like, err := st.UserPlanSnapshot(ctx, request.Username)

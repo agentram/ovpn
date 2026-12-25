@@ -5,7 +5,8 @@ import (
 	"strings"
 )
 
-// migrate writes migrate to the local database.
+// migrate brings the tables up to date. A new table or a new column with a default needs no new
+// schemaVersion; see there.
 func (s *Store) migrate(ctx context.Context) error {
 	stmts := []string{
 		`PRAGMA journal_mode=WAL;`,
@@ -163,7 +164,10 @@ func (s *Store) migrate(ctx context.Context) error {
 	if _, err := s.db.ExecContext(ctx, `UPDATE servers SET enabled_profiles='vless-reality-tcp-vision' WHERE TRIM(COALESCE(enabled_profiles, ''))=''`); err != nil {
 		return err
 	}
-	return s.migrateProxyRoutes(ctx)
+	if err := s.migrateProxyRoutes(ctx); err != nil {
+		return err
+	}
+	return s.stampSchema(ctx, schemaVersion, schemaRelease)
 }
 
 // migrateProxyRoutes creates proxy_routes, which lists the backends that an HA
