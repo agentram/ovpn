@@ -73,6 +73,16 @@ type App struct {
 	// routes shrink to them only after the operation verifies the entry; until then they keep
 	// the union of the old and new backends.
 	verifiedProxyRoutes []int64
+	// changeTargets, savingUserChange, resumingChange, skipMissingUsers and beforeUserSave
+	// steer the step of the coordinator that saves a user change for all its servers.
+	changeTargets    []int64
+	savingUserChange bool
+	resumingChange   bool
+	skipMissingUsers bool
+	beforeUserSave   func() error
+	// appliedUsers are the waiting user changes that the last apply or deploy carried. They
+	// are forgotten after the server is verified.
+	appliedUsers []local.PendingUserChange
 }
 
 // sshMuxAnnotation marks a long-running command whose jobs share SSH connections per job

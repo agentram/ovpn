@@ -82,6 +82,9 @@ func (a *App) runDoctor(serverName string, opts doctorOptions) (doctor.Report, e
 
 	report.Add(checkLocalConfig(*srv))
 	report.Add(a.checkProxyTopology(*srv))
+	if check, waits := a.checkWaitingUsers(*srv); waits {
+		report.Add(check)
+	}
 	delivery, deliveryErr := a.store.SubscriptionDelivery(a.ctx, srv.ID)
 	cfg := sshFromServer(*srv)
 	runner := a.newRunner("doctor")

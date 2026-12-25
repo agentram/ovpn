@@ -112,6 +112,17 @@ func (s *Store) migrate(ctx context.Context) error {
 			created_at TEXT NOT NULL,
 			FOREIGN KEY(server_id) REFERENCES servers(id) ON DELETE CASCADE
 		);`,
+		`CREATE TABLE IF NOT EXISTS pending_user_changes (
+			server_id INTEGER NOT NULL,
+			username TEXT NOT NULL,
+			uuid TEXT NOT NULL,
+			email TEXT NOT NULL,
+			access INTEGER NOT NULL DEFAULT 1,
+			quota INTEGER NOT NULL DEFAULT 0,
+			created_at TEXT NOT NULL,
+			PRIMARY KEY(server_id, username, uuid, email),
+			FOREIGN KEY(server_id) REFERENCES servers(id) ON DELETE CASCADE
+		);`,
 		`CREATE TABLE IF NOT EXISTS proxy_backends (
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
 			proxy_server_id INTEGER NOT NULL,

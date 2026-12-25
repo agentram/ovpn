@@ -14,6 +14,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -44,6 +45,8 @@ type deskControl struct {
 	// updateBackups holds the archive that this job made for a server, by target ID. A failed
 	// update returns to it and never to an older one.
 	updateBackups map[string]string
+	// resumedPlan is the plan that the running job continues; empty for a new job.
+	resumedPlan string
 }
 type controlSnapshot struct {
 	Servers  []model.Server       `json:"servers"`
@@ -232,7 +235,7 @@ func (d *deskControl) Prepare(ctx context.Context, request operations.Request) (
 		}
 	}
 
-	if request.Action == "server.remove" || request.Action == "server.cleanup" {
+	if request.Action == "server.remove" || request.Action == "server.cleanup" || request.Action == "server.disable" {
 		// Refuse before the plan takes a backup; the command explains the disable step.
 		st, e := local.OpenReadOnly(ctx, d.dataDir)
 		if e != nil {
@@ -304,9 +307,15 @@ func (d *deskControl) Prepare(ctx context.Context, request operations.Request) (
 		}
 		validationApp := &App{ctx: ctx, store: validationStore}
 		defer validationStore.Close()
-		_, e = validationApp.resolveUserMutationServers()
+		change := userChange{action: strings.TrimPrefix(action, "user."), username: strings.TrimSpace(request.Values["username"])}
+		if value := request.Values["date"]; value != "" {
+			if change.expiry, e = model.ParseExpiryDate(value); e != nil {
+				return operations.Plan{}, operations.ErrInvalid
+			}
+		}
+		enabled, e := validationApp.resolveChangeServers(change.username, change.repairs)
 		if e != nil {
-			return operations.Plan{}, errors.New("IDENTITY_CONFLICT")
+			return operations.Plan{}, &codedError{code: "IDENTITY_CONFLICT", detail: e}
 		}
 		if request.Action == createSubscription {
 			nodes, err := validationStore.SubscriptionNodes(ctx)
@@ -328,16 +337,23 @@ func (d *deskControl) Prepare(ctx context.Context, request operations.Request) (
 		if username == "" {
 			return operations.Plan{}, operations.ErrInvalid
 		}
-		for _, target := range targets {
-			exists := false
-			for _, u := range snap.Users {
-				if target.ID == fmt.Sprintf("node-%d", u.ServerID) && u.Username == username {
-					exists = true
-					break
+		if request.Action != disableSubscription {
+			var on, missing []string
+			for _, target := range targets {
+				if slices.ContainsFunc(snap.Users, func(u model.User) bool {
+					return target.ID == fmt.Sprintf("node-%d", u.ServerID) && u.Username == username
+				}) {
+					on = append(on, target.Name)
+				} else {
+					missing = append(missing, target.Name)
 				}
 			}
-			if (action == "user.add" && exists) || (action != "user.add" && !exists && request.Action != disableSubscription) {
-				return operations.Plan{}, errors.New("USER_ASSIGNMENT_CONFLICT")
+			waiting, e := validationApp.serversWaitingFor(username, enabled)
+			if e != nil {
+				return operations.Plan{}, operations.ErrUnavailable
+			}
+			if e := assignmentConflict(change.action, username, on, missing, waiting); e != nil {
+				return operations.Plan{}, e
 			}
 		}
 		if value := request.Values["uuid"]; value != "" {
@@ -360,9 +376,10 @@ func (d *deskControl) Prepare(ctx context.Context, request operations.Request) (
 		}
 		seenUUID := ""
 		for _, user := range snap.Users {
-			if user.Username == request.Values["username"] {
+			// A disabled server keeps the users it had; it gets the current ones when it is enabled.
+			if user.Username == request.Values["username"] && action != "user.rm" && slices.ContainsFunc(enabled, func(s model.Server) bool { return s.ID == user.ServerID }) {
 				if seenUUID != "" && seenUUID != user.UUID {
-					return operations.Plan{}, errors.New("IDENTITY_CONFLICT")
+					return operations.Plan{}, &codedError{code: "IDENTITY_CONFLICT", detail: fmt.Errorf("user %s has different IDs on the servers; copy the users of one server with `ovpn user reconcile --from-server <server> --all`", username)}
 				}
 				seenUUID = user.UUID
 			}
@@ -395,6 +412,13 @@ func userGlobalMutation(action string) bool {
 		return true
 	}
 	return false
+}
+
+// savedUserChange reports whether the action is saved for all servers before the first of them
+// changes. A quota reset only acts on the running agents.
+func savedUserChange(action string) bool {
+	action = subscriptionUserAction(action)
+	return userGlobalMutation(action) && action != "user.quota-reset"
 }
 
 func prepareInvocation(a *App, request operations.Request) (*cobra.Command, error) {
@@ -479,7 +503,7 @@ func (d *deskControl) Backup(ctx context.Context, p operations.Plan, target oper
 		return err
 	}
 	if !remoteMutation(p.Action) {
-		if p.Action == "user.reconcile" || p.Action == "server.add" || strings.HasPrefix(p.Action, "server.profile.") || strings.HasPrefix(p.Action, "server.backend.") || strings.HasPrefix(p.Action, "server.set-") {
+		if p.Action == "user.reconcile" || p.Action == "server.add" || strings.HasPrefix(p.Action, "server.profile.") || strings.HasPrefix(p.Action, "server.backend.") || strings.HasPrefix(p.Action, "server.set-") || p.Action == "server.enable" || p.Action == "server.disable" {
 			_, _, err := backup.LocalBackup(d.dataDir, filepath.Join(d.dataDir, "backups"))
 			return err
 		}
@@ -497,6 +521,12 @@ func (d *deskControl) Backup(ctx context.Context, p operations.Plan, target oper
 	server, err := a.store.GetServerByID(ctx, a.operationTarget)
 	if err != nil {
 		return err
+	}
+	if savedUserChange(p.Action) && d.resumedPlan != p.ID {
+		// The server has the change already, for example when a repeated command finishes others.
+		if pending, err := a.store.ListPendingUserChanges(ctx, server.ID); err == nil && len(pending) == 0 {
+			return nil
+		}
 	}
 	// A registered, uninitialised node has no remote runtime to back up. After `server set-host`
 	// the record looks deployed while the new host is still empty, so init always checks.
@@ -661,9 +691,10 @@ func (d *deskControl) Apply(ctx context.Context, p operations.Plan, target opera
 		if e := d.validateUserRecovery(ctx, p); e != nil {
 			return operations.Result{}, e
 		}
-		result, done, err := a.recoverUserOperation(p, target)
-		if done {
-			return result, err
+		if savedUserChange(request.Action) {
+			if e := a.pendResumedChange(p); e != nil {
+				return operations.Result{}, e
+			}
 		}
 	}
 	err = cmd.RunE(cmd, request.Arguments)
@@ -695,6 +726,9 @@ func (d *deskControl) Apply(ctx context.Context, p operations.Plan, target opera
 			return result, err
 		}
 	}
+	if request.Action == "server.restore" {
+		result.Text = strings.TrimSpace(result.Text + "\n" + logx.Sanitize(a.compareRestoredUsers()))
+	}
 	if request.Action == "server.ha-apply" {
 		if err := a.verifyHAOperation(); err != nil {
 			return result, err
@@ -709,6 +743,9 @@ func (d *deskControl) Apply(ctx context.Context, p operations.Plan, target opera
 		if err := progress.Step(ctx, target.Name, "verify", func() error { return a.verifyUserOperation(p) }); err != nil {
 			return result, err
 		}
+	}
+	if err := a.clearAppliedUsers(); err != nil {
+		return result, err
 	}
 	return result, a.updateSubscriptionsAfter(request.Action)
 }
@@ -739,6 +776,8 @@ func (a *App) updateSubscriptionsAfter(action string) error {
 		// The refresh still requires each user's identity in the restored runtime.
 	case "server.set-country":
 		// Only the published profile names change.
+	case "server.disable", "server.enable":
+		// Subscriptions list only servers in use.
 	case "server.remove":
 		// The node is gone from local state; managed subscriptions drop it on refresh.
 	case "user.disable", "user.enable", "user.rm", "user.expiry-set", "user.expiry-clear", "user.quota-set", "user.quota-reset":
@@ -752,88 +791,13 @@ func (a *App) updateSubscriptionsAfter(action string) error {
 	return nil
 }
 
-func (a *App) recoverUserOperation(p operations.Plan, _ operations.Target) (operations.Result, bool, error) {
-	username := p.Request.Values["username"]
-	user, err := a.store.GetUser(a.ctx, a.operationTarget, username)
-	if p.Action == "user.add" && err == nil {
-		if user.UUID != p.Request.Values["uuid"] {
-			return operations.Result{}, true, errors.New("IDENTITY_CONFLICT")
-		}
-		server, err := a.store.GetServerByID(a.ctx, a.operationTarget)
-		if err != nil {
-			return operations.Result{}, true, err
-		}
-		if err = a.applyRuntimeUser(*server, *user, effectiveUserEnabled(*user)); err != nil {
-			return operations.Result{}, true, err
-		}
-		if err = a.persistAndSyncPolicies(*server); err != nil {
-			return operations.Result{}, true, err
-		}
-		return operations.Result{}, true, a.verifyUserOperation(p)
-	}
-	if p.Action == "user.rm" && isNotFoundErr(err) {
-		var snap controlSnapshot
-		if json.Unmarshal(p.Snapshot, &snap) != nil {
-			return operations.Result{}, true, operations.ErrUnavailable
-		}
-		for _, before := range snap.Users {
-			if before.ServerID == a.operationTarget && before.Username == username {
-				server, e := a.store.GetServerByID(a.ctx, a.operationTarget)
-				if e != nil {
-					return operations.Result{}, true, e
-				}
-				e = a.applyRuntimeUser(*server, before, false)
-				if e == nil {
-					e = a.persistAndSyncPolicies(*server)
-				}
-				if e == nil {
-					e = a.verifyUserOperation(p)
-				}
-				return operations.Result{}, true, e
-			}
-		}
-	}
-	return operations.Result{}, false, nil
-}
-
+// verifyUserOperation checks on the server the user that the operation changed.
 func (a *App) verifyUserOperation(p operations.Plan) error {
 	server, err := a.store.GetServerByID(a.ctx, a.operationTarget)
 	if err != nil {
 		return err
 	}
-	raw, err := a.fetchRemoteAgent(*server, "GET", a.agentURL("/users/status"), nil)
-	if err != nil {
-		return err
-	}
-	var status model.UserStatusResponse
-	if json.Unmarshal(raw, &status) != nil {
-		return errors.New("APPLY_UNVERIFIED")
-	}
-	username := p.Request.Values["username"]
-	for _, u := range status.Users {
-		if u.Username == username {
-			if p.Action == "user.rm" {
-				if u.HasRuntimeIdentity || u.EffectiveEnabled {
-					return errors.New("APPLY_UNVERIFIED")
-				}
-				return nil
-			}
-			localUser, err := a.store.GetUser(a.ctx, server.ID, username)
-			if err != nil {
-				return err
-			}
-			effective := effectiveUserEnabled(*localUser)
-			quotaMismatch := effective && (u.QuotaEnabled != localUser.QuotaEnabled || (localUser.TrafficLimitByte != nil && u.Window30DQuotaByte != *localUser.TrafficLimitByte))
-			if u.UUID != localUser.UUID || u.Email != localUser.Email || u.Enabled != localUser.Enabled || u.EffectiveEnabled != effective || u.ExpiryDate != model.ExpiryDateString(localUser.ExpiryDate) || quotaMismatch || (!effective && u.HasRuntimeIdentity) || (effective && !u.HasRuntimeIdentity && !u.BlockedByQuota) {
-				return errors.New("APPLY_UNVERIFIED")
-			}
-			return nil
-		}
-	}
-	if p.Action == "user.rm" {
-		return nil
-	}
-	return errors.New("APPLY_UNVERIFIED")
+	return a.verifyUsers(*server, p.Action, p.Request.Values["username"])
 }
 
 // BeginJob shares one SSH connection per server across the lock, backup and apply
@@ -972,6 +936,7 @@ func (d *deskControl) CanResume(ctx context.Context, p operations.Plan) error {
 	if !userGlobalMutation(p.Action) {
 		return operations.ErrStale
 	}
+	d.resumedPlan = p.ID
 	return d.validateUserRecovery(ctx, p)
 }
 

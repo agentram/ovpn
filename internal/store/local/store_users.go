@@ -2,6 +2,7 @@ package local
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"time"
 
@@ -9,8 +10,30 @@ import (
 	"ovpn/internal/util"
 )
 
+// execer runs statements on the database or inside a transaction.
+type execer interface {
+	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
+}
+
+// inTx runs fn in one transaction.
+func (s *Store) inTx(ctx context.Context, fn func(*sql.Tx) error) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if err := fn(tx); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
 // AddUser inserts a new user record (encrypting sensitive fields) and assigns its ID.
 func (s *Store) AddUser(ctx context.Context, u *model.User) error {
+	return s.inTx(ctx, func(tx *sql.Tx) error { return addUser(ctx, tx, u) })
+}
+
+func addUser(ctx context.Context, db execer, u *model.User) error {
 	if !u.QuotaEnabled {
 		u.QuotaEnabled = true
 	}
@@ -18,7 +41,7 @@ func (s *Store) AddUser(ctx context.Context, u *model.User) error {
 		return err
 	}
 	now := util.NowUTC().Format(time.RFC3339)
-	res, err := s.db.ExecContext(ctx, `
+	res, err := db.ExecContext(ctx, `
 		INSERT INTO users (
 			server_id, username, uuid, email, enabled, expiry_date, traffic_limit_byte, quota_enabled, quota_blocked, quota_blocked_at, notes, tags_csv, created_at, updated_at
 		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -31,23 +54,27 @@ func (s *Store) AddUser(ctx context.Context, u *model.User) error {
 		return err
 	}
 	u.ID = id
-	return s.syncTags(ctx, u)
+	return syncTags(ctx, db, u)
 }
 
 // UpdateUser persists changes to an existing user record.
 func (s *Store) UpdateUser(ctx context.Context, u *model.User) error {
+	return s.inTx(ctx, func(tx *sql.Tx) error { return updateUser(ctx, tx, u) })
+}
+
+func updateUser(ctx context.Context, db execer, u *model.User) error {
 	if err := u.Validate(); err != nil {
 		return err
 	}
 	now := util.NowUTC().Format(time.RFC3339)
-	_, err := s.db.ExecContext(ctx, `
+	_, err := db.ExecContext(ctx, `
 		UPDATE users SET username=?, uuid=?, email=?, enabled=?, expiry_date=?, traffic_limit_byte=?, quota_enabled=?, quota_blocked=?, quota_blocked_at=?, notes=?, tags_csv=?, updated_at=?
 		WHERE id=?
 	`, u.Username, u.UUID, u.Email, boolToInt(u.Enabled), nullableTime(u.ExpiryDate), nullableInt64(u.TrafficLimitByte), boolToInt(u.QuotaEnabled), boolToInt(u.QuotaBlocked), nullableTime(u.QuotaBlockedAt), u.Notes, u.TagsCSV, now, u.ID)
 	if err != nil {
 		return err
 	}
-	return s.syncTags(ctx, u)
+	return syncTags(ctx, db, u)
 }
 
 // DeleteUser removes a user from a server by username.
@@ -108,24 +135,17 @@ func (s *Store) ListEnabledUsers(ctx context.Context, serverID int64) ([]model.U
 }
 
 // syncTags reconciles a user's tag rows to match the user's current tag set.
-func (s *Store) syncTags(ctx context.Context, u *model.User) error {
+func syncTags(ctx context.Context, db execer, u *model.User) error {
 	if u.ID == 0 {
 		return errors.New("user ID is required")
 	}
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer func() {
-		_ = tx.Rollback()
-	}()
-	if _, err := tx.ExecContext(ctx, `DELETE FROM user_tags WHERE user_id=?`, u.ID); err != nil {
+	if _, err := db.ExecContext(ctx, `DELETE FROM user_tags WHERE user_id=?`, u.ID); err != nil {
 		return err
 	}
 	for _, tag := range util.ParseCSV(u.TagsCSV) {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO user_tags (user_id, tag) VALUES (?, ?)`, u.ID, tag); err != nil {
+		if _, err := db.ExecContext(ctx, `INSERT INTO user_tags (user_id, tag) VALUES (?, ?)`, u.ID, tag); err != nil {
 			return err
 		}
 	}
-	return tx.Commit()
+	return nil
 }

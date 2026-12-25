@@ -149,6 +149,14 @@ func (a *App) finalizeCleanupLocalState(srv *model.Server, removeLocal bool) err
 			return err
 		}
 	}
+	// Nothing runs there, so no user change waits for the server.
+	pending, err := a.store.ListPendingUserChanges(a.ctx, srv.ID)
+	if err != nil {
+		return err
+	}
+	if err := a.store.ClearPendingUserChanges(a.ctx, pending); err != nil {
+		return err
+	}
 	// The runtime is gone; the next deploy records the state again.
 	return a.store.ClearDeploySettings(a.ctx, srv.ID)
 }
