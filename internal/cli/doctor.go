@@ -285,6 +285,9 @@ func checkLocalConfig(srv model.Server) doctor.Check {
 		}
 		check.Details = append(check.Details, "reality_min_client_version="+minimum)
 	}
+	if srv.IsTransportProfileEnabled(model.TransportProfilePlainXHTTP) && !srv.IsTransportProfileEnabled(model.TransportProfileVLESSEncXHTTP) {
+		warns = append(warns, "vless-xhttp-plain is not encrypted and newer apps refuse it, except O Tunnel; "+model.PlainXHTTPReplacement(srv))
+	}
 	if isFloatingXrayTag(srv.XrayVersion) {
 		warns = append(warns, "xray_version uses a floating tag; pin an explicit version")
 	}

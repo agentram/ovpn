@@ -204,7 +204,6 @@ Generate the client credential:
 ./ovpn user link --server <server> --username alice --profile vless-reality-tcp-vision --fingerprint chrome
 ./ovpn user qr --server <server> --username alice --profile vless-reality-tcp-vision --fingerprint qq --spider-x /assets/alice.js --out ~/Desktop/alice-reality-qq.png
 ./ovpn user qr --server <server> --username alice --profile vless-reality-tcp-vision --legacy-reality --out ~/Desktop/alice-reality-legacy.png
-./ovpn user link --server <server> --username alice --profile vless-xhttp-plain
 ./ovpn user link --server <server> --username alice --profile vless-tcp-tls-selfsni-web
 ./ovpn user qr --server <server> --username alice --profile vless-xhttp-vlessenc --out ~/Downloads/alice-vlessenc.png
 ./ovpn user export --server <server> --username alice --all-profiles --out ~/Downloads
@@ -268,7 +267,7 @@ A profile is a connection method. Every server starts with `vless-reality-tcp-vi
 
 ```bash
 ./ovpn server profile list <server>
-./ovpn server profile enable <server> vless-xhttp-plain
+./ovpn server profile enable <server> vless-xhttp-vlessenc
 ./ovpn server profile switch <server> <profile>
 ./ovpn server profile disable <server> <profile>
 ```
@@ -278,7 +277,7 @@ A profile is a connection method. Every server starts with `vless-reality-tcp-vi
 - `disable` refuses the primary profile. Old links of a disabled profile stop working after the next deploy.
 - `user link`, `user qr` and `user export` refuse a profile that is not enabled and print the commands that enable it.
 
-Some profiles need an open port or a certificate first. Read [transport profiles](transports.md) before you enable one.
+Newer apps, except O Tunnel, refuse `vless-xhttp-plain`; use `vless-xhttp-vlessenc` instead. Some profiles need an open port or a certificate first. Read [transport profiles](transports.md) before you enable one.
 
 ## Traffic stats
 

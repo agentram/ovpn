@@ -99,7 +99,7 @@ func Link(srv model.Server, u model.User, profile string, opts ...Options) (stri
 	if meta.Kind == "reality" {
 		shortID = firstShortID(srv.RealityShortIDs)
 		if shortID == "" {
-			return "", fmt.Errorf("server %s has no REALITY short-id configured for profile %s; check `ovpn server profile list %s` and try a non-REALITY profile such as %s if it is enabled", srv.Name, profile, srv.Name, model.TransportProfilePlainXHTTP)
+			return "", fmt.Errorf("server %s has no REALITY short-id configured for profile %s; check `ovpn server profile list %s` and try a non-REALITY profile such as %s if it is enabled", srv.Name, profile, srv.Name, model.TransportProfileVLESSEncXHTTP)
 		}
 		if options.NoSpiderX && strings.TrimSpace(options.SpiderX) != "" {
 			return "", fmt.Errorf("use only one of --spider-x or --no-spider-x")

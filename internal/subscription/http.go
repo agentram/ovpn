@@ -102,6 +102,12 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if bundle.ManagedKey != "" {
 		w.Header().Set("OVPN-Subscription-Revision", ProfileRevision(string(data)))
 	}
+	if strings.HasPrefix(r.URL.Path, "/sub/") && bundle.OmitsPlainXHTTP() {
+		if data, err = Encode(bundle.LinkEntries(), now, "base64"); err != nil {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+	}
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.Header().Set("Profile-Title", "base64:"+base64.StdEncoding.EncodeToString([]byte(bundle.Title)))
 	w.Header().Set("Profile-Update-Interval", "6")

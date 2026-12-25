@@ -245,7 +245,7 @@ func TestManagedSubscriptionLabelsPublishAndRefreshWithoutChangingRoutes(t *test
 			t.Fatal("invalid labels changed the published bundle")
 		}
 	}
-	if err := app.issueManagedSubscription(user.Username, user.UUID, "", "code", false); !errors.Is(err, errSubscriptionLabels) {
+	if err := app.issueManagedSubscription(user.Username, user.UUID, "", "code", false, nil); !errors.Is(err, errSubscriptionLabels) {
 		t.Fatalf("invalid labels were not rejected before attempting issuance: %v", err)
 	}
 	if err := os.Remove(labelsPath); err != nil {

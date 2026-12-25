@@ -81,9 +81,7 @@ func (a *App) newServerProfileEnableCmd() *cobra.Command {
 				return err
 			}
 			fmt.Fprintf(a.output(), "enabled profile %s on %s\n", profile, srv.Name)
-			if profile == model.TransportProfilePlainXHTTP {
-				fmt.Fprintln(a.output(), model.PlainXHTTPOperatorNote)
-			}
+			a.printPlainXHTTPNote(*srv, profile)
 			fmt.Fprintln(a.output(), "redeploy the server before using generated links for newly enabled profiles")
 			return nil
 		},
@@ -178,12 +176,23 @@ func (a *App) newServerProfileSwitchCmd() *cobra.Command {
 				return err
 			}
 			fmt.Fprintf(a.output(), "primary profile for %s: %s\n", srv.Name, profile)
+			a.printPlainXHTTPNote(*srv, profile)
 			fmt.Fprintln(a.output(), "redeploy the server before using generated links if the profile was not already live")
 			if warning != "" {
 				fmt.Fprintf(a.output(), "warning: %s\n", warning)
 			}
 			return nil
 		},
+	}
+}
+
+func (a *App) printPlainXHTTPNote(srv model.Server, profile string) {
+	if profile != model.TransportProfilePlainXHTTP {
+		return
+	}
+	fmt.Fprintln(a.output(), model.PlainXHTTPOperatorNote)
+	if !srv.IsTransportProfileEnabled(model.TransportProfileVLESSEncXHTTP) {
+		fmt.Fprintln(a.output(), "note: "+model.PlainXHTTPReplacement(srv))
 	}
 }
 
