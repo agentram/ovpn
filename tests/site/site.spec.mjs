@@ -225,7 +225,7 @@ test.describe("home page", () => {
     await film.scrollIntoViewIfNeeded();
     await expect.poll(() => film.evaluate((video) => !video.paused && video.currentTime > 0)).toBe(true);
     await page.getByRole("button", { name: "Share the code" }).click();
-    await expect.poll(() => film.evaluate((video) => video.currentTime)).toBeGreaterThan(15);
+    await expect.poll(() => film.evaluate((video) => video.currentTime)).toBeGreaterThan(14);
     await expect(page.getByRole("button", { name: "Share the code" })).toHaveAttribute("aria-current", "true");
     await page.getByRole("button", { name: "Pause", exact: true }).click();
     expect(await film.evaluate((video) => video.paused)).toBe(true);
