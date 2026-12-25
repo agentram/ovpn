@@ -231,7 +231,7 @@ func (q *QuotaEnforcer) runtimeAdd(ctx context.Context, inboundTag, email, uuid 
 	return nil
 }
 
-// dropRemoved removes users that this process added and that the policies no longer have, and
+// dropRemoved removes users that this process added and that have no access any more, and
 // replaces those whose email now belongs to another UUID.
 func (q *QuotaEnforcer) dropRemoved(ctx context.Context, policies []model.QuotaUserPolicy, inactive map[string]bool) error {
 	wanted := map[runtimeIdentity]string{}
@@ -241,7 +241,7 @@ func (q *QuotaEnforcer) dropRemoved(ctx context.Context, policies []model.QuotaU
 	var firstErr error
 	for id, uuid := range q.kept {
 		now := wanted[id]
-		if now == uuid {
+		if now == uuid && !inactive[id.email] {
 			continue
 		}
 		if err := q.runtimeRemove(ctx, id.inboundTag, id.email); err != nil {

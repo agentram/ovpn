@@ -243,8 +243,11 @@ class ServerScriptTest(unittest.TestCase):
         self.assertIn("ovpn-xray", self.read("stub/running"))
         self.assertEqual(data.read_text(), "more")
         self.script = real
+        before = len(self.read("stub/calls"))
         self.assertEqual(self.run_script("back")[0], 0)
         self.assertEqual(self.read("stub/volumes/ovpn_ovpn-agent-data/stats.db"), "more")
+        self.assertIn("stop ovpn-agent", self.read("stub/calls")[before:])
+        self.assertIn("ovpn-agent", self.read("stub/running"))
 
     def test_interrupted_stop_can_be_repaired(self):
         self.assertNotEqual(self.run_script("switch", STOP_FAILS="1")[0], 0)

@@ -317,8 +317,9 @@ func TestUnblockedUserComesBackAfterXrayRestart(t *testing.T) {
 	if err := store.ReplaceUserPolicies(ctx, []model.UserPolicy{{Username: "bob", Email: bob, UUID: "uuid-b", InboundTag: tag, Enabled: true}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := xray.RemoveUser(ctx, tag, alice); err != nil {
-		t.Fatal(err)
+	enforce(later)
+	if xray.has(alice) {
+		t.Fatal("a removed user that a late run added is still connected")
 	}
 	enforce(later)
 	if xray.has(alice) {
