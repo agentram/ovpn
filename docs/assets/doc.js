@@ -112,6 +112,7 @@
     // One block of lines; list items call it again for what is indented under them.
     function blocks(rows) {
       const html = [];
+      let tables = 0;
       let text = [];
       const flush = () => {
         if (text.length) html.push(`<p>${inline(text.join(" "))}</p>`);
@@ -152,7 +153,9 @@
           const body = [];
           for (i += 2; i < rows.length && rows[i].includes("|"); i += 1) body.push(cells(rows[i]));
           i -= 1;
-          html.push(`<div class="table" tabindex="0" role="region" aria-label="${t("Table")}"><table><thead><tr>${head.map((cell) => `<th>${inline(cell)}</th>`).join("")}</tr></thead><tbody>${body.map((row) => `<tr>${row.map((cell, i) => `<td data-label="${escapeHtml(plain(head[i] || ""))}">${inline(cell)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`);
+          tables += 1;
+          const label = `${t("Table")} ${tables}: ${head.map(plain).filter(Boolean).join(", ")}`;
+          html.push(`<div class="table" tabindex="0" role="region" aria-label="${escapeHtml(label)}"><table><thead><tr>${head.map((cell) => `<th>${inline(cell)}</th>`).join("")}</tr></thead><tbody>${body.map((row) => `<tr>${row.map((cell, i) => `<td data-label="${escapeHtml(plain(head[i] || ""))}">${inline(cell)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`);
           continue;
         }
         const heading = line.match(/^(#{1,6})\s+(.+)$/);
