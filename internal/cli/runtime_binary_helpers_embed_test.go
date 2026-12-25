@@ -14,7 +14,7 @@ func TestEnsureRuntimeBinaryUsesEmbeddedAssetWithoutSource(t *testing.T) {
 	t.Setenv("HOME", home)
 	t.Setenv("XDG_CACHE_HOME", home)
 
-	got, err := (&App{repoRoot: t.TempDir()}).ensureAgentBinary()
+	got, err := (&App{repoRoot: t.TempDir()}).ensureAgentBinary(model.Server{})
 	if err != nil {
 		t.Fatalf("ensure embedded agent binary: %v", err)
 	}
@@ -39,7 +39,7 @@ func TestEnsureTelegramBotBinaryUsesEmbeddedAssetWithoutSource(t *testing.T) {
 	t.Setenv("HOME", home)
 	t.Setenv("XDG_CACHE_HOME", home)
 
-	got, err := (&App{repoRoot: t.TempDir()}).ensureTelegramBotBinary()
+	got, err := (&App{repoRoot: t.TempDir()}).ensureTelegramBotBinary(model.Server{})
 	if err != nil {
 		t.Fatalf("ensure embedded telegram bot binary: %v", err)
 	}

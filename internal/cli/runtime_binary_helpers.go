@@ -8,15 +8,18 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"time"
 
+	"xraykeeper/internal/model"
 	"xraykeeper/internal/operations"
+	"xraykeeper/internal/preflight"
 	"xraykeeper/internal/runtimeassets"
 	"xraykeeper/internal/version"
 )
 
 // ensureAgentBinary resolves a linux xraykeeper-agent binary to ship: an override path, an embedded asset, or a source build.
-func (a *App) ensureAgentBinary() (string, error) {
-	return a.ensureRuntimeBinary(runtimeBinarySpec{
+func (a *App) ensureAgentBinary(srv model.Server) (string, error) {
+	return a.ensureRuntimeBinary(srv, runtimeBinarySpec{
 		Name:       "xraykeeper-agent",
 		Override:   "XRAYKEEPER_AGENT_BINARY",
 		ArchEnv:    "XRAYKEEPER_AGENT_GOARCH",
@@ -25,8 +28,8 @@ func (a *App) ensureAgentBinary() (string, error) {
 }
 
 // ensureTelegramBotBinary resolves a linux xraykeeper-telegram-bot binary to ship: an override path, an embedded asset, or a source build.
-func (a *App) ensureTelegramBotBinary() (string, error) {
-	return a.ensureRuntimeBinary(runtimeBinarySpec{
+func (a *App) ensureTelegramBotBinary(srv model.Server) (string, error) {
+	return a.ensureRuntimeBinary(srv, runtimeBinarySpec{
 		Name:       "xraykeeper-telegram-bot",
 		Override:   "XRAYKEEPER_TELEGRAM_BOT_BINARY",
 		ArchEnv:    "XRAYKEEPER_TELEGRAM_BOT_GOARCH",
@@ -41,11 +44,11 @@ type runtimeBinarySpec struct {
 	SourcePath string
 }
 
-func (a *App) ensureRuntimeBinary(spec runtimeBinarySpec) (string, error) {
+func (a *App) ensureRuntimeBinary(srv model.Server, spec runtimeBinarySpec) (string, error) {
 	if p := strings.TrimSpace(os.Getenv(spec.Override)); p != "" {
 		return a.validateRuntimeBinaryOverride(spec, p)
 	}
-	goarch, err := normalizedRuntimeGOARCH(strings.TrimSpace(os.Getenv(spec.ArchEnv)), spec.ArchEnv)
+	goarch, err := a.serverGOARCH(srv, spec.ArchEnv)
 	if err != nil {
 		return "", err
 	}
@@ -151,9 +154,36 @@ func (a *App) buildRuntimeBinaryFromSource(spec runtimeBinarySpec, goarch string
 	return out, nil
 }
 
+// serverGOARCH returns the processor type for the programs of a server: the one that the operator
+// set, or the one that the server reports.
+func (a *App) serverGOARCH(srv model.Server, envName string) (string, error) {
+	if raw := strings.TrimSpace(os.Getenv(envName)); raw != "" {
+		return normalizedRuntimeGOARCH(raw, envName)
+	}
+	if a.dryRun || a.offlineSSH {
+		return "amd64", nil
+	}
+	if arch := a.serverArch[srv.Host]; arch != "" {
+		return arch, nil
+	}
+	res, err := a.execRemote(a.newRunner("server.arch"), sshFromServer(srv), 20*time.Second, "uname -m")
+	if err != nil {
+		return "", fmt.Errorf("read the processor type of %s: %w", srv.Name, err)
+	}
+	machine := strings.TrimSpace(res.Stdout)
+	arch := preflight.GOARCH(machine)
+	if arch == "" {
+		return "", fmt.Errorf("the processor type %q of %s is not supported; use an x86-64 or ARM64 server, or set %s", machine, srv.Name, envName)
+	}
+	if a.serverArch == nil {
+		a.serverArch = map[string]string{}
+	}
+	a.serverArch[srv.Host] = arch
+	return arch, nil
+}
+
 func normalizedRuntimeGOARCH(raw string, envName string) (string, error) {
 	allowed := map[string]string{
-		"":         "amd64",
 		"386":      "386",
 		"amd64":    "amd64",
 		"arm":      "arm",

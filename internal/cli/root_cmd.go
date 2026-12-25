@@ -27,6 +27,7 @@ import (
 )
 
 type App struct {
+	serverArch      map[string]string // processor types that this command has read
 	sharedContent   string
 	sharedData      json.RawMessage
 	internal        bool

@@ -35,7 +35,6 @@ This checks SSH access and everything the installation needs, and changes nothin
 - **`Xray says: ...`** This is the reason why Xray refused the configuration. The running server was not changed.
 - **Administrator rights.** The user must be `root` or have passwordless `sudo`. `root` does not need the `sudo` program.
 - **Port `443` is busy.** The report names the program that uses it. Stop it or move it to another port: XrayKeeper needs this one.
-- **The server is ARM64.** Set `XRAYKEEPER_AGENT_GOARCH=arm64` and `XRAYKEEPER_TELEGRAM_BOT_GOARCH=arm64` for `server init`, `deploy` and `update apply`.
 - **The clock is wrong.** Run `sudo timedatectl set-ntp true` on the server, and check the clock of your computer.
 - **Port `19000` or `19001` is busy.** Choose [another local port](security.md#loopback-conflict-policy).
 

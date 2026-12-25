@@ -68,11 +68,11 @@ func (a *App) deployServer(srv model.Server, bootstrap bool) (err error) {
 	runner := a.newRunner("deploy")
 	sshCfg := sshFromServer(srv)
 	a.log().Info("starting deploy workflow", "server", srv.Name, "host", srv.Host, "bootstrap", bootstrap, "dry_run", a.dryRun)
-	agentBinary, err := a.ensureAgentBinary()
+	agentBinary, err := a.ensureAgentBinary(srv)
 	if err != nil {
 		return err
 	}
-	telegramBotBinary, err := a.ensureTelegramBotBinary()
+	telegramBotBinary, err := a.ensureTelegramBotBinary(srv)
 	if err != nil {
 		return err
 	}

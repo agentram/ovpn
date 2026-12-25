@@ -101,7 +101,7 @@ First deploy:
 | --- | --- | --- |
 | Administrator rights | | neither `root` nor passwordless `sudo` |
 | Operating system | not Debian 12+ or Ubuntu 22.04+ | no `apt-get` to install Docker with, or not Linux |
-| Processor | | not x86-64 or ARM64, or not the type set in `XRAYKEEPER_AGENT_GOARCH` (default `amd64`) |
+| Processor | | not x86-64 or ARM64, or not the type set in `XRAYKEEPER_AGENT_GOARCH` |
 | Free memory with swap | under 400 MiB | under 150 MiB |
 | Free disk space | under 3 GiB | under 1 GiB, or 500 MiB if Docker is installed |
 | Docker | no compose plugin | installed, but does not run |

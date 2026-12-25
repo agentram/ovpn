@@ -73,9 +73,9 @@ func (a *App) preflightTarget(srv model.Server) preflight.Target {
 	if port, err := strconv.Atoi(a.agentHostPort()); err == nil {
 		target.Ports = append(target.Ports, preflight.Port{Number: port, Loopback: true, Hint: "Or choose another local port for XrayKeeper with `XRAYKEEPER_AGENT_HOST_PORT`."})
 	}
-	// The type of a program that the operator supplies is not known.
-	if strings.TrimSpace(os.Getenv("XRAYKEEPER_AGENT_BINARY")) == "" {
-		if arch, err := normalizedRuntimeGOARCH(strings.TrimSpace(os.Getenv("XRAYKEEPER_AGENT_GOARCH")), "XRAYKEEPER_AGENT_GOARCH"); err == nil {
+	// Without a setting the programs follow the server, and the type of a supplied program is not known.
+	if wanted := strings.TrimSpace(os.Getenv("XRAYKEEPER_AGENT_GOARCH")); wanted != "" && strings.TrimSpace(os.Getenv("XRAYKEEPER_AGENT_BINARY")) == "" {
+		if arch, err := normalizedRuntimeGOARCH(wanted, "XRAYKEEPER_AGENT_GOARCH"); err == nil {
 			target.Arch = arch
 		}
 	}
