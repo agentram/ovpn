@@ -128,12 +128,11 @@ func TestUserPlansRefuseNamesThatDifferOnlyInCase(t *testing.T) {
 		if err == nil {
 			t.Fatalf("%s was planned", request.Action)
 		}
-		requireBothNames(t, err.Error())
-		// Desk knows errors by their codes.
-		control.interactive = true
-		if _, err := control.Prepare(app.ctx, request); err == nil || err.Error() != "USER_ASSIGNMENT_CONFLICT" {
+		// Desk knows errors by their codes; the command line prints the detail.
+		if err.Error() != "USER_ASSIGNMENT_CONFLICT" {
 			t.Fatalf("%s in Desk: %v", request.Action, err)
 		}
+		requireBothNames(t, errorDetail(err).Error())
 	}
 }
 
