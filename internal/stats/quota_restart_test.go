@@ -213,3 +213,89 @@ func TestQuotaBlockIsRetriedForAnInboundThatFailed(t *testing.T) {
 		t.Fatalf("removes = %v, want one in each run", rt.removes)
 	}
 }
+
+// The configuration was saved while alice was over the limit, so a restart loads Xray without her.
+func TestUnblockedUserComesBackAfterXrayRestart(t *testing.T) {
+	ctx := context.Background()
+	store, err := remote.Open(ctx, filepath.Join(t.TempDir(), "data"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	const alice, bob, tag = "alice@example.com", "bob@example.com", "vless-reality"
+	now := time.Date(2026, 4, 2, 1, 0, 0, 0, time.UTC)
+	quota := int64(100)
+	policies := []model.QuotaUserPolicy{
+		{Email: alice, UUID: "uuid-a", InboundTag: tag, QuotaEnabled: true, MonthlyQuotaByte: &quota},
+		{Email: bob, UUID: "uuid-b", InboundTag: tag, QuotaEnabled: true, MonthlyQuotaByte: &quota},
+	}
+	setUsers := func(expiry *time.Time, enabled bool) {
+		t.Helper()
+		if err := store.ReplaceUserPolicies(ctx, []model.UserPolicy{{Username: "alice", Email: alice, UUID: "uuid-a", InboundTag: tag, Enabled: enabled, ExpiryAt: expiry}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	setUsers(nil, true)
+	if err := store.ReplaceQuotaPolicies(ctx, policies); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.AddDelta(ctx, alice, 100, 0, now); err != nil {
+		t.Fatal(err)
+	}
+	xray := newFakeXray(map[string][]string{tag: {bob}})
+	enforcer := &QuotaEnforcer{Store: store, Runtime: xray}
+	enforce := func(at time.Time) {
+		t.Helper()
+		if err := enforcer.Enforce(ctx, at); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	enforce(now)
+	xray.restart()
+	enforce(now.Add(time.Minute))
+	if xray.has(alice) {
+		t.Fatal("a user over the limit has access after a restart")
+	}
+
+	later := now.Add(DefaultQuotaWindow + 24*time.Hour)
+	enforce(later)
+	if !xray.has(alice) {
+		t.Fatal("the window moved on, but the user is still blocked")
+	}
+	xray.restart()
+	enforcer = &QuotaEnforcer{Store: store, Runtime: xray} // the agent restarts with the server
+	enforce(later)
+	if !xray.has(alice) {
+		t.Fatal("a restart took the access away again")
+	}
+
+	// Access that ended for another reason does not come back.
+	past := later.Add(-time.Hour)
+	for _, end := range []func(){func() { setUsers(&past, true) }, func() { setUsers(nil, false) }} {
+		end()
+		xray.restart()
+		enforce(later)
+		if xray.has(alice) {
+			t.Fatal("an expired or disabled user came back")
+		}
+	}
+	setUsers(nil, true)
+	enforce(later)
+
+	// The CLI removes the user while a run still works with the older policies and adds them.
+	if err := xray.RemoveUser(ctx, tag, alice); err != nil {
+		t.Fatal(err)
+	}
+	enforce(later)
+	if !xray.has(alice) {
+		t.Fatal("the test needs the late addition")
+	}
+	if err := store.ReplaceQuotaPolicies(ctx, policies[1:]); err != nil {
+		t.Fatal(err)
+	}
+	enforce(later)
+	if xray.has(alice) || !xray.has(bob) {
+		t.Fatalf("after the removal: alice=%v bob=%v", xray.has(alice), xray.has(bob))
+	}
+}

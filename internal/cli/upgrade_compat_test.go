@@ -174,7 +174,7 @@ func TestUpgradeFrom1112KeepsServerConfig(t *testing.T) {
 	}
 }
 
-func TestUpgradeFrom1112KeepsAQuotaBlockedUserInTheFile(t *testing.T) {
+func TestUpgradeFrom1112QuotaBlockedUserLeavesRuntime(t *testing.T) {
 	clearRenderEnv(t)
 	app, srv := openUpgradeFixture(t)
 	app.dryRun = false
@@ -187,8 +187,8 @@ func TestUpgradeFrom1112KeepsAQuotaBlockedUserInTheFile(t *testing.T) {
 	if !strings.Contains(string(raw), "11111111-1111-4111-8111-111111111111") {
 		t.Fatal("active user missing from rendered config")
 	}
-	if !strings.Contains(string(raw), "22222222-2222-4222-8222-222222222222") {
-		t.Fatal("quota-blocked user is missing: a restart after the window moved on would leave this user without access")
+	if strings.Contains(string(raw), "22222222-2222-4222-8222-222222222222") {
+		t.Fatal("quota-blocked user is still in the rendered config")
 	}
 	if strings.Contains(string(raw), "33333333-3333-4333-8333-333333333333") {
 		t.Fatal("disabled user is in the rendered config")

@@ -703,8 +703,9 @@ func (a *App) usersForRuntimeConfig(srv model.Server, users []model.User) ([]mod
 			u.Enabled = false
 		}
 		if row, ok := blocked[u.Email]; ok {
-			// The file keeps the user: the agent blocks again after every start of Xray, and once
-			// the window moves on, a restart must not take the access away again.
+			// The agent adds the user again when the window moves on, also after a restart of Xray.
+			a.log().Info("excluding quota-blocked user from rendered runtime config", "server", srv.Name, "username", u.Username, "email", u.Email)
+			u.Enabled = false
 			u.QuotaBlocked = true
 			u.QuotaBlockedAt = row.BlockedAt
 		}

@@ -17,6 +17,7 @@ import shutil
 import sqlite3
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 MARKER = "This workspace moved to XrayKeeper. Use xraykeeper or XrayKeeper Desk.\n"
@@ -28,9 +29,21 @@ old=/opt/ovpn
 new=/opt/xraykeeper
 kept=/opt/ovpn-backups/before-xraykeeper
 textfile=/var/lib/ovpn-node-exporter-textfile
-say() { echo "server: $*"; }
-# A domain or an address of the operator may contain the old name.
-rename() { sed -e '/^\(domain=\|destemail\|sender\)/!s/ovpn/xraykeeper/g' -e 's/OVPN/XrayKeeper/g'; }
+if [ "$1" != state ]; then
+  # A dropped SSH session must not stop the work halfway: docker writes to the log, not to the session.
+  trap '' HUP PIPE
+  mkdir -p "$kept"
+  exec 3>&1 9>"$kept/lock" >>"$kept/log" 2>&1
+  flock -n 9 || { echo "server: another move works on this server" >&3; exit 1; }
+fi
+say() { echo "server: $*"; echo "server: $*" >&3 || true; }
+stop_() { say "$*"; exit 1; }
+# Only names of this program: a domain or an address of the operator may contain the old name.
+rename() {
+  sed -E -e 's#(/opt/|/var/lib/|/var/log/|/var/lock/|/usr/local/sbin/|/usr/local/lib/|/tmp/)ovpn#\1xraykeeper#g' \
+    -e 's/\bovpn-(xray|web|agent|delivery|haproxy|conntrack|tor|camouflage|node)/xraykeeper-\1/g' \
+    -e 's/\bovpn_(host|tor)/xraykeeper_\1/g'
+}
 compose() (
   cd "$1"
   shift
@@ -39,6 +52,7 @@ compose() (
   docker compose --env-file .env $files "$@"
 )
 volume_dir() { docker volume inspect "$1" --format '{{.Mountpoint}}'; }
+installed() { [ -f "$new/docker-compose.yml" ] || docker ps -a --format '{{.Names}}' | grep -q '^xraykeeper-'; }
 host_files() {
   for f in /etc/ssh/sshd_config.d/50-$1-hardening.conf /etc/systemd/system/$1-conntrack-metrics.service \
     /etc/systemd/system/$1-conntrack-metrics.timer /etc/systemd/journald.conf.d/60-$1.conf \
@@ -50,36 +64,43 @@ host_files() {
     if [ -f "$f" ]; then echo "$f"; fi
   done
 }
-# units <from> <to>: hands enabled timers over from one name to the other.
-units() {
-  command -v systemctl >/dev/null 2>&1 || return 0
-  for unit in conntrack-metrics tor-exit-update; do
-    if systemctl is-enabled "$1-$unit.timer" >/dev/null 2>&1; then
-      systemctl disable --now "$1-$unit.timer" >/dev/null 2>&1 || true
-      echo "$2-$unit.timer" >>"$kept/timers"
-    fi
-  done
-}
+# timers <on|off> <name>: the timers that OVPN had, under the given name.
 timers() {
   command -v systemctl >/dev/null 2>&1 || return 0
-  systemctl daemon-reload
-  while read -r timer; do systemctl enable --now "$timer" >/dev/null 2>&1; done <"$kept/timers"
-  if systemctl is-active fail2ban >/dev/null 2>&1; then systemctl restart fail2ban; fi
+  if [ "$1" = on ]; then systemctl daemon-reload; fi
+  while read -r timer; do
+    if [ "$1" = on ]; then systemctl enable --now "$2-$timer.timer"; else systemctl disable --now "$2-$timer.timer" || true; fi
+  done <"$kept/timers"
+  if [ "$1" = on ] && systemctl is-active --quiet fail2ban; then systemctl restart fail2ban || true; fi
+}
+
+# state_ changes nothing and prints one word.
+state_() {
+  if installed; then
+    if [ -e "$kept/moving" ]; then echo interrupted; else echo moved; fi
+  elif [ -e "$kept/moving" ]; then echo interrupted
+  elif [ ! -f "$old/docker-compose.yml" ]; then echo none
+  elif [ "$(df -Pk /opt | awk 'NR==2 {print $4}')" -lt 524288 ]; then echo full
+  else echo ready; fi
 }
 
 switch_() {
-  [ -f "$old/docker-compose.yml" ] || { say "no OVPN in $old"; exit 1; }
-  [ ! -e "$new" ] || [ -z "$(ls -A "$new")" ] || { say "$new exists already"; exit 1; }
-  mkdir -p "$kept"
-  rm -f "$kept/monitoring" "$kept/timers"
-  : >"$kept/timers"
+  # Record what runs before anything stops; "moving" makes `back` know that OVPN may be down.
+  rm -f "$kept/monitoring" "$kept/timers" "$kept/host-files" "$kept/host-files.tgz"
   if docker ps --format '{{.Names}}' | grep -q '^ovpn-prometheus$'; then : >"$kept/monitoring"; fi
-  free=$(df -Pk /opt | awk 'NR==2 {print $4}')
-  [ "$free" -gt 524288 ] || { say "less than 512 MB free"; exit 1; }
+  : >"$kept/timers"
+  if command -v systemctl >/dev/null 2>&1; then
+    for timer in conntrack-metrics tor-exit-update; do
+      if systemctl is-enabled --quiet "ovpn-$timer.timer"; then echo "$timer" >>"$kept/timers"; fi
+    done
+  fi
+  : >"$kept/moving"
+  : >"$kept/stopped"
+  # Subscriptions can arrive here before the server itself is moved.
+  if [ -e "$new" ]; then mv "$new" "$kept/early-$(date +%s)"; fi
 
   say "stopping OVPN"
   compose "$old" stop
-  touch "$kept/stopped"
 
   say "copying certificates and traffic counters"
   install -d -m "$(stat -c %a "$old")" -o "$(stat -c %u "$old")" -g "$(stat -c %g "$old")" "$new"
@@ -94,19 +115,17 @@ switch_() {
 
   say "renaming the host settings"
   host_files ovpn >"$kept/host-files"
-  tar -czf "$kept/host-files.tgz" -C / -T "$kept/host-files" --transform 's,^/,,' 2>/dev/null
-  units ovpn xraykeeper
+  tar -czf "$kept/host-files.tgz.part" -C / -T "$kept/host-files" --transform 's,^/,,'
+  mv "$kept/host-files.tgz.part" "$kept/host-files.tgz"
+  timers off ovpn
   while read -r f; do
-    g=$(printf '%s\n' "$f" | rename)
+    g=$(printf '%s\n' "$f" | sed 's/ovpn/xraykeeper/g')
     cp -a "$f" "$g"
     rename <"$f" >"$g"
     rm -f "$f"
   done <"$kept/host-files"
-  if [ -d "$textfile" ]; then
-    # The writer of these files runs under the new name now and fills the folder again.
-    install -d -m "$(stat -c %a "$textfile")" /var/lib/xraykeeper-node-exporter-textfile
-  fi
-  timers
+  if [ -d "$textfile" ]; then install -d -m "$(stat -c %a "$textfile")" /var/lib/xraykeeper-node-exporter-textfile; fi
+  timers on xraykeeper
   if [ -e "$kept/monitoring" ]; then say "monitoring was on"; fi
 }
 
@@ -121,41 +140,42 @@ finish_() {
     mkdir -p "$new/monitoring/secrets"
     cp -a "$old/monitoring/secrets/." "$new/monitoring/secrets/"
   fi
+  rm -f "$kept/moving"
 }
 
 back_() {
-  [ -e "$kept/stopped" ] || { say "OVPN was not stopped by this script; nothing to do"; exit 0; }
+  [ -e "$kept/stopped" ] || stop_ "OVPN was not stopped by this script; nothing was changed"
+  : >"$kept/moving"
   say "stopping XrayKeeper"
-  docker ps -aq --filter label=com.docker.compose.project=xraykeeper | xargs -r docker rm -f >/dev/null
-  docker network ls -q --filter label=com.docker.compose.project=xraykeeper | xargs -r docker network rm >/dev/null
+  docker ps -aq --filter label=com.docker.compose.project=xraykeeper | xargs -r docker rm -f
+  docker network ls -q --filter label=com.docker.compose.project=xraykeeper | xargs -r docker network rm
   if docker volume inspect xraykeeper_xraykeeper-agent-data >/dev/null 2>&1; then
-    say "copying the traffic counters back"
     from=$(volume_dir xraykeeper_xraykeeper-agent-data)
-    to=$(volume_dir ovpn_ovpn-agent-data)
-    if [ -s "$from/stats.db" ]; then
+    # Without a finished copy the old counters are the good ones.
+    if [ -s "$from/stats.db" ] && [ -s "$kept/host-files.tgz" ]; then
+      say "copying the traffic counters back"
+      to=$(volume_dir ovpn_ovpn-agent-data)
       rm -f "$to/stats.db" "$to/stats.db-wal" "$to/stats.db-shm"
       cp -a "$from/." "$to/"
     fi
-    docker volume ls -q --filter label=com.docker.compose.project=xraykeeper | xargs -r docker volume rm >/dev/null
+    docker volume rm xraykeeper_xraykeeper-agent-data
   fi
+  # A certificate can be renewed after the move.
+  if [ -d "$new/certs" ] && [ -d "$old/certs" ]; then cp -au "$new/certs/." "$old/certs/"; fi
   if [ -d "$new/delivery/invites" ] && [ -d "$old/delivery/invites" ]; then cp -a "$new/delivery/invites/." "$old/delivery/invites/"; fi
-  if [ -s "$kept/host-files" ]; then
+  if [ -s "$kept/host-files" ] && [ -s "$kept/host-files.tgz" ]; then
     say "restoring the host settings"
-    : >"$kept/timers"
-    units xraykeeper ovpn
+    timers off xraykeeper
     tar -xzf "$kept/host-files.tgz" -C /
     host_files xraykeeper | xargs -r rm -f
-    timers
   fi
-  if [ -e "$new" ]; then
-    rm -rf "$kept/failed"
-    mv "$new" "$kept/failed"
-  fi
+  timers on ovpn
+  if [ -e "$new" ]; then mv "$new" "$kept/unused-$(date +%s)"; fi
   say "starting OVPN"
   scale=""
   if [ -e "$kept/monitoring" ] && [ ! -s "$old/monitoring/secrets/telegram_bot_token" ]; then scale="--scale ovpn-telegram-bot=0"; fi
   compose "$old" up -d $scale
-  rm -f "$kept/stopped"
+  rm -f "$kept/stopped" "$kept/moving"
 }
 "$1_"
 """
@@ -176,15 +196,21 @@ def counts(db):
 
 
 def rewrite_paths(db, old, new):
+    home = f"{Path.home()}/"
+    # The CLI also takes paths that start with ~.
+    pairs = [(f"{old}/", f"{new}/")]
+    if f"{old}/".startswith(home) and f"{new}/".startswith(home):
+        pairs.append((f"~/{str(old)[len(home):]}/", f"~/{str(new)[len(home):]}/"))
     changed = 0
     for table in counts(db):
         for _, column, kind, *_ in db.execute(f'pragma table_info("{table}")').fetchall():
             if "BLOB" in kind.upper():
                 continue
-            changed += db.execute(
-                f'update "{table}" set "{column}" = replace("{column}", ?, ?) '
-                f"where typeof(\"{column}\") = 'text' and instr(\"{column}\", ?) > 0",
-                (f"{old}/", f"{new}/", f"{old}/")).rowcount
+            for before, after in pairs:
+                changed += db.execute(
+                    f'update "{table}" set "{column}" = replace("{column}", ?, ?) '
+                    f"where typeof(\"{column}\") = 'text' and instr(\"{column}\", ?) > 0",
+                    (before, after, before)).rowcount
     return changed
 
 
@@ -238,16 +264,15 @@ def move_workspace_back(old, new):
         fail(f"{kept} does not exist")
     if names := running():
         fail(f"quit {', '.join(names)} first")
-    if old.is_file() and old.read_text() == MARKER:
-        old.unlink()
-    if old.exists():
+    marker = old.is_file() and old.read_text() == MARKER
+    if old.exists() and not marker:
         fail(f"{old} exists already")
     if new.exists():
-        aside = new.with_name(new.name + "-not-used")
-        if aside.exists():
-            fail(f"{aside} exists already")
+        aside = new.with_name(f"{new.name}-not-used-{time.time_ns()}")
         new.rename(aside)
         print(f"the XrayKeeper workspace is now {aside}")
+    if marker:
+        old.unlink()
     kept.rename(old)
     print(f"{old} is in use again")
 
@@ -259,22 +284,31 @@ class Server:
             fail(f"no XrayKeeper workspace in {workspace}; run `workspace` first")
         self.name, self.binary, self.workspace = name, binary, workspace
         with sqlite3.connect(self.path) as db:
-            row = db.execute("select host, ssh_user, ssh_port, ssh_identity_file, ssh_known_hosts_file, last_deploy_at "
+            row = db.execute("select host, ssh_user, ssh_port, ssh_identity_file, ssh_known_hosts_file, last_deploy_at, enabled "
                              "from servers where name = ?", (name,)).fetchone()
         if row is None:
             fail(f"no server {name}")
-        self.host, self.user, self.port, self.identity, self.known_hosts, self.deployed = row
+        self.host, self.user, self.port, self.identity, self.known_hosts, self.deployed, self.enabled = row
 
     def remote(self, action):
         argv = ["ssh", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes", "-o", "ConnectTimeout=15",
-                "-p", str(self.port or 22)]
+                "-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=8", "-p", str(self.port or 22)]
         if self.identity:
             argv += ["-i", os.path.expanduser(self.identity)]
         if self.known_hosts:
-            argv += ["-o", f"UserKnownHostsFile={os.path.expanduser(self.known_hosts)}"]
+            argv += ["-o", 'UserKnownHostsFile="{}"'.format(os.path.expanduser(self.known_hosts))]
         shell = "sh -s" if self.user == "root" else "sudo -n sh -s"
         argv += [f"{self.user}@{self.host}", f"{shell} {action}"]
-        return subprocess.run(argv, input=SERVER_SCRIPT, text=True, stdout=subprocess.PIPE)
+        result = subprocess.run(argv, input=SERVER_SCRIPT, text=True, stdout=subprocess.PIPE)
+        if action != "state":
+            print(result.stdout, end="", flush=True)
+        return result
+
+    def state(self):
+        result = self.remote("state")
+        if result.returncode != 0:
+            fail(f"could not check {self.name}; nothing was changed")
+        return result.stdout.strip()
 
     def set_deployed(self, value):
         with sqlite3.connect(self.path) as db:
@@ -284,30 +318,44 @@ class Server:
         sys.stdout.flush()
         return subprocess.run([self.binary, "--data-dir", str(self.workspace), *args]).returncode
 
-    def finish(self):
-        result = self.remote("finish")
-        print(result.stdout, end="")
-        return result.returncode == 0
-
     def back(self):
-        result = self.remote("back")
-        print(result.stdout, end="")
-        return result.returncode
+        return self.remote("back").returncode
+
+    def return_to_ovpn(self):
+        print("the move did not finish; going back to OVPN", flush=True)
+        self.set_deployed(self.deployed)
+        for attempt in range(4):
+            if attempt:
+                time.sleep(15)
+            if self.back() == 0:
+                fail(f"{self.name} runs OVPN as before")
+        fail(f"OVPN is NOT running on {self.name}: run `server {self.name} --back` as soon as the server answers. "
+             "Its log is /opt/ovpn-backups/before-xraykeeper/log")
 
     def move(self):
-        if self.cli("version") != 0:
-            fail(f"{self.binary} does not run")
-        result = self.remote("switch")
-        print(result.stdout, end="")
-        # The first deploy of this version: the agent that is asked for traffic limits is not there yet.
-        self.set_deployed(None)
-        # `server init` checks the server, copies the subscriptions and starts the new version.
-        if result.returncode != 0 or self.cli("server", "init", self.name) != 0 or not self.finish():
-            print("the move failed; going back to OVPN")
-            self.set_deployed(self.deployed)
-            if self.back() != 0:
-                fail(f"OVPN did not start again on {self.name}: run `server {self.name} --back`")
-            fail(f"{self.name} runs OVPN as before")
+        # Everything that can be wrong on this computer is checked while OVPN still runs.
+        if forgotten := sorted(name for name in os.environ if name.startswith("OVPN_")):
+            fail(f"rename these settings to XRAYKEEPER_* first: {', '.join(forgotten)}")
+        if not self.enabled:
+            fail(f"{self.name} is out of use; put it back into use with OVPN first, or remove it")
+        if self.cli("version") != 0 or self.cli("--dry-run", "deploy", self.name) != 0:
+            fail("XrayKeeper cannot prepare this server; nothing was changed")
+        state = self.state()
+        if state == "interrupted":
+            fail(f"an earlier move of {self.name} was interrupted: run `server {self.name} --back`, then move it again")
+        if state != "ready":
+            fail({"moved": f"{self.name} runs XrayKeeper already", "none": f"no OVPN on {self.name}",
+                  "full": f"less than 512 MB free on {self.name}"}.get(state, f"unexpected answer of {self.name}: {state}"))
+        try:
+            result = self.remote("switch")
+            # The first deploy of this version: the agent that is asked for traffic limits is not there yet.
+            self.set_deployed(None)
+            # `server init` checks the server, copies the subscriptions and starts the new version.
+            done = result.returncode == 0 and self.cli("server", "init", self.name) == 0 and self.remote("finish").returncode == 0
+        except KeyboardInterrupt:
+            done = False
+        if not done:
+            self.return_to_ovpn()
         if "monitoring was on" in result.stdout and self.cli("server", "monitor", "up", self.name) != 0:
             print(f"warning: monitoring did not start; run `xraykeeper server monitor up {self.name}`")
         if self.cli("doctor", self.name) != 0:
@@ -327,6 +375,7 @@ def main():
     server.add_argument("--back", action="store_true")
     server.add_argument("--xraykeeper", default="xraykeeper", metavar="PATH", help="the xraykeeper program")
     args = parser.parse_args()
+    os.umask(0o077)
     old, new = args.old.expanduser().absolute(), args.new.expanduser().absolute()
     if args.command == "workspace":
         (move_workspace_back if args.back else move_workspace)(old, new)

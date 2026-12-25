@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"xraykeeper/internal/model"
 	"xraykeeper/internal/store/remote"
 )
 
@@ -22,8 +23,8 @@ type RuntimeManager interface {
 
 // QuotaEnforcer applies hard rolling-window caps by removing users from the live Xray inbound when
 // they exceed their quota, then adding them back automatically when usage drops below the cap.
-// A block is applied again on every run: after a restart Xray loads its config file, which still
-// has the user.
+// Both are applied again on every run, because after a restart Xray loads its config file: it still
+// has a user who was blocked later, and lacks a user who was blocked when it was written.
 type QuotaEnforcer struct {
 	Store                     *remote.Store
 	Runtime                   RuntimeManager
@@ -37,7 +38,12 @@ type QuotaEnforcer struct {
 
 	// mu keeps a run that read older policies from removing a user that a later run unblocked.
 	mu sync.Mutex
+	// kept are the users that this process added after a block. One who leaves the policies is
+	// removed again: a run with older policies can add a user right after the CLI removed them.
+	kept map[runtimeIdentity]bool
 }
+
+type runtimeIdentity struct{ inboundTag, email string }
 
 // Enforce blocks users whose rolling-window usage meets their quota and unblocks those that have dropped back below it.
 func (q *QuotaEnforcer) Enforce(ctx context.Context, now time.Time) error {
@@ -71,11 +77,19 @@ func (q *QuotaEnforcer) Enforce(ctx context.Context, now time.Time) error {
 	if err != nil {
 		return err
 	}
+	users, err := q.Store.ListUserPolicies(ctx)
+	if err != nil {
+		return err
+	}
+	inactive := map[string]bool{}
+	for _, u := range users {
+		inactive[u.Email] = inactive[u.Email] || !model.IsEffectivelyEnabled(u.Enabled, u.ExpiryAt, windowEnd)
+	}
 
 	blockedEmails := map[string]bool{}
 	over80Emails := map[string]bool{}
 	over95Emails := map[string]bool{}
-	var firstErr error
+	firstErr := q.dropRemoved(ctx, policies)
 
 	for _, p := range policies {
 		quota := defaultQuota
@@ -83,12 +97,20 @@ func (q *QuotaEnforcer) Enforce(ctx context.Context, now time.Time) error {
 			quota = *p.MonthlyQuotaByte
 		}
 
-		state := states[p.Email]
+		state, hadBlock := states[p.Email]
 		isBlocked := state.Blocked
+		keep := func() {
+			if hadBlock && !inactive[p.Email] {
+				if err := q.runtimeAdd(ctx, p.InboundTag, p.Email, p.UUID); err != nil {
+					firstErr = combineFirst(firstErr, fmt.Errorf("keep access of %s after a block: %w", p.Email, err))
+				}
+			}
+		}
 		usage := usageByEmail[p.Email]
 
 		if !p.QuotaEnabled {
 			if !isBlocked {
+				keep()
 				continue
 			}
 			if err := q.runtimeAdd(ctx, p.InboundTag, p.Email, p.UUID); err != nil {
@@ -144,6 +166,7 @@ func (q *QuotaEnforcer) Enforce(ctx context.Context, now time.Time) error {
 		}
 
 		if usage < quota {
+			keep()
 			continue
 		}
 
@@ -180,13 +203,36 @@ func (q *QuotaEnforcer) runtimeAdd(ctx context.Context, inboundTag, email, uuid 
 		return fmt.Errorf("runtime identity is incomplete")
 	}
 	if err := q.Runtime.AddUser(ctx, inboundTag, email, uuid); err != nil {
-		if isRuntimeAlreadyPresentError(err) {
-			return nil
+		if !isRuntimeAlreadyPresentError(err) {
+			q.recordEvent("unblock", "error")
+			return err
 		}
-		q.recordEvent("unblock", "error")
-		return err
 	}
+	if q.kept == nil {
+		q.kept = map[runtimeIdentity]bool{}
+	}
+	q.kept[runtimeIdentity{inboundTag, email}] = true
 	return nil
+}
+
+// dropRemoved removes users that this process added and that the policies no longer have.
+func (q *QuotaEnforcer) dropRemoved(ctx context.Context, policies []model.QuotaUserPolicy) error {
+	wanted := map[runtimeIdentity]bool{}
+	for _, p := range policies {
+		wanted[runtimeIdentity{p.InboundTag, p.Email}] = true
+	}
+	var firstErr error
+	for id := range q.kept {
+		if wanted[id] {
+			continue
+		}
+		if err := q.runtimeRemove(ctx, id.inboundTag, id.email); err != nil {
+			firstErr = combineFirst(firstErr, fmt.Errorf("remove %s, who has no access any more: %w", id.email, err))
+			continue
+		}
+		delete(q.kept, id)
+	}
+	return firstErr
 }
 
 // runtimeRemove removes a user from the live inbound, validating that the runtime identity is complete.

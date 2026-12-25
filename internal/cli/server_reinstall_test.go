@@ -142,8 +142,8 @@ func TestReinstallRendersTheSameUsersAndKeys(t *testing.T) {
 	want := renderFixtureConfig(t, app, *all)
 	app.remoteHTTPHook = quotaStatusHook(users[0].Email)
 	limited := renderFixtureConfig(t, app, *all)
-	if !reflect.DeepEqual(want, limited) {
-		t.Fatal("a user over the limit left the saved configuration")
+	if reflect.DeepEqual(want, limited) {
+		t.Fatal("a user over the limit was rendered")
 	}
 
 	// After a reinstall the agent and its counters are gone, so a block saved in the local state has

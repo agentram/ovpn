@@ -111,7 +111,7 @@ stay manual, because both interrupt connections:
 
 ## Move from OVPN 1.x
 
-XrayKeeper is the new name of OVPN. The commands, folders and containers have new names too, so version 2.0 needs one move of the workspace on your computer and of each server. Links, QR codes, users, keys, subscriptions and traffic counters stay the same. The history of Grafana and Prometheus starts again.
+XrayKeeper is the new name of OVPN. The commands, folders and containers have new names too, so version 2.0 needs one move of the workspace on your computer and of each server. Links, QR codes, users, keys, subscriptions and traffic counters stay the same. The history of Grafana and Prometheus starts again. The default Grafana login is now `xraykeeper` instead of `ovpn`; the password stays.
 
 You need Python 3.9+ on your computer (macOS or Linux) and OVPN 1.24 on every server.
 
@@ -129,13 +129,15 @@ You need Python 3.9+ on your computer (macOS or Linux) and OVPN 1.24 on every se
    python3 move-from-ovpn.py workspace
    ```
 
-4. Move the servers one by one. Expect about a minute without a connection on each:
+4. Move the servers one by one, first the one that delivers subscriptions. Expect about a minute without a connection on each. Until all of them are moved, run no other commands and keep Desk closed:
 
    ```bash
    python3 move-from-ovpn.py server <server> --xraykeeper ./xraykeeper
    ```
 
-If the new version does not start, the script starts OVPN on that server again. To go back later, run `server <server> --back` for each server and then `workspace --back`. This drops the changes made after the move, except traffic and device activations.
+If the new version does not start, the script starts OVPN on that server again. If your computer goes offline in the middle, run `server <server> --back` and then move the server again; the log is in `/opt/ovpn-backups/before-xraykeeper/log` on the server. To go back later, run `server <server> --back` for each server and then `workspace --back`. This drops the changes made after the move, except traffic and device activations.
+
+A server that is out of use is not moved: put it back into use with OVPN first, or remove it. If you prepare servers with Ansible, rename the variables `ovpn_*` in your inventory to `xraykeeper_*`, and run the new playbooks only after the move.
 
 The old files in `/opt/ovpn` and the old backups in `/opt/ovpn-backups` stay on the server. XrayKeeper cannot restore those backups. When everything has worked for a few weeks, remove what is left:
 

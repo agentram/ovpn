@@ -77,7 +77,7 @@ func TestRuntimeHelpersQuotaBlockedFilteringAndApply(t *testing.T) {
 	if err != nil {
 		t.Fatalf("usersForRuntimeConfig: %v", err)
 	}
-	if !filtered[0].Enabled || !filtered[1].Enabled || !filtered[1].QuotaBlocked || filtered[2].Enabled {
+	if !filtered[0].Enabled || filtered[1].Enabled || !filtered[1].QuotaBlocked || filtered[2].Enabled {
 		t.Fatalf("unexpected filtered users: %+v", filtered)
 	}
 	if err := app.applyRuntimeUser(*srv, users[0], true); !errors.Is(err, errRuntimeQuotaBlocked) {
