@@ -17,9 +17,24 @@ Transport profiles make that explicit: keep the default compatibility profile li
 | `vless-reality-tcp-vision` | default | `443/tcp` | VLESS + REALITY. Works with the most clients. |
 | `vless-tcp-tls-selfsni-web` | camouflage | `443/tcp` | TLS with a real certificate and an ordinary web page for other visitors. Cannot run next to REALITY: both need `443/tcp`. |
 | `vless-xhttp-vlessenc` | fallback | `13180/tcp` | XHTTP with VLESS Encryption: forward secrecy and replay protection. Not a defence against traffic analysis by itself. |
-| `vless-xhttp-plain` | fallback | `13179/tcp` | XHTTP without transport security, for affected networks. The last fallback. |
+| `vless-xhttp-plain` | fallback | `13179/tcp` | XHTTP without transport security. Works in O Tunnel; [newer apps refuse it](#plain-xhttp). The last fallback. |
 
 The former `vless-reality-xhttp` and `vless-ws-tls-web` profiles are removed from the supported profile set. When an old local database contains one of those names, `ovpn` drops it while normalizing the server record; it is not listed, rendered, or available for new links. No manual cleanup command is required.
+
+### Plain XHTTP
+
+Since July 2026, apps on Xray refuse VLESS without TLS or VLESS Encryption to a public address, so
+`vless-xhttp-plain` works only in O Tunnel and in apps with an older core. Use
+`vless-xhttp-vlessenc` instead: it has the same shape and is encrypted.
+
+- A new managed subscription link leaves the profile out when the server offers another one. O Tunnel
+  gets it with a setup code. Add `--plain-xhttp` to `user subscription create` or `issue` to list it.
+- Subscriptions created before this change and links that people already use stay as they are.
+- `doctor` gives a hint while the plain profile is on and the encrypted one is off.
+
+An HA proxy does not support `vless-xhttp-vlessenc`; use `vless-tcp-tls-selfsni-web` or REALITY there.
+
+### Notes
 
 The fallback profiles are not magic. They give you controlled A/B testing and faster rotation when a network path degrades.
 The `vless-xhttp-plain` profile deliberately has `security=none`, `path=/`, and no REALITY parameters because it matches simple XHTTP profiles seen working in the field. That means Xray does not add REALITY/TLS transport security on this profile. HTTPS destinations inside the tunnel are still protected by HTTPS, but the VLESS/XHTTP transport itself is not protected like the REALITY profiles. Use it only when that tradeoff is acceptable, and keep monitoring whether it remains reliable for your users.
@@ -36,15 +51,7 @@ List profiles:
 ./ovpn server profile list <server>
 ```
 
-Enable an extra profile:
-
-```bash
-./ovpn server profile enable <server> vless-xhttp-plain
-./ovpn deploy <server>
-./ovpn doctor <server>
-```
-
-Enable VLESS Encryption + XHTTP only after opening its port through the host baseline:
+Enable an extra profile, here VLESS Encryption + XHTTP. Open its port through the host baseline first:
 
 ```yaml
 # ansible/inventories/production/host_vars/<server-hostname>.yml
@@ -100,8 +107,7 @@ Generate a profile-specific link:
 
 ```bash
 ./ovpn user link --server <server> --username alice --profile vless-reality-tcp-vision
-./ovpn user qr --server <server> --username alice --profile vless-xhttp-plain --out ~/Downloads/alice-plain-xhttp.png
-./ovpn user link --server <server> --username alice --profile vless-tcp-tls-selfsni-web
+./ovpn user qr --server <server> --username alice --profile vless-tcp-tls-selfsni-web --out ~/Downloads/alice-tls.png
 ./ovpn user qr --server <server> --username alice --profile vless-xhttp-vlessenc --out ~/Downloads/alice-vlessenc.png
 ```
 
@@ -110,9 +116,11 @@ Operators can still generate explicit variants:
 
 ```bash
 ./ovpn user link --server <server> --username alice --profile vless-reality-tcp-vision --fingerprint chrome
-./ovpn user qr --server <server> --username alice --profile vless-reality-tcp-vision --fingerprint qq --spider-x /assets/alice.js --out ~/Downloads/alice-qq.png
-./ovpn user export --server <server> --username alice --profile vless-reality-tcp-vision --fingerprints firefox,qq,chrome --out ~/Downloads
+./ovpn user qr --server <server> --username alice --profile vless-reality-tcp-vision --fingerprint safari --spider-x /assets/alice.js --out ~/Downloads/alice-safari.png
+./ovpn user export --server <server> --username alice --profile vless-reality-tcp-vision --fingerprints firefox,safari,chrome --out ~/Downloads
 ```
+
+REALITY links accept `firefox`, `chrome`, `safari` and `random`. Xray 26.9.8 and later refuses other fingerprints on a REALITY server, because they do not always send a post-quantum key. TLS links accept all values.
 
 `--spider-x` is only for REALITY profiles. If omitted, ovpn generates a stable per-user path, so re-running link export does not create a different client profile each time.
 If you want the client spider to start from the target site's root or from a known real path, pass it explicitly, for example `--spider-x /`.
@@ -143,7 +151,7 @@ Export all enabled profiles for a user:
 Optionally switch the default profile used by `user link` when no `--profile` is passed:
 
 ```bash
-./ovpn server profile switch <server> vless-xhttp-plain
+./ovpn server profile switch <server> vless-xhttp-vlessenc
 ./ovpn deploy <server>
 ```
 
@@ -172,7 +180,48 @@ Link and QR commands fail early when a requested profile is unknown or disabled.
 - Region-specific or “domestic” targets can make one network better and another worse; test them deliberately.
 - Changing target/SNI requires updating server config, running `ovpn deploy`, and issuing fresh REALITY links.
 
-They do not have to be identical across a multi-server setup. The REALITY key
+### Check a target and choose another one
+
+Visitors without a valid key, scanners included, are passed on to the target site, and every new
+client connection reaches it too. When the site changes its TLS settings or is blocked, nobody can
+connect. Check it from both ends, because the server and your users see different networks:
+
+```bash
+ovpn server reality check <server>
+ovpn server reality check <server> --target www.example.com
+ovpn server reality suggest <server>
+```
+
+The commands change nothing. They look at the site from the server over SSH and from your computer,
+directly and without a proxy. Turn your own VPN off first, or the result shows the network behind it.
+Only the checked sites are contacted.
+
+| Check | A good target |
+| --- | --- |
+| TLS | offers TLS 1.3 |
+| Key exchange | answers with X25519 or X25519MLKEM768. Only the client must send a post-quantum key; the site does not have to support it |
+| HTTP/2 | offers it, like most large sites |
+| Certificate | is valid for `reality_server_name` |
+| Redirect | keeps visitors on the same host |
+| Network | is not behind a CDN that anybody can join, such as Cloudflare: strangers could reach their own sites through your server |
+
+`PROBLEM` means that the site must not be used, `WARNING` that it works but the server may stand out.
+`NOT CHECKED` is never a good result: usually `openssl` is missing on the server. `curl` there is
+needed only for the redirect, the network and the time.
+
+`suggest` checks the current target and a short built-in list of large company sites with visitors
+from many countries. Banks, authorities, hospitals and volunteer projects are left out, because
+your fallback traffic goes to the target. Some of the sites use Akamai, which serves only its
+paying customers. A site is suggested only when both ends see no problem; the first one is the site
+that answers the server fastest, because a near site looks natural. The list is a start: a site in the
+network or country of the server can be better, so check your own idea with `--target`.
+
+The command to apply the suggestion is printed at the end. `ovpn doctor <server>` repeats the TLS
+part of the check from the server and warns when the target stops working.
+
+### Change the target
+
+Targets do not have to be identical across a multi-server setup. The REALITY key
 and short ID remain cluster identity parameters, while target/SNI can be changed
 on one test server without blocking its deployment:
 
@@ -199,14 +248,14 @@ the client applications already used by people. An image-only upgrade should
 not require new links, but changing the target, SNI, keys, short ID, flow, or
 transport does.
 
-Use the target check from the server when investigating a REALITY failure:
+Check the target from both ends when investigating a REALITY failure:
 
 ```bash
-xray tls ping <reality-target>:443
+ovpn server reality check <server>
 ```
 
 The target must be reachable from the VPN host and its certificate must cover
-the configured SNI. This check validates the server-side target; it does not
+the configured SNI. This check validates the target; it does not
 prove that an ISP will pass the client handshake. Community reports describe
 middleboxes dropping fragmented or unusually large ClientHello packets, and
 regional filtering can produce the same symptom as a broken server. Treat
@@ -257,7 +306,7 @@ Client support differs by transport and version:
 
 - TCP + REALITY + vision is the compatibility baseline.
 - XHTTP is newer. Test the exact client and version before sending it broadly.
-- Plain XHTTP may import in clients that fail REALITY/XHTTP, but it does not provide the same stream-security layer unless you put it behind a separate TLS front.
+- Plain XHTTP works in O Tunnel. Apps on Xray released since July 2026 import it but refuse to connect.
 - VLESS Encryption + XHTTP requires a client implementation that supports the generated `encryption` parameter. O Tunnel and Mihomo are confirmed; other clients are not yet confirmed.
 - TCP/TLS self-SNI needs a real certificate and a client that supports VLESS TCP TLS with vision flow. It is useful when you want the domain to answer like an ordinary HTTPS endpoint.
 - WS/TLS with a real web front is a separate implementation step, not just another link parameter.

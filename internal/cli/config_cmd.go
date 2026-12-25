@@ -75,6 +75,9 @@ func (a *App) configCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			if err := a.checkUserNames(*srv); err != nil {
+				return err
+			}
 			users, err := a.store.ListUsers(a.ctx, srv.ID)
 			if err != nil {
 				return err

@@ -13,7 +13,7 @@ The examples run `./ovpn` from the source folder. If you installed the binary in
 - User mutations (`add`, `rm`, `enable`, `disable`, expiry, quota) apply to all enabled VPN servers by default.
 - Read/link/diagnostic commands are server-scoped because they inspect one deployed runtime.
 - Remote mutating endpoints on `ovpn-agent` require the deployed bearer token; the CLI reads it over SSH from the remote `.env` with `sudo -n`.
-- Remote hosts are expected to allow the configured SSH user passwordless `sudo` for `ovpn` operations. If sudo is unavailable, token reads fail and protected runtime calls surface as auth-token mismatches.
+- The SSH user must be `root` or have passwordless `sudo`. `root` works on a server without the `sudo` program: `ovpn` then keeps a small stand-in at `/usr/local/lib/ovpn/sudo`, which only its own commands use and `server cleanup` removes.
 
 Global flags:
 
@@ -36,8 +36,11 @@ The SSH calls of one command share one connection per server through OpenSSH con
 | --- | --- |
 | Check CLI version | `./ovpn version` |
 | Register host | `./ovpn server add ...` |
+| Check a server before the installation | `./ovpn server test <server>` |
 | First deploy | `./ovpn server init <server>` |
 | Set REALITY client policy | `./ovpn server set-reality-min-client-version <server> <x.y.z\|default>` |
+| Check the REALITY target from both ends | `./ovpn server reality check <server> [--target <host>]` |
+| Find another REALITY target | `./ovpn server reality suggest <server>` |
 | Correct the country flag of client profiles | `./ovpn server set-country <server> <auto\|code\|none>` |
 | Normal deploy | `./ovpn deploy <server>` |
 | See which servers are behind this release | `./ovpn update` |
@@ -51,8 +54,11 @@ The SSH calls of one command share one connection per server through OpenSSH con
 | Restart runtime | `./ovpn restart <server>` |
 | Backup runtime | `./ovpn server backup <server>` |
 | Verify and update SSH settings | `./ovpn server set-ssh <server> --ssh-user <user> --ssh-identity <path>` |
+| List backups and their reasons | `./ovpn server backup list <server>` |
 | Restore runtime | `./ovpn server restore <server> --remote-path /opt/ovpn-backups/<archive>.tgz` |
 | Cleanup runtime | `./ovpn server cleanup <server> --confirm CLEANUP` |
+| Install again after the provider reinstalled the server | [Reinstalled server](upgrades.md#reinstalled-server) |
+| Take a server out of use, or back into use | `./ovpn server disable <server>`, `./ovpn server enable <server>` |
 | Move a server to a new address | `./ovpn server set-host <server> --host <new-address> --trust-fingerprint <SHA256:...>` |
 | Remove a server from local state | `./ovpn server remove <server> --confirm <server>` |
 
@@ -83,10 +89,27 @@ Useful server flags:
 First deploy:
 
 ```bash
+./ovpn server test <server>
 ./ovpn server init <server>
 ./ovpn doctor <server>
 ./ovpn server status <server>
 ```
+
+`server test` changes nothing on the server. Each line of its report is `PASS`, `WARN`, `FAIL` or `SKIP`, with a hint about what to do. `--json` prints the same report for programs; its checks have a stable `id`. `server init` runs the same checks first: a `FAIL` stops it before it changes the server, a `WARN` does not.
+
+| Check | `WARN` | `FAIL` |
+| --- | --- | --- |
+| Administrator rights | | neither `root` nor passwordless `sudo` |
+| Operating system | not Debian 12+ or Ubuntu 22.04+ | no `apt-get` to install Docker with, or not Linux |
+| Processor | | not x86-64 or ARM64, or not the type set in `OVPN_AGENT_GOARCH` (default `amd64`) |
+| Free memory with swap | under 400 MiB | under 150 MiB |
+| Free disk space | under 3 GiB | under 1 GiB, or 500 MiB if Docker is installed |
+| Docker | no compose plugin | installed, but does not run |
+| System programs | | `flock`, `sha256sum` or `tar` is missing, or `curl` where Docker is installed |
+| Port 443, the ports of the enabled profiles and the local agent port | | used by another program |
+| Clock | differs from this computer by more than 90 seconds | by more than an hour |
+
+On a server that already runs OVPN its own ports count as free, and the limits for memory and disk space are lower.
 
 Normal deploy after config/user/runtime changes:
 
@@ -110,7 +133,7 @@ Back up before risky work:
 
 ```bash
 ./ovpn server backup <server>
-ls -lah ~/.ovpn/backups
+./ovpn server backup list <server>
 ```
 
 Cleanup is destructive and requires an explicit token:
@@ -125,8 +148,20 @@ Cleanup defaults are conservative:
 - keeps remote backups
 - removes ovpn Docker volumes
 - includes monitoring cleanup if present
-- disables local server metadata
+- takes the server out of use; `server init` takes it back
 - does not remove local metadata; `--remove-local` still works but is deprecated in favour of `server remove`
+
+### Take a server out of use
+
+```bash
+./ovpn server disable <server>
+./ovpn server enable <server>
+./ovpn deploy <server>
+```
+
+`disable` only changes local state: user changes and subscriptions skip the server. While it runs, it keeps serving the users it has, also those you remove later, so run `server cleanup` when you can reach it. Stop subscription delivery on the server and detach it from its HA entry first.
+
+`enable` gives the server the users of the other servers in use, with their access, end dates and traffic limits. The deploy applies them. Users that you removed meanwhile do not return. When the server has other users that no server in use has, the command stops and names them: repeat it with `--extra-users keep` to give them access on every server after its next deploy, or with `--extra-users remove` to delete them.
 
 ### Move a server to a new address
 
@@ -139,9 +174,19 @@ Cleanup defaults are conservative:
 ./ovpn server init <server>
 ```
 
-`server init` installs the runtime on the new host with the stored keys and users. Add `--ssh-port` to `set-host` when the new host uses another SSH port. If the server delivers subscriptions and they cannot be copied to the new host, `init` stops before it installs the runtime there; repeat it, or add `--allow-empty-delivery`.
+`server init` installs the runtime on the new host with the stored keys and users; traffic counters stay on the old host, so every user starts from zero. Add `--ssh-port` to `set-host` when the new host uses another SSH port. If the server delivers subscriptions and they cannot be copied to the new host, `init` stops before it installs the runtime there; repeat it, or add `--allow-empty-delivery`.
 
 If the domain is the old address itself, `--move-domain` is required and every user must refresh the subscription.
+
+### Check the REALITY target
+
+```bash
+./ovpn server reality check <server>
+./ovpn server reality check <server> --target www.example.com
+./ovpn server reality suggest <server>
+```
+
+`check` looks at one site from the server and from this computer, and fails when the site cannot be used. `suggest` compares the current target with known sites and prints the command that would change it. Both change nothing and accept `--json`. `--server-name` checks another SNI than the host of the target. See [how to choose a target](transports.md#check-a-target-and-choose-another-one).
 
 ### Serve subscriptions from a server
 
@@ -183,6 +228,8 @@ Create with expiry and metadata:
 ```
 
 When `--email` is omitted, the stable identity is `username@global`.
+
+Xray ignores letter case, so `alice` and `Alice` are one user for it. `user add` refuses a name or an email that differs from an existing one only in case.
 The email field is used by Xray stats and diagnostics, so keep it stable across servers.
 
 Show and list users on one server:
@@ -200,13 +247,12 @@ Generate the client credential:
 ./ovpn user link --server <server> --username alice --qr-file ~/Desktop/alice.png
 ./ovpn user link --server <server> --username alice --profile vless-reality-tcp-vision
 ./ovpn user link --server <server> --username alice --profile vless-reality-tcp-vision --fingerprint chrome
-./ovpn user qr --server <server> --username alice --profile vless-reality-tcp-vision --fingerprint qq --spider-x /assets/alice.js --out ~/Desktop/alice-reality-qq.png
+./ovpn user qr --server <server> --username alice --profile vless-reality-tcp-vision --fingerprint safari --spider-x /assets/alice.js --out ~/Desktop/alice-reality-safari.png
 ./ovpn user qr --server <server> --username alice --profile vless-reality-tcp-vision --legacy-reality --out ~/Desktop/alice-reality-legacy.png
-./ovpn user link --server <server> --username alice --profile vless-xhttp-plain
 ./ovpn user link --server <server> --username alice --profile vless-tcp-tls-selfsni-web
 ./ovpn user qr --server <server> --username alice --profile vless-xhttp-vlessenc --out ~/Downloads/alice-vlessenc.png
 ./ovpn user export --server <server> --username alice --all-profiles --out ~/Downloads
-./ovpn user export --server <server> --username alice --profile vless-reality-tcp-vision --fingerprints firefox,qq,chrome --out ~/Downloads
+./ovpn user export --server <server> --username alice --profile vless-reality-tcp-vision --fingerprints firefox,safari,chrome --out ~/Downloads
 ```
 
 The `vless://` link and QR code are secrets.
@@ -260,13 +306,25 @@ Top traffic consumers:
 When you add a new enabled VPN server, users are materialized from canonical local state during deploy.
 You should not need a separate sync command for normal multi-server operation.
 
+### When a server does not answer
+
+A user change is saved for all servers first and then applied to each of them. If a server cannot be reached, the command ends with an error that names the servers that still wait. Finish the change when the server is back, in any of these ways:
+
+- run the same command again (for `user add`, deploy the server instead);
+- run `./ovpn deploy <server>`;
+- change any user: the server then applies everything that waits.
+
+Until then that server serves its old users. Other users can be changed meanwhile, and a deploy never brings back a removed or disabled user. `./ovpn doctor <server>` warns while changes wait.
+
+If the server is gone for good, use `server disable` or `server remove`.
+
 ## Transport Profiles
 
 A profile is a connection method. Every server starts with `vless-reality-tcp-vision`.
 
 ```bash
 ./ovpn server profile list <server>
-./ovpn server profile enable <server> vless-xhttp-plain
+./ovpn server profile enable <server> vless-xhttp-vlessenc
 ./ovpn server profile switch <server> <profile>
 ./ovpn server profile disable <server> <profile>
 ```
@@ -276,7 +334,7 @@ A profile is a connection method. Every server starts with `vless-reality-tcp-vi
 - `disable` refuses the primary profile. Old links of a disabled profile stop working after the next deploy.
 - `user link`, `user qr` and `user export` refuse a profile that is not enabled and print the commands that enable it.
 
-Some profiles need an open port or a certificate first. Read [transport profiles](transports.md) before you enable one.
+Newer apps, except O Tunnel, refuse `vless-xhttp-plain`; use `vless-xhttp-vlessenc` instead. Some profiles need an open port or a certificate first. Read [transport profiles](transports.md) before you enable one.
 
 ## Traffic stats
 

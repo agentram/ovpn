@@ -33,6 +33,15 @@ func (s ReadService) open(ctx context.Context) (*local.Store, error) {
 	return local.OpenReadOnly(ctx, s.DataDir)
 }
 
+// openError maps a failed open to a code: a workspace that needs a newer program has its own.
+func openError(err error) error {
+	var newer *local.NewerWorkspaceError
+	if errors.As(err, &newer) {
+		return &Error{Code: newer.Code()}
+	}
+	return &Error{Code: "WORKSPACE_UNAVAILABLE"}
+}
+
 func (s ReadService) Summary(ctx context.Context) (dto.Summary, error) {
 	result := dto.Summary{State: "empty", ReadOnly: true}
 	st, err := s.open(ctx)
@@ -40,7 +49,7 @@ func (s ReadService) Summary(ctx context.Context) (dto.Summary, error) {
 		return result, nil
 	}
 	if err != nil {
-		return result, &Error{Code: "WORKSPACE_UNAVAILABLE"}
+		return result, openError(err)
 	}
 	defer st.Close()
 	result.Servers, result.EnabledServers, result.Users, err = st.InventorySummary(ctx)
@@ -83,7 +92,7 @@ func (s ReadService) Servers(ctx context.Context, cursor string, limit int) (dto
 		return result, nil
 	}
 	if err != nil {
-		return result, &Error{Code: "WORKSPACE_UNAVAILABLE"}
+		return result, openError(err)
 	}
 	defer st.Close()
 	servers, err := st.ListServerInventory(ctx, after, limit+1)
@@ -127,7 +136,7 @@ func (s ReadService) Check(ctx context.Context, request dto.CheckRequest) (dto.C
 	}
 	st, err := s.open(ctx)
 	if err != nil {
-		return dto.Check{}, &Error{Code: "WORKSPACE_UNAVAILABLE"}
+		return dto.Check{}, openError(err)
 	}
 	defer st.Close()
 	srv, err := st.GetClientServer(ctx, id)

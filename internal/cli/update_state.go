@@ -133,7 +133,7 @@ func targetXrayVersion(pin string) string {
 }
 
 // needsPostQuantumKey is the first Xray whose REALITY server refuses clients without the key, and
-// sendsPostQuantumKey is the first one that sends it with every fingerprint.
+// sendsPostQuantumKey is the first one that sends it with the fingerprints REALITY links accept.
 const (
 	needsPostQuantumKey = "26.9.8"
 	sendsPostQuantumKey = "26.3.27"

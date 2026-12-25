@@ -6,6 +6,7 @@ import (
 
 	"ovpn/internal/ha"
 	"ovpn/internal/operations"
+	"ovpn/internal/store/local"
 )
 
 func (s *DesktopService) ControlReady() bool { return s.control != nil }
@@ -36,6 +37,10 @@ func controlError(err error) error {
 		if errors.Is(err, safe) {
 			return &Error{Code: safe.Error()}
 		}
+	}
+	var newer *local.NewerWorkspaceError
+	if errors.As(err, &newer) {
+		return &Error{Code: newer.Code()}
 	}
 	switch err.Error() {
 	case "HA_BACKENDS_REQUIRED", "NO_ENABLED_SERVERS", "IDENTITY_CONFLICT", "USER_ASSIGNMENT_CONFLICT", "SSH_HOST_UNREACHABLE", "SSH_ACCESS_FAILED", "SSH_HOST_KEY_CHANGED", "DELIVERY_UNAVAILABLE", "DELIVERY_HOST_ACTIVE":

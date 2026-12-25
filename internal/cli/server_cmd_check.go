@@ -14,8 +14,10 @@ import (
 	"strings"
 	"time"
 
+	"ovpn/internal/doctor"
 	"ovpn/internal/model"
 	"ovpn/internal/observation"
+	"ovpn/internal/operations"
 	"ovpn/internal/ssh"
 
 	"github.com/spf13/cobra"
@@ -151,17 +153,37 @@ func (a *App) trustServerHost(cmd *cobra.Command, host string, port int, expecte
 	return "", fmt.Errorf("SSH_HOST_KEY_CHANGED")
 }
 func (a *App) newServerTestCmd() *cobra.Command {
-	return &cobra.Command{Use: "test <server>", Short: "Check SSH access and server requirements", Args: cobra.ExactArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
+	var jsonOutput bool
+	cmd := &cobra.Command{Use: "test <server>", Short: "Check SSH access and server requirements", Args: cobra.ExactArgs(1), SilenceUsage: true, RunE: func(cmd *cobra.Command, args []string) error {
 		server, err := a.store.GetServerByName(a.ctx, args[0])
 		if err != nil {
 			return err
 		}
-		if err := a.verifySSHAccess(*server); err != nil {
+		report, sshErr := a.testServer(*server)
+		if err := printDoctorReport(report, jsonOutput, a.verbose || a.debug, a.output()); err != nil {
 			return err
 		}
-		fmt.Fprintln(a.output(), "SSH access verified. The server is ready for installation.")
+		if sshErr != nil {
+			return operations.ErrSSHAccessFailed
+		}
+		if err := preflightError(report); err != nil {
+			return err
+		}
+		if !jsonOutput && report.OverallStatus != doctor.StatusSkip {
+			fmt.Fprintln(a.output(), "SSH access verified. The server is ready for installation.")
+		}
 		return nil
 	}}
+	cmd.Flags().BoolVar(&jsonOutput, "json", false, "Print the report as JSON")
+	return cmd
+}
+
+// testServer checks the server over a new connection, for the reason given in verifySSHAccess.
+func (a *App) testServer(server model.Server) (doctor.Report, error) {
+	ctx := a.ctx
+	a.ctx = ssh.WithoutMux(ctx)
+	defer func() { a.ctx = ctx }()
+	return a.preflightServer(server)
 }
 
 // A verified candidate replaces the saved SSH settings only after it works.
@@ -216,7 +238,7 @@ func (a *App) newServerSetSSHCmd() *cobra.Command {
 	cmd.Flags().StringVar(&user, "ssh-user", "", "SSH user")
 	cmd.Flags().IntVar(&port, "ssh-port", 0, "SSH port")
 	cmd.Flags().StringVar(&identity, "ssh-identity", "", "SSH identity path, or empty to use the agent")
-	cmd.Flags().StringVar(&fingerprint, "trust-fingerprint", "", "Reviewed SHA256 host fingerprint for a new SSH port")
+	cmd.Flags().StringVar(&fingerprint, "trust-fingerprint", "", "Reviewed SHA256 host fingerprint for a new SSH port or a reinstalled server")
 	return cmd
 }
 
@@ -224,9 +246,9 @@ func (a *App) verifySSHAccess(server model.Server) error {
 	// Prove access with a new connection: one that authenticated earlier in the same
 	// command or job says nothing about the current key, host key or account.
 	ctx := a.ctx
-	a.ctx = ssh.WithoutMux(ctx)
+	a.ctx = ssh.WithoutSudoHelper(ssh.WithoutMux(ctx))
 	defer func() { a.ctx = ctx }()
-	_, err := a.execRemote(a.newRunner("server.test"), sshFromServer(server), 20*time.Second, "set -e; command -v sh >/dev/null; sudo -n true; test -r /etc/os-release; uname -m")
+	_, err := a.execRemote(a.newRunner("server.test"), sshFromServer(server), 20*time.Second, "set -e; command -v sh >/dev/null; if [ \"$(id -u)\" != 0 ] || command -v sudo >/dev/null 2>&1; then sudo -n true; fi; test -r /etc/os-release; uname -m")
 	if err != nil {
 		return fmt.Errorf("SSH_ACCESS_FAILED")
 	}

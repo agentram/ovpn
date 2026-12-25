@@ -18,6 +18,7 @@ import (
 	"ovpn/internal/logx"
 	"ovpn/internal/model"
 	"ovpn/internal/progress"
+	"ovpn/internal/realitytarget"
 	"ovpn/internal/ssh"
 	"ovpn/internal/store/local"
 	"ovpn/internal/util"
@@ -69,10 +70,30 @@ type App struct {
 	sleepHook  func(time.Duration)
 	// deliveryCheckHook replaces the HTTPS checks of the subscription service in tests.
 	deliveryCheckHook func(origin, link string) error
+	// realityCheckOptions points the REALITY target checks of this computer to local sites in tests.
+	realityCheckOptions realitytarget.Options
 	// verifiedProxyRoutes holds the backends an ha-apply entry deploy rendered. The entry's
 	// routes shrink to them only after the operation verifies the entry; until then they keep
 	// the union of the old and new backends.
 	verifiedProxyRoutes []int64
+	// changeTargets, savingUserChange, resumingChange, skipMissingUsers and beforeUserSave
+	// steer the step of the coordinator that saves a user change for all its servers.
+	changeTargets    []int64
+	savingUserChange bool
+	resumingChange   bool
+	// changedSincePlan is set when a resumed change finds a workspace that is not the one of its
+	// plan: either the change is saved already, or somebody changed something else later.
+	changedSincePlan bool
+	// extraUsers answers what to do with users that only a disabled server has.
+	extraUsers string
+	// workspaceArchive is the archive made before a user change was saved; every server of the
+	// change refers to it.
+	workspaceArchive *workspaceArchive
+	skipMissingUsers bool
+	beforeUserSave   func() error
+	// appliedUsers are the waiting user changes that the last apply or deploy carried. They
+	// are forgotten after the server is verified.
+	appliedUsers []local.PendingUserChange
 }
 
 // sshMuxAnnotation marks a long-running command whose jobs share SSH connections per job
@@ -131,7 +152,7 @@ func newRootCmd(app *App) *cobra.Command {
 				if info, err := os.Stat(app.dataDir); err != nil || !info.IsDir() {
 					return fmt.Errorf("no local state at %s; --dry-run does not create it", app.dataDir)
 				}
-			} else if err := util.EnsureDir(app.dataDir); err != nil {
+			} else if err := util.EnsurePrivateDir(app.dataDir); err != nil {
 				return fmt.Errorf("ensure data dir %s: %w", app.dataDir, err)
 			}
 			wd, _ := os.Getwd()

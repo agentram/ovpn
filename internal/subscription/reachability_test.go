@@ -20,14 +20,17 @@ func TestDeliveryVerificationRequiresTrustedTLSAndTheExactPublishedSnapshot(t *t
 	if e := VerifyDelivery(context.Background(), server.URL, server.URL+"/profile", []byte(body)); e == nil {
 		t.Fatal("untrusted delivery certificate was accepted")
 	}
-	if e := verifyDelivery(context.Background(), server.URL, server.URL+"/profile", []byte(body), server.Client()); e != nil {
+	if e := verifyDelivery(context.Background(), server.URL, server.URL+"/profile", server.Client(), []byte(body)); e != nil {
 		t.Fatal(e)
 	}
-	if e := verifyDelivery(context.Background(), server.URL, server.URL+"/profile", []byte("other-snapshot"), server.Client()); e == nil {
+	if e := verifyDelivery(context.Background(), server.URL, server.URL+"/profile", server.Client(), []byte("other-snapshot")); e == nil {
 		t.Fatal("unrelated delivery workspace accepted")
 	}
+	if e := verifyDelivery(context.Background(), server.URL, server.URL+"/profile", server.Client(), []byte("short"), []byte(body)); e != nil {
+		t.Fatal("the full list of an older delivery service was refused", e)
+	}
 	body = ""
-	if e := verifyDelivery(context.Background(), server.URL, server.URL+"/profile", []byte("snapshot"), server.Client()); e == nil {
+	if e := verifyDelivery(context.Background(), server.URL, server.URL+"/profile", server.Client(), []byte("snapshot")); e == nil {
 		t.Fatal("empty subscription accepted")
 	}
 }
@@ -60,7 +63,7 @@ func TestActivationPreflightRequiresMountedPostRoute(t *testing.T) {
 			}))
 			defer server.Close()
 			client := server.Client()
-			if err := verifyDelivery(t.Context(), server.URL, server.URL+"/health", []byte("ok"), client); err != nil {
+			if err := verifyDelivery(t.Context(), server.URL, server.URL+"/health", client, []byte("ok")); err != nil {
 				t.Fatal("health route failed", err)
 			}
 			if err := verifyRoute(t.Context(), client, http.MethodGet, server.URL+"/sub/probe/invalid", deliveryHeader, nil); err != nil {

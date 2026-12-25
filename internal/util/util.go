@@ -29,6 +29,15 @@ func EnsureDir(path string) error {
 	return os.MkdirAll(path, 0o755)
 }
 
+// EnsurePrivateDir creates path for the current account only if it does not exist yet. Missing
+// parents get the usual mode, and an existing directory keeps its own.
+func EnsurePrivateDir(path string) error {
+	if err := os.MkdirAll(filepath.Dir(filepath.Clean(path)), 0o755); err != nil {
+		return err
+	}
+	return os.MkdirAll(path, 0o700)
+}
+
 // NowUTC returns the current time in UTC.
 func NowUTC() time.Time {
 	return time.Now().UTC()

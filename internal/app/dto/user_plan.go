@@ -38,4 +38,6 @@ type UserPlan struct {
 	Targets            []UserPlanTarget `json:"targets"`
 	Issues             []string         `json:"issues"`
 	RequiredSteps      []string         `json:"requiredSteps"`
+	// ExistingUser differs from the new name only in letter case, or already has its email.
+	ExistingUser string `json:"existingUser,omitempty"`
 }

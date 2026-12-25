@@ -70,8 +70,8 @@ For a later release run `git fetch --tags`, then the last three commands again.
 | The computer lost power during an update | Run `ovpn deploy <server>`: it completes the update. |
 
 A return to the backup loses the traffic counted since the backup, a few minutes, so quotas are
-lower by that amount. A server keeps its seven newest archives and every failed update adds two:
-fix the reason before you try again and again.
+lower by that amount. Every failed update adds two archives, and only the
+[last ones](#which-backups-are-kept) stay: fix the reason before you try again and again.
 
 ### Old client apps
 
@@ -83,6 +83,11 @@ Xray 26.9.8 and later accept a REALITY connection only when the app sends a post
 | Xray (v2rayNG, v2rayN, O Tunnel and others) | 26.3.27 and later; the app shows its core version in the settings or on the About page |
 | sing-box | 1.14.6 and later; Hiddify 5.9.15 and later |
 | Mihomo | with a link or subscription from OVPN 1.22.0 or later; before Mihomo 1.19.35 the link also needs `--fingerprint chrome` |
+
+A REALITY link that was created with `--fingerprint ios`, `android`, `edge`, `360`, `qq` or `randomized`
+stops working too, or works only sometimes. OVPN does not record which links had one, so
+`update apply` cannot warn about them: create a new link for these users. Links without the option and
+subscriptions are not affected.
 
 Most servers already refuse older apps. If yours lets them in, because you lowered
 `set-reality-min-client-version` or it runs an Xray from before July 2026, `update apply` stops
@@ -179,9 +184,11 @@ The maintenance playbook must not reboot the host. If `/var/run/reboot-required`
 
 ## Rollback runbook
 
-`ovpn update apply` rolls back by itself. To return a server to an earlier backup by hand:
+`ovpn update apply` rolls back by itself. To return a server to an earlier backup by hand, find the
+archive in the list and restore it:
 
 ```bash
+./ovpn server backup list <server>
 ./ovpn server restore <server> --remote-path /opt/ovpn-backups/<archive>.tgz
 ./ovpn doctor <server>
 ```
@@ -191,8 +198,69 @@ was missing. `ovpn doctor <server>` creates the directory and Xray starts within
 
 Managed subscriptions keep the profiles of the last verified deploy. If the archive is older
 than that deploy, those profiles and access changes made since the archive apply again only
-after the next deploy. Users disabled, expired or blocked locally stay out of subscriptions.
+after the next deploy. The restore names the users that changed since; those removed or disabled
+lose access at once, but run the deploy soon, because a restart of Xray loads the archive's users. Users disabled, expired or blocked locally stay out of subscriptions.
 A server removed with `server cleanup` returns to subscriptions only after a deploy.
+
+### Which backups are kept
+
+OVPN makes a backup before each change of a server or a user, on the server in `/opt/ovpn-backups` and
+of the workspace in `~/.ovpn/backups`. Each place keeps:
+
+- the last 7 from before user changes, restarts, and changes of monitoring or debug recording;
+- the last 7 of all others: updates, deploys, restores, changes of server settings and backups made by hand;
+- the latest one from before an update;
+- the latest one of each of the last 7 days.
+
+That is at most 21 archives. The reason is the first word of the file name on the server, for example
+`update.<server>-<time>.tgz`, and follows `ovpn-` in the workspace. Backups from before 1.24.0 have no
+reason: the list shows `not recorded`, and they count with the updates. An older OVPN that manages the
+same server does not remove the new archives.
+
+In addition, each deploy copies the previous server files to `/opt/ovpn-backups/ovpn-<time>`; the last
+7 copies stay.
+
+### Back to a version before 1.24.0
+
+An older version does not know which user changes still wait for a server that was down. Before you use one again, run `ovpn doctor <server>` and, when it shows `User changes`, `ovpn deploy <server>`.
+
+## Reinstalled server
+
+Use this when the provider reinstalled the system and the address stayed the same. Everything that OVPN needs is on your computer: users, keys, links and settings. The backups in `/opt/ovpn-backups` were on the server and are gone with it.
+
+1. The server has a new SSH host key. Compare the fingerprint with the provider's console, then trust it:
+
+   ```bash
+   ./ovpn server inspect --host <address>
+   ./ovpn server set-ssh <server> --trust-fingerprint <SHA256:...>
+   ```
+
+   If the second command answers `SSH_ACCESS_FAILED`, check that the server accepts your SSH key. Then remove the old host key with `ssh-keygen -R <address> -f ~/.ovpn/known_hosts` and repeat; for a port other than 22 write `'[<address>]:<port>'`.
+2. If you prepared the host with Ansible, run the same playbooks again. The self-SNI profile and subscription delivery need this: their certificate was on the server.
+3. Install OVPN and check the result:
+
+   ```bash
+   ./ovpn server init <server>
+   ./ovpn doctor <server>
+   ```
+
+`init` first checks over SSH that nothing of OVPN is on the server, and then says that it installs from the state on this computer. Links and subscriptions keep working. What changes:
+
+- **Traffic counters are lost.** Every user starts from zero, also those who were over the limit and had no access. To keep a person out, run `ovpn user disable` before `init`.
+- **Subscriptions** are copied to the server again if it delivers them. Devices activated after the last `ovpn subscription sync` need a new setup code.
+- **A server pool** needs no change: a pool server comes back with the same address and keys. A reinstalled entry is installed with the same commands.
+- **Monitoring** and the Telegram bot are not started. Set them up [again](monitoring.md).
+
+`deploy` does not install on an empty server; it tells you to run `init`.
+
+If `init` stops with `fetch remote quota status`, the server is not empty or could not be checked, and nothing was replaced. OVPN needs the list of users over their limit from the agent, or they would get access back. If the server was not reinstalled, run `ovpn restart <server>` or [restore a backup](#rollback-runbook). If it was, an earlier attempt may have left files. Look at them, and delete them only when you are sure that they are not needed:
+
+```bash
+ssh <ssh-user>@<address> 'sudo ls -A /opt/ovpn /opt/ovpn-backups; sudo docker ps -a; sudo docker volume ls'
+ssh <ssh-user>@<address> 'sudo rm -rf /opt/ovpn /opt/ovpn-backups'
+```
+
+Then start again from step 2.
 
 ## Decommission runbook
 

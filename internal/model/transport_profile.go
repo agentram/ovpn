@@ -40,8 +40,16 @@ const (
 	TransportProfileStatusExperimental = "experimental"
 
 	// PlainXHTTPOperatorNote is shown to operators when they enable plain XHTTP.
-	PlainXHTTPOperatorNote = "note: vless-xhttp-plain adds no transport encryption: HTTPS sites stay encrypted, but the user ID and plain HTTP traffic are visible on the network path. Keep it as the last fallback."
+	PlainXHTTPOperatorNote = "note: vless-xhttp-plain adds no transport encryption: HTTPS sites stay encrypted, but the user ID and plain HTTP traffic are visible on the network path. Apps on Xray released since July 2026 refuse it; O Tunnel accepts it. Keep it as the last fallback."
 )
+
+// PlainXHTTPReplacement tells an operator what to use instead of plain XHTTP on this server.
+func PlainXHTTPReplacement(srv Server) string {
+	if srv.IsProxy() {
+		return "a proxy does not support " + TransportProfileVLESSEncXHTTP + "; use " + TransportProfileTLSSelfSNIWeb + " or REALITY"
+	}
+	return "use the encrypted profile instead: open 13180/tcp, then run `ovpn server profile enable " + srv.Name + " " + TransportProfileVLESSEncXHTTP + "` and deploy"
+}
 
 // transportProfiles keeps the persistence and server rendering order. Changing
 // it changes rendered Xray configs; use clientProfileOrder for client lists.

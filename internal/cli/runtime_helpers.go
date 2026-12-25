@@ -55,6 +55,9 @@ func (a *App) deployServer(srv model.Server, bootstrap bool) (err error) {
 		})
 	}()
 
+	if err := a.checkUserNames(srv); err != nil {
+		return fmt.Errorf("nothing was changed on %s: %w", srv.Name, err)
+	}
 	// Fingerprint the settings this deploy starts from, before anything else can
 	// change them. A concurrent edit then reads as pending, never as applied.
 	settingsHash, hashErr := a.store.DeploySettingsHash(a.ctx, srv)
@@ -73,13 +76,25 @@ func (a *App) deployServer(srv model.Server, bootstrap bool) (err error) {
 	if err != nil {
 		return err
 	}
+	// Ask about users before anything changes on the server.
+	var extra *extraUsersError
+	if _, err := a.canonicalUsersOnServer(srv); errors.As(err, &extra) {
+		return extra
+	}
+	notEmpty := false
 	if bootstrap {
+		if notEmpty, err = a.prepareReinstall(&srv); err != nil {
+			return err
+		}
 		if err = deploy.BootstrapRemote(a.ctx, runner, sshCfg); err != nil {
 			return fmt.Errorf("bootstrap remote host %s for server %s: %w", srv.Host, srv.Name, err)
 		}
 	}
 	bundle, deployInput, err := a.renderDeployBundle(srv, agentBinary, telegramBotBinary)
 	if err != nil {
+		if notEmpty {
+			return explainNotEmpty(srv, err)
+		}
 		return err
 	}
 	defer deploy.CleanupBundle(bundle)
@@ -143,6 +158,12 @@ func (a *App) deployServer(srv model.Server, bootstrap bool) (err error) {
 	if err := a.store.AddDeployRevision(a.ctx, rev); err != nil {
 		return err
 	}
+	if bootstrap && !srv.Enabled {
+		// `server cleanup` took the server out of use; a new installation takes it back.
+		if _, err := a.takeServerIntoUse(srv); err != nil {
+			fmt.Fprintf(a.output(), "warning: server %s stays disabled: %v\nrun `ovpn server enable %s` after you fix it\n", srv.Name, err, srv.Name)
+		}
+	}
 	// These may wait for the server; the deploy is recorded already.
 	if a.haApply && srv.IsProxy() {
 		// The operation shrinks the routes after it verifies the entry: a detached backend
@@ -171,15 +192,21 @@ func (a *App) renderDeployBundle(srv model.Server, agentBinary, telegramBotBinar
 	var users []model.User
 	if a.dryRun {
 		// A preview renders the users a deploy would materialize without saving them (#107).
-		materialized, _, _, err := a.canonicalUsersOnServer(srv)
+		materialized, err := a.canonicalUsersOnServer(srv)
 		if err != nil {
 			return nil, deploy.Input{}, fmt.Errorf("materialize global users on %s: %w", srv.Name, err)
 		}
-		users = materialized
+		users = materialized.users
 	} else {
 		if err := a.materializeCanonicalUsersOnServer(srv); err != nil {
 			return nil, deploy.Input{}, fmt.Errorf("materialize global users on %s: %w", srv.Name, err)
 		}
+		// The bundle carries every change saved until now; a verified deploy finishes them.
+		pending, err := a.store.ListPendingUserChanges(a.ctx, srv.ID)
+		if err != nil {
+			return nil, deploy.Input{}, err
+		}
+		a.appliedUsers = pending
 		listed, err := a.store.ListUsers(a.ctx, srv.ID)
 		if err != nil {
 			return nil, deploy.Input{}, err
@@ -475,6 +502,7 @@ func (a *App) persistConfig(srv model.Server) error {
 	if err != nil {
 		return err
 	}
+	users = a.startableUsers(srv, users)
 	spec, err := a.buildXraySpec(srv, users)
 	if err != nil {
 		return err
@@ -500,9 +528,9 @@ func persistConfigCommand(remoteDir string, gid int, config []byte) string {
 	sum := sha256.Sum256(config)
 	dir := shellQuote(remoteDir + "/xray")
 	// A signal from a dropped session must also run the EXIT trap: dash skips it on
-	// HUP and TERM unless they exit through it.
+	// HUP and TERM unless they exit through it. The traps come before the file exists.
 	return fmt.Sprintf(
-		"set -e; mkdir -p %[1]s; tmp=$(mktemp %[1]s/.config.json.XXXXXX); trap 'rm -f \"$tmp\"' EXIT; trap 'exit 1' HUP INT TERM; cat > \"$tmp\"; "+
+		"set -e; mkdir -p %[1]s; tmp=''; trap 'rm -f \"$tmp\"' EXIT; trap 'exit 1' HUP INT TERM; tmp=$(mktemp %[1]s/.config.json.XXXXXX); cat > \"$tmp\"; "+
 			"printf '%%s  %%s\\n' %[3]s \"$tmp\" | sha256sum -c - >/dev/null; sudo -n chown 0:%[2]d \"$tmp\"; sudo -n chmod 640 \"$tmp\"; mv -f \"$tmp\" %[1]s/config.json; trap - EXIT",
 		dir, gid, hex.EncodeToString(sum[:]),
 	)
@@ -661,7 +689,7 @@ func (a *App) usersForRuntimeConfig(srv model.Server, users []model.User) ([]mod
 	}
 	status, err := a.fetchQuotaStatus(srv, "")
 	if err != nil {
-		return nil, fmt.Errorf("fetch remote quota status before rendering config on %s: %w", srv.Host, err)
+		return nil, &quotaStatusError{fmt.Errorf("fetch remote quota status before rendering config on %s: %w", srv.Host, err)}
 	}
 	blocked := make(map[string]model.QuotaUserStatus, len(status.Users))
 	for _, row := range status.Users {
@@ -735,7 +763,13 @@ func (a *App) applyRuntimeUser(srv model.Server, user model.User, enable bool) e
 func (a *App) applyRuntimeUserNow(srv model.Server, user model.User, enable bool) error {
 	inboundTags := runtimeInboundTagsForServer(srv)
 	path := "/runtime/user/remove"
-	if enable {
+	var pair *model.User
+	if !enable {
+		var err error
+		if pair, err = a.pairOf(srv, user); err != nil {
+			return err
+		}
+	} else {
 		blockedByQuota, err := a.isUserBlockedByQuota(srv, user.Email)
 		if err != nil {
 			return err
@@ -748,6 +782,9 @@ func (a *App) applyRuntimeUserNow(srv model.Server, user model.User, enable bool
 	calls := make([]agentPost, 0, len(inboundTags))
 	for _, inboundTag := range inboundTags {
 		calls = append(calls, agentPost{path, map[string]string{"email": user.Email, "uuid": user.UUID, "inbound_tag": inboundTag}})
+		if pair != nil {
+			calls = append(calls, agentPost{"/runtime/user/add", map[string]string{"email": pair.Email, "uuid": pair.UUID, "inbound_tag": inboundTag}})
+		}
 	}
 	a.log().Debug("applying runtime user operation", "server", srv.Name, "host", srv.Host, "username", user.Username, "email", user.Email, "inbounds", strings.Join(inboundTags, ","), "operation", path)
 	// Runtime operations are a best-effort fast path. If one inbound fails after earlier inbounds changed,

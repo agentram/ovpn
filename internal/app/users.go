@@ -25,7 +25,7 @@ func (s ReadService) CheckUsers(ctx context.Context, server, cursor string, limi
 		return result, nil
 	}
 	if err != nil {
-		return result, &Error{Code: "WORKSPACE_UNAVAILABLE"}
+		return result, openError(err)
 	}
 	defer st.Close()
 	result.Items, err = st.ListCheckUsernames(ctx, id, cursor, limit+1, time.Now())
@@ -52,7 +52,7 @@ func (s ReadService) Users(ctx context.Context, cursor string, limit int) (dto.U
 		return result, nil
 	}
 	if err != nil {
-		return result, &Error{Code: "WORKSPACE_UNAVAILABLE"}
+		return result, openError(err)
 	}
 	defer st.Close()
 	users, err := st.ListUserInventory(ctx, cursor, limit+1, time.Now().UTC())

@@ -155,33 +155,11 @@ func (a *App) newUserQuotaSetCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			targets, err := a.resolveUserMutationServers()
-			if err != nil {
-				return err
+			var quota *int64
+			if monthlyByte > 0 {
+				quota = &monthlyByte
 			}
-			for _, srv := range targets {
-				if _, err := a.store.GetUser(a.ctx, srv.ID, quotaSet.username); err != nil {
-					if isNotFoundErr(err) {
-						return fmt.Errorf("user %s does not exist on %s", quotaSet.username, srv.Name)
-					}
-					return err
-				}
-			}
-			for _, srv := range targets {
-				if err := a.setUserQuotaOnServer(srv, quotaSet.username, monthlyByte, quotaSet.enabled); err != nil {
-					return fmt.Errorf("quota set on %s: %w", srv.Name, err)
-				}
-			}
-			if a.dryRun {
-				a.dryRunSummary()
-				return nil
-			}
-			if len(targets) == 1 {
-				fmt.Fprintf(a.output(), "quota updated for user %s\n", quotaSet.username)
-			} else {
-				fmt.Fprintf(a.output(), "quota updated for user %s on %d servers\n", quotaSet.username, len(targets))
-			}
-			return nil
+			return a.runUserChange(userChange{action: "quota-set", username: quotaSet.username, quota: quota, enforce: quotaSet.enabled})
 		},
 	}
 	cmd.Flags().StringVar(&quotaSet.username, "username", "", "Username")
@@ -277,7 +255,7 @@ func (a *App) newUserLinkCmd() *cobra.Command {
 	cmd.Flags().StringVar(&link.server, "server", "", "Server name")
 	cmd.Flags().StringVar(&link.username, "username", "", "Username")
 	cmd.Flags().StringVar(&link.profile, "profile", "", "Transport profile (default: server primary profile)")
-	cmd.Flags().StringVar(&link.fingerprint, "fingerprint", "", "Client TLS fingerprint for REALITY/TLS links (default: "+xraycfg.DefaultClientFingerprint+")")
+	cmd.Flags().StringVar(&link.fingerprint, "fingerprint", "", "Client TLS fingerprint for REALITY/TLS links; REALITY accepts "+xraycfg.RealityClientFingerprintsText()+" (default: "+xraycfg.DefaultClientFingerprint+")")
 	cmd.Flags().StringVar(&link.spiderX, "spider-x", "", "REALITY spiderX path override (default: stable per-user path)")
 	cmd.Flags().BoolVar(&link.noSpiderX, "no-spider-x", false, "Do not include REALITY spiderX in generated links")
 	cmd.Flags().BoolVar(&link.legacyReality, "legacy-reality", false, "Generate legacy REALITY client params (fp=chrome, no spx)")
@@ -343,7 +321,7 @@ func (a *App) newUserQRCmd() *cobra.Command {
 	cmd.Flags().StringVar(&qr.server, "server", "", "Server name")
 	cmd.Flags().StringVar(&qr.username, "username", "", "Username")
 	cmd.Flags().StringVar(&qr.profile, "profile", "", "Transport profile (default: server primary profile)")
-	cmd.Flags().StringVar(&qr.fingerprint, "fingerprint", "", "Client TLS fingerprint for REALITY/TLS links (default: "+xraycfg.DefaultClientFingerprint+")")
+	cmd.Flags().StringVar(&qr.fingerprint, "fingerprint", "", "Client TLS fingerprint for REALITY/TLS links; REALITY accepts "+xraycfg.RealityClientFingerprintsText()+" (default: "+xraycfg.DefaultClientFingerprint+")")
 	cmd.Flags().StringVar(&qr.spiderX, "spider-x", "", "REALITY spiderX path override (default: stable per-user path)")
 	cmd.Flags().BoolVar(&qr.noSpiderX, "no-spider-x", false, "Do not include REALITY spiderX in generated links")
 	cmd.Flags().BoolVar(&qr.legacyReality, "legacy-reality", false, "Generate legacy REALITY client params (fp=chrome, no spx)")
@@ -424,6 +402,17 @@ func (a *App) newUserExportCmd() *cobra.Command {
 				fingerprints = []string{""}
 				multiFingerprintExport = false
 			}
+			// Refuse a wrong combination before the first file is written.
+			for _, profile := range profiles {
+				for _, fp := range fingerprints {
+					if !profileUsesClientFingerprint(profile) {
+						continue
+					}
+					if _, err := clientprofile.Fingerprint(model.NormalizeTransportProfile(profile), fp); err != nil {
+						return err
+					}
+				}
+			}
 			for _, profile := range profiles {
 				normalizedProfile, err := normalizeRequestedProfileForExport(*srv, profile)
 				if err != nil {
@@ -488,7 +477,7 @@ func (a *App) newUserExportCmd() *cobra.Command {
 	cmd.Flags().StringVar(&export.format, "format", "links", "Export format: links|xray-checker")
 	cmd.Flags().BoolVar(&export.allProfiles, "all-profiles", false, "Export every enabled server profile")
 	cmd.Flags().StringVar(&export.profile, "profile", "", "Export one profile (default: server primary profile)")
-	cmd.Flags().StringVar(&export.fingerprint, "fingerprint", "", "Client TLS fingerprint for REALITY/TLS links (default: "+xraycfg.DefaultClientFingerprint+")")
+	cmd.Flags().StringVar(&export.fingerprint, "fingerprint", "", "Client TLS fingerprint for REALITY/TLS links; REALITY accepts "+xraycfg.RealityClientFingerprintsText()+" (default: "+xraycfg.DefaultClientFingerprint+")")
 	cmd.Flags().StringVar(&export.fingerprints, "fingerprints", "", "Comma-separated fingerprint variants to export for REALITY/TLS profiles")
 	cmd.Flags().StringVar(&export.spiderX, "spider-x", "", "REALITY spiderX path override (default: stable per-user path)")
 	cmd.Flags().BoolVar(&export.noSpiderX, "no-spider-x", false, "Do not include REALITY spiderX in generated links")

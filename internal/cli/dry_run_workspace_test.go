@@ -320,7 +320,7 @@ func TestDryRunPreviewsValidateLikeTheChange(t *testing.T) {
 	if err := app.store.UpdateServer(app.ctx, target); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, _, err := app.canonicalUsersOnServer(*target); err != nil {
+	if _, err := app.canonicalUsersOnServer(*target); err != nil {
 		t.Fatalf("valid preview: %v", err)
 	}
 	raw, err := sql.Open("sqlite", filepath.Join(dir, "ovpn.db"))
@@ -331,7 +331,7 @@ func TestDryRunPreviewsValidateLikeTheChange(t *testing.T) {
 	if _, err := raw.Exec("UPDATE users SET email='not an email' WHERE server_id=? AND username='alice'", src.ID); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, _, err := app.canonicalUsersOnServer(*target); err == nil || !strings.Contains(err.Error(), "email is invalid") {
+	if _, err := app.canonicalUsersOnServer(*target); err == nil || !strings.Contains(err.Error(), "email is invalid") {
 		t.Fatalf("preview accepted an update the store rejects: %v", err)
 	}
 }

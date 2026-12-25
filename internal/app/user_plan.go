@@ -50,10 +50,10 @@ func (s ReadService) PlanUser(ctx context.Context, request dto.UserPlanRequest) 
 	}
 	st, err := s.open(ctx)
 	if err != nil {
-		return dto.UserPlan{}, &Error{Code: "WORKSPACE_UNAVAILABLE"}
+		return dto.UserPlan{}, openError(err)
 	}
 	defer st.Close()
-	targets, revision, conflict, err := st.UserPlanSnapshot(ctx, request.Username)
+	targets, revision, conflict, like, err := st.UserPlanSnapshot(ctx, request.Username)
 	if err != nil {
 		return dto.UserPlan{}, &Error{Code: "WORKSPACE_UNAVAILABLE"}
 	}
@@ -83,6 +83,10 @@ func (s ReadService) PlanUser(ctx context.Context, request dto.UserPlanRequest) 
 	}
 	if conflict {
 		plan.Issues = append(plan.Issues, "IDENTITY_CONFLICT")
+	}
+	if request.Action == "create" && like != "" {
+		plan.Issues = append(plan.Issues, "USER_ASSIGNMENT_CONFLICT")
+		plan.ExistingUser = like
 	}
 	for i := range plan.Targets {
 		target := &plan.Targets[i]

@@ -83,9 +83,9 @@ func Link(srv model.Server, u model.User, profile string, opts ...Options) (stri
 	}
 	fingerprint := ""
 	if UsesClientFingerprint(profile) {
-		fingerprint = xraycfg.NormalizeClientFingerprint(options.Fingerprint)
-		if fingerprint == "" {
-			return "", fmt.Errorf("unsupported --fingerprint %q; supported values: %s", strings.TrimSpace(options.Fingerprint), xraycfg.SupportedClientFingerprintsText())
+		var err error
+		if fingerprint, err = Fingerprint(profile, options.Fingerprint); err != nil {
+			return "", err
 		}
 	} else if strings.TrimSpace(options.Fingerprint) != "" {
 		return "", fmt.Errorf("--fingerprint is only supported for REALITY/TLS profiles; profile %s does not use it", profile)
@@ -99,7 +99,7 @@ func Link(srv model.Server, u model.User, profile string, opts ...Options) (stri
 	if meta.Kind == "reality" {
 		shortID = firstShortID(srv.RealityShortIDs)
 		if shortID == "" {
-			return "", fmt.Errorf("server %s has no REALITY short-id configured for profile %s; check `ovpn server profile list %s` and try a non-REALITY profile such as %s if it is enabled", srv.Name, profile, srv.Name, model.TransportProfilePlainXHTTP)
+			return "", fmt.Errorf("server %s has no REALITY short-id configured for profile %s; check `ovpn server profile list %s` and try a non-REALITY profile such as %s if it is enabled", srv.Name, profile, srv.Name, model.TransportProfileVLESSEncXHTTP)
 		}
 		if options.NoSpiderX && strings.TrimSpace(options.SpiderX) != "" {
 			return "", fmt.Errorf("use only one of --spider-x or --no-spider-x")
@@ -153,6 +153,21 @@ func WithFlag(srv model.Server, name string) string {
 		return flag + " " + name
 	}
 	return name
+}
+
+// Fingerprint checks a client TLS fingerprint for a profile; an empty one gives the default.
+func Fingerprint(profile, raw string) (string, error) {
+	fingerprint, supported := xraycfg.NormalizeClientFingerprint(raw), xraycfg.SupportedClientFingerprintsText()
+	if meta, _ := model.LookupTransportProfile(profile); meta.Kind == "reality" {
+		supported = xraycfg.RealityClientFingerprintsText()
+		if fingerprint != "" && !xraycfg.WorksWithReality(fingerprint) {
+			return "", fmt.Errorf("unsupported --fingerprint %q for REALITY: Xray 26.9.8 and later refuses it; use one of: %s", fingerprint, supported)
+		}
+	}
+	if fingerprint == "" {
+		return "", fmt.Errorf("unsupported --fingerprint %q; supported values: %s", strings.TrimSpace(raw), supported)
+	}
+	return fingerprint, nil
 }
 
 func UsesClientFingerprint(profile string) bool {

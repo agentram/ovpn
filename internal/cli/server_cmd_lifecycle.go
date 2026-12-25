@@ -203,8 +203,8 @@ func (a *App) newServerAddCmd() *cobra.Command {
 	addCmd.Flags().StringVar(&add.knownHosts, "ssh-known-hosts", filepath.Join(util.HomeDir(), ".ssh", "known_hosts"), "SSH known_hosts path")
 	addCmd.Flags().BoolVar(&add.strict, "ssh-strict-host-key", true, "Enable strict SSH host key checking")
 	addCmd.Flags().StringVar(&add.xrayVersion, "xray-version", defaults.DefaultXrayVersion, "Pinned Xray version")
-	addCmd.Flags().StringVar(&add.realitySNI, "reality-server-name", "www.trip.com", "REALITY serverName")
-	addCmd.Flags().StringVar(&add.realityTGT, "reality-target", "www.trip.com:443", "REALITY target")
+	addCmd.Flags().StringVar(&add.realitySNI, "reality-server-name", defaults.DefaultRealityServerName, "REALITY serverName")
+	addCmd.Flags().StringVar(&add.realityTGT, "reality-target", defaults.DefaultRealityTarget, "REALITY target")
 	addCmd.Flags().StringVar(&add.privateKey, "reality-private-key", "", "REALITY private key")
 	addCmd.Flags().StringVar(&add.publicKey, "reality-public-key", "", "REALITY public key")
 	addCmd.Flags().StringVar(&add.minClientVersion, "reality-min-client-version", "", "REALITY minimum client version (x.y.z or default); inherits from the first enabled server of the same role")
@@ -309,6 +309,10 @@ func (a *App) newServerInitCmd() *cobra.Command {
 		RunE: func(cmd *cobra.Command, args []string) error {
 			srv, err := a.store.GetServerByName(a.ctx, args[0])
 			if err != nil {
+				return err
+			}
+			cmd.SilenceUsage = true
+			if err := a.requireServerReady(*srv); err != nil {
 				return err
 			}
 			a.log().Info("initializing server", "server", srv.Name, "host", srv.Host)

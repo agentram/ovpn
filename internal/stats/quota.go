@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
+	"sync"
 	"time"
 
 	"ovpn/internal/store/remote"
@@ -21,6 +22,8 @@ type RuntimeManager interface {
 
 // QuotaEnforcer applies hard rolling-window caps by removing users from the live Xray inbound when
 // they exceed their quota, then adding them back automatically when usage drops below the cap.
+// A block is applied again on every run: after a restart Xray loads its config file, which still
+// has the user.
 type QuotaEnforcer struct {
 	Store                     *remote.Store
 	Runtime                   RuntimeManager
@@ -31,6 +34,9 @@ type QuotaEnforcer struct {
 	OnBlockedUsers            func(blocked int)
 	OnUsageBands              func(over80 int, over95 int)
 	OnNotify                  func(event, message string)
+
+	// mu keeps a run that read older policies from removing a user that a later run unblocked.
+	mu sync.Mutex
 }
 
 // Enforce blocks users whose rolling-window usage meets their quota and unblocks those that have dropped back below it.
@@ -38,6 +44,8 @@ func (q *QuotaEnforcer) Enforce(ctx context.Context, now time.Time) error {
 	if q == nil || q.Store == nil {
 		return nil
 	}
+	q.mu.Lock()
+	defer q.mu.Unlock()
 
 	window := q.Window
 	if window <= 0 {
@@ -114,6 +122,9 @@ func (q *QuotaEnforcer) Enforce(ctx context.Context, now time.Time) error {
 		if isBlocked {
 			if usage >= quota {
 				blockedEmails[p.Email] = true
+				if err := q.runtimeRemove(ctx, p.InboundTag, p.Email); err != nil {
+					firstErr = combineFirst(firstErr, fmt.Errorf("keep %s blocked: %w", p.Email, err))
+				}
 				continue
 			}
 			if err := q.runtimeAdd(ctx, p.InboundTag, p.Email, p.UUID); err != nil {
@@ -179,6 +190,7 @@ func (q *QuotaEnforcer) runtimeAdd(ctx context.Context, inboundTag, email, uuid 
 }
 
 // runtimeRemove removes a user from the live inbound, validating that the runtime identity is complete.
+// A user who is not there is already removed.
 func (q *QuotaEnforcer) runtimeRemove(ctx context.Context, inboundTag, email string) error {
 	if q.Runtime == nil {
 		return fmt.Errorf("runtime manager is not configured")
@@ -186,7 +198,7 @@ func (q *QuotaEnforcer) runtimeRemove(ctx context.Context, inboundTag, email str
 	if strings.TrimSpace(inboundTag) == "" || strings.TrimSpace(email) == "" {
 		return fmt.Errorf("runtime identity is incomplete")
 	}
-	if err := q.Runtime.RemoveUser(ctx, inboundTag, email); err != nil {
+	if err := q.Runtime.RemoveUser(ctx, inboundTag, email); err != nil && !isRuntimeMissingError(err) {
 		q.recordEvent("block", "error")
 		return err
 	}

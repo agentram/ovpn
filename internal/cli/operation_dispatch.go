@@ -16,6 +16,16 @@ import (
 	"github.com/spf13/pflag"
 )
 
+// waitForJob gives a cancelled job a moment to finish what it is writing.
+func waitForJob(service *operations.Service, id string) {
+	for range 40 {
+		if row, err := service.Job(id); err != nil || row.State != "queued" && row.State != "running" {
+			return
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+}
+
 // Both entry points execute the same registered management handlers under the
 // operation coordinator. Structured inputs do not cross a shell boundary.
 func attachOperationHandlers(root *cobra.Command, a *App) {
@@ -47,8 +57,9 @@ func attachOperationHandlers(root *cobra.Command, a *App) {
 				}
 				ctx := command.Context()
 				restoreSignals := func() {}
-				if id == "update.apply" {
-					// An interrupted update still returns its server to the backup.
+				if id == "update.apply" || savedUserChange(id) {
+					// An interrupted update still returns its server to the backup, and an
+					// interrupted user change says that it is saved.
 					ctx, restoreSignals = signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 				}
 				defer restoreSignals()
@@ -57,13 +68,16 @@ func attachOperationHandlers(root *cobra.Command, a *App) {
 				plan, err := service.Plan(command.Context(), request)
 				if errors.Is(err, errDeliveryHostActive) && len(args) > 0 {
 					action := "cleanup"
-					if id == "server.remove" {
+					switch id {
+					case "server.remove":
 						action = "removal"
+					case "server.disable":
+						action = "taking it out of use"
 					}
 					return deliveryHostError(args[0], action)
 				}
 				if err != nil {
-					return err
+					return errorDetail(err)
 				}
 				job, err := service.Start(command.Context(), operations.Start{PlanID: plan.ID, Digest: plan.Digest, Key: operationRequestKey(), Confirmed: true})
 				if err != nil {
@@ -77,6 +91,12 @@ func attachOperationHandlers(root *cobra.Command, a *App) {
 					case <-done:
 						_ = service.Cancel(job.ID)
 						if id != "update.apply" {
+							if savedUserChange(id) {
+								waitForJob(service, job.ID)
+								if err := a.savedChangeStopped(plan); err != nil {
+									return err
+								}
+							}
 							return ctx.Err()
 						}
 						// From here a second signal ends the process at once.
@@ -92,6 +112,11 @@ func attachOperationHandlers(root *cobra.Command, a *App) {
 						case "queued", "running":
 							continue
 						}
+						if row.State != "succeeded" && userGlobalMutation(subscriptionUserAction(id)) {
+							if err := a.partialUserChange(plan, row, service.TargetFailure); err != nil {
+								return err
+							}
+						}
 						if result, err := service.Result(job.ID); err == nil {
 							if result.Text != "" {
 								fmt.Fprintln(a.output(), result.Text)
@@ -102,7 +127,7 @@ func attachOperationHandlers(root *cobra.Command, a *App) {
 						}
 						if row.State != "succeeded" {
 							if original := service.Failure(job.ID); original != nil {
-								return original
+								return errorDetail(original)
 							}
 							if interrupted {
 								return errors.New("the update was interrupted; run `ovpn update` to see the servers")

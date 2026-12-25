@@ -2,11 +2,13 @@ package cli
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
 
 	"ovpn/internal/model"
+	"ovpn/internal/store/local"
 	"ovpn/internal/util"
 )
 
@@ -17,11 +19,12 @@ func (a *App) canonicalGlobalUsers() (map[string]model.User, error) {
 	if err != nil {
 		return nil, err
 	}
-	return a.canonicalUsersFromServers(servers)
+	return a.canonicalUsersFromServers(servers, nil)
 }
 
-// canonicalUsersFromServers resolves canonical users from provided server list.
-func (a *App) canonicalUsersFromServers(servers []model.Server) (map[string]model.User, error) {
+// canonicalUsersFromServers resolves canonical users from provided server list. A difference
+// that accepts reports true for does not count, because the caller is about to remove it.
+func (a *App) canonicalUsersFromServers(servers []model.Server, accepts func(username, field string) bool) (map[string]model.User, error) {
 	canonical := make(map[string]model.User)
 	sourceByUsername := make(map[string]string)
 	var conflicts []string
@@ -43,6 +46,14 @@ func (a *App) canonicalUsersFromServers(servers []model.Server) (map[string]mode
 				continue
 			}
 			for _, field := range diffGlobalIdentityFields(prev, u) {
+				if accepts != nil && accepts(key, field) {
+					continue
+				}
+				if field == "uuid" {
+					// The ID is a credential, so messages leave it out.
+					conflicts = append(conflicts, fmt.Sprintf("user %q has different IDs on %s and %s", key, sourceByUsername[key], srv.Name))
+					continue
+				}
 				conflicts = append(conflicts, fmt.Sprintf(
 					"user %q field %q differs: %s=%q, %s=%q",
 					key,
@@ -58,7 +69,7 @@ func (a *App) canonicalUsersFromServers(servers []model.Server) (map[string]mode
 
 	if len(conflicts) > 0 {
 		sort.Strings(conflicts)
-		return nil, fmt.Errorf("global user consistency check failed:\n- %s", strings.Join(conflicts, "\n- "))
+		return nil, fmt.Errorf("users differ between servers:\n- %s\nset the access or the end date of such a user again, or copy the users of one server with `ovpn user reconcile --from-server <server> --all`", strings.Join(conflicts, "\n- "))
 	}
 	return canonical, nil
 }
@@ -127,6 +138,11 @@ func realityParityDiff(base model.Server, srv model.Server, includeProxyServiceU
 // resolveUserMutationServers resolves target servers for mutating user operations.
 // Users are always distributed across all enabled servers.
 func (a *App) resolveUserMutationServers() ([]model.Server, error) {
+	return a.resolveChangeServers("", nil)
+}
+
+// resolveChangeServers also accepts differences of the changed user that the change repairs.
+func (a *App) resolveChangeServers(username string, repairs func(field string) bool) ([]model.Server, error) {
 	if a.operationTarget != 0 {
 		srv, err := a.store.GetServerByID(a.ctx, a.operationTarget)
 		if err != nil {
@@ -145,7 +161,9 @@ func (a *App) resolveUserMutationServers() ([]model.Server, error) {
 		if err := a.ensureTransportKeyParity(); err != nil {
 			return nil, err
 		}
-		if _, err := a.canonicalGlobalUsers(); err != nil {
+		if _, err := a.canonicalUsersFromServers(servers, func(name, field string) bool {
+			return repairs != nil && name == username && repairs(field)
+		}); err != nil {
 			return nil, err
 		}
 	}
@@ -188,38 +206,90 @@ func (a *App) listEnabledServersByRole(role string) ([]model.Server, error) {
 	return out, nil
 }
 
-// materializeCanonicalUsersOnServer upserts canonical users into target server local state.
+// materializeCanonicalUsersOnServer gives the target the users of the other servers in local
+// state. The target runs them only after a deploy, so they wait for it.
 func (a *App) materializeCanonicalUsersOnServer(target model.Server) error {
-	_, updates, adds, err := a.canonicalUsersOnServer(target)
+	wanted, err := a.canonicalUsersOnServer(target)
 	if err != nil {
 		return err
 	}
-	for _, u := range updates {
-		if err := a.store.UpdateUser(a.ctx, u); err != nil {
-			return err
+	if target.LastDeployAt != nil && len(wanted.changes.Add) > 0 {
+		names := make([]string, 0, len(wanted.changes.Add))
+		for _, u := range wanted.changes.Add {
+			names = append(names, u.Username)
 		}
+		fmt.Fprintf(a.output(), "users added to %s, because another server in use has them: %s\nif you removed one of them before, remove it again with `ovpn user rm --username <name>`\n", target.Name, strings.Join(names, ", "))
 	}
-	for _, u := range adds {
-		if err := a.store.AddUser(a.ctx, u); err != nil {
-			return err
-		}
-	}
-	return nil
+	return a.store.SaveUserChanges(a.ctx, wanted.changes)
+}
+
+// What to do with users of a disabled server that no server in use has.
+const (
+	extraUsersKeep   = "keep"
+	extraUsersRemove = "remove"
+)
+
+type extraUsersError struct {
+	server string
+	names  []string
+}
+
+func (e *extraUsersError) Error() string {
+	return fmt.Sprintf("server %[1]s is out of use and has users that no server in use has: %[2]s; run `ovpn server enable %[1]s --extra-users keep` to give them access again, on every server after its next deploy, or `--extra-users remove` to delete them", e.server, strings.Join(e.names, ", "))
+}
+
+// serverUsers is the user list a deploy gives a server, and how its local rows differ from it.
+type serverUsers struct {
+	users   []model.User
+	changes local.UserChanges
 }
 
 // canonicalUsersOnServer returns the target's users as materialization would leave them,
-// and the rows it would update and add, without changing local state.
-func (a *App) canonicalUsersOnServer(target model.Server) ([]model.User, []*model.User, []*model.User, error) {
+// and the rows it would change, without changing local state.
+func (a *App) canonicalUsersOnServer(target model.Server) (serverUsers, error) {
+	var out serverUsers
 	canonical, err := a.canonicalGlobalUsers()
 	if err != nil {
-		return nil, nil, nil, err
+		return out, err
 	}
 	users, err := a.store.ListUsers(a.ctx, target.ID)
 	if err != nil {
-		return nil, nil, nil, err
+		return out, err
+	}
+	pending := func(u model.User, access bool) {
+		out.changes.Pending = append(out.changes.Pending, local.PendingUserChange{ServerID: target.ID, Username: u.Username, UUID: u.UUID, Email: u.Email, Access: access})
+	}
+	if !target.Enabled {
+		peers, err := a.listEnabledServers()
+		if err != nil {
+			return out, err
+		}
+		// Removals are saved for disabled servers too, so an extra user has no known reason:
+		// only the operator can tell a user to keep from one that an older version removed.
+		var extra []string
+		for _, u := range users {
+			if _, ok := canonical[u.Username]; !ok && len(peers) > 0 {
+				extra = append(extra, u.Username)
+			}
+		}
+		switch {
+		case len(extra) == 0 || a.extraUsers == extraUsersKeep:
+		case a.extraUsers == extraUsersRemove:
+			users = slices.DeleteFunc(users, func(u model.User) bool {
+				if !slices.Contains(extra, u.Username) {
+					return false
+				}
+				out.changes.Delete = append(out.changes.Delete, u)
+				pending(u, true)
+				return true
+			})
+		default:
+			return out, &extraUsersError{server: target.Name, names: extra}
+		}
 	}
 	if len(canonical) == 0 {
-		return users, nil, nil, nil
+		out.users = users
+		return out, nil
 	}
 	current := make(map[string]int, len(users))
 	for i := range users {
@@ -232,20 +302,29 @@ func (a *App) canonicalUsersOnServer(target model.Server) ([]model.User, []*mode
 	}
 	sort.Strings(usernames)
 
-	var updates, adds []*model.User
 	for _, username := range usernames {
 		want := canonical[username]
 		if i, ok := current[username]; ok {
 			have := users[i]
-			if !applyCanonicalIdentity(&have, want) {
+			changed := applyCanonicalIdentity(&have, want)
+			// Limits set while the server was out of use did not reach its records.
+			quota := !target.Enabled && applyQuota(&have, want)
+			if !changed && !quota {
 				continue
 			}
 			// Validate as UpdateUser does, so a preview fails where the deploy would.
 			if err := have.Validate(); err != nil {
-				return nil, nil, nil, err
+				return out, err
 			}
+			access := effectiveUserEnabled(users[i]) != effectiveUserEnabled(have)
+			if users[i].UUID != have.UUID || users[i].Email != have.Email {
+				pending(users[i], true)
+				access = true
+			}
+			pending(have, access)
+			out.changes.Pending[len(out.changes.Pending)-1].Quota = quota
 			users[i] = have
-			updates = append(updates, &have)
+			out.changes.Update = append(out.changes.Update, &have)
 			continue
 		}
 		add := &model.User{
@@ -265,14 +344,16 @@ func (a *App) canonicalUsersOnServer(target model.Server) ([]model.User, []*mode
 		// Match what AddUser saves, so a preview fails and renders as the deploy would.
 		add.QuotaEnabled = true
 		if err := add.Validate(); err != nil {
-			return nil, nil, nil, err
+			return out, err
 		}
-		adds = append(adds, add)
+		pending(*add, true)
+		out.changes.Add = append(out.changes.Add, add)
 		users = append(users, *add)
 	}
 	// Keep the order ListUsers returns, so a preview renders what a deploy would.
 	sort.SliceStable(users, func(i, j int) bool { return users[i].Username < users[j].Username })
-	return users, updates, adds, nil
+	out.users = users
+	return out, nil
 }
 
 // diffGlobalIdentityFields returns differing global-identity field names between users.
@@ -350,6 +431,25 @@ func applyCanonicalIdentity(dst *model.User, src model.User) bool {
 		changed = true
 	}
 	return changed
+}
+
+// applyQuota copies the traffic limit and reports whether it changed.
+func applyQuota(dst *model.User, src model.User) bool {
+	if dst.QuotaEnabled == src.QuotaEnabled && limitOf(*dst) == limitOf(src) {
+		return false
+	}
+	dst.QuotaEnabled, dst.TrafficLimitByte = src.QuotaEnabled, cloneInt64Ptr(src.TrafficLimitByte)
+	if !dst.QuotaEnabled {
+		dst.QuotaBlocked, dst.QuotaBlockedAt = false, nil
+	}
+	return true
+}
+
+func limitOf(u model.User) int64 {
+	if u.TrafficLimitByte == nil {
+		return 0
+	}
+	return *u.TrafficLimitByte
 }
 
 // normalizeTimePtr returns RFC3339 UTC representation or empty value for nil.

@@ -328,7 +328,7 @@ func TestUserLinkCanOverrideFingerprintAndSpiderX(t *testing.T) {
 	cmd.SetArgs([]string{
 		"--server", "main",
 		"--username", "alice",
-		"--fingerprint", "qq",
+		"--fingerprint", "safari",
 		"--spider-x", "/news/app.js",
 		"--qr=false",
 	})
@@ -338,7 +338,7 @@ func TestUserLinkCanOverrideFingerprintAndSpiderX(t *testing.T) {
 		t.Fatalf("user link with fingerprint/spiderX overrides: %v", err)
 	}
 	link := strings.TrimSpace(stdout)
-	for _, want := range []string{"fp=qq", "spx=%2Fnews%2Fapp.js"} {
+	for _, want := range []string{"fp=safari", "spx=%2Fnews%2Fapp.js"} {
 		if !strings.Contains(link, want) {
 			t.Fatalf("override link missing %q: %s", want, link)
 		}
@@ -621,7 +621,7 @@ func TestUserExportWritesFingerprintVariants(t *testing.T) {
 		"--server", "main",
 		"--username", "alice",
 		"--profile", model.TransportProfileRealityTCPVision,
-		"--fingerprints", "firefox,qq,chrome",
+		"--fingerprints", "firefox,safari,chrome",
 		"--out", out,
 	})
 
@@ -635,7 +635,7 @@ func TestUserExportWritesFingerprintVariants(t *testing.T) {
 	if strings.Count(stdout, "exported ") != 3 {
 		t.Fatalf("expected three exported variants, got:\n%s", stdout)
 	}
-	for _, fp := range []string{"firefox", "qq", "chrome"} {
+	for _, fp := range []string{"firefox", "safari", "chrome"} {
 		base := filepath.Join(out, "main-alice-"+model.TransportProfileRealityTCPVision+"-fp-"+fp)
 		raw, err := os.ReadFile(base + ".txt")
 		if err != nil {
@@ -813,3 +813,47 @@ func captureStdoutStderr(t *testing.T, fn func() error) (string, string, error) 
 }
 
 const testAliceVLESSLink = "vless://11111111-1111-1111-1111-111111111111@example.com:443?security=reality&encryption=none&pbk=pub&fp=firefox&type=tcp&flow=xtls-rprx-vision&sni=www.microsoft.com&sid=abcd1234&spx=%2Fassets%2F08ac542059c2.js&support-x25519mlkem768=true#ovpn-alice"
+
+func TestRealityLinksAcceptOnlyFingerprintsThatWork(t *testing.T) {
+	app := newTestAppWithLinkedUser(t)
+	link := func(args ...string) (string, error) {
+		cmd := app.newUserLinkCmd()
+		cmd.SetArgs(append([]string{"--server", "main", "--username", "alice", "--qr=false"}, args...))
+		stdout, _, err := captureStdoutStderr(t, cmd.Execute)
+		return stdout, err
+	}
+	for _, fp := range []string{"firefox", "chrome", "safari", "random"} {
+		if out, err := link("--fingerprint", fp); err != nil || !strings.Contains(out, "fp="+fp+"&") {
+			t.Fatalf("%s: %v", fp, err)
+		}
+	}
+	for _, fp := range []string{"ios", "android", "edge", "360", "qq", "randomized", "netscape"} {
+		_, err := link("--fingerprint", fp)
+		if err == nil || !strings.Contains(err.Error(), "firefox, chrome, safari, random") || strings.Contains(err.Error(), "ios,") {
+			t.Fatalf("%s: error does not name the values that work: %v", fp, err)
+		}
+	}
+
+	out := t.TempDir()
+	cmd := app.newUserExportCmd()
+	cmd.SetArgs([]string{"--server", "main", "--username", "alice", "--fingerprints", "firefox,edge", "--out", out})
+	if _, _, err := captureStdoutStderr(t, cmd.Execute); err == nil {
+		t.Fatal("export accepted a fingerprint that REALITY refuses")
+	}
+	if files, err := os.ReadDir(out); err != nil || len(files) != 0 {
+		t.Fatalf("a refused export left %d files, %v", len(files), err)
+	}
+
+	// Other profiles keep all values.
+	srv, err := app.store.GetServerByName(app.ctx, "main")
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv.PrimaryProfile, srv.EnabledProfiles = model.TransportProfileTLSSelfSNIWeb, model.TransportProfileTLSSelfSNIWeb
+	if err := app.store.UpdateServer(app.ctx, srv); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := link("--fingerprint", "ios"); err != nil || !strings.Contains(out, "fp=ios&") {
+		t.Fatalf("TLS link: %v", err)
+	}
+}

@@ -357,7 +357,7 @@
           <ol class="phases">
             <li><h3>生成</h3><p>你的电脑根据数据库生成 Xray 配置和 Compose 文件。</p></li>
             <li><h3>上传</h3><p>文件通过 SSH 传到单独的目录，&#8203;并用 SHA-256 校验。</p></li>
-            <li><h3>快照</h3><p>复制正在运行的版本，&#8203;保留最近 7 份。</p></li>
+            <li><h3>快照</h3><p>复制正在运行的版本，&#8203;保留最近的备份以及上次更新前的一份。</p></li>
             <li><h3>验证</h3><p>Compose 检查自己的文件；Xray 用将要运行的同一镜像检查配置。</p></li>
             <li><h3>替换</h3><p>切换文件并重启容器：&#8203;会有短暂中断。</p></li>
             <li><h3>确认</h3><p>读回容器状态，&#8203;并把配额和到期日交给代理程序。</p></li>
@@ -457,10 +457,10 @@
           </div>
           <dl class="measured">
             <div><dt>5 秒</dt><dd>每台服务器两次检查的间隔</dd></div>
-            <div><dt>1.4 秒</dt><dd>Xray 停止后，&#8203;新连接失败的时长</dd></div>
-            <div><dt>6.9 秒</dt><dd>服务器从网络消失后，&#8203;新连接失败的时长</dd></div>
+            <div><dt>120 个中 0 个</dt><dd>服务器失联期间失败的新连接</dd></div>
+            <div><dt>2 秒</dt><dd>新连接转到另一台服务器前的最长等待时间</dd></div>
           </dl>
-          <p class="fine measured-how">在 Docker 中使用默认设置测得：每秒 10 个新连接，每种情况运行五次，结果相同。<code>make e2e-ha</code> 会测试服务器组能否切换、在所有服务器停机时停止，以及恢复。</p>
+          <p class="fine measured-how">在 Docker 中使用默认设置测得：在 Xray 停止或服务器从网络消失时建立 120 个新连接，运行三次，结果相同。已经通过失联服务器建立的连接会中断。<code>make e2e-ha</code> 会测试服务器组能否切换、在所有服务器停机时停止，以及恢复。</p>
         </div>
       </section>
 
@@ -534,7 +534,7 @@
             <div><dt><b class="lamp" aria-hidden="true"></b>配额</dt><dd>默认每个用户在每台服务器上任意 30 天内 300 GB，可改为其他数值。超限用户会被代理程序阻止。到了到期日，访问会自动关闭。</dd></div>
             <div><dt><b class="lamp" aria-hidden="true"></b>检查</dt><dd><code>user probe</code> 通过用户的 REALITY 或 TLS 访问发送 HTTPS 请求，方式与客户端相同。自动检查会从你的电脑定期重复。<a href="doc.html?doc=probes.md">流量探测</a></dd></div>
             <div><dt><b class="lamp" aria-hidden="true"></b>监控</dt><dd>Prometheus、Grafana 和 Alertmanager，告警发送到 Telegram。可选安装，不对公网开放，并针对 1 GB 内存的主机做了调整。<a href="doc.html?doc=monitoring.md">监控指南</a></dd></div>
-            <div><dt><b class="lamp" aria-hidden="true"></b>备份</dt><dd><code>server backup</code> 在服务器和你的电脑上各保留最近 7 份。<code>server restore</code> 可恢复其中一份。Desk 在更改服务器之前会先备份。</dd></div>
+            <div><dt><b class="lamp" aria-hidden="true"></b>备份</dt><dd><code>server backup</code> 把服务器备份到服务器本身和你的电脑。保留最近的备份、一周内每天一份，以及上次更新前的一份。<code>server restore</code> 可恢复其中一份。Desk 在更改服务器之前会先备份。</dd></div>
             <div><dt><b class="lamp" aria-hidden="true"></b>更新</dt><dd>大约每月发布一次新版本，包含最新的 Xray、容器镜像和库。开放端口上的安全问题会更早修复。<code>ovpn update</code> 显示哪些服务器版本落后。只有在你执行 <code>update apply</code> 或 <code>deploy</code> 时服务器才会改变：服务器逐台更新，更新失败时会恢复到备份。每次代码变更都经过 govulncheck、Trivy 和 gitleaks 扫描。<a href="https://github.com/agentram/ovpn/releases">版本发布</a></dd></div>
             <div><dt><b class="lamp" aria-hidden="true"></b>测试</dt><dd>超过 700 个 Go 测试。Docker 测试会连接真实的客户端核心，并让池中的服务器下线再恢复。<a href="doc.html?doc=testing.md">测试</a></dd></div>
           </dl>

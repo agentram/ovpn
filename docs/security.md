@@ -46,6 +46,7 @@ Operational rules:
 
 - Do not use wildcard-style server names.
 - Avoid placeholder `reality_target` values.
+- Check a target with `ovpn server reality check <server>`; avoid one behind a CDN that anybody can join, because strangers could use the server as a relay.
 - Keep `reality_server_name` aligned with a certificate name served by `reality_target`.
 - Rotate `reality_target` / `serverNames` only as an operator change: update config, deploy, then issue new REALITY links.
 - Keep `OVPN_SECURITY_PROFILE=minimal` unless you need emergency rollback.
@@ -141,7 +142,7 @@ ovpn_firewall_extra_tcp_ports:
 
 Then follow [enable and test](transports.md#enable-and-test).
 
-The generated client link contains an `encryption` value. The matching server `decryption` value is kept encrypted in local ovpn state and must never be sent to users, logged, or pasted into a client. The confirmed clients are O Tunnel and Mihomo; treat other clients as unconfirmed until they have passed an import and traffic test. Do not combine this VLESS Encryption setting with the self-SNI profile because its TLS fallback path requires a normal VLESS inbound without `decryption`.
+The generated client link contains an `encryption` value. The matching server `decryption` value stays in the local workspace, encrypted when a [secret key](#encrypt-the-server-keys) is set, and must never be sent to users, logged, or pasted into a client. The confirmed clients are O Tunnel and Mihomo; treat other clients as unconfirmed until they have passed an import and traffic test. Do not combine this VLESS Encryption setting with the self-SNI profile because its TLS fallback path requires a normal VLESS inbound without `decryption`.
 
 ## SSH and host hardening defaults
 
@@ -229,8 +230,7 @@ export OVPN_TELEGRAM_BOT_HOST_PORT=19002
 
 ## Capacity and retention defaults
 
-- Remote server backup archives: keep latest `7`.
-- Local backup archives: keep latest `7`.
+- Backup archives: at most `21` on each server and `21` in the workspace; see [which backups are kept](upgrades.md#which-backups-are-kept).
 - Remote pre-deploy snapshots (`ovpn-*`): keep latest `7`.
 - Prometheus data: see [monitoring runtime defaults](monitoring.md#start-and-check), sized for hosts with 1 GB of memory.
 
@@ -255,13 +255,70 @@ export OVPN_TELEGRAM_BOT_HOST_PORT=19002
 
 Optional [subscription delivery](subscriptions.md) exposes prepared client bundles through per-subscription tokens. Give the delivery account only those bundles and TLS files, without control state or SSH keys. Tokens in URLs and bundle contents are credentials; suppress subscription paths in reverse-proxy logs. Delivery-token revocation stops downloads, while VPN-user disable/removal revokes credentials already imported by clients.
 
-- Local DB (`~/.ovpn/ovpn.db`) contains sensitive metadata.
+- The [local workspace](#local-workspace) holds the keys and user IDs of all servers.
 - The operations journal (`~/.ovpn/operations/`) is encrypted with a key kept next to it. Credentials passed with an operation request, such as the Telegram bot token, stay in memory and are never written to it; a plan with such a value can only be started by the process that created it. Plan snapshots keep fingerprints instead of server private keys, but they still hold user records, so protect the journal like `ovpn.db`.
 - Remote runtime (`/opt/ovpn`) contains runtime secrets/config.
 - Backups may contain secrets and must be treated as sensitive.
 - Deploy keeps `/opt/ovpn/.env` at `0600` for the deploying account, keeps Xray config at `root:<xray-gid> 0640`, and treats remote backups/snapshots as sensitive because they may contain runtime secrets.
 - Keep inventory secrets in `ansible-vault`.
 - Logs redact `vless://` links and common secret-like inline values (`password`, `token`, `private_key`), but avoid logging secrets intentionally.
+
+## Local workspace
+
+OVPN keeps its state on the computer that runs it, in `~/.ovpn` or the folder of `--data-dir`:
+
+| Path | What it holds |
+|---|---|
+| `ovpn.db` | servers, their private keys, users with their IDs, quotas, deploy history |
+| `backups/` | archives of this folder, as sensitive as the folder itself |
+| `operations/` | the encrypted journal of changes and its key |
+| `delivery/` | subscription bundles, setup codes and device activations |
+| `secrets/` | the token of `ovpn-agent` |
+| `observations/` | results of connection checks |
+| `known_hosts` | host keys that you confirmed |
+| `secret.key` | the optional key described below |
+
+A user ID is a credential: whoever has it can connect as that user.
+
+On macOS and Linux only your account can open the folder (`0700`, files `0600`). The next command
+after an update also closes a workspace from an earlier version. OVPN does not change parent
+folders, the targets of links or other files that you keep there. If the file system does not allow
+the change, OVPN prints a warning and works on. Give `--data-dir` a folder of its own, because other
+accounts lose access to it. On Windows the access rules of your user profile protect the folder.
+
+The database records which version of OVPN may use it. When a later version changes it in a way that
+yours would damage, yours stops and names the version that it needs. Releases before 1.24.0 do not
+check this, so update the command line and OVPN Desk together.
+
+### Encrypt the server keys
+
+By default the private keys of the servers are plain text in `ovpn.db`, and OVPN prints a warning
+when it saves them. Set a secret key to encrypt them:
+
+```bash
+(umask 077; openssl rand -hex 32 > ~/.ovpn/secret.key)
+```
+
+The variable `OVPN_SECRET_KEY` with such a value works too and goes before the file. OVPN Desk does
+not see the variables of your terminal, so use the file if you use both. OVPN reads the file from
+`~/.ovpn` also with another `--data-dir`.
+
+- The key encrypts the REALITY private key and both VLESS Encryption values of each server. A saved
+  server is encrypted when a command such as `server set-xray-version` saves its settings again.
+  Older backups keep the plain text.
+- The key does not encrypt user IDs, server addresses, subscriptions or anything on the servers. Use
+  the disk encryption of your system for these.
+- A backup of the workspace includes `secret.key` if the file is there. It does not include
+  `OVPN_SECRET_KEY`.
+
+**Keep a copy of the key in a password manager.** Without it OVPN cannot read the encrypted servers,
+also from a backup. Commands stop with `sensitive field is encrypted but no key is configured`, or
+with `decrypt sensitive field` when the key is a different one. The key cannot be reset, and OVPN has
+no command yet that changes it.
+
+The servers and their users keep working when the key is lost. Each server has its own private key in
+`/opt/ovpn/xray/config.json`, so you can add the server to a new workspace with
+`server add --reality-private-key`. With a new private key every user needs a new link.
 
 ## Quota enforcement model
 

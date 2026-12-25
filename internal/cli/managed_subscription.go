@@ -11,11 +11,13 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
 
+	"ovpn/internal/backup"
 	"ovpn/internal/model"
 	"ovpn/internal/operations"
 	"ovpn/internal/subscription"
@@ -443,6 +445,7 @@ func (a *App) newManagedSubscriptionCmd(create bool) *cobra.Command {
 	var username, origin, format, expiry, uuid string
 	var share subscriptionShareOptions
 	var quota int64
+	var plain bool
 	name, title := "issue", "Issue subscription access to an existing VPN user"
 	if create {
 		name, title = "create", "Create subscription"
@@ -455,7 +458,11 @@ func (a *App) newManagedSubscriptionCmd(create bool) *cobra.Command {
 			if a.operationTarget != 0 || !a.internal {
 				return errors.New("managed subscriptions require the operation coordinator")
 			}
-			if err := a.issueManagedSubscription(strings.TrimSpace(username), uuid, origin, format, create); err != nil {
+			var offerPlain *bool
+			if cmd.Flags().Changed("plain-xhttp") {
+				offerPlain = &plain
+			}
+			if err := a.issueManagedSubscription(strings.TrimSpace(username), uuid, origin, format, create, offerPlain); err != nil {
 				return err
 			}
 			return a.printSubscriptionAccess(format, share)
@@ -466,6 +473,7 @@ func (a *App) newManagedSubscriptionCmd(create bool) *cobra.Command {
 	cmd.Flags().StringVar(&format, "format", "code", "Delivery method: code or link")
 	cmd.Flags().BoolVar(&share.qr, "qr", true, "Print a terminal QR code; use --qr=false for text only")
 	cmd.Flags().StringVar(&share.qrFile, "qr-file", "", "Save a PNG QR code to this path")
+	cmd.Flags().BoolVar(&plain, "plain-xhttp", false, "List vless-xhttp-plain in the HTTPS link for apps other than O Tunnel; an existing subscription keeps its setting")
 	_ = cmd.MarkFlagRequired("username")
 	if create {
 		cmd.Flags().StringVar(&uuid, "uuid", "", "Operation identity")
@@ -476,10 +484,57 @@ func (a *App) newManagedSubscriptionCmd(create bool) *cobra.Command {
 	return cmd
 }
 
+// BeforeApply checks what a new subscription needs and saves a user change for all servers,
+// so that the wanted state does not depend on which of them answer.
 func (d *deskControl) BeforeApply(ctx context.Context, plan operations.Plan) error {
-	if plan.Action != createSubscription {
+	d.userArchive = nil
+	if plan.Action == createSubscription {
+		if err := d.checkSubscriptionCreate(ctx, plan); err != nil {
+			return err
+		}
+	}
+	if !savedUserChange(plan.Action) {
 		return nil
 	}
+	request := nodeStepRequest(plan.Request)
+	a, err := d.instance(ctx, operations.Target{ID: "workspace"}, request.Action)
+	if err != nil {
+		return err
+	}
+	defer a.store.Close()
+	a.savingUserChange = true
+	if a.resumingChange = d.resumedPlan == plan.ID; a.resumingChange {
+		revision, err := d.Revision(ctx)
+		if err != nil {
+			return err
+		}
+		a.changedSincePlan = revision != plan.Revision
+	}
+	a.skipMissingUsers = plan.Action == disableSubscription
+	a.beforeUserSave = func() error {
+		path, sha, err := backup.LocalBackup(d.dataDir, filepath.Join(d.dataDir, "backups"), backupReason(plan.Action))
+		if err == nil {
+			d.userArchive = &workspaceArchive{path: path, sha: sha}
+		}
+		return err
+	}
+	for _, target := range plan.Targets {
+		if raw, ok := strings.CutPrefix(target.ID, "node-"); ok {
+			id, err := strconv.ParseInt(raw, 10, 64)
+			if err != nil {
+				return operations.ErrInvalid
+			}
+			a.changeTargets = append(a.changeTargets, id)
+		}
+	}
+	cmd, err := prepareInvocation(a, request)
+	if err != nil {
+		return err
+	}
+	return cmd.RunE(cmd, request.Arguments)
+}
+
+func (d *deskControl) checkSubscriptionCreate(ctx context.Context, plan operations.Plan) error {
 	a, err := d.instance(ctx, operations.Target{ID: "workspace"}, plan.Action)
 	if err != nil {
 		return err
@@ -521,7 +576,34 @@ func (a *App) verifyManagedDelivery(ctx context.Context, origin, format string) 
 	}
 }
 
-func (a *App) issueManagedSubscription(username, uuid, origin, format string, create bool) error {
+// publishedSubscription saves the wanted setting and reads back what the link delivers.
+func publishedSubscription(store *subscription.Store, id string, offerPlain *bool) (subscription.Bundle, error) {
+	if offerPlain != nil {
+		if err := store.OfferPlainXHTTP(id, *offerPlain); err != nil {
+			return subscription.Bundle{}, err
+		}
+	}
+	return store.Read(id)
+}
+
+// deliverNewLink copies the subscription to its servers and checks that the link works.
+func (a *App) deliverNewLink(origin, link string, published subscription.Bundle, encoded []byte) error {
+	listed, err := subscription.Encode(published.LinkEntries(), time.Now(), "base64")
+	if err != nil {
+		return err
+	}
+	if err := a.pushSubscriptionDelivery(); err != nil {
+		return err
+	}
+	if a.deliveryCheckHook != nil {
+		return a.deliveryCheckHook(origin, link)
+	}
+	return subscription.VerifyDelivery(a.ctx, origin, link, listed, encoded)
+}
+
+// issueManagedSubscription gives access to one subscription of a user. offerPlain changes whether
+// its HTTPS link lists vless-xhttp-plain; nil keeps the setting.
+func (a *App) issueManagedSubscription(username, uuid, origin, format string, create bool, offerPlain *bool) error {
 	labels, err := a.readSubscriptionLabels()
 	if err != nil {
 		return err
@@ -581,18 +663,18 @@ func (a *App) issueManagedSubscription(username, uuid, origin, format string, cr
 		return err
 	}
 
+	published, err := publishedSubscription(store, id, offerPlain)
+	if err != nil && token == "" {
+		return err
+	}
+
 	if token != "" {
-		link, err := subscription.URL(origin, id, token)
-		if err != nil {
-			return err
-		}
-		err = a.pushSubscriptionDelivery()
+		link := ""
 		if err == nil {
-			if a.deliveryCheckHook != nil {
-				err = a.deliveryCheckHook(origin, link)
-			} else {
-				err = subscription.VerifyDelivery(a.ctx, origin, link, encoded)
-			}
+			link, err = subscription.URL(origin, id, token)
+		}
+		if err == nil {
+			err = a.deliverNewLink(origin, link, published, encoded)
 		}
 		if err != nil {
 			if bundle.ID == "" {
@@ -609,10 +691,6 @@ func (a *App) issueManagedSubscription(username, uuid, origin, format string, cr
 		}
 	}
 	if format == "code" {
-		published, err := store.Read(id)
-		if err != nil {
-			return err
-		}
 		invites, err := subscription.OpenInvites(a.managedInviteDir())
 		if err != nil {
 			return err
@@ -629,6 +707,9 @@ func (a *App) issueManagedSubscription(username, uuid, origin, format string, cr
 	}
 	a.sharedData, _ = json.Marshal(map[string]string{"subscriptionId": id})
 	fmt.Fprintf(a.output(), "subscription id: %s\nprofiles: %d\n", id, len(entries))
+	if format == "link" && published.OmitsPlainXHTTP() {
+		fmt.Fprintln(a.output(), "note: the link leaves out vless-xhttp-plain, which newer apps refuse; O Tunnel gets it with a setup code. Pass --plain-xhttp to list it.")
+	}
 	return nil
 }
 

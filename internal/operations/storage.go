@@ -29,6 +29,8 @@ type record struct {
 	Snapshot json.RawMessage `json:"snapshot"`
 	Job      *Job            `json:"job,omitempty"`
 	Key      string          `json:"key,omitempty"`
+	// Saved identifies the local state after BeforeApply; see StateGuard.
+	Saved string `json:"saved,omitempty"`
 	// Redacted names request values that were used in memory and never written.
 	Redacted []string `json:"redacted,omitempty"`
 }

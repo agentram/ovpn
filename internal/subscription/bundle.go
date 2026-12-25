@@ -64,6 +64,10 @@ type Bundle struct {
 	Disabled   bool       `json:"disabled,omitempty"`
 	UpdatedAt  *time.Time `json:"updated_at,omitempty"`
 	Status     *Status    `json:"status,omitempty"`
+	// OmitPlainXHTTP leaves vless-xhttp-plain out of the HTTPS link, which any app can read:
+	// apps on Xray refuse the profile since July 2026. O Tunnel still gets it. Subscriptions
+	// published before this field keep the profile, because someone may use it.
+	OmitPlainXHTTP bool `json:"omit_plain_xhttp,omitempty"`
 }
 
 type Store struct{ root *os.Root }
@@ -239,6 +243,9 @@ func (s *Store) publish(id, owner, title string, entries []Entry, status *Status
 	if title != "" {
 		bundle.Title = title
 	}
+	if create {
+		bundle.OmitPlainXHTTP = key != ""
+	}
 	bundle.Entries, bundle.ManagedKey, bundle.Disabled = entries, key, disabled
 	if key != "" {
 		now := time.Now().UTC()
@@ -273,7 +280,7 @@ func (s *Store) RestoreManagedRotation(previous Bundle, discardedToken string) e
 		return fmt.Errorf("subscription changed while checking its new link")
 	}
 	// Preserve entries published with the current generation.
-	current.TokenHash = previous.TokenHash
+	current.TokenHash, current.OmitPlainXHTTP = previous.TokenHash, previous.OmitPlainXHTTP
 	return s.write(current)
 }
 
@@ -323,7 +330,7 @@ func (s *Store) Revoke(id string) error {
 	}
 }
 
-// ProfileRevision identifies the exact list delivered to the client.
+// ProfileRevision identifies the published list, also when a link leaves plain XHTTP out.
 func ProfileRevision(encoded string) string { return tokenHash(encoded)[:16] }
 
 func Encode(entries []Entry, now time.Time, format string) ([]byte, error) {

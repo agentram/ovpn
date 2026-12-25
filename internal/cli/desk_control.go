@@ -14,6 +14,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -22,6 +23,7 @@ import (
 
 	"ovpn/internal/backup"
 	"ovpn/internal/defaults"
+	"ovpn/internal/deploy"
 	"ovpn/internal/doctor"
 	"ovpn/internal/ha"
 	"ovpn/internal/haproxy"
@@ -44,6 +46,10 @@ type deskControl struct {
 	// updateBackups holds the archive that this job made for a server, by target ID. A failed
 	// update returns to it and never to an older one.
 	updateBackups map[string]string
+	// resumedPlan is the plan that the running job continues; empty for a new job.
+	resumedPlan string
+	// userArchive is the workspace archive of the running user change.
+	userArchive *workspaceArchive
 }
 type controlSnapshot struct {
 	Servers  []model.Server       `json:"servers"`
@@ -113,6 +119,16 @@ func (d *deskControl) TransientValues() map[string][]string {
 	}
 	return out
 }
+
+// workspaceError keeps the reason of a workspace that needs a newer program and hides the rest.
+func workspaceError(err error) error {
+	var newer *local.NewerWorkspaceError
+	if errors.As(err, &newer) {
+		return newer
+	}
+	return operations.ErrUnavailable
+}
+
 func (d *deskControl) snapshot(ctx context.Context) (controlSnapshot, string, error) {
 	snap := controlSnapshot{Servers: []model.Server{}, Users: []model.User{}, Backends: []model.ProxyBackend{}}
 	st, err := local.OpenReadOnly(ctx, d.dataDir)
@@ -121,7 +137,7 @@ func (d *deskControl) snapshot(ctx context.Context) (controlSnapshot, string, er
 		return snap, hex.EncodeToString(sum[:]), nil
 	}
 	if err != nil {
-		return snap, "", operations.ErrUnavailable
+		return snap, "", workspaceError(err)
 	}
 	defer st.Close()
 	snap.Servers, err = st.ListServers(ctx)
@@ -186,7 +202,7 @@ func (d *deskControl) Prepare(ctx context.Context, request operations.Request) (
 	}
 	snap, revision, err := d.snapshot(ctx)
 	if err != nil {
-		return operations.Plan{}, operations.ErrUnavailable
+		return operations.Plan{}, workspaceError(err)
 	}
 	targets := []operations.Target{}
 	global := userGlobalMutation(action)
@@ -232,7 +248,7 @@ func (d *deskControl) Prepare(ctx context.Context, request operations.Request) (
 		}
 	}
 
-	if request.Action == "server.remove" || request.Action == "server.cleanup" {
+	if request.Action == "server.remove" || request.Action == "server.cleanup" || request.Action == "server.disable" {
 		// Refuse before the plan takes a backup; the command explains the disable step.
 		st, e := local.OpenReadOnly(ctx, d.dataDir)
 		if e != nil {
@@ -304,9 +320,15 @@ func (d *deskControl) Prepare(ctx context.Context, request operations.Request) (
 		}
 		validationApp := &App{ctx: ctx, store: validationStore}
 		defer validationStore.Close()
-		_, e = validationApp.resolveUserMutationServers()
+		change := userChange{action: strings.TrimPrefix(action, "user."), username: strings.TrimSpace(request.Values["username"])}
+		if value := request.Values["date"]; value != "" {
+			if change.expiry, e = model.ParseExpiryDate(value); e != nil {
+				return operations.Plan{}, operations.ErrInvalid
+			}
+		}
+		enabled, e := validationApp.resolveChangeServers(change.username, change.repairs)
 		if e != nil {
-			return operations.Plan{}, errors.New("IDENTITY_CONFLICT")
+			return operations.Plan{}, &codedError{code: "IDENTITY_CONFLICT", detail: e}
 		}
 		if request.Action == createSubscription {
 			nodes, err := validationStore.SubscriptionNodes(ctx)
@@ -328,16 +350,28 @@ func (d *deskControl) Prepare(ctx context.Context, request operations.Request) (
 		if username == "" {
 			return operations.Plan{}, operations.ErrInvalid
 		}
-		for _, target := range targets {
-			exists := false
-			for _, u := range snap.Users {
-				if target.ID == fmt.Sprintf("node-%d", u.ServerID) && u.Username == username {
-					exists = true
-					break
+		if request.Action != disableSubscription {
+			var on, missing []string
+			for _, target := range targets {
+				if slices.ContainsFunc(snap.Users, func(u model.User) bool {
+					return target.ID == fmt.Sprintf("node-%d", u.ServerID) && u.Username == username
+				}) {
+					on = append(on, target.Name)
+				} else {
+					missing = append(missing, target.Name)
 				}
 			}
-			if (action == "user.add" && exists) || (action != "user.add" && !exists && request.Action != disableSubscription) {
-				return operations.Plan{}, errors.New("USER_ASSIGNMENT_CONFLICT")
+			waiting, e := validationApp.serversWaitingFor(username, enabled)
+			if e != nil {
+				return operations.Plan{}, operations.ErrUnavailable
+			}
+			if e := assignmentConflict(change.action, username, on, missing, waiting); e != nil {
+				return operations.Plan{}, e
+			}
+		}
+		if action == "user.add" {
+			if e := validationApp.refuseUserLike(username, request.Values["email"]); e != nil {
+				return operations.Plan{}, &codedError{code: "USER_ASSIGNMENT_CONFLICT", detail: e}
 			}
 		}
 		if value := request.Values["uuid"]; value != "" {
@@ -360,9 +394,10 @@ func (d *deskControl) Prepare(ctx context.Context, request operations.Request) (
 		}
 		seenUUID := ""
 		for _, user := range snap.Users {
-			if user.Username == request.Values["username"] {
+			// A disabled server keeps the users it had; it gets the current ones when it is enabled.
+			if user.Username == request.Values["username"] && action != "user.rm" && slices.ContainsFunc(enabled, func(s model.Server) bool { return s.ID == user.ServerID }) {
 				if seenUUID != "" && seenUUID != user.UUID {
-					return operations.Plan{}, errors.New("IDENTITY_CONFLICT")
+					return operations.Plan{}, &codedError{code: "IDENTITY_CONFLICT", detail: fmt.Errorf("user %s has different IDs on the servers; copy the users of one server with `ovpn user reconcile --from-server <server> --all`", username)}
 				}
 				seenUUID = user.UUID
 			}
@@ -395,6 +430,13 @@ func userGlobalMutation(action string) bool {
 		return true
 	}
 	return false
+}
+
+// savedUserChange reports whether the action is saved for all servers before the first of them
+// changes. A quota reset only acts on the running agents.
+func savedUserChange(action string) bool {
+	action = subscriptionUserAction(action)
+	return userGlobalMutation(action) && action != "user.quota-reset"
 }
 
 func prepareInvocation(a *App, request operations.Request) (*cobra.Command, error) {
@@ -475,12 +517,12 @@ func (d *deskControl) Backup(ctx context.Context, p operations.Plan, target oper
 	}
 	if p.Action == "server.restore" {
 		// The remote restore validates and stages its source before any remote backup.
-		_, _, err := backup.LocalBackup(d.dataDir, filepath.Join(d.dataDir, "backups"))
+		_, _, err := backup.LocalBackup(d.dataDir, filepath.Join(d.dataDir, "backups"), backupReason(p.Action))
 		return err
 	}
 	if !remoteMutation(p.Action) {
-		if p.Action == "user.reconcile" || p.Action == "server.add" || strings.HasPrefix(p.Action, "server.profile.") || strings.HasPrefix(p.Action, "server.backend.") || strings.HasPrefix(p.Action, "server.set-") {
-			_, _, err := backup.LocalBackup(d.dataDir, filepath.Join(d.dataDir, "backups"))
+		if p.Action == "user.reconcile" || p.Action == "server.add" || strings.HasPrefix(p.Action, "server.profile.") || strings.HasPrefix(p.Action, "server.backend.") || strings.HasPrefix(p.Action, "server.set-") || p.Action == "server.enable" || p.Action == "server.disable" {
+			_, _, err := backup.LocalBackup(d.dataDir, filepath.Join(d.dataDir, "backups"), backupReason(p.Action))
 			return err
 		}
 		return nil
@@ -498,19 +540,29 @@ func (d *deskControl) Backup(ctx context.Context, p operations.Plan, target oper
 	if err != nil {
 		return err
 	}
+	if savedUserChange(p.Action) && d.resumedPlan != p.ID {
+		// The server has the change already, for example when a repeated command finishes others.
+		if pending, err := a.store.ListPendingUserChanges(ctx, server.ID); err == nil && len(pending) == 0 {
+			return nil
+		}
+	}
 	// A registered, uninitialised node has no remote runtime to back up. After `server set-host`
-	// the record looks deployed while the new host is still empty, so init always checks.
-	if p.Action == "server.init" || (server.LastDeployAt == nil && p.Action == "server.ha-apply") {
-		state, e := a.newRunner("server.detect").Exec(ctx, sshFromServer(*server), "if sudo -n test -d /opt/ovpn; then printf present; else printf absent; fi")
+	// or a reinstall the record looks deployed while the host is empty, so init always checks.
+	installs := p.Action == "server.init" || server.LastDeployAt == nil && p.Action == "server.ha-apply"
+	if installs || p.Action == "deploy" || p.Action == "server.ha-apply" {
+		presence, e := a.serverPresence(*server)
 		if e != nil {
 			return e
 		}
-		if strings.TrimSpace(state.Stdout) == "absent" {
-			_, _, e := backup.LocalBackup(d.dataDir, filepath.Join(d.dataDir, "backups"))
-			return e
+		if presence == deploy.PresenceAbsent && !installs {
+			return refuseEmptyServer(*server)
 		}
-		if strings.TrimSpace(state.Stdout) != "present" {
-			return errors.New("BACKUP_FAILED")
+		if presence == deploy.PresenceUnknown && server.LastDeployAt != nil && installs {
+			return fmt.Errorf("could not check whether OVPN is installed on %s (%s): sudo or Docker does not answer there", server.Name, server.Host)
+		}
+		if presence != deploy.PresencePresent && installs {
+			_, _, e := backup.LocalBackup(d.dataDir, filepath.Join(d.dataDir, "backups"), backupReason(p.Action))
+			return e
 		}
 	}
 	if p.Action == "update.apply" {
@@ -522,19 +574,12 @@ func (d *deskControl) Backup(ctx context.Context, p operations.Plan, target oper
 		a.say(server.Name, "creating a backup")
 	}
 
-	cmd := a.newServerBackupCmd()
-	if err := cmd.RunE(cmd, []string{server.Name}); err != nil {
+	if savedUserChange(p.Action) {
+		a.workspaceArchive = d.userArchive
+	}
+	record, err := a.backupServer(server.Name, backupReason(p.Action))
+	if err != nil {
 		return err
-	}
-	records, err := a.store.ListBackupRecords(ctx, server.ID)
-	if err != nil || len(records) == 0 {
-		return errors.New("BACKUP_FAILED")
-	}
-	record := records[len(records)-1]
-	for _, candidate := range records {
-		if candidate.CreatedAt.After(record.CreatedAt) {
-			record = candidate
-		}
 	}
 	sum, err := util.SHA256File(record.Path)
 	if err != nil || sum != record.SHA256 {
@@ -661,9 +706,10 @@ func (d *deskControl) Apply(ctx context.Context, p operations.Plan, target opera
 		if e := d.validateUserRecovery(ctx, p); e != nil {
 			return operations.Result{}, e
 		}
-		result, done, err := a.recoverUserOperation(p, target)
-		if done {
-			return result, err
+		if savedUserChange(request.Action) {
+			if e := a.pendResumedChange(p); e != nil {
+				return operations.Result{}, e
+			}
 		}
 	}
 	err = cmd.RunE(cmd, request.Arguments)
@@ -674,7 +720,7 @@ func (d *deskControl) Apply(ctx context.Context, p operations.Plan, target opera
 		text = ""
 	}
 	result := operations.Result{Text: logx.Sanitize(text), Data: a.sharedData}
-	if request.Action == "doctor" && request.Values["json"] == "true" {
+	if (request.Action == "doctor" || request.Action == "server.test") && request.Values["json"] == "true" {
 		result.Text = sanitizeDeskDoctorJSON(text)
 	}
 	if request.Action == "user.invite" || request.Action == "user.link" || request.Action == "subscription.invite" || request.Action == "user.subscription.publish" || request.Action == createSubscription || request.Action == "user.subscription.issue" {
@@ -695,6 +741,9 @@ func (d *deskControl) Apply(ctx context.Context, p operations.Plan, target opera
 			return result, err
 		}
 	}
+	if request.Action == "server.restore" {
+		result.Text = strings.TrimSpace(result.Text + "\n" + logx.Sanitize(a.compareRestoredUsers()))
+	}
 	if request.Action == "server.ha-apply" {
 		if err := a.verifyHAOperation(); err != nil {
 			return result, err
@@ -709,6 +758,9 @@ func (d *deskControl) Apply(ctx context.Context, p operations.Plan, target opera
 		if err := progress.Step(ctx, target.Name, "verify", func() error { return a.verifyUserOperation(p) }); err != nil {
 			return result, err
 		}
+	}
+	if err := a.clearAppliedUsers(); err != nil {
+		return result, err
 	}
 	return result, a.updateSubscriptionsAfter(request.Action)
 }
@@ -739,6 +791,8 @@ func (a *App) updateSubscriptionsAfter(action string) error {
 		// The refresh still requires each user's identity in the restored runtime.
 	case "server.set-country":
 		// Only the published profile names change.
+	case "server.disable", "server.enable":
+		// Subscriptions list only servers in use.
 	case "server.remove":
 		// The node is gone from local state; managed subscriptions drop it on refresh.
 	case "user.disable", "user.enable", "user.rm", "user.expiry-set", "user.expiry-clear", "user.quota-set", "user.quota-reset":
@@ -752,88 +806,13 @@ func (a *App) updateSubscriptionsAfter(action string) error {
 	return nil
 }
 
-func (a *App) recoverUserOperation(p operations.Plan, _ operations.Target) (operations.Result, bool, error) {
-	username := p.Request.Values["username"]
-	user, err := a.store.GetUser(a.ctx, a.operationTarget, username)
-	if p.Action == "user.add" && err == nil {
-		if user.UUID != p.Request.Values["uuid"] {
-			return operations.Result{}, true, errors.New("IDENTITY_CONFLICT")
-		}
-		server, err := a.store.GetServerByID(a.ctx, a.operationTarget)
-		if err != nil {
-			return operations.Result{}, true, err
-		}
-		if err = a.applyRuntimeUser(*server, *user, effectiveUserEnabled(*user)); err != nil {
-			return operations.Result{}, true, err
-		}
-		if err = a.persistAndSyncPolicies(*server); err != nil {
-			return operations.Result{}, true, err
-		}
-		return operations.Result{}, true, a.verifyUserOperation(p)
-	}
-	if p.Action == "user.rm" && isNotFoundErr(err) {
-		var snap controlSnapshot
-		if json.Unmarshal(p.Snapshot, &snap) != nil {
-			return operations.Result{}, true, operations.ErrUnavailable
-		}
-		for _, before := range snap.Users {
-			if before.ServerID == a.operationTarget && before.Username == username {
-				server, e := a.store.GetServerByID(a.ctx, a.operationTarget)
-				if e != nil {
-					return operations.Result{}, true, e
-				}
-				e = a.applyRuntimeUser(*server, before, false)
-				if e == nil {
-					e = a.persistAndSyncPolicies(*server)
-				}
-				if e == nil {
-					e = a.verifyUserOperation(p)
-				}
-				return operations.Result{}, true, e
-			}
-		}
-	}
-	return operations.Result{}, false, nil
-}
-
+// verifyUserOperation checks on the server the user that the operation changed.
 func (a *App) verifyUserOperation(p operations.Plan) error {
 	server, err := a.store.GetServerByID(a.ctx, a.operationTarget)
 	if err != nil {
 		return err
 	}
-	raw, err := a.fetchRemoteAgent(*server, "GET", a.agentURL("/users/status"), nil)
-	if err != nil {
-		return err
-	}
-	var status model.UserStatusResponse
-	if json.Unmarshal(raw, &status) != nil {
-		return errors.New("APPLY_UNVERIFIED")
-	}
-	username := p.Request.Values["username"]
-	for _, u := range status.Users {
-		if u.Username == username {
-			if p.Action == "user.rm" {
-				if u.HasRuntimeIdentity || u.EffectiveEnabled {
-					return errors.New("APPLY_UNVERIFIED")
-				}
-				return nil
-			}
-			localUser, err := a.store.GetUser(a.ctx, server.ID, username)
-			if err != nil {
-				return err
-			}
-			effective := effectiveUserEnabled(*localUser)
-			quotaMismatch := effective && (u.QuotaEnabled != localUser.QuotaEnabled || (localUser.TrafficLimitByte != nil && u.Window30DQuotaByte != *localUser.TrafficLimitByte))
-			if u.UUID != localUser.UUID || u.Email != localUser.Email || u.Enabled != localUser.Enabled || u.EffectiveEnabled != effective || u.ExpiryDate != model.ExpiryDateString(localUser.ExpiryDate) || quotaMismatch || (!effective && u.HasRuntimeIdentity) || (effective && !u.HasRuntimeIdentity && !u.BlockedByQuota) {
-				return errors.New("APPLY_UNVERIFIED")
-			}
-			return nil
-		}
-	}
-	if p.Action == "user.rm" {
-		return nil
-	}
-	return errors.New("APPLY_UNVERIFIED")
+	return a.verifyUsers(*server, p.Action, p.Request.Values["username"])
 }
 
 // BeginJob shares one SSH connection per server across the lock, backup and apply
@@ -865,7 +844,30 @@ func (d *deskControl) Lock(ctx context.Context, p operations.Plan, target operat
 		lease, release, err = a.newRunner("operation.lock").Lock(ctx, sshFromServer(*server))
 		return err
 	})
+	if err != nil {
+		err = explainHostKey(*server, err)
+	}
 	return lease, release, err
+}
+
+// SavedState identifies what a user change wrote to the local state, so a job that continues
+// later can tell its own result from a newer change of the same user.
+func (d *deskControl) SavedState(ctx context.Context, p operations.Plan) (string, error) {
+	if !savedUserChange(p.Action) {
+		return "", nil
+	}
+	current, _, err := d.snapshot(ctx)
+	if err != nil {
+		return "", err
+	}
+	var rows []string
+	for _, u := range current.Users {
+		if u.Username == p.Request.Values["username"] {
+			rows = append(rows, fmt.Sprintf("%d/%s/%s/%t/%s/%t/%d", u.ServerID, u.UUID, u.Email, u.Enabled, normalizeTimePtr(u.ExpiryDate), u.QuotaEnabled, limitOf(u)))
+		}
+	}
+	slices.Sort(rows)
+	return util.SHA256Bytes([]byte(strings.Join(rows, "\n"))), nil
 }
 
 // Recovery can finish the reviewed user's intent, but cannot overwrite unrelated
@@ -957,7 +959,8 @@ func (d *deskControl) validateUserRecovery(ctx context.Context, p operations.Pla
 		}
 	}
 	for _, u := range old {
-		if p.Action != "user.rm" || !touched(u) {
+		// A removal also covers the records of disabled servers, which are not targets.
+		if p.Action != "user.rm" || u.Username != p.Request.Values["username"] {
 			return operations.ErrStale
 		}
 	}
@@ -972,6 +975,7 @@ func (d *deskControl) CanResume(ctx context.Context, p operations.Plan) error {
 	if !userGlobalMutation(p.Action) {
 		return operations.ErrStale
 	}
+	d.resumedPlan = p.ID
 	return d.validateUserRecovery(ctx, p)
 }
 

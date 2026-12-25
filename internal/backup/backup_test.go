@@ -31,7 +31,7 @@ func TestLocalBackupRestore(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(data, "file.txt"), []byte("hello"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	archive, sha, err := LocalBackup(data, filepath.Join(tmp, "backups"))
+	archive, sha, err := LocalBackup(data, filepath.Join(tmp, "backups"), ReasonManual)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -86,7 +86,7 @@ func TestLocalBackupExcludesNestedBackupDir(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	archive, _, err := LocalBackup(data, filepath.Join(data, "backups"))
+	archive, _, err := LocalBackup(data, filepath.Join(data, "backups"), ReasonManual)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -107,10 +107,10 @@ func TestLocalBackupExcludesNestedBackupDir(t *testing.T) {
 func TestBuildRemoteScripts(t *testing.T) {
 	t.Parallel()
 
-	backup := buildRemoteBackupScript("/opt/ovpn-backups/main-20260405T120000.tgz", "main")
-	restore := buildRemoteRestoreScript("/opt/ovpn-backups/main-20260405T120000.tgz", "/opt/ovpn-backups/example-before-restore.tgz", "example")
+	backup := buildRemoteBackupScript("/opt/ovpn-backups/main-20260405T120000.tgz")
+	restore := buildRemoteRestoreScript("/opt/ovpn-backups/main-20260405T120000.tgz", "/opt/ovpn-backups/example-before-restore.tgz")
 
-	for _, want := range []string{"ovpn-agent-data", "sudo cp -a", "sudo rm -rf \"$TMP/stack/logs\"", "tar -czf", "umask 077", "mv -T", "find /opt/ovpn-backups -maxdepth 1 -type f -name 'main-*.tgz'", "NR>7"} {
+	for _, want := range []string{"ovpn-agent-data", "sudo cp -a", "sudo rm -rf \"$TMP/stack/logs\"", "tar -czf", "umask 077", "mv -T", "find /opt/ovpn-backups -maxdepth 1 -type f -name '*.tgz'"} {
 		if !strings.Contains(backup, want) {
 			t.Fatalf("backup script missing %q: %q", want, backup)
 		}
@@ -122,51 +122,6 @@ func TestBuildRemoteScripts(t *testing.T) {
 	}
 }
 
-func TestPruneMatchingBackupsKeepsNewestN(t *testing.T) {
-	t.Parallel()
-
-	tmp := t.TempDir()
-	names := []string{
-		"ovpn-local-20260101T000001.tgz",
-		"ovpn-local-20260102T000001.tgz",
-		"ovpn-local-20260103T000001.tgz",
-		"ovpn-local-20260104T000001.tgz",
-		"ovpn-local-20260105T000001.tgz",
-		"ovpn-local-20260106T000001.tgz",
-		"ovpn-local-20260107T000001.tgz",
-		"ovpn-local-20260108T000001.tgz",
-		"ovpn-local-20260109T000001.tgz",
-	}
-	for _, name := range names {
-		if err := os.WriteFile(filepath.Join(tmp, name), []byte("x"), 0o644); err != nil {
-			t.Fatalf("seed backup %s: %v", name, err)
-		}
-	}
-	if err := os.WriteFile(filepath.Join(tmp, "note.txt"), []byte("keep"), 0o644); err != nil {
-		t.Fatalf("seed non-backup file: %v", err)
-	}
-
-	if err := pruneMatchingBackups(tmp, "ovpn-local-*.tgz", 7); err != nil {
-		t.Fatalf("prune backups: %v", err)
-	}
-
-	remaining, err := filepath.Glob(filepath.Join(tmp, "ovpn-local-*.tgz"))
-	if err != nil {
-		t.Fatalf("glob remaining backups: %v", err)
-	}
-	if len(remaining) != 7 {
-		t.Fatalf("expected 7 backups after prune, got %d", len(remaining))
-	}
-	for _, removed := range []string{"ovpn-local-20260101T000001.tgz", "ovpn-local-20260102T000001.tgz"} {
-		if _, err := os.Stat(filepath.Join(tmp, removed)); !os.IsNotExist(err) {
-			t.Fatalf("expected %s to be pruned", removed)
-		}
-	}
-	if _, err := os.Stat(filepath.Join(tmp, "note.txt")); err != nil {
-		t.Fatalf("non-backup file should remain untouched: %v", err)
-	}
-}
-
 func TestRemoteBackupRestoreUseRunnerAndWrapErrors(t *testing.T) {
 	t.Parallel()
 
@@ -174,11 +129,11 @@ func TestRemoteBackupRestoreUseRunnerAndWrapErrors(t *testing.T) {
 	cfg := ssh.Config{Host: "vpn.example.com"}
 	server := model.Server{Name: "main"}
 	runner := &ssh.Runner{DryRun: true}
-	remotePath, err := RemoteBackup(ctx, runner, cfg, server)
+	remotePath, err := RemoteBackup(ctx, runner, cfg, server, ReasonManual)
 	if err != nil {
 		t.Fatalf("remote backup: %v", err)
 	}
-	if !strings.HasPrefix(remotePath, "/opt/ovpn-backups/main-") {
+	if !strings.HasPrefix(remotePath, "/opt/ovpn-backups/manual.main-") {
 		t.Fatalf("unexpected remote backup path=%q", remotePath)
 	}
 	if err := RemoteRestore(ctx, runner, cfg, server, remotePath); err != nil {
@@ -204,7 +159,7 @@ func TestLocalBackupCapturesCommittedWALAndNeverFollowsSymlinks(t *testing.T) {
 	if err = os.Symlink(outside, filepath.Join(data, "external")); err != nil {
 		t.Fatal(err)
 	}
-	archive, _, err := LocalBackup(data, filepath.Join(data, "backups"))
+	archive, _, err := LocalBackup(data, filepath.Join(data, "backups"), ReasonManual)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -242,16 +197,16 @@ func TestBackupNamesAndRestoreOrderingProtectExistingRuntime(t *testing.T) {
 			t.Fatal("server label escaped its archive name")
 		}
 	}
-	script := buildRemoteRestoreScript("/opt/ovpn-backups/main.tgz", "/opt/ovpn-backups/example-before-restore.tgz", "example")
+	script := buildRemoteRestoreScript("/opt/ovpn-backups/main.tgz", "/opt/ovpn-backups/example-before-restore.tgz")
 	verified := strings.Index(script, "sha256sum -c")
 	stopped := strings.Index(script, "docker-compose.yml down")
 	replaced := strings.Index(script, "sudo rm -rf /opt/ovpn")
 	staged := strings.Index(script, "sudo tar -xzf")
 	snapshot := strings.Index(script, "if sudo test -d /opt/ovpn; then snapshot ")
 	started := strings.Index(script, "up -d --force-recreate")
-	pruned := strings.Index(script, "old_archives=")
+	listed := strings.Index(script, "ARCHIVE")
 	if verified < 0 || staged <= verified || snapshot <= staged || stopped <= snapshot ||
-		replaced <= stopped || started <= replaced || pruned <= started {
+		replaced <= stopped || started <= replaced || listed <= started {
 		t.Fatal("restore did not verify, stop, replace and restart in that order")
 	}
 	if !strings.Contains(script, "*.db-wal") {
@@ -263,7 +218,7 @@ func TestRemoteBackupAndRestoreScriptsParseBeforeExecution(t *testing.T) {
 	if _, err := exec.LookPath("sh"); err != nil {
 		t.Skip("requires a POSIX shell")
 	}
-	for _, script := range []string{buildRemoteBackupScript("/opt/ovpn-backups/example.tgz", "example"), buildRemoteRestoreScript("/opt/ovpn-backups/example.tgz", "/opt/ovpn-backups/example-before-restore.tgz", "example")} {
+	for _, script := range []string{buildRemoteBackupScript("/opt/ovpn-backups/example.tgz"), buildRemoteRestoreScript("/opt/ovpn-backups/example.tgz", "/opt/ovpn-backups/example-before-restore.tgz")} {
 		command := exec.Command("sh", "-n")
 		command.Stdin = strings.NewReader(script)
 		if out, err := command.CombinedOutput(); err != nil {
@@ -274,7 +229,7 @@ func TestRemoteBackupAndRestoreScriptsParseBeforeExecution(t *testing.T) {
 
 // Run the rendered script with real tar and filesystem changes in an isolated
 // directory. Only privileged operations and platform-specific tools are stubbed.
-func TestRemoteRestoreHandlesMissingRuntimeAndKeepsOldestSourceUntilSuccess(t *testing.T) {
+func TestRemoteRestoreHandlesMissingRuntime(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("requires POSIX tools")
 	}
@@ -309,12 +264,8 @@ case "$1 $2" in
 esac
 `, 0o700)
 			write(filepath.Join(bin, "find"), `#!/bin/sh
-set -e
-for archive in "$1"/fixture-*.tgz; do
-  [ -f "$archive" ] || continue
-  stamp=${archive##*/fixture-}
-  printf '%s %s\n' "${stamp%.tgz}" "$archive"
-done
+for archive in "$1"/*.tgz; do printf 'ARCHIVE 1.5 10 %s\n' "$archive"; done
+exit 1
 `, 0o700)
 			write(filepath.Join(bin, "mv"), `#!/bin/sh
 if [ "$1" = "-T" ]; then shift; fi
@@ -332,16 +283,17 @@ exec /bin/mv "$@"
 			if out, err := exec.Command("tar", "-czf", selected, "-C", source, ".").CombinedOutput(); err != nil {
 				t.Fatalf("fixture tar: %v: %s", err, out)
 			}
-			for n := 2; n <= defaultRemoteBackupRetention; n++ {
-				write(filepath.Join(backups, fmt.Sprintf("fixture-%d.tgz", n)), "other retained archive", 0o600)
-			}
 			rollback := filepath.Join(backups, "fixture-8.tgz")
-			script := buildRemoteRestoreScript(selected, rollback, "fixture")
+			script := buildRemoteRestoreScript(selected, rollback)
 			script = strings.NewReplacer(deploy.RemoteBackupDir, backups, deploy.RemoteDir, runtime).Replace(script)
 			command := exec.Command("sh", "-c", script)
 			command.Env = append(os.Environ(), "PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"))
-			if out, err := command.CombinedOutput(); err != nil {
+			out, err := command.CombinedOutput()
+			if err != nil {
 				t.Fatalf("restore failed: %v: %s", err, out)
+			}
+			if !strings.Contains(string(out), "\nARCHIVE 1.5 10 "+selected+"\n") || strings.Contains(string(out), rollback) != live {
+				t.Fatalf("the archives are not listed after the restore: %s", out)
 			}
 			restored, err := os.ReadFile(filepath.Join(runtime, "docker-compose.yml"))
 			if err != nil || string(restored) != "fixture restored version" {

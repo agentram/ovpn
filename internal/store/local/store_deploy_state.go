@@ -40,6 +40,12 @@ func (s *Store) ClearDeploySettings(ctx context.Context, serverID int64) error {
 	return err
 }
 
+// ClearDeploy forgets that the server was deployed, because nothing of it is left there.
+func (s *Store) ClearDeploy(ctx context.Context, serverID int64) error {
+	_, err := s.db.ExecContext(ctx, `UPDATE servers SET last_deploy_at=NULL, deployed_settings='' WHERE id=?`, serverID)
+	return err
+}
+
 func deploySettingsValue(deployedAt, hash string) string {
 	return model.DeploySettingsVersion + "|" + deployedAt + "|" + hash
 }

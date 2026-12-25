@@ -14,6 +14,10 @@ var ErrStale = errors.New("STALE_PLAN")
 var ErrInvalid = errors.New("INVALID_PARAMS")
 var ErrUnavailable = errors.New("OPERATION_UNAVAILABLE")
 var ErrRuntimeAssetUnavailable = errors.New("RUNTIME_ASSET_UNAVAILABLE")
+var ErrSSHAccessFailed = errors.New("SSH_ACCESS_FAILED")
+
+// ErrServerNotReady means that a check before the installation failed and nothing was changed.
+var ErrServerNotReady = errors.New("SERVER_NOT_READY")
 
 type Field = api.Field
 type Action = api.Action
@@ -61,6 +65,12 @@ type ResumeGuard interface {
 // ApplyGuard checks external prerequisites before any step runs under the writer lock.
 type ApplyGuard interface {
 	BeforeApply(context.Context, Plan) error
+}
+
+// StateGuard identifies the local state that a job saved in BeforeApply. A job continues only
+// while that state is still the current one.
+type StateGuard interface {
+	SavedState(context.Context, Plan) (string, error)
 }
 
 // Transient lists, per action, request values that are used once and never

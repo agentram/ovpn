@@ -88,7 +88,7 @@ func (e *relocateEnv) run(cmd *cobra.Command, args ...string) error {
 
 func localBackups(t *testing.T, dataDir string) int {
 	t.Helper()
-	matches, err := filepath.Glob(filepath.Join(dataDir, "backups", "ovpn-local-*.tgz"))
+	matches, err := filepath.Glob(filepath.Join(dataDir, "backups", "ovpn-server-*.tgz"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,0 +1,69 @@
+package deploy
+
+import (
+	"fmt"
+	"strings"
+)
+
+// Presence tells how much of OVPN a host has. Only PresenceAbsent proves that nothing of OVPN
+// ran there; every other value, also an unexpected one, must be treated as an existing install.
+type Presence string
+
+const (
+	// PresenceAbsent: no containers, volumes, backups or runtime files. The runtime directory may
+	// exist with what the host preparation (Ansible) puts there before the first install.
+	PresenceAbsent Presence = "absent"
+	// PresencePresent: the runtime directory has files of an install, complete or not.
+	PresencePresent Presence = "present"
+	// PresencePartial: no runtime files, but containers, volumes or backups are left.
+	PresencePartial Presence = "partial"
+	// PresenceUnknown: the host could not be examined, for example because Docker does not answer.
+	PresenceUnknown Presence = "unknown"
+)
+
+// agentVolumeDir holds the traffic counters and stays on disk when Docker itself is removed.
+const agentVolumeDir = "/var/lib/docker/volumes/ovpn_ovpn-agent-data"
+
+// PresenceCommand prints the Presence of the host. It changes nothing.
+func PresenceCommand() string {
+	return presenceCommand(RemoteDir, RemoteBackupDir, agentVolumeDir)
+}
+
+// ParsePresence reads the output of PresenceCommand. Anything unexpected is unknown.
+func ParsePresence(out string) Presence {
+	switch p := Presence(strings.TrimSpace(out)); p {
+	case PresenceAbsent, PresencePresent, PresencePartial:
+		return p
+	}
+	return PresenceUnknown
+}
+
+func presenceCommand(dir, backups, volume string) string {
+	// One root shell runs every check: a refused sudo then cannot look like a missing file.
+	script := fmt.Sprintf(`d=%s
+b=%s
+v=%s
+if [ -L "$d" ] || { [ -e "$d" ] && [ ! -d "$d" ]; }; then echo present; exit 0; fi
+if [ -d "$d" ]; then
+  files=$(ls -A "$d") || { echo unknown; exit 0; }
+  for f in $files; do
+    case "$f" in
+      .env|xray|agent|certs|camouflage-site|docker-compose.base.yml) ;;
+      *) echo present; exit 0 ;;
+    esac
+  done
+  if [ -e "$d/agent/ovpn-agent" ]; then echo present; exit 0; fi
+fi
+if [ -e "$v" ]; then echo partial; exit 0; fi
+if [ -e "$b" ]; then
+  files=$(ls -A "$b") || { echo unknown; exit 0; }
+  if [ -n "$files" ]; then echo partial; exit 0; fi
+fi
+if command -v docker >/dev/null 2>&1; then
+  names=$(docker ps -a --format "{{.Names}}" 2>/dev/null) || { echo unknown; exit 0; }
+  volumes=$(docker volume ls -q --filter label=com.docker.compose.project=ovpn 2>/dev/null) || { echo unknown; exit 0; }
+  if [ -n "$volumes" ] || printf "%%s\n" "$names" | grep -q "^ovpn-"; then echo partial; exit 0; fi
+fi
+echo absent`, dir, backups, volume)
+	return "sudo -n sh -c " + shellQuote(script) + " || echo unknown"
+}

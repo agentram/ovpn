@@ -21,7 +21,7 @@ Xray is the VPN server program. VLESS is its protocol, and REALITY makes the tra
 
 There is no web panel to expose and no account to create: servers, users and keys are kept on your computer.
 
-[Quick start](#quick-start) · [Documentation](docs/README.md) · [Client setup](docs/clients.md) · [Project site](https://agentram.github.io/ovpn/) · [Release 1.23.0](https://github.com/agentram/ovpn/releases/tag/1.23.0)
+[Quick start](#quick-start) · [Documentation](docs/README.md) · [Client setup](docs/clients.md) · [Project site](https://agentram.github.io/ovpn/) · [Release 1.24.0](https://github.com/agentram/ovpn/releases/tag/1.24.0)
 
 ## How it works
 
@@ -129,11 +129,12 @@ Replace the values in angle brackets, for example `--name home --host 203.0.113.
   --ssh-user root \
   --ssh-identity <ssh-private-key>
 
+./ovpn server test <server>
 ./ovpn server init <server>
 ./ovpn doctor <server>
 ```
 
-`server add` only saves the server on your computer. `server init` installs Docker if it is missing and starts the VPN. `doctor` checks the result: no line should say `FAIL`.
+`server add` only saves the server on your computer. `server test` checks that OVPN can be installed there and says what to fix. `server init` installs Docker if it is missing and starts the VPN. `doctor` checks the result: no line should say `FAIL`.
 
 ### 4. Create access for a person
 

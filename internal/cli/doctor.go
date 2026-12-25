@@ -82,6 +82,13 @@ func (a *App) runDoctor(serverName string, opts doctorOptions) (doctor.Report, e
 
 	report.Add(checkLocalConfig(*srv))
 	report.Add(a.checkProxyTopology(*srv))
+	report.Add(a.doctorUserNames(*srv))
+	if check, waits := a.checkWaitingUsers(*srv); waits {
+		report.Add(check)
+	}
+	if check, differ := a.checkUserLists(); differ {
+		report.Add(check)
+	}
 	delivery, deliveryErr := a.store.SubscriptionDelivery(a.ctx, srv.ID)
 	cfg := sshFromServer(*srv)
 	runner := a.newRunner("doctor")
@@ -93,6 +100,9 @@ func (a *App) runDoctor(serverName string, opts doctorOptions) (doctor.Report, e
 		addRemoteSkips(&report, false)
 		if delivery {
 			report.Add(doctor.Check{Name: deliveryCheckName, Status: doctor.StatusSkip, Message: "skipped due previous failure"})
+		}
+		if usesRealityTarget(*srv) {
+			report.Add(doctor.Check{Name: realityTargetCheckName, Status: doctor.StatusSkip, Message: "skipped due previous failure"})
 		}
 		report.Finalize()
 		return report, nil
@@ -135,6 +145,9 @@ func (a *App) runDoctor(serverName string, opts doctorOptions) (doctor.Report, e
 		})
 	case delivery:
 		checks = append(checks, addServer(a.checkSubscriptionDelivery))
+	}
+	if usesRealityTarget(*srv) {
+		checks = append(checks, addServer(a.checkRealityTarget))
 	}
 	checks = append(checks, add(a.checkDisk), addServer(a.checkVersions))
 	for _, check := range runReadOnly(a.ctx, checks) {
@@ -283,6 +296,9 @@ func checkLocalConfig(srv model.Server) doctor.Check {
 			warns = append(warns, "custom REALITY minimum client version is enabled; keep client TLS fingerprints current")
 		}
 		check.Details = append(check.Details, "reality_min_client_version="+minimum)
+	}
+	if srv.IsTransportProfileEnabled(model.TransportProfilePlainXHTTP) && !srv.IsTransportProfileEnabled(model.TransportProfileVLESSEncXHTTP) {
+		warns = append(warns, "vless-xhttp-plain is not encrypted and newer apps refuse it, except O Tunnel; "+model.PlainXHTTPReplacement(srv))
 	}
 	if isFloatingXrayTag(srv.XrayVersion) {
 		warns = append(warns, "xray_version uses a floating tag; pin an explicit version")
