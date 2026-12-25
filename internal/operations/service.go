@@ -412,7 +412,7 @@ func (s *Service) execute(ctx context.Context, journal *journal, r record, recov
 }
 
 func preservesFailedDiagnostic(plan Plan) bool {
-	return !plan.Mutation && (plan.Action == "doctor" || plan.Action == "user.probe")
+	return !plan.Mutation && (plan.Action == "doctor" || plan.Action == "user.probe" || plan.Action == "server.test" || plan.Action == "server.reality.check")
 }
 
 func safeCode(err error) string {
@@ -428,7 +428,7 @@ func safeCode(err error) string {
 	if errors.As(err, &coded) {
 		return coded.Code()
 	}
-	for _, e := range []error{ErrBusy, ErrStale, ErrInvalid, ErrRuntimeAssetUnavailable} {
+	for _, e := range []error{ErrBusy, ErrStale, ErrInvalid, ErrRuntimeAssetUnavailable, ErrSSHAccessFailed, ErrServerNotReady} {
 		if errors.Is(err, e) {
 			return e.Error()
 		}

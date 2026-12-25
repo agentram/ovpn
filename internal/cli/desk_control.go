@@ -687,7 +687,7 @@ func (d *deskControl) Apply(ctx context.Context, p operations.Plan, target opera
 		text = ""
 	}
 	result := operations.Result{Text: logx.Sanitize(text), Data: a.sharedData}
-	if request.Action == "doctor" && request.Values["json"] == "true" {
+	if (request.Action == "doctor" || request.Action == "server.test") && request.Values["json"] == "true" {
 		result.Text = sanitizeDeskDoctorJSON(text)
 	}
 	if request.Action == "user.invite" || request.Action == "user.link" || request.Action == "subscription.invite" || request.Action == "user.subscription.publish" || request.Action == createSubscription || request.Action == "user.subscription.issue" {

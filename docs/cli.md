@@ -13,7 +13,7 @@ The examples run `./ovpn` from the source folder. If you installed the binary in
 - User mutations (`add`, `rm`, `enable`, `disable`, expiry, quota) apply to all enabled VPN servers by default.
 - Read/link/diagnostic commands are server-scoped because they inspect one deployed runtime.
 - Remote mutating endpoints on `ovpn-agent` require the deployed bearer token; the CLI reads it over SSH from the remote `.env` with `sudo -n`.
-- Remote hosts are expected to allow the configured SSH user passwordless `sudo` for `ovpn` operations. If sudo is unavailable, token reads fail and protected runtime calls surface as auth-token mismatches.
+- The SSH user must be `root` or have passwordless `sudo`. `root` works on a server without the `sudo` program: `ovpn` then keeps a small stand-in at `/usr/local/lib/ovpn/sudo`, which only its own commands use and `server cleanup` removes.
 
 Global flags:
 
@@ -36,6 +36,7 @@ The SSH calls of one command share one connection per server through OpenSSH con
 | --- | --- |
 | Check CLI version | `./ovpn version` |
 | Register host | `./ovpn server add ...` |
+| Check a server before the installation | `./ovpn server test <server>` |
 | First deploy | `./ovpn server init <server>` |
 | Set REALITY client policy | `./ovpn server set-reality-min-client-version <server> <x.y.z\|default>` |
 | Check the REALITY target from both ends | `./ovpn server reality check <server> [--target <host>]` |
@@ -87,10 +88,27 @@ Useful server flags:
 First deploy:
 
 ```bash
+./ovpn server test <server>
 ./ovpn server init <server>
 ./ovpn doctor <server>
 ./ovpn server status <server>
 ```
+
+`server test` changes nothing on the server. Each line of its report is `PASS`, `WARN`, `FAIL` or `SKIP`, with a hint about what to do. `--json` prints the same report for programs; its checks have a stable `id`. `server init` runs the same checks first: a `FAIL` stops it before it changes the server, a `WARN` does not.
+
+| Check | `WARN` | `FAIL` |
+| --- | --- | --- |
+| Administrator rights | | neither `root` nor passwordless `sudo` |
+| Operating system | not Debian 12+ or Ubuntu 22.04+ | no `apt-get` to install Docker with, or not Linux |
+| Processor | | not x86-64 or ARM64, or not the type set in `OVPN_AGENT_GOARCH` (default `amd64`) |
+| Free memory with swap | under 400 MiB | under 150 MiB |
+| Free disk space | under 3 GiB | under 1 GiB, or 500 MiB if Docker is installed |
+| Docker | no compose plugin | installed, but does not run |
+| System programs | | `flock`, `sha256sum` or `tar` is missing, or `curl` where Docker is installed |
+| Port 443, the ports of the enabled profiles and the local agent port | | used by another program |
+| Clock | differs from this computer by more than 90 seconds | by more than an hour |
+
+On a server that already runs OVPN its own ports count as free, and the limits for memory and disk space are lower.
 
 Normal deploy after config/user/runtime changes:
 

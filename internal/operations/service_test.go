@@ -384,6 +384,7 @@ func TestFailedReadOnlyDiagnosticsRetainOnlyText(t *testing.T) {
 	}{
 		{action: "doctor", retain: true},
 		{action: "user.probe", retain: true},
+		{action: "server.test", retain: true},
 		{action: "doctor", mutation: true},
 		{action: "server.logs"},
 	} {
@@ -444,5 +445,16 @@ func TestFailedReadOnlyDiagnosticsRetainOnlyText(t *testing.T) {
 				t.Fatal("retry retained output from the previous attempt", err)
 			}
 		})
+	}
+}
+
+func TestSafeCodeKeepsTheReasonOfARefusedInstallation(t *testing.T) {
+	for _, want := range []error{ErrServerNotReady, ErrSSHAccessFailed} {
+		if got := safeCode(fmt.Errorf("private detail: %w", want)); got != want.Error() {
+			t.Fatalf("code %q, want %q", got, want)
+		}
+	}
+	if ErrSSHAccessFailed.Error() != "SSH_ACCESS_FAILED" || ErrServerNotReady.Error() != "SERVER_NOT_READY" {
+		t.Fatal("a code of the worker protocol changed")
 	}
 }
