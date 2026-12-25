@@ -203,6 +203,11 @@ func (a *App) planUserChange(change userChange, targets []model.Server) (local.U
 			pending(srv, after, effectiveUserEnabled(*u) != effectiveUserEnabled(after))
 		}
 	}
+	if change.action == "rm" {
+		if err := a.removeFromDisabledServers(change.username, &changes); err != nil {
+			return changes, err
+		}
+	}
 	if !a.resumingChange && (len(changes.Update) > 0 || len(waiting) == 0) {
 		// The record can already say what the change wants while the server does not, for example
 		// after an older version failed there. Only a repeat that finishes other servers skips it.
@@ -213,15 +218,33 @@ func (a *App) planUserChange(change userChange, targets []model.Server) (local.U
 	return changes, nil
 }
 
-func sameUser(a, b model.User) bool {
-	limit := func(u model.User) int64 {
-		if u.TrafficLimitByte == nil {
-			return 0
-		}
-		return *u.TrafficLimitByte
+// removeFromDisabledServers saves the removal for servers out of use as well, so the user does
+// not return with them.
+func (a *App) removeFromDisabledServers(username string, changes *local.UserChanges) error {
+	servers, err := a.store.ListServers(a.ctx)
+	if err != nil {
+		return err
 	}
+	for _, srv := range servers {
+		if srv.Enabled || slices.ContainsFunc(changes.Delete, func(u model.User) bool { return u.ServerID == srv.ID }) {
+			continue
+		}
+		u, err := a.store.GetUser(a.ctx, srv.ID, username)
+		if isNotFoundErr(err) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		changes.Delete = append(changes.Delete, *u)
+		changes.Pending = append(changes.Pending, local.PendingUserChange{ServerID: srv.ID, Username: u.Username, UUID: u.UUID, Email: u.Email, Access: true})
+	}
+	return nil
+}
+
+func sameUser(a, b model.User) bool {
 	return a.Enabled == b.Enabled && a.QuotaEnabled == b.QuotaEnabled && a.QuotaBlocked == b.QuotaBlocked &&
-		limit(a) == limit(b) && normalizeTimePtr(a.ExpiryDate) == normalizeTimePtr(b.ExpiryDate)
+		limitOf(a) == limitOf(b) && normalizeTimePtr(a.ExpiryDate) == normalizeTimePtr(b.ExpiryDate)
 }
 
 // codedError keeps a stable code for OVPN Desk and scripts, and the details for a person.
@@ -304,8 +327,12 @@ func (a *App) saveUserChanges(changes local.UserChanges) error {
 
 // previewUserChange prints what the change would do.
 func (a *App) previewUserChange(change userChange, targets []model.Server, changes local.UserChanges) error {
-	names := make(map[int64]string, len(targets))
-	for _, srv := range targets {
+	names := map[int64]string{}
+	servers, err := a.store.ListServers(a.ctx)
+	if err != nil {
+		return err
+	}
+	for _, srv := range servers {
 		names[srv.ID] = srv.Name
 	}
 	for _, u := range changes.Add {
@@ -501,6 +528,26 @@ func (a *App) pendUsersAfterRestore(srv model.Server) ([]string, error) {
 		}
 	}
 	return names, nil
+}
+
+// savedChangeStopped tells an operator who stopped the command that the change is saved.
+func (a *App) savedChangeStopped(plan operations.Plan) error {
+	store, err := local.OpenReadOnly(a.ctx, a.dataDir)
+	if err != nil {
+		return nil
+	}
+	defer store.Close()
+	reader := &App{ctx: a.ctx, store: store}
+	servers, err := reader.listEnabledServers()
+	if err != nil {
+		return nil
+	}
+	username := strings.TrimSpace(plan.Request.Values["username"])
+	waiting, err := reader.serversWaitingFor(username, servers)
+	if err != nil || len(waiting) == 0 {
+		return nil
+	}
+	return fmt.Errorf("stopped; the change of user %s is saved and waits on %s: finish it with %s", username, strings.Join(waiting, ", "), deployCommands(waiting))
 }
 
 // takeServerIntoUse gives a disabled server the users of the enabled ones and enables it.

@@ -4,10 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -68,7 +70,8 @@ exec "` + real + `/ssh" "$@"
 
 	st := f.open()
 	defer st.Close()
-	for name, host := range map[string]string{"main": "192.0.2.1", "second": "192.0.2.2"} {
+	for i, name := range []string{"main", "second"} {
+		host := fmt.Sprintf("192.0.2.%d", i+1)
 		srv := addGlobalUsersTestServer(t, st, name)
 		srv.Host = host
 		if err := st.UpdateServer(context.Background(), srv); err != nil {
@@ -537,6 +540,7 @@ func TestServerOutOfUseAndBack(t *testing.T) {
 	}
 	f.mustRun("user", "rm", "--username", "alice")
 	f.mustRun("user", "disable", "--username", "bob")
+	f.mustRun("user", "quota-set", "--username", "bob", "--monthly-bytes", "4096")
 	f.mustRun("user", "add", "--username", "carol")
 
 	f.mode("second", "")
@@ -544,7 +548,7 @@ func TestServerOutOfUseAndBack(t *testing.T) {
 	if !strings.Contains(out, "alice") || !strings.Contains(out, "ovpn deploy second") {
 		t.Fatalf("unexpected output:\n%s", out)
 	}
-	if f.user("second", "alice") != nil || f.user("second", "bob").Enabled || f.user("second", "carol") == nil {
+	if f.user("second", "alice") != nil || f.user("second", "bob").Enabled || limitOf(*f.user("second", "bob")) != 4096 || f.user("second", "carol") == nil {
 		t.Fatal("the server did not get the current users")
 	}
 	wantNames(t, "waiting on second", f.waiting("second"), "alice", "bob", "carol")
@@ -559,6 +563,185 @@ func TestDeployOfADisabledServerDoesNotBringUsersBack(t *testing.T) {
 	f.mustRun("deploy", "second")
 	if f.user("second", "alice") != nil || f.status("second", "alice").UUID != "" {
 		t.Fatal("a removed user came back")
+	}
+}
+
+func TestLastUserRemovedDoesNotReturnWithADisabledServer(t *testing.T) {
+	f := newFleet(t)
+	f.mustRun("server", "disable", "second")
+	f.mustRun("user", "rm", "--username", "alice")
+	f.mustRun("user", "rm", "--username", "bob")
+	f.mustRun("server", "enable", "second")
+	f.mustRun("deploy", "second")
+	f.mustRun("deploy", "main")
+	for server := range f.servers {
+		if f.user(server, "alice") != nil || f.user(server, "bob") != nil || len(f.waiting(server)) != 0 {
+			t.Fatalf("a removed user came back on %s", server)
+		}
+	}
+}
+
+func TestUsersOnlyOnADisabledServerNeedAChoice(t *testing.T) {
+	prepare := func(t *testing.T) *fleet {
+		f := newFleet(t)
+		st := f.open()
+		defer st.Close()
+		if err := st.AddUser(context.Background(), &model.User{ServerID: f.servers["second"], Username: "erin", UUID: "44444444-4444-4444-4444-444444444444", Email: "erin@global", Enabled: true, QuotaEnabled: true}); err != nil {
+			t.Fatal(err)
+		}
+		srv, err := st.GetServerByName(context.Background(), "second")
+		if err != nil {
+			t.Fatal(err)
+		}
+		srv.Enabled = false
+		if err := st.UpdateServer(context.Background(), srv); err != nil {
+			t.Fatal(err)
+		}
+		return f
+	}
+	f := prepare(t)
+	for _, args := range [][]string{{"server", "enable", "second"}, {"--dry-run", "server", "enable", "second"}, {"deploy", "second"}, {"--dry-run", "deploy", "second"}} {
+		out, err := f.run(args...)
+		if err == nil || !strings.Contains(err.Error()+out, "erin") || !strings.Contains(err.Error()+out, "--extra-users") {
+			t.Fatalf("%v did not ask about erin: %v\n%s", args, err, out)
+		}
+		if f.user("second", "erin") == nil {
+			t.Fatalf("%v deleted erin", args)
+		}
+	}
+	st := f.open()
+	srv, err := st.GetServerByName(context.Background(), "second")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.app(st).initOrDeployServer(*srv, true); err == nil || !strings.Contains(err.Error(), "erin") {
+		t.Fatalf("init did not ask about erin: %v", err)
+	}
+	st.Close()
+	f.mustRun("server", "enable", "second", "--extra-users", "keep")
+	f.mustRun("deploy", "main")
+	if f.user("second", "erin") == nil || f.user("main", "erin") == nil {
+		t.Fatal("erin was not kept")
+	}
+	f = prepare(t)
+	if out := f.mustRun("server", "enable", "second", "--extra-users", "remove"); !strings.Contains(out, "erin") {
+		t.Fatalf("the removed user is not named:\n%s", out)
+	}
+	if f.user("second", "erin") != nil {
+		t.Fatal("erin was not removed")
+	}
+}
+
+func TestDeployNamesUsersItBringsFromAnotherServer(t *testing.T) {
+	f := newFleet(t)
+	st := f.open()
+	// Version 1.23.0 removed alice from main while second was down.
+	if err := st.DeleteUser(context.Background(), f.servers["main"], "alice"); err != nil {
+		t.Fatal(err)
+	}
+	check, differ := f.app(st).checkUserLists()
+	st.Close()
+	if !differ || !strings.Contains(strings.Join(check.Details, "\n"), "alice: only on second") {
+		t.Fatalf("doctor does not name alice: %+v", check)
+	}
+	if out := f.mustRun("deploy", "main"); !strings.Contains(out, "users added to main") || !strings.Contains(out, "alice") {
+		t.Fatalf("the deploy does not name alice:\n%s", out)
+	}
+}
+
+func TestUserChangeKeepsOneWorkspaceArchive(t *testing.T) {
+	f := newFleet(t)
+	f.mustRun("user", "disable", "--username", "bob")
+	archives, err := filepath.Glob(filepath.Join(f.dir, "backups", "*.tgz"))
+	if err != nil || len(archives) != 1 {
+		t.Fatalf("one change made %d workspace archives: %v", len(archives), err)
+	}
+}
+
+func TestDifferentIDsAreNotPrinted(t *testing.T) {
+	f := newFleet(t)
+	st := f.open()
+	u, err := st.GetUser(context.Background(), f.servers["second"], "alice")
+	if err != nil {
+		t.Fatal(err)
+	}
+	u.UUID = "44444444-4444-4444-4444-444444444444"
+	if err := st.UpdateUser(context.Background(), u); err != nil {
+		t.Fatal(err)
+	}
+	st.Close()
+	_, err = f.run("user", "disable", "--username", "bob")
+	if err == nil || !strings.Contains(err.Error(), "alice") || strings.Contains(err.Error(), "44444444") || strings.Contains(err.Error(), aliceUUID) {
+		t.Fatalf("unexpected conflict text: %v", err)
+	}
+}
+
+// An older OVPN Desk adds a user again without recording that the server still has the old one.
+func TestRemovalPutsBackANewUserWithTheSameNameAndEmail(t *testing.T) {
+	f := newFleet(t)
+	f.mode("second", "down")
+	if _, err := f.run("user", "rm", "--username", "alice"); err == nil {
+		t.Fatal("the change did not report the server that is down")
+	}
+	const newUUID = "44444444-4444-4444-4444-444444444444"
+	st := f.open()
+	if err := st.AddUser(context.Background(), &model.User{ServerID: f.servers["second"], Username: "alice", UUID: newUUID, Email: "alice@global", Enabled: true, QuotaEnabled: true}); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.AddUser(context.Background(), &model.User{ServerID: f.servers["main"], Username: "alice", UUID: newUUID, Email: "alice@global", Enabled: true, QuotaEnabled: true}); err != nil {
+		t.Fatal(err)
+	}
+	st.Close()
+	f.mode("second", "")
+	f.mu.Lock()
+	f.xray["second"]["alice@global"] = newUUID
+	f.mu.Unlock()
+	f.mustRun("user", "disable", "--username", "bob")
+	if got := f.xray["second"]["alice@global"]; got != newUUID {
+		t.Fatalf("the new alice is not served, got %q", got)
+	}
+}
+
+func TestOldJobDoesNotUndoALaterChange(t *testing.T) {
+	f := newFleet(t)
+	f.mustRun("user", "disable", "--username", "alice")
+	f.mode("second", "down")
+	if _, err := f.run("user", "enable", "--username", "alice"); err == nil {
+		t.Fatal("the change did not report the server that is down")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	service := operations.New(ctx, f.dir, &deskControl{dataDir: f.dir, template: f.app(nil)})
+	defer service.Close()
+	jobs, err := service.List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	i := slices.IndexFunc(jobs, func(j operations.Job) bool { return j.State != "succeeded" })
+	if i < 0 {
+		t.Fatal("no unfinished job")
+	}
+	f.mode("second", "")
+	f.mustRun("user", "disable", "--username", "alice")
+	if _, err := service.Resume(jobs[i].ID); err == nil {
+		for {
+			job, err := service.Job(jobs[i].ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if job.State == "succeeded" {
+				t.Fatal("the old job finished")
+			}
+			if job.State != "queued" && job.State != "running" {
+				break
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
+	}
+	for server := range f.servers {
+		if f.user(server, "alice").Enabled || slices.Contains(f.serves(server), "alice") {
+			t.Fatalf("alice has access again on %s", server)
+		}
 	}
 }
 
@@ -619,6 +802,13 @@ func TestCleanupAndInitTakeTheServerBackIntoUse(t *testing.T) {
 	st = f.open()
 	defer st.Close()
 	app = f.app(st)
+	// Nothing answers for the agent before the installation.
+	app.remoteHTTPHook = func(srv model.Server, method, url string, payload any) ([]byte, error) {
+		if strings.Contains(url, "/quota/status") {
+			return nil, errors.New("connection refused")
+		}
+		return f.agent(srv, method, url, payload)
+	}
 	if srv, err = st.GetServerByName(context.Background(), "second"); err != nil || srv.Enabled {
 		t.Fatalf("cleanup left the server in use: %v", err)
 	}

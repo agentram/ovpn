@@ -81,7 +81,7 @@ func TestInitOrDeployServerDryRunCompletesWorkflow(t *testing.T) {
 	if err := app.finalizeCleanupLocalState(updated, false); err != nil {
 		t.Fatalf("finalize cleanup: %v", err)
 	}
-	if state, err := app.store.ServerDeployState(app.ctx, srv.ID); err != nil || state.Deploy != model.DeployUnknown {
+	if state, err := app.store.ServerDeployState(app.ctx, srv.ID); err != nil || state.Deploy != model.DeployNever {
 		t.Fatalf("cleanup kept the deploy state: %+v %v", state, err)
 	}
 }

@@ -48,6 +48,8 @@ type deskControl struct {
 	updateBackups map[string]string
 	// resumedPlan is the plan that the running job continues; empty for a new job.
 	resumedPlan string
+	// userArchive is the workspace archive of the running user change.
+	userArchive *workspaceArchive
 }
 type controlSnapshot struct {
 	Servers  []model.Server       `json:"servers"`
@@ -572,6 +574,9 @@ func (d *deskControl) Backup(ctx context.Context, p operations.Plan, target oper
 		a.say(server.Name, "creating a backup")
 	}
 
+	if savedUserChange(p.Action) {
+		a.workspaceArchive = d.userArchive
+	}
 	record, err := a.backupServer(server.Name, backupReason(p.Action))
 	if err != nil {
 		return err
@@ -843,6 +848,26 @@ func (d *deskControl) Lock(ctx context.Context, p operations.Plan, target operat
 		err = explainHostKey(*server, err)
 	}
 	return lease, release, err
+}
+
+// SavedState identifies what a user change wrote to the local state, so a job that continues
+// later can tell its own result from a newer change of the same user.
+func (d *deskControl) SavedState(ctx context.Context, p operations.Plan) (string, error) {
+	if !savedUserChange(p.Action) {
+		return "", nil
+	}
+	current, _, err := d.snapshot(ctx)
+	if err != nil {
+		return "", err
+	}
+	var rows []string
+	for _, u := range current.Users {
+		if u.Username == p.Request.Values["username"] {
+			rows = append(rows, fmt.Sprintf("%d/%s/%s/%t/%s/%t/%d", u.ServerID, u.UUID, u.Email, u.Enabled, normalizeTimePtr(u.ExpiryDate), u.QuotaEnabled, limitOf(u)))
+		}
+	}
+	slices.Sort(rows)
+	return util.SHA256Bytes([]byte(strings.Join(rows, "\n"))), nil
 }
 
 // Recovery can finish the reviewed user's intent, but cannot overwrite unrelated

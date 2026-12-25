@@ -286,6 +286,15 @@ func (s *Service) execute(ctx context.Context, journal *journal, r record, recov
 					return e
 				}
 			}
+			if guard, ok := s.backend.(StateGuard); ok && r.Saved != "" {
+				state, e := guard.SavedState(ctx, r.Plan)
+				if e != nil {
+					return e
+				}
+				if state != r.Saved {
+					return ErrStale
+				}
+			}
 		}
 		if !recovering {
 			revision, err := s.backend.Revision(ctx)
@@ -304,7 +313,15 @@ func (s *Service) execute(ctx context.Context, journal *journal, r record, recov
 				return err
 			}
 		}
-		if err := update(func() { r.Job.State = "running" }); err != nil {
+		saved := ""
+		if guard, ok := s.backend.(StateGuard); ok {
+			state, err := guard.SavedState(ctx, r.Plan)
+			if err != nil {
+				return err
+			}
+			saved = state
+		}
+		if err := update(func() { r.Job.State, r.Saved = "running", saved }); err != nil {
 			return err
 		}
 		for i := range r.Job.Steps {

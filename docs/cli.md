@@ -161,7 +161,7 @@ Cleanup defaults are conservative:
 
 `disable` only changes local state: user changes and subscriptions skip the server. While it runs, it keeps serving the users it has, also those you remove later, so run `server cleanup` when you can reach it. Stop subscription delivery on the server and detach it from its HA entry first.
 
-`enable` gives the server the users of the other servers in use, including removals and disabled access. The deploy applies them.
+`enable` gives the server the users of the other servers in use, with their access, end dates and traffic limits. The deploy applies them. Users that you removed meanwhile do not return. When the server has other users that no server in use has, the command stops and names them: repeat it with `--extra-users keep` to give them access on every server after its next deploy, or with `--extra-users remove` to delete them.
 
 ### Move a server to a new address
 

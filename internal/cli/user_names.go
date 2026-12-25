@@ -137,7 +137,7 @@ func (a *App) pairOf(srv model.Server, user model.User) (*model.User, error) {
 		return nil, err
 	}
 	for _, u := range activeUsers(users) {
-		if u.Username == user.Username || !model.SameToXray(u.Email, user.Email) {
+		if u.UUID == user.UUID && u.Email == user.Email || !model.SameToXray(u.Email, user.Email) {
 			continue
 		}
 		blocked, err := a.isUserBlockedByQuota(srv, u.Email)

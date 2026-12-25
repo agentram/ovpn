@@ -86,6 +86,9 @@ func (a *App) runDoctor(serverName string, opts doctorOptions) (doctor.Report, e
 	if check, waits := a.checkWaitingUsers(*srv); waits {
 		report.Add(check)
 	}
+	if check, differ := a.checkUserLists(); differ {
+		report.Add(check)
+	}
 	delivery, deliveryErr := a.store.SubscriptionDelivery(a.ctx, srv.ID)
 	cfg := sshFromServer(*srv)
 	runner := a.newRunner("doctor")

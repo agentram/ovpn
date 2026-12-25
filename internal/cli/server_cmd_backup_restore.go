@@ -98,6 +98,9 @@ func backupReason(action string) backup.Reason {
 	return backup.ReasonServer
 }
 
+// workspaceArchive is a finished archive of the workspace.
+type workspaceArchive struct{ path, sha string }
+
 // backupServer makes a backup of the remote runtime and of the workspace and returns its record. A
 // dry run records nothing.
 func (a *App) backupServer(name string, reason backup.Reason) (rec model.BackupRecord, err error) {
@@ -140,6 +143,10 @@ func (a *App) backupServer(name string, reason backup.Reason) (rec model.BackupR
 	}
 	var archive, sha string
 	err = progress.Step(a.ctx, srv.Name, "backup.local", func() error {
+		if a.workspaceArchive != nil {
+			archive, sha = a.workspaceArchive.path, a.workspaceArchive.sha
+			return nil
+		}
 		var e error
 		archive, sha, e = backup.LocalBackup(a.dataDir, filepath.Join(a.dataDir, "backups"), reason)
 		return e

@@ -81,6 +81,11 @@ type App struct {
 	changeTargets    []int64
 	savingUserChange bool
 	resumingChange   bool
+	// extraUsers answers what to do with users that only a disabled server has.
+	extraUsers string
+	// workspaceArchive is the archive made before a user change was saved; every server of the
+	// change refers to it.
+	workspaceArchive *workspaceArchive
 	skipMissingUsers bool
 	beforeUserSave   func() error
 	// appliedUsers are the waiting user changes that the last apply or deploy carried. They

@@ -505,7 +505,10 @@ func (d *deskControl) BeforeApply(ctx context.Context, plan operations.Plan) err
 	a.resumingChange = d.resumedPlan == plan.ID
 	a.skipMissingUsers = plan.Action == disableSubscription
 	a.beforeUserSave = func() error {
-		_, _, err := backup.LocalBackup(d.dataDir, filepath.Join(d.dataDir, "backups"), backupReason(plan.Action))
+		path, sha, err := backup.LocalBackup(d.dataDir, filepath.Join(d.dataDir, "backups"), backupReason(plan.Action))
+		if err == nil {
+			d.userArchive = &workspaceArchive{path: path, sha: sha}
+		}
 		return err
 	}
 	for _, target := range plan.Targets {

@@ -67,6 +67,12 @@ type ApplyGuard interface {
 	BeforeApply(context.Context, Plan) error
 }
 
+// StateGuard identifies the local state that a job saved in BeforeApply. A job continues only
+// while that state is still the current one.
+type StateGuard interface {
+	SavedState(context.Context, Plan) (string, error)
+}
+
 // Transient lists, per action, request values that are used once and never
 // written to the journal, such as credentials that recovery does not replay.
 type Transient interface {

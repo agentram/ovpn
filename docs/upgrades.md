@@ -70,8 +70,8 @@ For a later release run `git fetch --tags`, then the last three commands again.
 | The computer lost power during an update | Run `ovpn deploy <server>`: it completes the update. |
 
 A return to the backup loses the traffic counted since the backup, a few minutes, so quotas are
-lower by that amount. A server keeps its seven newest archives and every failed update adds two:
-fix the reason before you try again and again.
+lower by that amount. Every failed update adds two archives, and only the
+[last ones](#which-backups-are-kept) stay: fix the reason before you try again and again.
 
 ### Old client apps
 

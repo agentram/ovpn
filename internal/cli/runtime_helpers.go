@@ -76,6 +76,11 @@ func (a *App) deployServer(srv model.Server, bootstrap bool) (err error) {
 	if err != nil {
 		return err
 	}
+	// Ask about users before anything changes on the server.
+	var extra *extraUsersError
+	if _, err := a.canonicalUsersOnServer(srv); errors.As(err, &extra) {
+		return extra
+	}
 	notEmpty := false
 	if bootstrap {
 		if notEmpty, err = a.prepareReinstall(&srv); err != nil {

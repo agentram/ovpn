@@ -11,7 +11,10 @@ The format is based on Keep a Changelog and this repository uses plain semantic 
   or `ovpn deploy <server>` finishes the rest. `deploy` no longer brings back a removed or disabled
   user, `doctor` warns while a change waits, and after `server restore` removed people lose access at
   once. Before, access stayed open on such a server, and the command could not be repeated.
-- `ovpn server disable` and `ovpn server enable` take a server out of use and back (#137).
+- `ovpn server disable` and `ovpn server enable` take a server out of use and back (#137). Users removed
+  meanwhile do not return, and the program never deletes users of such a server without asking.
+- A user whose removal reached only a part of the servers under an older version is named by `doctor`
+  and by the deploy that would add the user again (#137). Check `ovpn doctor` before the first deploy.
 - A user over the traffic limit stays blocked after a restart of Xray or the server (#139). Servers
   get this with their next update or deploy.
 - `server init` installs OVPN again on a server that the provider reinstalled, with the same users

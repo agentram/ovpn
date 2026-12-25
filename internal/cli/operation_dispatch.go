@@ -16,6 +16,16 @@ import (
 	"github.com/spf13/pflag"
 )
 
+// waitForJob gives a cancelled job a moment to finish what it is writing.
+func waitForJob(service *operations.Service, id string) {
+	for range 40 {
+		if row, err := service.Job(id); err != nil || row.State != "queued" && row.State != "running" {
+			return
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+}
+
 // Both entry points execute the same registered management handlers under the
 // operation coordinator. Structured inputs do not cross a shell boundary.
 func attachOperationHandlers(root *cobra.Command, a *App) {
@@ -80,6 +90,12 @@ func attachOperationHandlers(root *cobra.Command, a *App) {
 					case <-done:
 						_ = service.Cancel(job.ID)
 						if id != "update.apply" {
+							if savedUserChange(id) {
+								waitForJob(service, job.ID)
+								if err := a.savedChangeStopped(plan); err != nil {
+									return err
+								}
+							}
 							return ctx.Err()
 						}
 						// From here a second signal ends the process at once.

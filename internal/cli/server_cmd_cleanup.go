@@ -157,6 +157,6 @@ func (a *App) finalizeCleanupLocalState(srv *model.Server, removeLocal bool) err
 	if err := a.store.ClearPendingUserChanges(a.ctx, pending); err != nil {
 		return err
 	}
-	// The runtime is gone; the next deploy records the state again.
-	return a.store.ClearDeploySettings(a.ctx, srv.ID)
+	// The runtime is gone, and its agent cannot be asked for traffic limits any more.
+	return a.store.ClearDeploy(a.ctx, srv.ID)
 }
