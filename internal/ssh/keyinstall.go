@@ -52,6 +52,11 @@ func EnsureKey(path string) (string, error) {
 	return strings.TrimSpace(string(cryptossh.MarshalAuthorizedKey(signer.PublicKey()))) + " xraykeeper", nil
 }
 
+// UnconfirmedHostKey reports a server that does not have the host key the operator confirmed.
+func UnconfirmedHostKey(host string) error {
+	return &AccessError{Host: host, code: "SSH_HOST_KEY_CHANGED", cause: "the host key is not the confirmed one"}
+}
+
 // installKeyScript adds the key from its input to the account once and keeps what is there.
 const installKeyScript = `set -eu; umask 077; key=$(cat); mkdir -p "$HOME/.ssh"; file="$HOME/.ssh/authorized_keys"; touch "$file"
 grep -qxF "$key" "$file" && exit 0
@@ -108,7 +113,7 @@ func InstallKey(ctx context.Context, cfg Config, password, knownHost, publicKey 
 	})
 	switch {
 	case refusedKey || err != nil && strings.Contains(err.Error(), "no common algorithm for host key"):
-		return &AccessError{Host: cfg.Host, code: "SSH_HOST_KEY_CHANGED", cause: "the host key is not the confirmed one", err: err}
+		return UnconfirmedHostKey(cfg.Host)
 	case err != nil && strings.Contains(err.Error(), "unable to authenticate"):
 		return &AccessError{Host: cfg.Host, code: "SSH_PASSWORD_REFUSED", cause: "the server refused the password", err: errors.New("password login failed")}
 	case err != nil:

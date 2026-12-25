@@ -11,7 +11,9 @@ import (
 	"testing"
 	"time"
 
+	"xraykeeper/internal/app"
 	"xraykeeper/internal/errtext"
+	"xraykeeper/internal/machine"
 	"xraykeeper/internal/model"
 	"xraykeeper/internal/ssh"
 
@@ -149,5 +151,31 @@ func TestSetupFindsThePerson(t *testing.T) {
 	s.username = "anna"
 	if err := s.person(); err != nil || !strings.Contains(out.String(), "anna has access already") {
 		t.Errorf("%v\n%s", err, out)
+	}
+}
+
+func TestAccessRequestNeedsTheConfirmedHostKey(t *testing.T) {
+	s, _ := newSetupTest(t, "")
+	backend := app.NewDesktopService(context.Background(), s.dataDir)
+	defer backend.Close()
+	backend.AttachControl(context.Background(), &deskControl{dataDir: s.dataDir, template: s.App})
+	const password = "do-not-print-me"
+	request := func(fingerprint string) string {
+		var out bytes.Buffer
+		in := `{"id":"1","method":"engine.hello","params":{"protocolVersion":1}}` + "\n" +
+			`{"id":"2","method":"access.install","params":{"host":"203.0.113.10","port":22,"user":"root","password":"` + password + `","fingerprint":"` + fingerprint + `"}}` + "\n"
+		if err := machine.Serve(context.Background(), strings.NewReader(in), &out, backend); err != nil {
+			t.Fatal(err)
+		}
+		return out.String()
+	}
+	for fingerprint, want := range map[string]string{"SHA256:other": "SSH_HOST_KEY_CHANGED", "": "INVALID_PARAMS"} {
+		answer := request(fingerprint)
+		if !strings.Contains(answer, `"access.install"`) || !strings.Contains(answer, want) || strings.Contains(answer, password) {
+			t.Errorf("fingerprint %q: %s", fingerprint, answer)
+		}
+	}
+	if _, err := os.Stat(workspaceKey(s.dataDir)); err == nil {
+		t.Error("made a key for a server that was not confirmed")
 	}
 }

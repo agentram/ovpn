@@ -23,7 +23,6 @@ import (
 	"xraykeeper/internal/util"
 
 	"github.com/spf13/cobra"
-	cryptossh "golang.org/x/crypto/ssh"
 	"golang.org/x/term"
 )
 
@@ -337,29 +336,19 @@ func (s *setup) confirmHost() error {
 		if !slices.Contains([]string{"y", "yes"}, strings.ToLower(answer)) {
 			return errors.New("stopped: the server is not confirmed; nothing was changed")
 		}
-		// All of them were shown and confirmed; ssh prefers Ed25519.
-		confirmed := keys[0]
-		for _, key := range keys {
-			if strings.Contains(key.Line, cryptossh.KeyAlgoED25519) {
-				confirmed = key
-			}
-		}
+		// All of them were shown and confirmed.
+		confirmed := preferredHostKey(keys)
 		s.fingerprint, s.hostKeyLine = confirmed.Fingerprint, confirmed.Line
 		return nil
 	}
-	for _, key := range keys {
-		if key.Fingerprint == s.fingerprint {
-			s.hostKeyLine = key.Line
-			return nil
-		}
-	}
-	return &detailedError{code: "SSH_HOST_KEY_CHANGED", detail: fmt.Errorf("%s does not have the fingerprint %s", s.host, s.fingerprint)}
+	s.hostKeyLine, err = confirmedHostKey(keys, s.host, s.fingerprint)
+	return err
 }
 
 // login returns a private key that the server accepts. Without one it asks for the password once
 // and installs a key of this workspace.
 func (s *setup) login() (string, error) {
-	own := filepath.Join(s.dataDir, "ssh", "id_ed25519")
+	own := workspaceKey(s.dataDir)
 	identities := []string{s.sshIdentity}
 	if s.sshIdentity == "" {
 		identities = nil
@@ -397,10 +386,6 @@ func (s *setup) login() (string, error) {
 		return "", &detailedError{code: "SSH_ACCESS_FAILED", detail: fmt.Errorf("none of your SSH keys opens %s@%s; add one with --ssh-identity", s.sshUser, s.host)}
 	}
 	s.say("  None of your SSH keys opens %s@%s. Type its password once: XrayKeeper installs a key and uses only the key\n  after that. The password is not saved.", s.sshUser, s.host)
-	public, err := ssh.EnsureKey(own)
-	if err != nil {
-		return "", err
-	}
 	for attempt := 1; ; attempt++ {
 		fmt.Fprintf(s.output(), "Password of %s@%s (not shown): ", s.sshUser, s.host)
 		password, err := s.readPassword()
@@ -408,7 +393,7 @@ func (s *setup) login() (string, error) {
 		if err != nil || password == "" {
 			return "", errors.New("stopped; run `xraykeeper setup` again to go on")
 		}
-		err = ssh.InstallKey(s.ctx, ssh.Config{Host: s.host, Port: s.sshPort, User: s.sshUser}, password, s.hostKeyLine, public)
+		_, err = installAccess(s.ctx, s.dataDir, ssh.Config{Host: s.host, Port: s.sshPort, User: s.sshUser}, password, s.hostKeyLine)
 		if err == nil {
 			break
 		}

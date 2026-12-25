@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"xraykeeper/internal/app/dto"
 	"xraykeeper/internal/ha"
 	"xraykeeper/internal/operations"
 )
@@ -24,10 +25,25 @@ func (s *DesktopService) AttachControl(ctx context.Context, backend operations.B
 			s.monitor.InvalidateRoutes(nodes, plan.Request.Values["username"])
 		}
 	}
+	s.access, _ = backend.(accessInstaller)
 	if source, ok := backend.(TelemetrySource); ok {
 		s.telemetry = source
 	}
 }
+
+type accessInstaller interface {
+	InstallAccess(context.Context, dto.AccessRequest) (dto.Access, error)
+}
+
+// InstallAccess stays out of the operations, so the password reaches no journal.
+func (s *DesktopService) InstallAccess(ctx context.Context, r dto.AccessRequest) (dto.Access, error) {
+	if s.access == nil {
+		return dto.Access{}, &Error{Code: "OPERATION_UNAVAILABLE"}
+	}
+	v, err := s.access.InstallAccess(ctx, r)
+	return v, controlError(err)
+}
+
 func controlError(err error) error {
 	if err == nil {
 		return nil

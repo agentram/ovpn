@@ -29,6 +29,12 @@ type checkUserLister interface {
 	CheckUsers(context.Context, string, string, int) (dto.CheckUserPage, error)
 }
 
+// accessBackend logs in to a new server with a password once and installs a key. It is no operation,
+// because the journal keeps the request of every operation.
+type accessBackend interface {
+	InstallAccess(context.Context, dto.AccessRequest) (dto.Access, error)
+}
+
 type observerBackend interface {
 	ObserverStatus(context.Context) (dto.ObserverSnapshot, error)
 	ObserverConfigure(context.Context, dto.ObservationPolicy) (dto.ObservationPolicy, error)
@@ -84,6 +90,9 @@ func Serve(ctx context.Context, in io.Reader, out io.Writer, backend Backend) er
 				}
 				if control, ok := backend.(controlBackend); ok && control.ControlReady() {
 					capabilities = append(capabilities, "operations.run", "operations.progress", "telemetry.read")
+					if _, ok := backend.(accessBackend); ok {
+						capabilities = append(capabilities, "access.install")
+					}
 				}
 				value = protocol.Hello{ProtocolVersion: protocol.Version, EngineVersion: version.Current(), Capabilities: capabilities}
 			}
@@ -137,6 +146,17 @@ func dispatch(ctx context.Context, backend Backend, request protocol.Request) (a
 			return dispatchObserver(ctx, control, request)
 		}
 		return nil, &app.Error{Code: "METHOD_NOT_FOUND"}
+	}
+	if request.Method == "access.install" {
+		var p dto.AccessRequest
+		installer, ok := backend.(accessBackend)
+		if !ok {
+			return nil, &app.Error{Code: "METHOD_NOT_FOUND"}
+		}
+		if protocol.Decode(request.Params, &p) != nil || p.Host == "" || p.User == "" || p.Password == "" || p.Fingerprint == "" || p.Port < 1 || p.Port > 65535 {
+			return nil, bad
+		}
+		return installer.InstallAccess(ctx, p)
 	}
 	switch request.Method {
 	case "workspace.summary":
