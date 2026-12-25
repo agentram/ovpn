@@ -6,8 +6,11 @@ import (
 	"time"
 )
 
-// SameToXray reports whether Xray takes two emails for one user: it ignores letter case.
-func SameToXray(a, b string) bool { return strings.ToLower(a) == strings.ToLower(b) }
+// xrayKey is what Xray finds a user by: the email in lower case.
+func xrayKey(email string) string { return strings.ToLower(email) }
+
+// SameToXray reports whether Xray takes two emails for one user.
+func SameToXray(a, b string) bool { return xrayKey(a) == xrayKey(b) }
 
 // UserLike finds the user that a new one would meet: another name or email that differs only in
 // letter case, or an email that is already taken. A user with exactly this name is not reported.
@@ -35,7 +38,7 @@ func UserPairs(users []User, now time.Time) []UserPair {
 	groups := map[string][]User{}
 	var order []string
 	for _, u := range sorted {
-		key := strings.ToLower(u.Email)
+		key := xrayKey(u.Email)
 		if groups[key] == nil {
 			order = append(order, key)
 		}

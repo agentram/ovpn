@@ -62,9 +62,13 @@ func describeUserPairs(pairs []model.UserPair) (problem, fix string) {
 
 // shellWord quotes a name only when a shell would not take it as it is.
 func shellWord(name string) string {
-	if strings.IndexFunc(name, func(r rune) bool {
-		return !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || strings.ContainsRune("._-@", r))
-	}) < 0 {
+	plain := func(r rune) rune {
+		if r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || strings.ContainsRune("._-@", r) {
+			return -1
+		}
+		return r
+	}
+	if strings.Map(plain, name) == "" {
 		return name
 	}
 	return shellQuote(name)
