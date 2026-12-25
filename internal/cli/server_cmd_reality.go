@@ -191,7 +191,8 @@ func (a *App) suggestRealityTarget(srv model.Server) realitySuggestion {
 	report := realitySuggestion{Server: srv.Name}
 	current := currentRealityTarget(srv)
 	var targets []realitytarget.Target
-	if usesRealityTarget(srv) && strings.TrimSpace(srv.RealityTarget) != "" {
+	inUse := usesRealityTarget(srv) && strings.TrimSpace(srv.RealityTarget) != ""
+	if inUse {
 		targets = append(targets, current)
 	}
 	for _, candidate := range realitytarget.Candidates {
@@ -200,7 +201,7 @@ func (a *App) suggestRealityTarget(srv model.Server) realitySuggestion {
 		}
 	}
 	results := a.checkRealityTargets(srv, targets)
-	if targets[0] == current {
+	if inUse {
 		report.Current = &results[0]
 		if !slices.Contains(realitytarget.Candidates, current) {
 			results = results[1:]
@@ -209,7 +210,7 @@ func (a *App) suggestRealityTarget(srv model.Server) realitySuggestion {
 	report.Candidates = realitytarget.Rank(results)
 	if best, ok := realitytarget.Suggest(report.Candidates); ok {
 		report.Suggested, report.Reason = &best.Target, realitytarget.Reason(best)
-		if best.Target != current {
+		if !inUse || best.Target != current {
 			report.Command = realityTargetCommand(srv, best.Target)
 		}
 	}

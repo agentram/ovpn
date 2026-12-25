@@ -179,6 +179,22 @@ func TestRealitySuggestPicksOnlySitesThatBothEndsReach(t *testing.T) {
 	}
 }
 
+func TestRealitySuggestForAServerWithoutReality(t *testing.T) {
+	app := newRealityTestApp(t, "www.example.com")
+	saved := realitytarget.Candidates
+	t.Cleanup(func() { realitytarget.Candidates = saved })
+	realitytarget.Candidates = []realitytarget.Target{{Address: "www.example.com:443", ServerName: "www.example.com"}}
+	srv, err := app.store.GetServerByName(app.ctx, "main")
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv.PrimaryProfile, srv.EnabledProfiles = model.TransportProfileTLSSelfSNIWeb, model.TransportProfileTLSSelfSNIWeb
+	report := app.suggestRealityTarget(*srv)
+	if report.Current != nil || report.Suggested == nil || report.Command == "" {
+		t.Errorf("a saved target of a disabled profile is shown as used: %+v", report)
+	}
+}
+
 func TestDoctorChecksTheRealityTargetFromTheServerOnly(t *testing.T) {
 	app := newRealityTestApp(t)
 	app.realityCheckOptions.Dial = func(context.Context, string, string) (net.Conn, error) {

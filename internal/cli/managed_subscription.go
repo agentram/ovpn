@@ -527,6 +527,31 @@ func (a *App) verifyManagedDelivery(ctx context.Context, origin, format string) 
 	}
 }
 
+// publishedSubscription saves the wanted setting and reads back what the link delivers.
+func publishedSubscription(store *subscription.Store, id string, offerPlain *bool) (subscription.Bundle, error) {
+	if offerPlain != nil {
+		if err := store.OfferPlainXHTTP(id, *offerPlain); err != nil {
+			return subscription.Bundle{}, err
+		}
+	}
+	return store.Read(id)
+}
+
+// deliverNewLink copies the subscription to its servers and checks that the link works.
+func (a *App) deliverNewLink(origin, link string, published subscription.Bundle, encoded []byte) error {
+	listed, err := subscription.Encode(published.LinkEntries(), time.Now(), "base64")
+	if err != nil {
+		return err
+	}
+	if err := a.pushSubscriptionDelivery(); err != nil {
+		return err
+	}
+	if a.deliveryCheckHook != nil {
+		return a.deliveryCheckHook(origin, link)
+	}
+	return subscription.VerifyDelivery(a.ctx, origin, link, listed, encoded)
+}
+
 // issueManagedSubscription gives access to one subscription of a user. offerPlain changes whether
 // its HTTPS link lists vless-xhttp-plain; nil keeps the setting.
 func (a *App) issueManagedSubscription(username, uuid, origin, format string, create bool, offerPlain *bool) error {
@@ -589,32 +614,18 @@ func (a *App) issueManagedSubscription(username, uuid, origin, format string, cr
 		return err
 	}
 
-	if offerPlain != nil {
-		if err := store.OfferPlainXHTTP(id, *offerPlain); err != nil {
-			return err
-		}
-	}
-	published, err := store.Read(id)
-	if err != nil {
+	published, err := publishedSubscription(store, id, offerPlain)
+	if err != nil && token == "" {
 		return err
 	}
 
 	if token != "" {
-		link, err := subscription.URL(origin, id, token)
-		if err != nil {
-			return err
-		}
-		listed, err := subscription.Encode(published.LinkEntries(), time.Now(), "base64")
-		if err != nil {
-			return err
-		}
-		err = a.pushSubscriptionDelivery()
+		link := ""
 		if err == nil {
-			if a.deliveryCheckHook != nil {
-				err = a.deliveryCheckHook(origin, link)
-			} else {
-				err = subscription.VerifyDelivery(a.ctx, origin, link, listed, encoded)
-			}
+			link, err = subscription.URL(origin, id, token)
+		}
+		if err == nil {
+			err = a.deliverNewLink(origin, link, published, encoded)
 		}
 		if err != nil {
 			if bundle.ID == "" {
