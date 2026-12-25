@@ -504,9 +504,9 @@ func persistConfigCommand(remoteDir string, gid int, config []byte) string {
 	sum := sha256.Sum256(config)
 	dir := shellQuote(remoteDir + "/xray")
 	// A signal from a dropped session must also run the EXIT trap: dash skips it on
-	// HUP and TERM unless they exit through it.
+	// HUP and TERM unless they exit through it. The traps come before the file exists.
 	return fmt.Sprintf(
-		"set -e; mkdir -p %[1]s; tmp=$(mktemp %[1]s/.config.json.XXXXXX); trap 'rm -f \"$tmp\"' EXIT; trap 'exit 1' HUP INT TERM; cat > \"$tmp\"; "+
+		"set -e; mkdir -p %[1]s; tmp=''; trap 'rm -f \"$tmp\"' EXIT; trap 'exit 1' HUP INT TERM; tmp=$(mktemp %[1]s/.config.json.XXXXXX); cat > \"$tmp\"; "+
 			"printf '%%s  %%s\\n' %[3]s \"$tmp\" | sha256sum -c - >/dev/null; sudo -n chown 0:%[2]d \"$tmp\"; sudo -n chmod 640 \"$tmp\"; mv -f \"$tmp\" %[1]s/config.json; trap - EXIT",
 		dir, gid, hex.EncodeToString(sum[:]),
 	)
