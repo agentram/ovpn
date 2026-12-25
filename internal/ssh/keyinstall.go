@@ -58,12 +58,27 @@ func publishKey(path string, raw []byte) ([]byte, error) {
 	if err := errors.Join(err, file.Close()); err != nil {
 		return nil, err
 	}
-	if err := os.Link(file.Name(), path); errors.Is(err, os.ErrExist) {
-		return os.ReadFile(path)
-	} else if err != nil {
-		return nil, err
+	err = os.Link(file.Name(), path)
+	if err != nil && !errors.Is(err, os.ErrExist) {
+		// Some file systems have no links.
+		err = createKey(path, raw)
 	}
-	return raw, nil
+	if errors.Is(err, os.ErrExist) {
+		return os.ReadFile(path)
+	}
+	return raw, err
+}
+
+func createKey(path string, raw []byte) error {
+	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		return err
+	}
+	_, err = file.Write(raw)
+	if err := errors.Join(err, file.Close()); err != nil {
+		return errors.Join(err, os.Remove(path))
+	}
+	return nil
 }
 
 // passwordChange matches what sshd and PAM say about a password that must be changed first.
@@ -120,7 +135,8 @@ func InstallKey(ctx context.Context, cfg Config, password, knownHost, publicKey 
 		Auth: []cryptossh.AuthMethod{
 			cryptossh.Password(password),
 			cryptossh.KeyboardInteractive(func(_, instruction string, questions []string, echos []bool) ([]string, error) {
-				mustChange = mustChange || passwordChange(instruction+" "+strings.Join(questions, " "))
+				// Before the password such words are only a notice of the server.
+				mustChange = mustChange || answered && passwordChange(instruction+" "+strings.Join(questions, " "))
 				if len(questions) == 0 {
 					return nil, nil
 				}

@@ -97,7 +97,7 @@ func TestParsePresenceDoesNotGuess(t *testing.T) {
 	}
 }
 
-func TestInstalledKeyCommand(t *testing.T) {
+func TestOwnerCommand(t *testing.T) {
 	bin := t.TempDir()
 	if err := os.WriteFile(filepath.Join(bin, "sudo"), []byte("#!/bin/sh\nshift\nexec \"$@\"\n"), 0o755); err != nil {
 		t.Fatal(err)
@@ -113,10 +113,11 @@ func TestInstalledKeyCommand(t *testing.T) {
 		files map[string]string
 		want  string
 	}{
-		"empty server":              {nil, "none"},
-		"prepared by Ansible":       {map[string]string{"docker-compose.base.yml": "", "xray/config.json": config}, "none"},
-		"installed":                 {map[string]string{"docker-compose.yml": "", "xray/config.json": config}, util.SHA256Bytes([]byte("secret-key"))},
-		"installed without REALITY": {map[string]string{"docker-compose.yml": "", "xray/config.json": "{}"}, "no-key"},
+		"empty server":               {nil, "none"},
+		"prepared by Ansible":        {map[string]string{"docker-compose.base.yml": "", "xray/config.json": config}, "none"},
+		"installed":                  {map[string]string{"docker-compose.yml": "", "xray/config.json": config}, util.SHA256Bytes([]byte("secret-key")) + "\ninstalled"},
+		"installed without REALITY":  {map[string]string{"docker-compose.yml": "", "xray/config.json": "{}", ".env": "A=1\nXRAYKEEPER_AGENT_TOKEN=secret-token\n"}, util.SHA256Bytes([]byte("secret-token")) + "\ninstalled"},
+		"installed, nothing to tell": {map[string]string{"docker-compose.yml": "", "xray/config.json": "{}"}, "installed"},
 	} {
 		dir := filepath.Join(t.TempDir(), "a folder")
 		for file, body := range tc.files {
@@ -128,7 +129,7 @@ func TestInstalledKeyCommand(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		out, err := exec.Command("sh", "-c", installedKeyCommand("'"+dir+"'")).CombinedOutput()
+		out, err := exec.Command("sh", "-c", ownerCommand("'"+dir+"'")).CombinedOutput()
 		if err != nil || strings.TrimSpace(string(out)) != tc.want {
 			t.Errorf("%s: %q, %v; want %q", name, out, err, tc.want)
 		}

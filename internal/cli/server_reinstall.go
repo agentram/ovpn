@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -65,22 +66,34 @@ func (a *App) prepareReinstall(srv *model.Server) (bool, error) {
 	return false, nil
 }
 
-// refuseOtherInstall stops the first install on a server that already runs with the keys of another
-// workspace: replacing it would end every link of its users. An install of this workspace that was
-// interrupted has the same key and may continue.
+// refuseOtherInstall stops a change on a server that was not installed from here yet and already runs
+// for another workspace: it would end every link of the users there. An install of this workspace that
+// was interrupted may continue.
 func (a *App) refuseOtherInstall(srv model.Server) error {
 	if srv.LastDeployAt != nil || a.dryRun || a.offlineSSH {
 		return nil
 	}
-	res, err := a.execRemote(a.newRunner("server.detect"), sshFromServer(srv), presenceTimeout, deploy.InstalledKeyCommand())
+	return a.requireOwnServer(srv)
+}
+
+// requireOwnServer passes for a server without XrayKeeper and for one with the REALITY key or the agent
+// token of this workspace. Either is enough: a profile set may have no REALITY, and keys can be changed.
+func (a *App) requireOwnServer(srv model.Server) error {
+	res, err := a.execRemote(a.newRunner("server.detect"), sshFromServer(srv), presenceTimeout, deploy.OwnerCommand())
 	if err != nil {
 		return fmt.Errorf("check whether XrayKeeper is installed on %s: %w", srv.Host, err)
 	}
-	switch strings.TrimSpace(res.Stdout) {
-	case "none", util.SHA256Bytes([]byte(xraycfg.NormalizeRealityKey(srv.RealityPrivateKey))):
-		return nil
+	token, err := a.agentToken()
+	if err != nil {
+		return err
 	}
-	return &detailedError{code: "SERVER_IN_USE", detail: fmt.Errorf("%s (%s) already runs XrayKeeper that this workspace did not install; nothing was changed there. Installing over it would end every link of its users", srv.Name, srv.Host)}
+	found := strings.Fields(res.Stdout)
+	for _, own := range []string{"none", util.SHA256Bytes([]byte(xraycfg.NormalizeRealityKey(srv.RealityPrivateKey))), util.SHA256Bytes([]byte(token))} {
+		if slices.Contains(found, own) {
+			return nil
+		}
+	}
+	return &detailedError{code: "SERVER_IN_USE", detail: fmt.Errorf("%s already runs XrayKeeper that this workspace did not install; nothing was changed there. Installing over it would end every link of its users", srv.Host)}
 }
 
 // refuseEmptyServer stops a deploy to a server without XrayKeeper: only `server init` prepares Docker

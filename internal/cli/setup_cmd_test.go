@@ -75,6 +75,11 @@ func TestSetupSavesTheConfirmedServer(t *testing.T) {
 	if again, err := s.findServer(servers); err != nil || again == nil || again.Name != "main" {
 		t.Errorf("second run: %v, %v", again, err)
 	}
+	s.name = "other"
+	if srv, err := s.findServer(servers); err == nil {
+		t.Errorf("would install over %s under a second name: %v", s.host, srv)
+	}
+	s.name = ""
 	s.host = "203.0.113.11"
 	if other, err := s.findServer(servers); err != nil || other != nil || s.name != "server-2" {
 		t.Errorf("another server: %v, %v, name %q", other, err, s.name)
@@ -185,7 +190,11 @@ func TestSetupNamesTheKeyThatOpensTheServer(t *testing.T) {
 	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
 	s.hostKeyLine = setupHostKey
 	if identity, err := s.login(); err != nil || identity != "" {
-		t.Errorf("saved the key %q, %v; the server accepts only the agent", identity, err)
+		t.Errorf("found the key %q, %v; the server accepts only the agent", identity, err)
+	}
+	s.name, s.fingerprint = "main", "SHA256:shown"
+	if srv, err := s.register(nil); err != nil || srv.SSHIdentityFile != "" {
+		t.Errorf("saved %+v, %v", srv, err)
 	}
 }
 

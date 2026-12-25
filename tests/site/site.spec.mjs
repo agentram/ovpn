@@ -540,7 +540,7 @@ test.describe("demo", () => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await open(page, "demo/");
     const source = read("assets/terminal.js");
-    const commands = new Set([...source.matchAll(/["`]((?:xraykeeper) [^"`]+)["`]/g)].map(([, text]) => text.replace(/\$\{date\((\d+)\)\}/, "2099-01-31")).filter((text) => !text.includes("${")));
+    const commands = new Set([...source.matchAll(/["`]((?:xraykeeper) [^"`]+)["`]/g)].map(([, text]) => text.replace(/\$\{date\((\d+)\)\}/, "2099-01-31")).filter((text) => !text.includes("${") && !text.includes("<")));
     expect(commands.size).toBeGreaterThan(12);
     const input = page.getByRole("textbox", { name: "Command" });
     // sofia must exist before the others can use her.

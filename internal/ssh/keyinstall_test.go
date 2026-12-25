@@ -141,12 +141,14 @@ func TestInstallKeyAnswersOnlyThePasswordQuestion(t *testing.T) {
 		echo   bool
 		code   string
 		sent   int
+		notice string
 	}{
-		"password":            {[][]string{{"Password: "}}, false, "", 1},
-		"password, then code": {[][]string{{"Password: "}, {"Verification code: "}}, false, "SSH_PASSWORD_REFUSED", 1},
-		"visible question":    {[][]string{{"Code: "}}, true, "SSH_PASSWORD_REFUSED", 0},
-		"two questions":       {[][]string{{"Password: ", "Code: "}}, false, "SSH_PASSWORD_REFUSED", 0},
-		"expired password":    {[][]string{{"Password: "}, {"New password: "}}, false, "SSH_PASSWORD_CHANGE_REQUIRED", 1},
+		"password":              {[][]string{{"Password: "}}, false, "", 1, ""},
+		"notice, then password": {[][]string{{"Password: "}}, false, "", 1, "Change your password every 90 days."},
+		"password, then code":   {[][]string{{"Password: "}, {"Verification code: "}}, false, "SSH_PASSWORD_REFUSED", 1, ""},
+		"visible question":      {[][]string{{"Code: "}}, true, "SSH_PASSWORD_REFUSED", 0, ""},
+		"two questions":         {[][]string{{"Password: ", "Code: "}}, false, "SSH_PASSWORD_REFUSED", 0, ""},
+		"expired password":      {[][]string{{"Password: "}, {"New password: "}}, false, "SSH_PASSWORD_CHANGE_REQUIRED", 1, ""},
 	} {
 		t.Run(name, func(t *testing.T) {
 			sent := 0
@@ -158,7 +160,7 @@ func TestInstallKeyAnswersOnlyThePasswordQuestion(t *testing.T) {
 						for i := range echos {
 							echos[i] = tt.echo
 						}
-						answers, err := ask("", "", questions, echos)
+						answers, err := ask("", tt.notice, questions, echos)
 						if err != nil {
 							return nil, err
 						}

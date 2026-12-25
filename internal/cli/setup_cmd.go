@@ -290,7 +290,10 @@ func (s *setup) nobodyYet(name string) (bool, error) {
 // findServer returns the saved server with the address or the name, or nil for a new one.
 func (s *setup) findServer(servers []model.Server) (*model.Server, error) {
 	for i, srv := range servers {
-		if strings.EqualFold(srv.Host, s.host) && (s.name == "" || s.name == srv.Name) {
+		if strings.EqualFold(srv.Host, s.host) {
+			if s.name != "" && s.name != srv.Name {
+				return nil, fmt.Errorf("%s is in your workspace already as %s; a second name would install over it", s.host, srv.Name)
+			}
 			if srv.IsProxy() {
 				return nil, fmt.Errorf("%s is an entry server; setup installs only VPN servers", srv.Name)
 			}
@@ -333,10 +336,8 @@ func (s *setup) register(servers []model.Server) (*model.Server, error) {
 	if s.sshPort != 22 {
 		args = append(args, "--ssh-port", strconv.Itoa(s.sshPort))
 	}
-	if identity != "" {
-		args = append(args, "--ssh-identity", identity)
-	}
-	args = append(args, "--trust-fingerprint", s.fingerprint)
+	// An empty identity stands for the SSH agent; without the flag the usual key file would be saved.
+	args = append(args, "--ssh-identity", identity, "--trust-fingerprint", s.fingerprint)
 	if s.country != "" {
 		args = append(args, "--country", s.country)
 	}

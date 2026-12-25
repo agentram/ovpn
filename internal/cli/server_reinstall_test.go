@@ -13,6 +13,7 @@ import (
 	"xraykeeper/internal/errtext"
 	"xraykeeper/internal/model"
 	"xraykeeper/internal/ssh"
+	"xraykeeper/internal/store/local"
 	"xraykeeper/internal/util"
 )
 
@@ -251,14 +252,20 @@ func TestFirstInstallKeepsTheServerOfAnotherWorkspace(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	token, err := app.agentToken()
+	if err != nil {
+		t.Fatal(err)
+	}
+	hash := func(v string) string { return util.SHA256Bytes([]byte(v)) }
 	for answer, want := range map[string]string{
-		"none": "", util.SHA256Bytes([]byte("priv")): "", // nothing there, or our own interrupted install
-		util.SHA256Bytes([]byte("other")): "SERVER_IN_USE", "no-key": "SERVER_IN_USE", "": "SERVER_IN_USE",
+		"none": "", hash("priv") + "\n" + hash("x") + "\ninstalled": "", // nothing there, or our own interrupted install
+		hash(token) + "\ninstalled":                      "", // the same without REALITY
+		hash("other") + "\n" + hash("x") + "\ninstalled": "SERVER_IN_USE", "installed": "SERVER_IN_USE", "": "SERVER_IN_USE",
 	} {
 		commands := 0
 		app.remoteExecHook = func(_ ssh.Config, _ time.Duration, cmd string) (ssh.Result, error) {
 			commands++
-			if cmd != deploy.InstalledKeyCommand() {
+			if cmd != deploy.OwnerCommand() {
 				t.Errorf("ran %q", cmd)
 			}
 			return ssh.Result{Stdout: answer + "\n"}, nil
@@ -285,5 +292,33 @@ func TestFirstInstallKeepsTheServerOfAnotherWorkspace(t *testing.T) {
 	srv.LastDeployAt = &now
 	if err := app.refuseOtherInstall(*srv); err != nil {
 		t.Errorf("asked about a server of this workspace: %v", err)
+	}
+}
+
+// After a refused install the server stays in the workspace, and user changes go to every server.
+func TestUserChangeKeepsTheServerOfAnotherWorkspace(t *testing.T) {
+	app := newTestAppWithServer(t, false)
+	srv, err := app.store.GetServerByName(app.ctx, "main")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := app.store.SaveUserChanges(app.ctx, local.UserChanges{Pending: []local.PendingUserChange{{ServerID: srv.ID, Username: "bob", UUID: "11111111-1111-4111-8111-111111111111", Email: "bob@global", Access: true}}}); err != nil {
+		t.Fatal(err)
+	}
+	if pending, err := app.store.ListPendingUserChanges(app.ctx, srv.ID); err != nil || len(pending) != 1 {
+		t.Fatalf("waiting changes: %v, %v", pending, err)
+	}
+	app.remoteExecHook = func(_ ssh.Config, _ time.Duration, cmd string) (ssh.Result, error) {
+		if cmd != deploy.OwnerCommand() {
+			t.Errorf("ran %q", cmd)
+		}
+		return ssh.Result{Stdout: "installed\n"}, nil
+	}
+	app.remoteHTTPHook = func(model.Server, string, string, any) ([]byte, error) {
+		t.Error("called the agent of another workspace")
+		return nil, nil
+	}
+	if err := app.applyPendingUsers(*srv); errtext.Code(err) != "SERVER_IN_USE" {
+		t.Errorf("applied: %v", err)
 	}
 }

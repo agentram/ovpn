@@ -68,17 +68,19 @@ echo absent`, dir, backups, volume)
 	return "sudo -n sh -c " + shellQuote(script) + " || echo unknown"
 }
 
-// InstalledKeyCommand prints the SHA-256 of the REALITY private key that the server runs with,
-// "no-key" for a configuration without one, or "none" where nothing was installed yet, also when the
-// host preparation (Ansible) left its own configuration. The key itself stays on the server.
-func InstalledKeyCommand() string { return installedKeyCommand(RemoteDir) }
+// OwnerCommand prints "none" where nothing was installed yet, also when the host preparation (Ansible)
+// left its own files. For an installation it prints the SHA-256 of the REALITY private key and of the
+// agent token, which tell whose it is. The values themselves stay on the server.
+func OwnerCommand() string { return ownerCommand(RemoteDir) }
 
-func installedKeyCommand(dir string) string {
+func ownerCommand(dir string) string {
 	script := fmt.Sprintf(`d=%s
-f="$d/xray/config.json"
-if [ ! -e "$d/docker-compose.yml" ] || [ ! -e "$f" ]; then echo none; exit 0; fi
-k=$(sed -n 's/.*"privateKey": *"\([^"]*\)".*/\1/p' "$f" | head -n 1) || exit 1
-if [ -z "$k" ]; then echo no-key; exit 0; fi
-printf %%s "$k" | sha256sum | cut -c 1-64`, dir)
+if [ ! -e "$d/docker-compose.yml" ] || [ ! -e "$d/xray/config.json" ]; then echo none; exit 0; fi
+key=$(sed -n 's/.*"privateKey": *"\([^"]*\)".*/\1/p' "$d/xray/config.json" | head -n 1)
+token=$(sed -n 's/^XRAYKEEPER_AGENT_TOKEN=//p' "$d/.env" 2>/dev/null | head -n 1)
+for v in "$key" "$token"; do
+  if [ -n "$v" ]; then printf %%s "$v" | sha256sum | cut -c 1-64; fi
+done
+echo installed`, dir)
 	return "sudo -n sh -c " + shellQuote(script)
 }

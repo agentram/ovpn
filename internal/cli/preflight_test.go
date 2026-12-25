@@ -37,7 +37,7 @@ func newPreflightApp(t *testing.T, output string, err error) (*App, *bytes.Buffe
 	out := &bytes.Buffer{}
 	app.writer = out
 	app.remoteExecHook = func(_ ssh.Config, _ time.Duration, cmd string) (ssh.Result, error) {
-		if cmd == deploy.InstalledKeyCommand() {
+		if cmd == deploy.OwnerCommand() {
 			return ssh.Result{Stdout: "none\n"}, nil
 		}
 		if !strings.Contains(cmd, "/proc/net/tcp") {

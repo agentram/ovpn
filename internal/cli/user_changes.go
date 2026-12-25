@@ -395,6 +395,9 @@ func (a *App) applyPendingUsers(srv model.Server) error {
 	if err != nil || len(pending) == 0 {
 		return err
 	}
+	if err := a.refuseOtherInstall(srv); err != nil {
+		return err
+	}
 	users, err := a.store.ListUsers(a.ctx, srv.ID)
 	if err != nil {
 		return err
