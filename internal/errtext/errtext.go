@@ -21,7 +21,7 @@ var texts = map[string]Text{
 	"SSH_SUDO_REQUIRED":            {"the SSH user cannot run sudo without a password", "Log in as root, or give this user passwordless sudo on the server."},
 
 	"SERVER_NOT_READY":               {"the server is not ready for an installation, and nothing was changed on it", "Run `xraykeeper server test <server>` and fix what it reports."},
-	"SERVER_IN_USE":                  {"another workspace installed XrayKeeper on this server", "Manage it from the computer that installed it, or copy its folder `~/.xraykeeper` here. To give up its users and links instead, run `xraykeeper server cleanup <server> --confirm CLEANUP` and install again."},
+	"SERVER_IN_USE":                  {"another workspace installed XrayKeeper on this server", "Manage it from the computer that installed it, or, if this computer has no servers of its own, copy the folder `~/.xraykeeper` from there. To give up its users and links instead, run `xraykeeper server cleanup <server> --confirm CLEANUP` and install again."},
 	"SERVER_BUSY":                    {"another command works on this server", "Wait until it ends and run the command again."},
 	"APPLY_UNVERIFIED":               {"the server did not confirm the change", "Run `xraykeeper doctor <server>`, then run the command again."},
 	"BACKUP_FAILED":                  {"the backup before the change failed, so nothing was changed", "Check the free disk space on the server and on this computer, then run the command again."},
