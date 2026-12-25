@@ -58,6 +58,9 @@ func (a *App) deployServer(srv model.Server, bootstrap bool) (err error) {
 	if err := a.checkUserNames(srv); err != nil {
 		return fmt.Errorf("nothing was changed on %s: %w", srv.Name, err)
 	}
+	if err := a.refuseOtherInstall(srv); err != nil {
+		return err
+	}
 	// Fingerprint the settings this deploy starts from, before anything else can
 	// change them. A concurrent edit then reads as pending, never as applied.
 	settingsHash, hashErr := a.store.DeploySettingsHash(a.ctx, srv)

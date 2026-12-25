@@ -10,6 +10,8 @@ import (
 	"xraykeeper/internal/deploy"
 	"xraykeeper/internal/errtext"
 	"xraykeeper/internal/model"
+	"xraykeeper/internal/util"
+	"xraykeeper/internal/xraycfg"
 )
 
 const presenceTimeout = 30 * time.Second
@@ -61,6 +63,24 @@ func (a *App) prepareReinstall(srv *model.Server) (bool, error) {
 		fmt.Fprintln(out, "subscriptions are copied to the server again; device activations made since the last sync are lost")
 	}
 	return false, nil
+}
+
+// refuseOtherInstall stops the first install on a server that already runs with the keys of another
+// workspace: replacing it would end every link of its users. An install of this workspace that was
+// interrupted has the same key and may continue.
+func (a *App) refuseOtherInstall(srv model.Server) error {
+	if srv.LastDeployAt != nil || a.dryRun || a.offlineSSH {
+		return nil
+	}
+	res, err := a.execRemote(a.newRunner("server.detect"), sshFromServer(srv), presenceTimeout, deploy.InstalledKeyCommand())
+	if err != nil {
+		return fmt.Errorf("check whether XrayKeeper is installed on %s: %w", srv.Host, err)
+	}
+	switch strings.TrimSpace(res.Stdout) {
+	case "none", util.SHA256Bytes([]byte(xraycfg.NormalizeRealityKey(srv.RealityPrivateKey))):
+		return nil
+	}
+	return &detailedError{code: "SERVER_IN_USE", detail: fmt.Errorf("%s (%s) already runs XrayKeeper that this workspace did not install; nothing was changed there. Installing over it would end every link of its users", srv.Name, srv.Host)}
 }
 
 // refuseEmptyServer stops a deploy to a server without XrayKeeper: only `server init` prepares Docker

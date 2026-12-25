@@ -299,7 +299,7 @@ func fakeRemote(t *testing.T, a *App) func(bool) {
 	t.Helper()
 	dir := t.TempDir()
 	marker := filepath.Join(dir, "fail-deploy")
-	script := "#!/bin/sh\ncase \"$*\" in *\"up -d --force-recreate\"*) [ -e '" + marker + "' ] && exit 1;; esac\nexit 0\n"
+	script := "#!/bin/sh\ncase \"$*\" in *\"up -d --force-recreate\"*) [ -e '" + marker + "' ] && exit 1;; *privateKey*sha256sum*) echo none;; esac\nexit 0\n"
 	for _, name := range []string{"ssh", "scp"} {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(script), 0o755); err != nil {
 			t.Fatal(err)

@@ -243,12 +243,16 @@ func (a *App) newServerSetSSHCmd() *cobra.Command {
 }
 
 func (a *App) verifySSHAccess(server model.Server) error {
+	return a.verifyLogin(sshFromServer(server))
+}
+
+func (a *App) verifyLogin(cfg ssh.Config) error {
 	// Prove access with a new connection: one that authenticated earlier in the same
 	// command or job says nothing about the current key, host key or account.
 	ctx := a.ctx
 	a.ctx = ssh.WithoutSudoHelper(ssh.WithoutMux(ctx))
 	defer func() { a.ctx = ctx }()
-	_, err := a.execRemote(a.newRunner("server.test"), sshFromServer(server), 20*time.Second, "set -e; command -v sh >/dev/null; if [ \"$(id -u)\" != 0 ] || command -v sudo >/dev/null 2>&1; then sudo -n true; fi; test -r /etc/os-release; uname -m")
+	_, err := a.execRemote(a.newRunner("server.test"), cfg, 20*time.Second, "set -e; command -v sh >/dev/null; if [ \"$(id -u)\" != 0 ] || command -v sudo >/dev/null 2>&1; then sudo -n true; fi; test -r /etc/os-release; uname -m")
 	return accessFailure(err)
 }
 

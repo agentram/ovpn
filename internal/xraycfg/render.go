@@ -481,6 +481,9 @@ func freedomOutbound(tag string) map[string]any {
 	}
 }
 
+// NormalizeRealityKey returns a REALITY key as the server configuration spells it.
+func NormalizeRealityKey(raw string) string { return normalizeX25519KeyBase64(raw) }
+
 // normalizeX25519KeyBase64 re-encodes a 32-byte X25519 key to URL-safe raw base64, accepting legacy encodings.
 func normalizeX25519KeyBase64(raw string) string {
 	raw = strings.TrimSpace(raw)

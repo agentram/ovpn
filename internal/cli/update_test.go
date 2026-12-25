@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"xraykeeper/internal/defaults"
+	"xraykeeper/internal/deploy"
 	"xraykeeper/internal/doctor"
 	"xraykeeper/internal/model"
 	"xraykeeper/internal/operations"
@@ -137,6 +138,8 @@ func (f *updateFixture) remoteExec(cfg ssh.Config, _ time.Duration, cmd string) 
 		replaced = replaced || strings.Contains(entry, "root@"+cfg.Host) && strings.Contains(entry, "up -d --force-recreate")
 	}
 	switch {
+	case cmd == deploy.InstalledKeyCommand():
+		return ssh.Result{Stdout: "none\n"}, nil
 	case cmd == runtimeVersionsCommand:
 		image := "ghcr.io/xtls/xray-core:26.7.28"
 		if replaced {

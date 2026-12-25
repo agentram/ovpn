@@ -6,6 +6,8 @@ import (
 	"os"
 	"strings"
 	"testing"
+
+	"xraykeeper/internal/model"
 )
 
 func TestEnsureRuntimeBinaryUsesEmbeddedAssetWithoutSource(t *testing.T) {

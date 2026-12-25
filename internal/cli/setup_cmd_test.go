@@ -25,6 +25,7 @@ const setupHostKey = "203.0.113.10 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJdD7y3aL
 func newSetupTest(t *testing.T, answers string) (*setup, *bytes.Buffer) {
 	t.Helper()
 	t.Setenv("HOME", t.TempDir())
+	t.Setenv("SSH_AUTH_SOCK", "")
 	previous := scanHostKeysFn
 	scanHostKeysFn = func(*cobra.Command, string, int) ([]hostKey, error) {
 		return []hostKey{{Fingerprint: "SHA256:shown", Line: setupHostKey}}, nil
@@ -106,17 +107,18 @@ func TestSetupStopsWithoutAConfirmation(t *testing.T) {
 }
 
 func TestSetupAsksForAPasswordOnlyWhenNoKeyWorks(t *testing.T) {
-	refused := func(ssh.Config, time.Duration, string) (ssh.Result, error) {
-		return ssh.Result{}, &detailedError{code: "SSH_ACCESS_FAILED", detail: errors.New("refused")}
-	}
+	failingSSH(t, "root@203.0.113.10: Permission denied (publickey,password).\n", 255)
 	s, _ := newSetupTest(t, "")
-	s.hostKeyLine, s.remoteExecHook = setupHostKey, refused
+	s.hostKeyLine = setupHostKey
 	if _, err := s.login(); err == nil || !strings.Contains(err.Error(), "--ssh-identity") {
 		t.Errorf("nobody to answer: %v", err)
 	}
 
 	s, out := newSetupTest(t, "yes\n")
-	s.hostKeyLine, s.remoteExecHook = setupHostKey, refused
+	s.hostKeyLine = setupHostKey
+	if _, err := ssh.EnsureKey(filepath.Join(os.Getenv("HOME"), ".ssh", "id_ed25519")); err != nil {
+		t.Fatal(err)
+	}
 	asked := 0
 	s.readPassword = func() (string, error) { asked++; return "", nil }
 	if _, err := s.login(); err == nil || asked != 1 {
@@ -128,9 +130,84 @@ func TestSetupAsksForAPasswordOnlyWhenNoKeyWorks(t *testing.T) {
 
 	// A chosen key is the only one to try, and other failures are not about the key.
 	s, _ = newSetupTest(t, "yes\n")
-	s.hostKeyLine, s.remoteExecHook, s.sshIdentity = setupHostKey, refused, "/keys/mine"
+	s.hostKeyLine, s.sshIdentity = setupHostKey, "/keys/mine"
 	if _, err := s.login(); errtext.Code(err) != "SSH_ACCESS_FAILED" {
 		t.Errorf("chosen key: %v", err)
+	}
+	s, _ = newSetupTest(t, "yes\n")
+	s.hostKeyLine = setupHostKey
+	if _, err := ssh.EnsureKey(filepath.Join(os.Getenv("HOME"), ".ssh", "id_ed25519")); err != nil {
+		t.Fatal(err)
+	}
+	s.remoteExecHook = func(ssh.Config, time.Duration, string) (ssh.Result, error) {
+		return ssh.Result{}, context.DeadlineExceeded
+	}
+	if _, err := s.login(); !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("a timeout is not a refused key: %v", err)
+	}
+}
+
+func TestSetupTrustsOnlyTheComparedHostKey(t *testing.T) {
+	const rsa = "203.0.113.10 ssh-rsa AAAA"
+	for _, test := range []struct{ answer, fingerprint, line string }{
+		{"yes", "SHA256:ed", setupHostKey},
+		{"SHA256:rsa", "SHA256:rsa", rsa},
+		{"SHA256:none", "", ""},
+	} {
+		s, out := newSetupTest(t, test.answer+"\n")
+		scanHostKeysFn = func(*cobra.Command, string, int) ([]hostKey, error) {
+			return []hostKey{{Fingerprint: "SHA256:rsa", Line: rsa}, {Fingerprint: "SHA256:ed", Line: setupHostKey}}, nil
+		}
+		err := s.confirmHost()
+		if (err == nil) != (test.line != "") || s.hostKeyLine != test.line || err == nil && s.fingerprint != test.fingerprint {
+			t.Errorf("answer %q trusts %q (%s): %v", test.answer, s.hostKeyLine, s.fingerprint, err)
+		}
+		// The other key was not compared, so the operator must not think that it was.
+		if strings.Contains(out.String(), "SHA256:rsa") || !strings.Contains(out.String(), "SHA256:ed") {
+			t.Errorf("shown:\n%s", out)
+		}
+	}
+}
+
+func TestSetupNamesTheKeyThatOpensTheServer(t *testing.T) {
+	s, _ := newSetupTest(t, "")
+	t.Setenv("SSH_AUTH_SOCK", "/agent")
+	own := workspaceKey(s.dataDir)
+	if _, err := ssh.EnsureKey(own); err != nil {
+		t.Fatal(err)
+	}
+	// A server that accepts only the key of the agent, and an ssh that says so.
+	dir := t.TempDir()
+	script := "#!/bin/sh\ncase \"$*\" in *\" -i \"*) case \"$*\" in *IdentitiesOnly=yes*) echo 'Permission denied (publickey).' >&2; exit 255;; esac;; esac\necho x86_64\n"
+	if err := os.WriteFile(filepath.Join(dir, "ssh"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	s.hostKeyLine = setupHostKey
+	if identity, err := s.login(); err != nil || identity != "" {
+		t.Errorf("saved the key %q, %v; the server accepts only the agent", identity, err)
+	}
+}
+
+func TestSetupChecksTheTargetAgainAfterAnInterruption(t *testing.T) {
+	s, _ := newSetupTest(t, "")
+	store, err := s.open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	server := model.Server{Name: "main", Host: "203.0.113.10", Domain: "vpn.example.com", SSHUser: "root", SSHPort: 22, XrayVersion: "26.1.1", RealityPrivateKey: "a", RealityPublicKey: "b", RealityShortIDs: "ab", RealityServerName: "example.com", RealityTarget: "example.com:443", Enabled: true}
+	if err := store.AddServer(s.ctx, &server); err != nil {
+		t.Fatal(err)
+	}
+	if first, err := s.nobodyYet("main"); err != nil || !first {
+		t.Errorf("a saved server without people: %v, %v", first, err)
+	}
+	if err := store.AddUser(s.ctx, &model.User{ServerID: server.ID, Username: "anna", Email: "anna@main", UUID: "11111111-1111-4111-8111-111111111111", Enabled: true}); err != nil {
+		t.Fatal(err)
+	}
+	if first, err := s.nobodyYet("main"); err != nil || first {
+		t.Errorf("a server with a person: %v, %v", first, err)
 	}
 }
 

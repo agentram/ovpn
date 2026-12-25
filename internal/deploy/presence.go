@@ -67,3 +67,18 @@ fi
 echo absent`, dir, backups, volume)
 	return "sudo -n sh -c " + shellQuote(script) + " || echo unknown"
 }
+
+// InstalledKeyCommand prints the SHA-256 of the REALITY private key that the server runs with,
+// "no-key" for a configuration without one, or "none" where nothing was installed yet, also when the
+// host preparation (Ansible) left its own configuration. The key itself stays on the server.
+func InstalledKeyCommand() string { return installedKeyCommand(RemoteDir) }
+
+func installedKeyCommand(dir string) string {
+	script := fmt.Sprintf(`d=%s
+f="$d/xray/config.json"
+if [ ! -e "$d/docker-compose.yml" ] || [ ! -e "$f" ]; then echo none; exit 0; fi
+k=$(sed -n 's/.*"privateKey": *"\([^"]*\)".*/\1/p' "$f" | head -n 1) || exit 1
+if [ -z "$k" ]; then echo no-key; exit 0; fi
+printf %%s "$k" | sha256sum | cut -c 1-64`, dir)
+	return "sudo -n sh -c " + shellQuote(script)
+}

@@ -141,10 +141,11 @@ Everything XrayKeeper knows is in `~/.xraykeeper`. The servers do not notice the
 1. Close XrayKeeper Desk and let running commands finish on the old computer.
 2. Copy the whole folder `~/.xraykeeper` and the SSH key of the servers over a private way, such as an encrypted drive. Keys that `setup` made are inside the folder already. If you use `XRAYKEEPER_SECRET_KEY`, set it on the new computer too.
 3. On the new computer install the same or a newer version and run `./xraykeeper server list`.
-4. If your user name or the place of the key is different, tell each server where the key is now. This also tests the access:
+4. Tell each server where the key is now and confirm its fingerprint again, because both were saved with their place on the old computer. This also tests the access:
 
    ```bash
-   ./xraykeeper server set-ssh <server> --ssh-identity <path>
+   ./xraykeeper server inspect --host <server-ip>
+   ./xraykeeper server set-ssh <server> --ssh-identity <path> --trust-fingerprint SHA256:<...>
    ./xraykeeper doctor <server>
    ```
 

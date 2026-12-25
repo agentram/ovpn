@@ -40,7 +40,7 @@ func installAccess(ctx context.Context, dataDir string, cfg ssh.Config, password
 	path := workspaceKey(dataDir)
 	public, err := ssh.EnsureKey(path)
 	if err != nil {
-		return "", err
+		return "", &detailedError{code: "SSH_KEY_INSTALL_FAILED", detail: err}
 	}
 	return path, ssh.InstallKey(ctx, cfg, password, hostKeyLine, public)
 }

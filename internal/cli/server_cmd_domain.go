@@ -39,13 +39,26 @@ func (a *App) newServerSetDomainCmd() *cobra.Command {
 			}
 			if usesSelfSNIProfile(*srv) {
 				// Links carry the domain as the name in the certificate.
+				if on, err := a.store.SubscriptionDelivery(a.ctx, srv.ID); err != nil {
+					return err
+				} else if on {
+					return fmt.Errorf("%s delivers subscriptions at its domain; turn that off first with `xraykeeper server delivery %s --disable`", srv.Name, srv.Name)
+				}
 				return fmt.Errorf("%s uses its domain for the TLS profile and its certificate; run `xraykeeper server profile switch %s vless-reality-tcp-vision` and deploy before you change the domain", srv.Name, srv.Name)
 			}
+			before := *srv
 			srv.Domain = domain
+			warning, _, err := a.deliveryWarning(before, *srv)
+			if err != nil {
+				return err
+			}
 			if err := a.store.UpdateServer(a.ctx, srv); err != nil {
 				return err
 			}
 			fmt.Fprintf(a.output(), "domain of %s: %s -> %s\n", srv.Name, previous, domain)
+			if warning != "" {
+				fmt.Fprintf(a.output(), "warning: %s\n", warning)
+			}
 			if !a.pointsTo(domain, srv.Host) {
 				fmt.Fprintf(a.output(), "warning: %s does not point to %s yet; add this DNS record before you send new links\n", domain, srv.Host)
 			}

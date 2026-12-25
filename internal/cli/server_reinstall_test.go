@@ -10,8 +10,10 @@ import (
 	"time"
 
 	"xraykeeper/internal/deploy"
+	"xraykeeper/internal/errtext"
 	"xraykeeper/internal/model"
 	"xraykeeper/internal/ssh"
+	"xraykeeper/internal/util"
 )
 
 // reinstalled makes a server of the fixture empty: its agent answers only after a new install.
@@ -239,5 +241,49 @@ func TestChangedHostKeyIsExplained(t *testing.T) {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("error has no %q: %v", want, err)
 		}
+	}
+}
+
+// A lost workspace or a second computer must not replace the keys and users of a running server.
+func TestFirstInstallKeepsTheServerOfAnotherWorkspace(t *testing.T) {
+	app := newTestAppWithServer(t, false)
+	srv, err := app.store.GetServerByName(app.ctx, "main")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for answer, want := range map[string]string{
+		"none": "", util.SHA256Bytes([]byte("priv")): "", // nothing there, or our own interrupted install
+		util.SHA256Bytes([]byte("other")): "SERVER_IN_USE", "no-key": "SERVER_IN_USE", "": "SERVER_IN_USE",
+	} {
+		commands := 0
+		app.remoteExecHook = func(_ ssh.Config, _ time.Duration, cmd string) (ssh.Result, error) {
+			commands++
+			if cmd != deploy.InstalledKeyCommand() {
+				t.Errorf("ran %q", cmd)
+			}
+			return ssh.Result{Stdout: answer + "\n"}, nil
+		}
+		if err := app.refuseOtherInstall(*srv); errtext.Code(err) != want || commands != 1 {
+			t.Errorf("answer %q: %v after %d commands", answer, err, commands)
+		}
+		if want == "" {
+			continue
+		}
+		for _, bootstrap := range []bool{true, false} {
+			if err := app.initOrDeployServer(*srv, bootstrap); errtext.Code(err) != want {
+				t.Errorf("answer %q, bootstrap %v: %v", answer, bootstrap, err)
+			}
+		}
+	}
+	app.remoteExecHook = func(ssh.Config, time.Duration, string) (ssh.Result, error) {
+		return ssh.Result{}, errors.New("connection lost")
+	}
+	if err := app.refuseOtherInstall(*srv); err == nil {
+		t.Error("went on without an answer")
+	}
+	now := time.Now()
+	srv.LastDeployAt = &now
+	if err := app.refuseOtherInstall(*srv); err != nil {
+		t.Errorf("asked about a server of this workspace: %v", err)
 	}
 }

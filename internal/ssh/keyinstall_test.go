@@ -18,7 +18,7 @@ import (
 )
 
 // passwordServer runs the received command with sh in home, as a real account would.
-func passwordServer(t *testing.T, password, home string) (Config, cryptossh.PublicKey, *[]string) {
+func passwordServer(t *testing.T, password, home string, change ...func(*cryptossh.ServerConfig)) (Config, cryptossh.PublicKey, *[]string) {
 	t.Helper()
 	_, private, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {
@@ -36,6 +36,9 @@ func passwordServer(t *testing.T, password, home string) (Config, cryptossh.Publ
 		}
 		return nil, nil
 	}}
+	for _, apply := range change {
+		apply(config)
+	}
 	config.AddHostKey(signer)
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -129,5 +132,100 @@ func TestInstallKeyWithPassword(t *testing.T) {
 	}
 	if err := InstallKey(context.Background(), cfg, "right", "", public); err == nil || len(*received) != 0 {
 		t.Fatalf("no confirmed key: %v", err)
+	}
+}
+
+func TestInstallKeyAnswersOnlyThePasswordQuestion(t *testing.T) {
+	for name, tt := range map[string]struct {
+		rounds [][]string
+		echo   bool
+		code   string
+		sent   int
+	}{
+		"password":            {[][]string{{"Password: "}}, false, "", 1},
+		"password, then code": {[][]string{{"Password: "}, {"Verification code: "}}, false, "SSH_PASSWORD_REFUSED", 1},
+		"visible question":    {[][]string{{"Code: "}}, true, "SSH_PASSWORD_REFUSED", 0},
+		"two questions":       {[][]string{{"Password: ", "Code: "}}, false, "SSH_PASSWORD_REFUSED", 0},
+		"expired password":    {[][]string{{"Password: "}, {"New password: "}}, false, "SSH_PASSWORD_CHANGE_REQUIRED", 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			sent := 0
+			cfg, hostKey, _ := passwordServer(t, "", t.TempDir(), func(config *cryptossh.ServerConfig) {
+				config.PasswordCallback = nil
+				config.KeyboardInteractiveCallback = func(_ cryptossh.ConnMetadata, ask cryptossh.KeyboardInteractiveChallenge) (*cryptossh.Permissions, error) {
+					for _, questions := range tt.rounds {
+						echos := make([]bool, len(questions))
+						for i := range echos {
+							echos[i] = tt.echo
+						}
+						answers, err := ask("", "", questions, echos)
+						if err != nil {
+							return nil, err
+						}
+						for _, answer := range answers {
+							if answer == "secret" {
+								sent++
+							}
+						}
+					}
+					return nil, nil
+				}
+			})
+			public, err := EnsureKey(filepath.Join(t.TempDir(), "key"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			err = InstallKey(context.Background(), cfg, "secret", knownhosts.Line([]string{"127.0.0.1"}, hostKey), public)
+			var access *AccessError
+			code := ""
+			if errors.As(err, &access) {
+				code = access.Code()
+			}
+			if code != tt.code || (err == nil) != (tt.code == "") || sent != tt.sent {
+				t.Errorf("%v, code %q; the password was sent %d times", err, code, sent)
+			}
+		})
+	}
+}
+
+func TestInstallKeyNamesWhatFailedOnTheServer(t *testing.T) {
+	for output, code := range map[string]string{
+		"Password change required but no TTY available.": "SSH_PASSWORD_CHANGE_REQUIRED",
+		"Read-only file system":                          "SSH_KEY_INSTALL_FAILED",
+	} {
+		// mkdir is the first program of the script.
+		bin := t.TempDir()
+		if err := os.WriteFile(filepath.Join(bin, "mkdir"), []byte("#!/bin/sh\necho '"+output+"' >&2\nexit 1\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+		cfg, hostKey, _ := passwordServer(t, "right", t.TempDir())
+		var access *AccessError
+		if err := InstallKey(context.Background(), cfg, "right", knownhosts.Line([]string{"127.0.0.1"}, hostKey), "ssh-ed25519 AAAA new"); !errors.As(err, &access) || access.Code() != code {
+			t.Errorf("%s: %v", output, err)
+		}
+	}
+}
+
+func TestEnsureKeyMakesOneKeyForConcurrentRuns(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "ssh", "id_ed25519")
+	keys := make(chan string, 8)
+	for range cap(keys) {
+		go func() {
+			key, err := EnsureKey(path)
+			if err != nil {
+				key = err.Error()
+			}
+			keys <- key
+		}()
+	}
+	first := <-keys
+	for range cap(keys) - 1 {
+		if key := <-keys; key != first || !strings.HasPrefix(key, "ssh-ed25519 ") {
+			t.Errorf("keys %q and %q", first, key)
+		}
+	}
+	if files, _ := os.ReadDir(filepath.Dir(path)); len(files) != 1 {
+		t.Errorf("left %v", files)
 	}
 }

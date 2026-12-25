@@ -11,14 +11,17 @@ import (
 type Text struct{ Cause, Next string }
 
 var texts = map[string]Text{
-	"SSH_HOST_UNREACHABLE": {"the server did not answer over SSH", "Check the address and the SSH port, and that the server is running: `xraykeeper server list`."},
-	"SSH_HOST_KEY_CHANGED": {"the SSH host key of the server is not the saved one", "Do not continue before you know why. After a reinstallation compare the fingerprint in the console of your provider, then run `xraykeeper server set-ssh <server> --trust-fingerprint SHA256:...`."},
-	"SSH_HOST_KEY_UNKNOWN": {"the SSH host key of the server is not trusted yet", "Run `xraykeeper server inspect --host <address>`, compare the fingerprint in the console of your provider, then run `xraykeeper server set-ssh <server> --trust-fingerprint SHA256:...`."},
-	"SSH_ACCESS_FAILED":    {"the server refused the SSH login", "Check the SSH user and the key: `xraykeeper server set-ssh <server> --ssh-user <user> --ssh-identity <private key>`."},
-	"SSH_PASSWORD_REFUSED": {"the server refused the password", "Check the password and that the provider allows a login with it. A server that takes only keys needs yours: add it in the panel of the provider."},
-	"SSH_SUDO_REQUIRED":    {"the SSH user cannot run sudo without a password", "Log in as root, or give this user passwordless sudo on the server."},
+	"SSH_HOST_UNREACHABLE":         {"the server did not answer over SSH", "Check the address and the SSH port, and that the server is running: `xraykeeper server list`."},
+	"SSH_HOST_KEY_CHANGED":         {"the SSH host key of the server is not the saved one", "Do not continue before you know why. After a reinstallation compare the fingerprint in the console of your provider, then run `xraykeeper server set-ssh <server> --trust-fingerprint SHA256:...`."},
+	"SSH_HOST_KEY_UNKNOWN":         {"the SSH host key of the server is not trusted yet", "Run `xraykeeper server inspect --host <address>`, compare the fingerprint in the console of your provider, then run `xraykeeper server set-ssh <server> --trust-fingerprint SHA256:...`."},
+	"SSH_ACCESS_FAILED":            {"the server refused the SSH login", "Check the SSH user and the key: `xraykeeper server set-ssh <server> --ssh-user <user> --ssh-identity <private key>`."},
+	"SSH_PASSWORD_REFUSED":         {"the server refused the password", "Check the password and that the provider allows a login with it. A server that takes only keys needs yours: add it in the panel of the provider."},
+	"SSH_PASSWORD_CHANGE_REQUIRED": {"the server wants a new password before anything else", "Log in once with `ssh` or in the console of your provider, set a new password, then try again with it."},
+	"SSH_KEY_INSTALL_FAILED":       {"the SSH key could not be installed", "Add the key in the panel of your provider, or try again."},
+	"SSH_SUDO_REQUIRED":            {"the SSH user cannot run sudo without a password", "Log in as root, or give this user passwordless sudo on the server."},
 
 	"SERVER_NOT_READY":               {"the server is not ready for an installation, and nothing was changed on it", "Run `xraykeeper server test <server>` and fix what it reports."},
+	"SERVER_IN_USE":                  {"another workspace installed XrayKeeper on this server", "Manage it from the computer that installed it, or copy its folder `~/.xraykeeper` here. To give up its users and links instead, run `xraykeeper server cleanup <server> --confirm CLEANUP` and install again."},
 	"SERVER_BUSY":                    {"another command works on this server", "Wait until it ends and run the command again."},
 	"APPLY_UNVERIFIED":               {"the server did not confirm the change", "Run `xraykeeper doctor <server>`, then run the command again."},
 	"BACKUP_FAILED":                  {"the backup before the change failed, so nothing was changed", "Check the free disk space on the server and on this computer, then run the command again."},

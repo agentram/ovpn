@@ -35,6 +35,7 @@ case "$prev" in
   *XRAYKEEPER_HTTP_STATUS*)
     case "$prev" in *quota/status*) printf '{"users":[]}';; *) printf '{}';; esac
     printf '\nXRAYKEEPER_HTTP_STATUS:200';;
+  *'"privateKey"'*sha256sum*) echo none;;
   *'cat > '*) cat > "${FAKE_SSH_STDIN:-/dev/null}";;
 esac
 exit 0

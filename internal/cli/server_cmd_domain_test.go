@@ -42,6 +42,18 @@ func TestServerSetDomain(t *testing.T) {
 			t.Errorf("accepted %q", wrong)
 		}
 	}
+	// The addresses of subscriptions follow the domain, so people have to import them again.
+	if err := app.store.SetSubscriptionDelivery(context.Background(), srv.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	runServerCommand(t, app, "set-domain", "main", "third.example.net")
+	if !strings.Contains(out.String(), "warning: subscription delivery") {
+		t.Errorf("no word about subscriptions:\n%s", out)
+	}
+	if srv, err = app.store.GetServerByName(context.Background(), "main"); err != nil {
+		t.Fatal(err)
+	}
 	srv.EnabledProfiles = model.TransportProfileTLSSelfSNIWeb
 	srv.PrimaryProfile = model.TransportProfileTLSSelfSNIWeb
 	if err := app.store.UpdateServer(context.Background(), srv); err != nil {
@@ -49,6 +61,12 @@ func TestServerSetDomain(t *testing.T) {
 	}
 	cmd := app.serverCmd()
 	cmd.SetArgs([]string{"set-domain", "main", "other.example.org"})
+	if err := cmd.Execute(); err == nil || !strings.Contains(err.Error(), "delivery main --disable") {
+		t.Errorf("changed the domain of a server that delivers subscriptions: %v", err)
+	}
+	if err := app.store.SetSubscriptionDelivery(context.Background(), srv.ID, false); err != nil {
+		t.Fatal(err)
+	}
 	if err := cmd.Execute(); err == nil || !strings.Contains(err.Error(), "certificate") {
 		t.Errorf("changed the domain of the TLS profile: %v", err)
 	}

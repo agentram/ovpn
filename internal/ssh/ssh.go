@@ -30,6 +30,8 @@ type Config struct {
 	KnownHostsFile  string
 	StrictHostKey   bool
 	ConnectTimeoutS int
+	// OnlyIdentity offers IdentityFile and no other key of the SSH agent.
+	OnlyIdentity bool
 }
 
 // Runner executes SSH operations with optional dry-run logging.
@@ -208,6 +210,9 @@ func sshArgs(cfg Config) []string {
 	args := []string{"-p", fmt.Sprint(port), "-o", fmt.Sprintf("ConnectTimeout=%d", timeout)}
 	if cfg.IdentityFile != "" {
 		args = append(args, "-i", cfg.IdentityFile)
+		if cfg.OnlyIdentity {
+			args = append(args, "-o", "IdentitiesOnly=yes")
+		}
 	}
 	if cfg.KnownHostsFile != "" {
 		args = append(args, "-o", "UserKnownHostsFile="+optionPath(cfg.KnownHostsFile))

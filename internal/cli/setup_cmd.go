@@ -8,14 +8,17 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"xraykeeper/internal/errtext"
 	"xraykeeper/internal/model"
+	"xraykeeper/internal/operations"
 	"xraykeeper/internal/progress"
 	"xraykeeper/internal/realitytarget"
 	"xraykeeper/internal/ssh"
@@ -83,8 +86,25 @@ it runs. You can stop it and start it again: it goes on where it was. Every ques
 	return cmd
 }
 
+// readTerminalPassword shows the typed text again also when the command is interrupted here.
 func readTerminalPassword() (string, error) {
-	raw, err := term.ReadPassword(int(os.Stdin.Fd()))
+	fd := int(os.Stdin.Fd())
+	if state, err := term.GetState(fd); err == nil {
+		signals := make(chan os.Signal, 1)
+		done := make(chan struct{})
+		signal.Notify(signals, os.Interrupt, syscall.SIGTERM)
+		defer func() { signal.Stop(signals); close(done) }()
+		go func() {
+			select {
+			case <-signals:
+				_ = term.Restore(fd, state)
+				fmt.Fprintln(os.Stderr)
+				exitOnSignal(130)
+			case <-done:
+			}
+		}()
+	}
+	raw, err := term.ReadPassword(fd)
 	return string(raw), err
 }
 
@@ -211,7 +231,11 @@ func (s *setup) run() error {
 		if err := s.command(s.output(), "server", "test", srv.Name); err != nil {
 			return err
 		}
-		if len(servers) == 0 {
+		first, err := s.nobodyYet(srv.Name)
+		if err != nil {
+			return err
+		}
+		if first {
 			if err := s.chooseTarget(*srv); err != nil {
 				return err
 			}
@@ -245,6 +269,22 @@ func (s *setup) run() error {
 	s.say("Next person: xraykeeper user add --username <name>")
 	s.say("Keep a copy of %s: without it you cannot manage your servers.", s.dataDir)
 	return nil
+}
+
+// nobodyYet reports whether this is the only server and nobody has a link, so its settings may still
+// change. It also holds in a run that goes on after an interruption.
+func (s *setup) nobodyYet(name string) (bool, error) {
+	store, err := s.open()
+	if err != nil {
+		return false, err
+	}
+	defer store.Close()
+	servers, err := store.ListServers(s.ctx)
+	if err != nil || len(servers) != 1 || servers[0].Name != name {
+		return false, err
+	}
+	users, err := store.ListUsers(s.ctx, servers[0].ID)
+	return len(users) == 0, err
 }
 
 // findServer returns the saved server with the address or the name, or nil for a new one.
@@ -293,7 +333,10 @@ func (s *setup) register(servers []model.Server) (*model.Server, error) {
 	if s.sshPort != 22 {
 		args = append(args, "--ssh-port", strconv.Itoa(s.sshPort))
 	}
-	args = append(args, "--ssh-identity", identity, "--trust-fingerprint", s.fingerprint)
+	if identity != "" {
+		args = append(args, "--ssh-identity", identity)
+	}
+	args = append(args, "--trust-fingerprint", s.fingerprint)
 	if s.country != "" {
 		args = append(args, "--country", s.country)
 	}
@@ -312,7 +355,8 @@ func (s *setup) register(servers []model.Server) (*model.Server, error) {
 	return &all[i], nil
 }
 
-// confirmHost shows the host keys and waits until the operator has compared one of them.
+// confirmHost shows one host key and waits until the operator has compared it. Only a key that was
+// compared is trusted: a server in between can show the real key of one type next to its own of another.
 func (s *setup) confirmHost() error {
 	cmd := &cobra.Command{}
 	cmd.SetContext(s.ctx)
@@ -324,22 +368,21 @@ func (s *setup) confirmHost() error {
 		if s.answers == nil {
 			return s.ask(&s.fingerprint, "trust-fingerprint", "")
 		}
-		s.say("  The server shows these SSH fingerprints:")
-		for _, key := range keys {
-			s.say("    %s", key.Fingerprint)
-		}
-		s.say("  Compare them with the ones in the console or in the letter of your provider. If you cannot see any there,\n  you trust the network between you and the server now.")
+		shown := preferredHostKey(keys)
+		s.say("  The server shows this SSH fingerprint:\n    %s", shown.Fingerprint)
+		s.say("  Compare it with the one in the console or in the letter of your provider. If you see another one there,\n  paste that one here instead of yes. If you see none, you trust the network between you and the server now.")
 		answer := ""
 		if err := s.ask(&answer, "trust-fingerprint", "Is this your server? [yes/no]"); err != nil {
 			return err
 		}
-		if !slices.Contains([]string{"y", "yes"}, strings.ToLower(answer)) {
+		switch {
+		case slices.Contains([]string{"y", "yes"}, strings.ToLower(answer)):
+			s.fingerprint = shown.Fingerprint
+		case strings.HasPrefix(answer, "SHA256:"):
+			s.fingerprint = answer
+		default:
 			return errors.New("stopped: the server is not confirmed; nothing was changed")
 		}
-		// All of them were shown and confirmed.
-		confirmed := preferredHostKey(keys)
-		s.fingerprint, s.hostKeyLine = confirmed.Fingerprint, confirmed.Line
-		return nil
 	}
 	s.hostKeyLine, err = confirmedHostKey(keys, s.host, s.fingerprint)
 	return err
@@ -357,6 +400,9 @@ func (s *setup) login() (string, error) {
 				identities = append(identities, path)
 			}
 		}
+		if os.Getenv("SSH_AUTH_SOCK") != "" {
+			identities = append(identities, "")
+		}
 	} else if strings.HasPrefix(s.sshIdentity, "~/") {
 		identities[0] = filepath.Join(util.HomeDir(), s.sshIdentity[2:])
 	}
@@ -370,15 +416,21 @@ func (s *setup) login() (string, error) {
 		return "", err
 	}
 	try := func(identity string) error {
-		return s.verifySSHAccess(model.Server{Name: s.name, Host: s.host, SSHUser: s.sshUser, SSHPort: s.sshPort, SSHIdentityFile: identity, SSHKnownHostsFile: known.Name(), SSHStrictHostKey: true})
+		// Without OnlyIdentity a key of the SSH agent could open the server in the name of this file.
+		return s.verifyLogin(ssh.Config{Host: s.host, User: s.sshUser, Port: s.sshPort, IdentityFile: identity, KnownHostsFile: known.Name(), StrictHostKey: true, OnlyIdentity: true})
 	}
 	for _, identity := range identities {
 		err := try(identity)
 		if err == nil {
-			s.say("  Logged in as %s with the key %s.", s.sshUser, identity)
+			from := "the key " + identity
+			if identity == "" {
+				from = "a key of your SSH agent"
+			}
+			s.say("  Logged in as %s with %s.", s.sshUser, from)
 			return identity, nil
 		}
-		if errtext.Code(err) != "SSH_ACCESS_FAILED" || s.sshIdentity != "" {
+		// Only a refused login is about the key. ErrSSHAccessFailed names a failure without a known cause.
+		if errtext.Code(err) != "SSH_ACCESS_FAILED" || errors.Is(err, operations.ErrSSHAccessFailed) || s.sshIdentity != "" {
 			return "", err
 		}
 	}

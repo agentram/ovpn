@@ -147,7 +147,7 @@ The generated client link contains an `encryption` value. The matching server `d
 ## SSH and host hardening defaults
 
 - Keep SSH on `22` in the recommended flow.
-- Prefer key-only auth. `setup` can log in with a password once, only after you confirmed the host key. It keeps the password in memory until the key is installed, and never writes, logs or passes it to another program. It does not switch password logins off on the server.
+- Prefer key-only auth. `setup` can log in with a password once, only to the server whose fingerprint you confirmed. It keeps the password in memory until the key is installed, and never writes, logs or passes it to another program. It does not switch password logins off on the server.
 - Keep root access policy explicit and controlled by inventory.
 - Use fail2ban/UFW through Ansible policy, not ad-hoc commands.
 - Recommended host is clean xraykeeper-only; Ansible should not remove unrelated services unless explicitly declared in inventory.
