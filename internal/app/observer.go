@@ -48,7 +48,7 @@ func (s ReadService) prepareObservation(ctx context.Context, target dto.Observat
 	}
 	st, err := s.open(ctx)
 	if err != nil {
-		return integrations.Input{}, &Error{Code: "WORKSPACE_UNAVAILABLE"}
+		return integrations.Input{}, openError(err)
 	}
 	defer st.Close()
 	srv, err := st.GetClientServer(ctx, id)

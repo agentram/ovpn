@@ -93,7 +93,7 @@ func LocalBackup(dataDir, outDir string) (string, string, error) {
 
 // LocalRestore prepares local restore files and filesystem state.
 func LocalRestore(dataDir, archive string) error {
-	if err := os.MkdirAll(dataDir, 0o755); err != nil {
+	if err := util.EnsurePrivateDir(dataDir); err != nil {
 		return err
 	}
 	cmd := exec.Command("tar", "-xzf", archive, "-C", dataDir)

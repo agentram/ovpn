@@ -131,7 +131,7 @@ func newRootCmd(app *App) *cobra.Command {
 				if info, err := os.Stat(app.dataDir); err != nil || !info.IsDir() {
 					return fmt.Errorf("no local state at %s; --dry-run does not create it", app.dataDir)
 				}
-			} else if err := util.EnsureDir(app.dataDir); err != nil {
+			} else if err := util.EnsurePrivateDir(app.dataDir); err != nil {
 				return fmt.Errorf("ensure data dir %s: %w", app.dataDir, err)
 			}
 			wd, _ := os.Getwd()

@@ -113,6 +113,16 @@ func (d *deskControl) TransientValues() map[string][]string {
 	}
 	return out
 }
+
+// workspaceError keeps the reason of a workspace that needs a newer program and hides the rest.
+func workspaceError(err error) error {
+	var newer *local.NewerWorkspaceError
+	if errors.As(err, &newer) {
+		return newer
+	}
+	return operations.ErrUnavailable
+}
+
 func (d *deskControl) snapshot(ctx context.Context) (controlSnapshot, string, error) {
 	snap := controlSnapshot{Servers: []model.Server{}, Users: []model.User{}, Backends: []model.ProxyBackend{}}
 	st, err := local.OpenReadOnly(ctx, d.dataDir)
@@ -121,7 +131,7 @@ func (d *deskControl) snapshot(ctx context.Context) (controlSnapshot, string, er
 		return snap, hex.EncodeToString(sum[:]), nil
 	}
 	if err != nil {
-		return snap, "", operations.ErrUnavailable
+		return snap, "", workspaceError(err)
 	}
 	defer st.Close()
 	snap.Servers, err = st.ListServers(ctx)
@@ -186,7 +196,7 @@ func (d *deskControl) Prepare(ctx context.Context, request operations.Request) (
 	}
 	snap, revision, err := d.snapshot(ctx)
 	if err != nil {
-		return operations.Plan{}, operations.ErrUnavailable
+		return operations.Plan{}, workspaceError(err)
 	}
 	targets := []operations.Target{}
 	global := userGlobalMutation(action)

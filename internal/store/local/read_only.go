@@ -47,6 +47,10 @@ func OpenReadOnly(ctx context.Context, dataDir string) (*Store, error) {
 		return nil, err
 	}
 	s := &Store{db: db}
+	if err := s.checkSchema(ctx); err != nil {
+		_ = db.Close()
+		return nil, err
+	}
 	// The migration adds this column last.
 	hasCountry, err := s.hasColumn(ctx, "servers", "country_manual")
 	if err != nil {
