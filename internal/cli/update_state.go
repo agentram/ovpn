@@ -17,6 +17,7 @@ import (
 	"xraykeeper/internal/doctor"
 	"xraykeeper/internal/model"
 	"xraykeeper/internal/ssh"
+	"xraykeeper/internal/store/local"
 	"xraykeeper/internal/version"
 )
 
@@ -278,7 +279,7 @@ func (a *App) updateTargets(names []string, all, dropOldClients bool) ([]model.S
 	}
 	for _, name := range names {
 		if !slices.ContainsFunc(targets, func(srv model.Server) bool { return srv.Name == name }) {
-			return nil, fmt.Errorf("server %q not found; see `xraykeeper server list`", name)
+			return nil, &local.NotFoundError{Kind: "server", Name: name}
 		}
 	}
 	if len(targets) == 0 {

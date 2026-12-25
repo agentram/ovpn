@@ -35,10 +35,9 @@ type agentHealth struct {
 func (a *App) doctorCmd() *cobra.Command {
 	var opts doctorOptions
 	cmd := &cobra.Command{
-		Use:          "doctor <server>",
-		Short:        "Run diagnostics for a server",
-		Args:         cobra.ExactArgs(1),
-		SilenceUsage: true,
+		Use:   "doctor <server>",
+		Short: "Run diagnostics for a server",
+		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if opts.tail <= 0 {
 				return errors.New("--tail must be > 0")
@@ -77,7 +76,7 @@ func (a *App) runDoctor(serverName string, opts doctorOptions) (doctor.Report, e
 		})
 		addRemoteSkips(&report, true)
 		report.Finalize()
-		return report, fmt.Errorf("server %q not found: %w", serverName, err)
+		return report, err
 	}
 
 	report.Add(checkLocalConfig(*srv))

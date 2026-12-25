@@ -1,12 +1,13 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
-	"strings"
 	"time"
 
 	"xraykeeper/internal/model"
 	"xraykeeper/internal/progress"
+	"xraykeeper/internal/store/local"
 )
 
 func userAfterExpiryUpdate(u model.User, expiry *time.Time, now time.Time) (model.User, bool) {
@@ -68,10 +69,5 @@ func (a *App) dryRunSummary() {
 	fmt.Fprintln(a.output(), "dry-run: local state and servers unchanged")
 }
 
-// isNotFoundErr reports local-store "not found" shape.
-func isNotFoundErr(err error) bool {
-	if err == nil {
-		return false
-	}
-	return strings.Contains(strings.ToLower(err.Error()), "not found")
-}
+// isNotFoundErr reports that the workspace has no such record.
+func isNotFoundErr(err error) bool { return errors.Is(err, local.ErrNotFound) }

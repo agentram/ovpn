@@ -168,6 +168,17 @@ func (d *deskControl) Revision(ctx context.Context) (string, error) {
 	return revision, err
 }
 
+// namesServer returns the saved server that a request is for, if its command takes one.
+func namesServer(action *operations.Action, request operations.Request) string {
+	if request.Action == "update.apply" || request.Action == "server.ha-apply" {
+		return "" // They check their servers themselves.
+	}
+	if len(request.Arguments) > 0 && len(action.Arguments) > 0 && action.Arguments[0].Name == "server" {
+		return request.Arguments[0]
+	}
+	return request.Values["server"]
+}
+
 func (d *deskControl) Prepare(ctx context.Context, request operations.Request) (operations.Plan, error) {
 	var definition *operations.Action
 	for _, a := range d.Catalog() {
@@ -246,6 +257,10 @@ func (d *deskControl) Prepare(ctx context.Context, request operations.Request) (
 			}
 			targets = append(targets, target)
 		}
+	}
+
+	if named := namesServer(definition, request); named != "" && !slices.ContainsFunc(snap.Servers, func(s model.Server) bool { return s.Name == named }) {
+		return operations.Plan{}, &local.NotFoundError{Kind: "server", Name: named}
 	}
 
 	if request.Action == "server.remove" || request.Action == "server.cleanup" || request.Action == "server.disable" {

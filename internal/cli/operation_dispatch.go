@@ -9,6 +9,7 @@ import (
 	"syscall"
 	"time"
 
+	"xraykeeper/internal/errtext"
 	"xraykeeper/internal/operations"
 
 	"github.com/google/uuid"
@@ -126,13 +127,16 @@ func attachOperationHandlers(root *cobra.Command, a *App) {
 							}
 						}
 						if row.State != "succeeded" {
+							if err := failedSteps(row, service.TargetFailure); err != nil {
+								return err
+							}
 							if original := service.Failure(job.ID); original != nil {
 								return errorDetail(original)
 							}
 							if interrupted {
 								return errors.New("the update was interrupted; run `xraykeeper update` to see the servers")
 							}
-							return fmt.Errorf("operation %s: %s (%s)", row.ID, row.State, row.Code)
+							return &detailedError{code: row.Code, detail: fmt.Errorf("%s did not finish (%s)", command.CommandPath(), row.State)}
 						}
 						return nil
 					}
@@ -145,4 +149,30 @@ func attachOperationHandlers(root *cobra.Command, a *App) {
 	}
 	wrap(root)
 }
+
+// failedSteps says for each server that failed why, or returns nil when no step kept a reason.
+func failedSteps(job operations.Job, cause func(job, target string) error) error {
+	code, lines := "", []string{}
+	for _, step := range job.Steps {
+		err := cause(job.ID, step.Target.ID)
+		if err == nil {
+			continue
+		}
+		if code == "" {
+			if code = errtext.Code(err); code == "" {
+				code = step.Code
+			}
+		}
+		text := errtext.Message(errorDetail(err))
+		if step.Target.Name != "" && len(job.Steps) > 1 {
+			text = step.Target.Name + ": " + text
+		}
+		lines = append(lines, text)
+	}
+	if len(lines) == 0 {
+		return nil
+	}
+	return &detailedError{code: code, detail: errors.New(strings.Join(lines, "\n"))}
+}
+
 func operationRequestKey() string { return strings.ReplaceAll(uuid.NewString(), "-", "") }

@@ -85,11 +85,11 @@ func (s *Store) DeleteUser(ctx context.Context, serverID int64, username string)
 
 // GetUser returns a server's user by username.
 func (s *Store) GetUser(ctx context.Context, serverID int64, username string) (*model.User, error) {
-	row := s.db.QueryRowContext(ctx, `
+	user, err := scanUser(s.db.QueryRowContext(ctx, `
 		SELECT id, server_id, username, uuid, email, enabled, expiry_date, traffic_limit_byte, quota_enabled, quota_blocked, quota_blocked_at, notes, tags_csv, created_at, updated_at
 		FROM users WHERE server_id=? AND username=?
-	`, serverID, username)
-	return scanUser(row)
+	`, serverID, username))
+	return user, named("user", username, err)
 }
 
 // ListUsers returns all users for a server.

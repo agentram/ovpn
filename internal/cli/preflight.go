@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"xraykeeper/internal/doctor"
+	"xraykeeper/internal/errtext"
 	"xraykeeper/internal/model"
 	"xraykeeper/internal/operations"
 	"xraykeeper/internal/preflight"
@@ -37,11 +38,12 @@ func (a *App) preflightServer(srv model.Server) (doctor.Report, error) {
 	res, err := a.execRemote(runner, sshFromServer(srv), preflightTimeout, preflight.Script(target.Ports))
 	facts.Output, facts.After = res.Stdout, time.Now()
 	if err != nil {
+		text, _ := errtext.Lookup(errtext.Code(accessFailure(err)))
 		report.Add(doctor.Check{
 			ID: preflight.CheckSSH, Name: "SSH access", Status: doctor.StatusFail,
-			Message: "the SSH login failed",
+			Message: text.Cause,
 			Details: []string{err.Error()},
-			Hint:    "Check the user, the key and the port, and correct them with `xraykeeper server set-ssh`.",
+			Hint:    text.Next,
 		})
 		report.Finalize()
 		return report, err

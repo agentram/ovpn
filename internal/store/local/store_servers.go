@@ -152,8 +152,8 @@ func (s *Store) countryColumns() string {
 
 // GetServerByName returns the server with the given name.
 func (s *Store) GetServerByName(ctx context.Context, name string) (*model.Server, error) {
-	row := s.db.QueryRowContext(ctx, s.selectServers()+` WHERE name=?`, name)
-	return scanServer(row)
+	srv, err := scanServer(s.db.QueryRowContext(ctx, s.selectServers()+` WHERE name=?`, name))
+	return srv, named("server", name, err)
 }
 
 // GetServerByID returns the server with the given ID.
@@ -215,7 +215,7 @@ func (s *Store) SetVLESSEncryptionForServers(ctx context.Context, serverIDs []in
 			return err
 		}
 		if affected != 1 {
-			return fmt.Errorf("server id %d not found", serverID)
+			return named("server", fmt.Sprint(serverID), ErrNotFound)
 		}
 	}
 	return tx.Commit()
@@ -235,7 +235,7 @@ func (s *Store) DeleteServerByName(ctx context.Context, name string) error {
 	var serverID int64
 	if err := tx.QueryRowContext(ctx, `SELECT id FROM servers WHERE name=?`, name).Scan(&serverID); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return fmt.Errorf("not found")
+			return named("server", name, ErrNotFound)
 		}
 		return err
 	}

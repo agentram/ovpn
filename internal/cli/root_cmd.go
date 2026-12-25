@@ -9,12 +9,14 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
 
 	"github.com/spf13/cobra"
 
+	"xraykeeper/internal/errtext"
 	"xraykeeper/internal/logx"
 	"xraykeeper/internal/model"
 	"xraykeeper/internal/progress"
@@ -217,7 +219,63 @@ func newRootCmd(app *App) *cobra.Command {
 		return nil
 	}
 	wrapCommands(cmd, app)
+	refuseUnknownCommands(cmd)
+	// Execute prints errors, and usage only belongs to a command that was typed wrong.
+	cmd.SilenceErrors, cmd.SilenceUsage = true, true
 	return cmd
+}
+
+// Execute runs the command line and returns its exit status. An error is printed once: what
+// happened, what to do next, and the code.
+func Execute() int { return execute(NewRootCmd(), os.Stderr) }
+
+func execute(root *cobra.Command, stderr io.Writer) int {
+	cmd, err := root.ExecuteC()
+	if err == nil {
+		return 0
+	}
+	if cmd.Annotations[ownErrors] != "" {
+		fmt.Fprintln(stderr, err)
+		return 1
+	}
+	fmt.Fprintln(stderr, errtext.Format(err))
+	if cmd.Annotations[startedAnnotation] == "" && errtext.Code(err) == "" {
+		fmt.Fprintf(stderr, "Help: %s --help\n", cmd.CommandPath())
+	}
+	return 1
+}
+
+const (
+	// ownErrors marks a command whose errors are read by a program.
+	ownErrors = "xraykeeper.own-errors"
+	// startedAnnotation marks a command whose arguments were accepted.
+	startedAnnotation = "xraykeeper.started"
+)
+
+// refuseUnknownCommands makes a group of commands fail for a name that it does not have. Cobra
+// prints the help and succeeds.
+func refuseUnknownCommands(command *cobra.Command) {
+	for _, child := range command.Commands() {
+		if child.HasSubCommands() && !child.Runnable() {
+			child.Args = func(cmd *cobra.Command, args []string) error {
+				if len(args) == 0 {
+					return nil
+				}
+				message := fmt.Sprintf("unknown command %q for %q", args[0], cmd.CommandPath())
+				if names := cmd.SuggestionsFor(args[0]); len(names) > 0 {
+					message += "; did you mean " + strings.Join(names, " or ") + "?"
+				}
+				return errors.New(message)
+			}
+			child.Run = func(cmd *cobra.Command, _ []string) { _ = cmd.Help() }
+			child.SuggestionsMinimumDistance = 2
+			if child.Annotations == nil {
+				child.Annotations = map[string]string{}
+			}
+			child.Annotations["xraykeeper.local-state"] = "none"
+		}
+		refuseUnknownCommands(child)
+	}
 }
 
 // wrapCommands closes the SSH connections and removes the scratch files of a top-level
@@ -226,6 +284,10 @@ func newRootCmd(app *App) *cobra.Command {
 func wrapCommands(command *cobra.Command, a *App) {
 	if original := command.RunE; original != nil {
 		command.RunE = func(cmd *cobra.Command, args []string) error {
+			if cmd.Annotations == nil {
+				cmd.Annotations = map[string]string{}
+			}
+			cmd.Annotations[startedAnnotation] = "yes"
 			// Deferred first, so it runs last: an interrupt during the cleanup below
 			// still removes the copies.
 			defer a.stopSignalCleanup()

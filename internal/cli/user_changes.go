@@ -258,14 +258,27 @@ type codedError struct {
 func (e *codedError) Error() string { return e.code }
 func (e *codedError) Unwrap() error { return e.detail }
 
-// errorDetail returns the text of a coded error for a person, or err itself.
+// Code names the cause for other programs.
+func (e *codedError) Code() string { return e.code }
+
+// errorDetail returns a coded error with its text for a person, or err itself.
 func errorDetail(err error) error {
 	var coded *codedError
 	if errors.As(err, &coded) && coded.detail != nil {
-		return coded.detail
+		return &detailedError{code: coded.code, detail: coded.detail}
 	}
 	return err
 }
+
+// detailedError prints its detail and keeps the code.
+type detailedError struct {
+	code   string
+	detail error
+}
+
+func (e *detailedError) Error() string { return e.detail.Error() }
+func (e *detailedError) Unwrap() error { return e.detail }
+func (e *detailedError) Code() string  { return e.code }
 
 // assignmentConflict refuses a change that does not fit where the user exists now.
 func assignmentConflict(action, username string, on, missing, waiting []string) error {

@@ -483,7 +483,7 @@ test.describe("demo", () => {
     await run("xraykeeper user link --server frankfurt --username sofia", "@fra.example.com:443");
     await expect(log.getByRole("img")).toBeVisible();
     await run("xraykeeper user list", 'Error: required flag(s) "server" not set');
-    await run("xraykeeper doctor nowhere", "Error: not found");
+    await run("xraykeeper doctor nowhere", /Error: server "nowhere" not found\s*Next: .*xraykeeper server list.*Code: SERVER_NOT_FOUND/s);
     await run("xraykeeper server profile enable frankfurt vless-xhttp-vlessenc", "enabled profile vless-xhttp-vlessenc on frankfurt");
     await run("xraykeeper server profile list frankfurt", /vless-xhttp-vlessenc +│ fallback +│ 13180 │ yes/);
     await run("xraykeeper server profile enable frankfurt nothing", 'Error: unsupported transport profile "nothing"');

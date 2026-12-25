@@ -334,6 +334,11 @@ func (s *Service) execute(ctx context.Context, journal *journal, r record, recov
 			}
 			// fail ends a step that has changed nothing yet.
 			fail := func(code string, err error) error {
+				var coded interface{ Code() string }
+				if errors.As(err, &coded) {
+					// For example a refused login: the server is not busy then.
+					code = coded.Code()
+				}
 				return update(func() {
 					step.State, step.Code = "failed", code
 					s.failTarget(r.Plan.ID, step.Target.ID, err)

@@ -311,7 +311,6 @@ func (a *App) newServerInitCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			cmd.SilenceUsage = true
 			if err := a.requireServerReady(*srv); err != nil {
 				return err
 			}

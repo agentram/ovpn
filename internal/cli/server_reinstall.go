@@ -1,12 +1,14 @@
 package cli
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"strings"
 	"time"
 
 	"xraykeeper/internal/deploy"
+	"xraykeeper/internal/errtext"
 	"xraykeeper/internal/model"
 )
 
@@ -86,5 +88,5 @@ func explainHostKey(srv model.Server, cause error) error {
 	if srv.SSHPort != 0 && srv.SSHPort != 22 {
 		port = fmt.Sprintf(" --ssh-port %d", srv.SSHPort)
 	}
-	return fmt.Errorf("the SSH host key of %s (%s) is not the trusted one. This is expected only after a reinstall: run `xraykeeper server inspect --host %s%s`, compare the fingerprint with the provider's console, then run `xraykeeper server set-ssh %s --trust-fingerprint <SHA256:...>`", srv.Name, srv.Host, srv.Host, port, srv.Name)
+	return &detailedError{code: cmp.Or(errtext.Code(cause), "SSH_HOST_KEY_CHANGED"), detail: fmt.Errorf("the SSH host key of %s (%s) is not the trusted one. This is expected only after a reinstall: run `xraykeeper server inspect --host %s%s`, compare the fingerprint with the provider's console, then run `xraykeeper server set-ssh %s --trust-fingerprint <SHA256:...>`", srv.Name, srv.Host, srv.Host, port, srv.Name)}
 }

@@ -36,9 +36,9 @@
     return [rule("╭", "┬", "╮"), line(all[0]), rule("├", "┼", "┤"), ...all.slice(1).map(line), rule("╰", "┴", "╯")];
   }
 
-  const fail = (message) => { throw new Error(message); };
-  const server = (name) => servers.find((item) => item.name === name) || fail("not found");
-  const user = (name) => users.find((item) => item.name === name) || fail("not found");
+  const fail = (message, step, code) => { throw Object.assign(new Error(message), { more: step ? [`Next: ${step}`, `Code: ${code}`] : [] }); };
+  const server = (name) => servers.find((item) => item.name === name) || fail(`server "${name}" not found`, "See the names: `xraykeeper server list`.", "SERVER_NOT_FOUND");
+  const user = (name) => users.find((item) => item.name === name) || fail(`user "${name}" not found`, "See the names: `xraykeeper user list --server <server>`.", "USER_NOT_FOUND");
   // A server answers only after init, as in the program.
   const live = (name) => (server(name).ready ? server(name) : note(t("Install the server first: {command}", { command: `xraykeeper server init ${name}` })));
   const total = (person, name) => (person.used[name] || [0, 0]).reduce((sum, value) => sum + value);
@@ -190,7 +190,7 @@
     },
   };
   function toggle(username, enabled) {
-    if (!users.some((item) => item.name === username)) fail("USER_ASSIGNMENT_CONFLICT");
+    if (!users.some((item) => item.name === username)) fail(`user ${username} does not exist`, "See who has access where: `xraykeeper user list --server <server>`.", "USER_ASSIGNMENT_CONFLICT");
     user(username).enabled = enabled;
     return [`user ${username} ${enabled ? "enabled" : "disabled"} ${onAll()}`];
   }
@@ -318,6 +318,7 @@
         offer((next[name] || fallback).filter((text) => text !== line && works(text)));
       } catch (error) {
         print(error.sample ? { note: error.message } : `Error: ${error.message}`, error.sample ? "" : "t-error");
+        for (const text of error.more || []) print(text);
       }
     }
   }

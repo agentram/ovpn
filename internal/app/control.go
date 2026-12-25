@@ -6,7 +6,6 @@ import (
 
 	"xraykeeper/internal/ha"
 	"xraykeeper/internal/operations"
-	"xraykeeper/internal/store/local"
 )
 
 func (s *DesktopService) ControlReady() bool { return s.control != nil }
@@ -38,9 +37,10 @@ func controlError(err error) error {
 			return &Error{Code: safe.Error()}
 		}
 	}
-	var newer *local.NewerWorkspaceError
-	if errors.As(err, &newer) {
-		return &Error{Code: newer.Code()}
+	// Such as a workspace of a newer version, or a server that refused the login.
+	var coded interface{ Code() string }
+	if errors.As(err, &coded) {
+		return &Error{Code: coded.Code()}
 	}
 	switch err.Error() {
 	case "HA_BACKENDS_REQUIRED", "NO_ENABLED_SERVERS", "IDENTITY_CONFLICT", "USER_ASSIGNMENT_CONFLICT", "SSH_HOST_UNREACHABLE", "SSH_ACCESS_FAILED", "SSH_HOST_KEY_CHANGED", "DELIVERY_UNAVAILABLE", "DELIVERY_HOST_ACTIVE":

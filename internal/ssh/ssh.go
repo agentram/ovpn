@@ -116,6 +116,10 @@ func (r *Runner) run(ctx context.Context, cfg Config, log *slog.Logger, args []s
 	if err != nil {
 		stderr := trimForError(res.Stderr)
 		stdout := trimForError(res.Stdout)
+		if access := accessError(cfg.Host, err, res.Stderr); access != nil {
+			log.Debug("remote command did not run", "stderr", stderr)
+			return res, access
+		}
 		log.Error("remote command failed", "stderr", stderr, "stdout", stdout)
 		return res, fmt.Errorf("ssh exec on %s failed: %w (stderr=%q)", cfg.Host, err, stderr)
 	}
@@ -348,8 +352,15 @@ func (r *Runner) Lock(ctx context.Context, cfg Config) (context.Context, func(),
 	}
 	if err != nil {
 		timedOut := errors.Is(err, context.DeadlineExceeded)
-		abort()
+		if timedOut || ctx.Err() != nil {
+			abort()
+		} else {
+			release() // ssh is ending: let it say why
+		}
 		reason := "another operation is running on the server"
+		if access := accessError(cfg.Host, exitOf(cmd), diagnostics.String()); access != nil {
+			return nil, nil, access
+		}
 		if text := strings.TrimSpace(diagnostics.String()); text != "" {
 			reason = text
 		} else if timedOut {
@@ -359,4 +370,12 @@ func (r *Runner) Lock(ctx context.Context, cfg Config) (context.Context, func(),
 	}
 	go func() { _, _ = io.Copy(io.Discard, output); cancel() }()
 	return lockCtx, release, nil
+}
+
+// exitOf returns how a finished command failed, or nil.
+func exitOf(cmd *exec.Cmd) error {
+	if cmd.ProcessState == nil || cmd.ProcessState.Success() {
+		return nil
+	}
+	return &exec.ExitError{ProcessState: cmd.ProcessState}
 }

@@ -22,8 +22,7 @@ func (a *App) updateCmd() *cobra.Command {
 
 The command reads every enabled server over SSH and asks GitHub for the newest
 XrayKeeper release; --offline skips the question to GitHub.`,
-		Args:         cobra.NoArgs,
-		SilenceUsage: true,
+		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			servers, err := a.store.ListServers(a.ctx)
 			if err != nil {
@@ -74,7 +73,6 @@ Servers are updated one at a time: VPN servers first, pool entries last. Each on
 is checked, backed up, updated and checked again. When a check fails, the server
 returns to the backup and the remaining servers are not touched. --dry-run shows
 the plan.`,
-		SilenceUsage: true,
 		Args: func(cmd *cobra.Command, args []string) error {
 			if all == (len(args) > 0) {
 				return fmt.Errorf("name the servers to update or pass --all")

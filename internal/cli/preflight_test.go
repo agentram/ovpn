@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"xraykeeper/internal/doctor"
+	"xraykeeper/internal/errtext"
 	"xraykeeper/internal/model"
 	"xraykeeper/internal/operations"
 	"xraykeeper/internal/preflight"
@@ -95,7 +96,7 @@ func TestServerTestPrintsJSONForPrograms(t *testing.T) {
 
 func TestServerTestKeepsTheAccessCode(t *testing.T) {
 	app, out := newPreflightApp(t, "", errors.New("ssh exec failed: Permission denied"))
-	if err := runPreflightCommand(app, "test", "main"); err == nil || err.Error() != "SSH_ACCESS_FAILED" {
+	if err := runPreflightCommand(app, "test", "main"); errtext.Code(err) != "SSH_ACCESS_FAILED" {
 		t.Fatalf("err = %v", err)
 	}
 	if !strings.Contains(out.String(), "Permission denied") {
@@ -129,7 +130,7 @@ func TestServerInitStopsBeforeItChangesAnything(t *testing.T) {
 	if n := sshtest.Count(t, log, "session"); n != 0 {
 		t.Fatalf("%d commands ran on a server that is not ready", n)
 	}
-	if text := out.String(); !strings.Contains(text, "[FAIL] Port 443") || strings.Contains(text, "Usage:") {
+	if text := out.String(); !strings.Contains(text, "[FAIL] Port 443") || strings.Contains(text, "ready for installation.") {
 		t.Fatal(text)
 	}
 	srv, err := app.store.GetServerByName(app.ctx, "main")
