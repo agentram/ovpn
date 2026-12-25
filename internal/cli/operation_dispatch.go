@@ -57,8 +57,9 @@ func attachOperationHandlers(root *cobra.Command, a *App) {
 				}
 				ctx := command.Context()
 				restoreSignals := func() {}
-				if id == "update.apply" {
-					// An interrupted update still returns its server to the backup.
+				if id == "update.apply" || savedUserChange(id) {
+					// An interrupted update still returns its server to the backup, and an
+					// interrupted user change says that it is saved.
 					ctx, restoreSignals = signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 				}
 				defer restoreSignals()

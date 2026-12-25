@@ -9,6 +9,7 @@ import (
 
 	"ovpn/internal/model"
 	"ovpn/internal/operations"
+	"ovpn/internal/stats"
 )
 
 // Desk shows issued subscription access as a PNG QR code, so the result text must not repeat it
@@ -39,7 +40,7 @@ func TestDeskSubscriptionAccessTextOmitsTerminalQRCode(t *testing.T) {
 			status.Users = append(status.Users, model.UserAccessStatus{
 				Username: user.Username, UUID: user.UUID, Email: user.Email, Enabled: user.Enabled,
 				EffectiveEnabled: true, HasRuntimeIdentity: true, QuotaEnabled: user.QuotaEnabled,
-				ExpiryDate: model.ExpiryDateString(user.ExpiryDate),
+				ExpiryDate: model.ExpiryDateString(user.ExpiryDate), Window30DQuotaByte: stats.DefaultWindow30DQuotaBytes,
 			})
 		}
 		return json.Marshal(status)

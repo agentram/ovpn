@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -536,12 +537,13 @@ func (a *App) pendUsersAfterRestore(srv model.Server) ([]string, error) {
 
 // savedChangeStopped tells an operator who stopped the command that the change is saved.
 func (a *App) savedChangeStopped(plan operations.Plan) error {
-	store, err := local.OpenReadOnly(a.ctx, a.dataDir)
+	ctx := context.WithoutCancel(a.ctx) // Ctrl-C has ended the command's own context
+	store, err := local.OpenReadOnly(ctx, a.dataDir)
 	if err != nil {
 		return nil
 	}
 	defer store.Close()
-	reader := &App{ctx: a.ctx, store: store}
+	reader := &App{ctx: ctx, store: store}
 	servers, err := reader.listEnabledServers()
 	if err != nil {
 		return nil

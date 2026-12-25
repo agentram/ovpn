@@ -959,7 +959,8 @@ func (d *deskControl) validateUserRecovery(ctx context.Context, p operations.Pla
 		}
 	}
 	for _, u := range old {
-		if p.Action != "user.rm" || !touched(u) {
+		// A removal also covers the records of disabled servers, which are not targets.
+		if p.Action != "user.rm" || u.Username != p.Request.Values["username"] {
 			return operations.ErrStale
 		}
 	}

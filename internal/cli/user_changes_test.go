@@ -38,6 +38,7 @@ type fleet struct {
 	calls  []string
 	// keepsLimits makes the agents answer with an old traffic limit.
 	keepsLimits bool
+	onChange    func()
 }
 
 const (
@@ -121,6 +122,9 @@ func (f *fleet) agent(srv model.Server, method, url string, payload any) ([]byte
 		return nil, err
 	}
 	if method == "POST" {
+		if f.onChange != nil {
+			f.onChange()
+		}
 		if f.broken[srv.Name] {
 			return nil, errors.New("agent refused the change")
 		}
@@ -748,6 +752,31 @@ func TestOldJobDoesNotUndoALaterChange(t *testing.T) {
 		if f.user(server, "alice").Enabled || slices.Contains(f.serves(server), "alice") {
 			t.Fatalf("alice has access again on %s", server)
 		}
+	}
+}
+
+func TestStoppedCommandSaysThatTheChangeIsSaved(t *testing.T) {
+	f := newFleet(t)
+	var once sync.Once
+	f.onChange = func() {
+		once.Do(func() {
+			self, err := os.FindProcess(os.Getpid())
+			if err == nil {
+				err = self.Signal(os.Interrupt)
+			}
+			if err != nil {
+				t.Error(err)
+			}
+			time.Sleep(300 * time.Millisecond) // the signal arrives while the server is changed
+		})
+	}
+	_, err := f.run("user", "rm", "--username", "alice")
+	if err == nil || !strings.Contains(err.Error(), "is saved and waits on") || !strings.Contains(err.Error(), "ovpn deploy second") {
+		t.Fatalf("unexpected result: %v", err)
+	}
+	f.mustRun("user", "rm", "--username", "alice")
+	for server := range f.servers {
+		wantNames(t, "served by "+server, f.serves(server), "bob")
 	}
 }
 
