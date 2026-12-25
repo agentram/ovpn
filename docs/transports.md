@@ -180,7 +180,48 @@ Link and QR commands fail early when a requested profile is unknown or disabled.
 - Region-specific or “domestic” targets can make one network better and another worse; test them deliberately.
 - Changing target/SNI requires updating server config, running `ovpn deploy`, and issuing fresh REALITY links.
 
-They do not have to be identical across a multi-server setup. The REALITY key
+### Check a target and choose another one
+
+Visitors without a valid key, scanners included, are passed on to the target site, and every new
+client connection reaches it too. When the site changes its TLS settings or is blocked, nobody can
+connect. Check it from both ends, because the server and your users see different networks:
+
+```bash
+ovpn server reality check <server>
+ovpn server reality check <server> --target www.example.com
+ovpn server reality suggest <server>
+```
+
+The commands change nothing. They look at the site from the server over SSH and from your computer,
+directly and without a proxy. Turn your own VPN off first, or the result shows the network behind it.
+Only the checked sites are contacted.
+
+| Check | A good target |
+| --- | --- |
+| TLS | offers TLS 1.3 |
+| Key exchange | answers with X25519 or X25519MLKEM768. Only the client must send a post-quantum key; the site does not have to support it |
+| HTTP/2 | offers it, like most large sites |
+| Certificate | is valid for `reality_server_name` |
+| Redirect | keeps visitors on the same host |
+| Network | is not behind a CDN that anybody can join, such as Cloudflare: strangers could reach their own sites through your server |
+
+`PROBLEM` means that the site must not be used, `WARNING` that it works but the server may stand out.
+`NOT CHECKED` is never a good result: usually `openssl` is missing on the server. `curl` there is
+needed only for the redirect, the network and the time.
+
+`suggest` checks the current target and a short built-in list of large company sites with visitors
+from many countries. Banks, authorities, hospitals and volunteer projects are left out, because
+your fallback traffic goes to the target. Some of the sites use Akamai, which serves only its
+paying customers. A site is suggested only when both ends see no problem; the first one is the site
+that answers the server fastest, because a near site looks natural. The list is a start: a site in the
+network or country of the server can be better, so check your own idea with `--target`.
+
+The command to apply the suggestion is printed at the end. `ovpn doctor <server>` repeats the TLS
+part of the check from the server and warns when the target stops working.
+
+### Change the target
+
+Targets do not have to be identical across a multi-server setup. The REALITY key
 and short ID remain cluster identity parameters, while target/SNI can be changed
 on one test server without blocking its deployment:
 
@@ -207,14 +248,14 @@ the client applications already used by people. An image-only upgrade should
 not require new links, but changing the target, SNI, keys, short ID, flow, or
 transport does.
 
-Use the target check from the server when investigating a REALITY failure:
+Check the target from both ends when investigating a REALITY failure:
 
 ```bash
-xray tls ping <reality-target>:443
+ovpn server reality check <server>
 ```
 
 The target must be reachable from the VPN host and its certificate must cover
-the configured SNI. This check validates the server-side target; it does not
+the configured SNI. This check validates the target; it does not
 prove that an ISP will pass the client handshake. Community reports describe
 middleboxes dropping fragmented or unusually large ClientHello packets, and
 regional filtering can produce the same symptom as a broken server. Treat

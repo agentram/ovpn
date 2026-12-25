@@ -46,6 +46,7 @@ Operational rules:
 
 - Do not use wildcard-style server names.
 - Avoid placeholder `reality_target` values.
+- Check a target with `ovpn server reality check <server>`; avoid one behind a CDN that anybody can join, because strangers could use the server as a relay.
 - Keep `reality_server_name` aligned with a certificate name served by `reality_target`.
 - Rotate `reality_target` / `serverNames` only as an operator change: update config, deploy, then issue new REALITY links.
 - Keep `OVPN_SECURITY_PROFILE=minimal` unless you need emergency rollback.

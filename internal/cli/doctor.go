@@ -95,6 +95,9 @@ func (a *App) runDoctor(serverName string, opts doctorOptions) (doctor.Report, e
 		if delivery {
 			report.Add(doctor.Check{Name: deliveryCheckName, Status: doctor.StatusSkip, Message: "skipped due previous failure"})
 		}
+		if usesRealityTarget(*srv) {
+			report.Add(doctor.Check{Name: realityTargetCheckName, Status: doctor.StatusSkip, Message: "skipped due previous failure"})
+		}
 		report.Finalize()
 		return report, nil
 	}
@@ -136,6 +139,9 @@ func (a *App) runDoctor(serverName string, opts doctorOptions) (doctor.Report, e
 		})
 	case delivery:
 		checks = append(checks, addServer(a.checkSubscriptionDelivery))
+	}
+	if usesRealityTarget(*srv) {
+		checks = append(checks, addServer(a.checkRealityTarget))
 	}
 	checks = append(checks, add(a.checkDisk), addServer(a.checkVersions))
 	for _, check := range runReadOnly(a.ctx, checks) {
