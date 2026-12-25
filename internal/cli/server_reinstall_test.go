@@ -211,6 +211,9 @@ func TestReinstalledDeliveryHostGetsItsSubscriptionsAgain(t *testing.T) {
 		if cmd == deploy.PresenceCommand() {
 			return ssh.Result{Stdout: "absent"}, nil
 		}
+		if cmd == deploy.OwnerCommand() {
+			return ssh.Result{Stdout: "none"}, nil
+		}
 		return ssh.Result{}, nil
 	}
 	copied := 0
@@ -320,5 +323,36 @@ func TestUserChangeKeepsTheServerOfAnotherWorkspace(t *testing.T) {
 	}
 	if err := app.applyPendingUsers(*srv); errtext.Code(err) != "SERVER_IN_USE" {
 		t.Errorf("applied: %v", err)
+	}
+	if _, err := app.pendUsersAfterRestore(*srv); errtext.Code(err) != "SERVER_IN_USE" {
+		t.Errorf("compared after a restore: %v", err)
+	}
+	restore := app.newServerRestoreCmd()
+	restore.SetArgs([]string{"main", "--remote-path", "/opt/xraykeeper/backups/x.tgz"})
+	restore.SilenceErrors, restore.SilenceUsage = true, true
+	if err := restore.Execute(); errtext.Code(err) != "SERVER_IN_USE" {
+		t.Errorf("restored: %v", err)
+	}
+	if err := app.store.AddUser(app.ctx, &model.User{ServerID: srv.ID, Username: "bob", UUID: "11111111-1111-4111-8111-111111111111", Email: "bob@global", Enabled: true}); err != nil {
+		t.Fatal(err)
+	}
+	if err := app.resetUserQuotaOnServer(*srv, "bob"); errtext.Code(err) != "SERVER_IN_USE" {
+		t.Errorf("reset the quota: %v", err)
+	}
+	if err := app.store.SetSubscriptionDelivery(app.ctx, srv.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(app.managedBundleDir(), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := app.pushSubscriptionDelivery(); errtext.Code(err) != "SERVER_IN_USE" {
+		t.Errorf("copied subscriptions: %v", err)
+	}
+	// Turning delivery off stays possible, or the server could not be removed from the workspace.
+	if err := app.disableDelivery(*srv, false); err != nil {
+		t.Errorf("disable: %v", err)
+	}
+	if on, err := app.store.SubscriptionDelivery(app.ctx, srv.ID); err != nil || on {
+		t.Errorf("delivery is still on: %v", err)
 	}
 }

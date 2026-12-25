@@ -177,6 +177,9 @@ func (a *App) newServerRestoreCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			if err := a.refuseOtherInstall(*srv); err != nil {
+				return err
+			}
 			defer func() {
 				status := "success"
 				severity := "info"

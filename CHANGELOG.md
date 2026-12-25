@@ -16,7 +16,8 @@ The format is based on Keep a Changelog and this repository uses plain semantic 
 - ARM64 servers need no setting: XrayKeeper asks the server for its processor (#175).
 - `server set-domain` gives a server a domain after the installation.
 - The first installation stops when the server already runs XrayKeeper from another workspace, instead of
-  replacing its keys and ending the links of its users.
+  replacing its keys and ending the links of its users. User changes, `server set-host`, subscription
+  delivery and `server restore` leave such a server alone too.
 - A guide to [the first server](docs/first-server.md): size, ports and profile, verifying the download,
   another computer, uninstalling. The client guides list the minimum version of each app (#149).
 - `xraykeeper completion` no longer creates an empty workspace.

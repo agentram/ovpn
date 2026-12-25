@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"xraykeeper/internal/errtext"
 	"xraykeeper/internal/model"
 	"xraykeeper/internal/operations"
 	"xraykeeper/internal/stats"
@@ -499,6 +500,9 @@ func (a *App) notifyUserChange(srv model.Server, change userChange, err error) {
 		// Another command, or a repeat that found nothing to do on this server.
 		return
 	}
+	if errtext.Code(err) == "SERVER_IN_USE" {
+		return // the bot there belongs to another workspace
+	}
 	note := telegrambot.NotifyEvent{Event: event, Status: "success", Severity: "info", Source: "xraykeeper-cli", Message: fmt.Sprintf("server=%s username=%s", srv.Name, change.username)}
 	if err != nil {
 		note.Status, note.Severity, note.Message = "failure", "error", err.Error()
@@ -510,6 +514,9 @@ func (a *App) notifyUserChange(srv model.Server, change userChange, err error) {
 // who were removed since the backup leave the running Xray at once; the configuration of the
 // backup still has them, so every difference waits for a deploy.
 func (a *App) pendUsersAfterRestore(srv model.Server) ([]string, error) {
+	if err := a.refuseOtherInstall(srv); err != nil {
+		return nil, err
+	}
 	status, err := a.fetchUserStatus(srv)
 	if err != nil {
 		return nil, err

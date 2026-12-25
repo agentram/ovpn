@@ -173,6 +173,8 @@ func (h *fakeDeliveryHost) install(t *testing.T, app *App, host string) {
 			return ssh.Result{}, h.fail
 		}
 		switch {
+		case cmd == deploy.OwnerCommand():
+			return ssh.Result{Stdout: "none"}, nil
 		case strings.Contains(cmd, "-name '*.claim'"):
 			return ssh.Result{Stdout: h.claims}, nil
 		case strings.Contains(cmd, "-delete"):
