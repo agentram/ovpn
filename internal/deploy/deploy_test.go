@@ -1189,3 +1189,16 @@ func TestCleanupRemoteOptions(t *testing.T) {
 		t.Fatalf("expected remote backup cleanup command, got %q", r.execCmds[2])
 	}
 }
+
+func TestCleanupRemoteRemovesTheSudoHelperOfRoot(t *testing.T) {
+	t.Parallel()
+
+	r := &fakeRunner{}
+	if err := CleanupRemote(context.Background(), r, ssh.Config{User: "root"}, CleanupOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	// Anything that still needs sudo would write the helper again, so this must be the end.
+	if last := r.execCmds[len(r.execCmds)-1]; last != "rm -rf /usr/local/lib/ovpn" {
+		t.Fatalf("last cleanup command: %q", last)
+	}
+}

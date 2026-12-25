@@ -456,5 +456,10 @@ func CleanupRemote(ctx context.Context, runner Runner, cfg ssh.Config, opts Clea
 			return fmt.Errorf("remove remote backups on %s: %w", cfg.Host, err)
 		}
 	}
+	if cmd := ssh.SudoHelperCleanup(cfg); cmd != "" {
+		if _, err := runner.Exec(ctx, cfg, cmd); err != nil {
+			return fmt.Errorf("remove the sudo helper on %s: %w", cfg.Host, err)
+		}
+	}
 	return nil
 }

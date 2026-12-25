@@ -58,7 +58,7 @@ func (r *Runner) Exec(ctx context.Context, cfg Config, remoteCmd string) (Result
 	if r.DryRun {
 		return Result{Stdout: fmt.Sprintf("DRY-RUN ssh %s", strings.Join(args, " "))}, nil
 	}
-	remoteCmd, input := commandInput(remoteCmd, runtime.GOOS)
+	remoteCmd, input := commandInput(remoteCommand(ctx, cfg, remoteCmd), runtime.GOOS)
 	return r.run(ctx, cfg, log, append(withMux(ctx, cfg, sshArgs(cfg)), target(cfg), remoteCmd), input)
 }
 
@@ -100,7 +100,7 @@ func (r *Runner) ExecInput(ctx context.Context, cfg Config, remoteCmd string, in
 	if r.DryRun {
 		return Result{Stdout: fmt.Sprintf("DRY-RUN ssh %s", strings.Join(append(sshArgs(cfg), target(cfg), remoteCmd), " "))}, nil
 	}
-	return r.run(ctx, cfg, log, append(withMux(ctx, cfg, sshArgs(cfg)), target(cfg), remoteCmd), input)
+	return r.run(ctx, cfg, log, append(withMux(ctx, cfg, sshArgs(cfg)), target(cfg), remoteCommand(ctx, cfg, remoteCmd)), input)
 }
 
 func (r *Runner) run(ctx context.Context, cfg Config, log *slog.Logger, args []string, input io.Reader) (Result, error) {
@@ -171,7 +171,7 @@ func (r *Runner) ExecStream(ctx context.Context, cfg Config, remoteCmd string, s
 		return nil
 	}
 
-	args = append(withMux(ctx, cfg, sshArgs(cfg)), target(cfg), remoteCmd)
+	args = append(withMux(ctx, cfg, sshArgs(cfg)), target(cfg), remoteCommand(ctx, cfg, remoteCmd))
 	cmd := exec.CommandContext(ctx, "ssh", args...)
 	cmd.WaitDelay = pipeWaitDelay
 	cmd.Stdout = stdout
@@ -298,7 +298,7 @@ func (r *Runner) Lock(ctx context.Context, cfg Config) (context.Context, func(),
 		return ctx, func() {}, nil
 	}
 	lockCtx, cancel := context.WithCancel(ctx)
-	args := append(withMux(ctx, cfg, sshArgs(cfg)), target(cfg), "sudo -n flock -n "+LockFile+" sh -c 'printf \"OVPN_LOCKED\\n\"; cat >/dev/null'")
+	args := append(withMux(ctx, cfg, sshArgs(cfg)), target(cfg), remoteCommand(ctx, cfg, "sudo -n flock -n "+LockFile+" sh -c 'printf \"OVPN_LOCKED\\n\"; cat >/dev/null'"))
 	cmd := exec.CommandContext(lockCtx, "ssh", args...)
 	input, err := cmd.StdinPipe()
 	if err != nil {
