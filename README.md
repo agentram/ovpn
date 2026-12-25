@@ -63,7 +63,7 @@ The list of servers, users and keys stays on your computer in `~/.xraykeeper`.
 | --- | --- |
 | **XrayKeeper Core** (this repository) | The command line and everything that runs on the server |
 | **[XrayKeeper Desk](https://github.com/agentram/xraykeeper-desk)** ([try it in the browser](https://agentram.github.io/xraykeeper/demo/)) | The same work in a desktop app for macOS, Windows and Linux, with Core built in |
-| **[XrayKeeper Tunnel for Android](https://github.com/agentram/xraykeeper-android)** ([see the demo](https://agentram.github.io/xraykeeper/demo/#phones)) | Phone app: scan a code and connect ([download the APK](https://github.com/agentram/xraykeeper-android/releases/latest/download/o-tunnel-android.apk)). A version for iPhone is in development |
+| **[XrayKeeper Tunnel for Android](https://github.com/agentram/xraykeeper-android)** ([see the demo](https://agentram.github.io/xraykeeper/demo/#phones)) | Phone app: scan a code and connect ([download the APK](https://github.com/agentram/xraykeeper-android/releases/latest/download/xraykeeper-tunnel-android.apk)). A version for iPhone is in development |
 
 You need only Core. Your users can keep their VPN app: XrayKeeper creates standard VLESS links and [subscriptions](docs/subscriptions.md) that any app with VLESS support accepts ([client guide](docs/clients.md)). A subscription is one link for all servers; the app refreshes the list by itself when you add or replace a server.
 

@@ -2,7 +2,7 @@
 
 Здесь показано, как подключиться по персональной ссылке `vless://` или QR-коду, которые дал администратор.
 
-У проекта есть своё приложение XrayKeeper Tunnel. [Скачать XrayKeeper Tunnel для Android](https://github.com/agentram/xraykeeper-android/releases/latest/download/o-tunnel-android.apk); версия для iOS в разработке. Оно принимает те же ссылки и QR-коды, а также коды подключения, которые начинаются с `OT1:`. Ниже описаны приложения других проектов.
+У проекта есть своё приложение XrayKeeper Tunnel. [Скачать XrayKeeper Tunnel для Android](https://github.com/agentram/xraykeeper-android/releases/latest/download/xraykeeper-tunnel-android.apk); версия для iOS в разработке. Оно принимает те же ссылки и QR-коды, а также коды подключения, которые начинаются с `OT1:`. Ниже описаны приложения других проектов.
 
 ## Оглавление русской версии
 

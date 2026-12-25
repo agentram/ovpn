@@ -767,7 +767,7 @@ test.describe("downloads", () => {
       const buttons = page.locator('[data-download="desk"] a');
       await expect(buttons).toHaveText(["macOS ARM", "macOS Intel", "Windows x86-64", "Linux x86-64"].map((system) => label.replace("{system}", system)));
       expect(await buttons.evaluateAll((links) => links.map((link) => link.href))).toEqual(
-        ["macos-arm64.tar.gz", "macos-amd64.tar.gz", "windows-amd64.zip", "linux-amd64.tar.gz"].map((file) => `${latest}ovpn-desk-${file}`));
+        ["macos-arm64.tar.gz", "macos-amd64.tar.gz", "windows-amd64.zip", "linux-amd64.tar.gz"].map((file) => `${latest}xraykeeper-desk-${file}`));
       await expect(page.locator('.get-app a[href$="/docs/install.md#download"]')).toBeVisible();
     }
   });
@@ -776,7 +776,7 @@ test.describe("downloads", () => {
     for (const [folder, label] of [["", "Download for Android"], ["ru/", "Скачать для Android"], ["zh/", "下载 Android 版"]]) {
       await open(page, folder);
       await expect(page.locator('[data-download="android"]').getByRole("link", { name: label })).toHaveAttribute("href",
-        "https://github.com/agentram/xraykeeper-android/releases/latest/download/o-tunnel-android.apk");
+        "https://github.com/agentram/xraykeeper-android/releases/latest/download/xraykeeper-tunnel-android.apk");
     }
   });
 
