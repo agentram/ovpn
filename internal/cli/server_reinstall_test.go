@@ -35,6 +35,9 @@ func (f *updateFixture) detected(srv *model.Server, answer func() (string, error
 			out, err := answer()
 			return ssh.Result{Stdout: out}, err
 		}
+		if cfg.Host == srv.Host && strings.Contains(cmd, "/proc/net/tcp") {
+			return ssh.Result{Stdout: preflightOutput()}, nil
+		}
 		return next(cfg, timeout, cmd)
 	}
 }

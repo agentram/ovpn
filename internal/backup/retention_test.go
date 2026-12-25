@@ -248,7 +248,7 @@ func fakeServer(t *testing.T, listing string) (log string) {
 }
 
 func TestRemoteBackupAndRestoreRemoveOnlyExpiredArchives(t *testing.T) {
-	ctx, server, cfg := context.Background(), model.Server{ID: 1, Name: "main"}, ssh.Config{Host: "192.0.2.1", User: "root"}
+	ctx, server, cfg := context.Background(), model.Server{ID: 1, Name: "main"}, ssh.Config{Host: "192.0.2.1", User: "admin"}
 	listing := fmt.Sprintf("NOW %d\n", retentionNow.Unix())
 	add := func(prefix string, ago time.Duration) string {
 		at := retentionNow.Add(-ago)
