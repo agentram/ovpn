@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net"
 	"net/url"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -100,6 +101,10 @@ var supportedClientFingerprints = []string{
 	"random",
 	"randomized",
 }
+
+// realityClientFingerprints are the ones that always send a post-quantum key. A REALITY server
+// with Xray 26.9.8 or later refuses the rest; "randomized" passes only by chance.
+var realityClientFingerprints = []string{"firefox", "chrome", "safari", "random"}
 
 // RenderServerJSON renders a complete Xray server config (inbounds, routing, outbounds) as JSON from spec.
 func RenderServerJSON(spec Spec) ([]byte, error) {
@@ -718,6 +723,15 @@ func NormalizeClientFingerprint(raw string) string {
 
 func SupportedClientFingerprintsText() string {
 	return strings.Join(supportedClientFingerprints, ", ")
+}
+
+func RealityClientFingerprintsText() string {
+	return strings.Join(realityClientFingerprints, ", ")
+}
+
+// WorksWithReality reports whether a REALITY server accepts a normalized fingerprint.
+func WorksWithReality(fingerprint string) bool {
+	return slices.Contains(realityClientFingerprints, fingerprint)
 }
 
 // BuildVLESSLink renders a client VLESS connection URL from in.

@@ -116,9 +116,11 @@ Operators can still generate explicit variants:
 
 ```bash
 ./ovpn user link --server <server> --username alice --profile vless-reality-tcp-vision --fingerprint chrome
-./ovpn user qr --server <server> --username alice --profile vless-reality-tcp-vision --fingerprint qq --spider-x /assets/alice.js --out ~/Downloads/alice-qq.png
-./ovpn user export --server <server> --username alice --profile vless-reality-tcp-vision --fingerprints firefox,qq,chrome --out ~/Downloads
+./ovpn user qr --server <server> --username alice --profile vless-reality-tcp-vision --fingerprint safari --spider-x /assets/alice.js --out ~/Downloads/alice-safari.png
+./ovpn user export --server <server> --username alice --profile vless-reality-tcp-vision --fingerprints firefox,safari,chrome --out ~/Downloads
 ```
+
+REALITY links accept `firefox`, `chrome`, `safari` and `random`. Xray 26.9.8 and later refuses other fingerprints on a REALITY server, because they do not always send a post-quantum key. TLS links accept all values.
 
 `--spider-x` is only for REALITY profiles. If omitted, ovpn generates a stable per-user path, so re-running link export does not create a different client profile each time.
 If you want the client spider to start from the target site's root or from a known real path, pass it explicitly, for example `--spider-x /`.
