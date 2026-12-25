@@ -487,6 +487,7 @@ func (a *App) newManagedSubscriptionCmd(create bool) *cobra.Command {
 // BeforeApply checks what a new subscription needs and saves a user change for all servers,
 // so that the wanted state does not depend on which of them answer.
 func (d *deskControl) BeforeApply(ctx context.Context, plan operations.Plan) error {
+	d.userArchive = nil
 	if plan.Action == createSubscription {
 		if err := d.checkSubscriptionCreate(ctx, plan); err != nil {
 			return err
@@ -502,7 +503,13 @@ func (d *deskControl) BeforeApply(ctx context.Context, plan operations.Plan) err
 	}
 	defer a.store.Close()
 	a.savingUserChange = true
-	a.resumingChange = d.resumedPlan == plan.ID
+	if a.resumingChange = d.resumedPlan == plan.ID; a.resumingChange {
+		revision, err := d.Revision(ctx)
+		if err != nil {
+			return err
+		}
+		a.changedSincePlan = revision != plan.Revision
+	}
 	a.skipMissingUsers = plan.Action == disableSubscription
 	a.beforeUserSave = func() error {
 		path, sha, err := backup.LocalBackup(d.dataDir, filepath.Join(d.dataDir, "backups"), backupReason(plan.Action))

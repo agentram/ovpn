@@ -11,6 +11,7 @@ import (
 
 	"ovpn/internal/model"
 	"ovpn/internal/operations"
+	"ovpn/internal/stats"
 	"ovpn/internal/store/local"
 	"ovpn/internal/telegrambot"
 )
@@ -312,6 +313,9 @@ func (a *App) serversWaitingFor(username string, targets []model.Server) ([]stri
 func (a *App) saveUserChanges(changes local.UserChanges) error {
 	if changes.Empty() {
 		return nil
+	}
+	if a.changedSincePlan && len(changes.Add)+len(changes.Update)+len(changes.Delete) > 0 {
+		return operations.ErrStale
 	}
 	if a.beforeUserSave != nil {
 		if err := a.beforeUserSave(); err != nil {
@@ -682,7 +686,11 @@ func (a *App) fetchUserStatus(srv model.Server) (model.UserStatusResponse, error
 // userApplied reports whether the server runs the user as the local state wants.
 func userApplied(want model.User, live model.UserAccessStatus) bool {
 	effective := effectiveUserEnabled(want)
-	if effective && (live.QuotaEnabled != want.QuotaEnabled || want.TrafficLimitByte != nil && live.Window30DQuotaByte != *want.TrafficLimitByte) {
+	limit := limitOf(want)
+	if limit == 0 {
+		limit = stats.DefaultWindow30DQuotaBytes
+	}
+	if effective && (live.QuotaEnabled != want.QuotaEnabled || want.QuotaEnabled && live.Window30DQuotaByte != limit) {
 		return false
 	}
 	if live.UUID != want.UUID || live.Email != want.Email || live.Enabled != want.Enabled || live.EffectiveEnabled != effective ||

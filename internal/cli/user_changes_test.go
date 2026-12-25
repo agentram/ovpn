@@ -19,6 +19,7 @@ import (
 	"ovpn/internal/model"
 	"ovpn/internal/operations"
 	"ovpn/internal/ssh/sshtest"
+	"ovpn/internal/stats"
 	"ovpn/internal/store/local"
 )
 
@@ -35,6 +36,8 @@ type fleet struct {
 	live   map[string]map[string]model.UserAccessStatus
 	xray   map[string]map[string]string // email -> uuid
 	calls  []string
+	// keepsLimits makes the agents answer with an old traffic limit.
+	keepsLimits bool
 }
 
 const (
@@ -87,7 +90,7 @@ exec "` + real + `/ssh" "$@"
 			if err := st.AddUser(context.Background(), &model.User{ServerID: srv.ID, Username: user, UUID: id, Email: email, Enabled: true, QuotaEnabled: true}); err != nil {
 				t.Fatal(err)
 			}
-			f.live[name][email] = model.UserAccessStatus{Username: user, Email: email, UUID: id, Enabled: true, EffectiveEnabled: true, QuotaEnabled: true, HasRuntimeIdentity: true}
+			f.live[name][email] = model.UserAccessStatus{Window30DQuotaByte: stats.DefaultWindow30DQuotaBytes, Username: user, Email: email, UUID: id, Enabled: true, EffectiveEnabled: true, QuotaEnabled: true, HasRuntimeIdentity: true}
 			f.xray[name][email] = id
 		}
 	}
@@ -161,8 +164,11 @@ func (f *fleet) agent(srv model.Server, method, url string, payload any) ([]byte
 		for _, u := range req.Users {
 			s := live[u.Email]
 			s.HasRuntimeIdentity, s.QuotaEnabled = true, u.QuotaEnabled
-			if u.MonthlyQuotaByte != nil {
+			s.Window30DQuotaByte = stats.DefaultWindow30DQuotaBytes
+			if u.MonthlyQuotaByte != nil && !f.keepsLimits {
 				s.Window30DQuotaByte = *u.MonthlyQuotaByte
+			} else if f.keepsLimits {
+				s.Window30DQuotaByte = 4096
 			}
 			live[u.Email] = s
 		}
@@ -742,6 +748,49 @@ func TestOldJobDoesNotUndoALaterChange(t *testing.T) {
 		if f.user(server, "alice").Enabled || slices.Contains(f.serves(server), "alice") {
 			t.Fatalf("alice has access again on %s", server)
 		}
+	}
+}
+
+func TestClearedLimitIsVerified(t *testing.T) {
+	f := newFleet(t)
+	f.mustRun("user", "quota-set", "--username", "bob", "--monthly-bytes", "4096")
+	f.keepsLimits = true
+	if _, err := f.run("user", "quota-set", "--username", "bob", "--monthly-bytes", "0"); err == nil {
+		t.Fatal("a server that keeps the old limit was reported as done")
+	}
+	f.keepsLimits = false
+	f.mustRun("user", "quota-set", "--username", "bob", "--monthly-bytes", "0")
+}
+
+// The process can stop after the change is saved and before the job records that.
+func TestJobInterruptedAfterTheSaveDoesNotUndoALaterChange(t *testing.T) {
+	f := newFleet(t)
+	f.mustRun("user", "disable", "--username", "alice")
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	d := &deskControl{dataDir: f.dir, template: f.app(nil)}
+	plan, err := d.Prepare(ctx, operations.Request{Action: "user.enable", Values: map[string]string{"username": "alice"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	plan.ID = "plan-1"
+	if plan.Revision, err = d.Revision(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.BeforeApply(ctx, plan); err != nil {
+		t.Fatal(err)
+	}
+	f.mustRun("user", "disable", "--username", "alice")
+
+	d = &deskControl{dataDir: f.dir, template: f.app(nil)}
+	if err := d.CanResume(ctx, plan); err == nil {
+		err = d.BeforeApply(ctx, plan)
+		if !errors.Is(err, operations.ErrStale) {
+			t.Fatalf("the old change was saved again: %v", err)
+		}
+	}
+	if f.user("main", "alice").Enabled || f.user("second", "alice").Enabled {
+		t.Fatal("alice has access again")
 	}
 }
 

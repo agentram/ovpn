@@ -220,6 +220,10 @@ same server does not remove the new archives.
 In addition, each deploy copies the previous server files to `/opt/ovpn-backups/ovpn-<time>`; the last
 7 copies stay.
 
+### Back to a version before 1.24.0
+
+An older version does not know which user changes still wait for a server that was down. Before you use one again, run `ovpn doctor <server>` and, when it shows `User changes`, `ovpn deploy <server>`.
+
 ## Reinstalled server
 
 Use this when the provider reinstalled the system and the address stayed the same. Everything that OVPN needs is on your computer: users, keys, links and settings. The backups in `/opt/ovpn-backups` were on the server and are gone with it.

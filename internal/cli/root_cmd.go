@@ -81,6 +81,9 @@ type App struct {
 	changeTargets    []int64
 	savingUserChange bool
 	resumingChange   bool
+	// changedSincePlan is set when a resumed change finds a workspace that is not the one of its
+	// plan: either the change is saved already, or somebody changed something else later.
+	changedSincePlan bool
 	// extraUsers answers what to do with users that only a disabled server has.
 	extraUsers string
 	// workspaceArchive is the archive made before a user change was saved; every server of the
