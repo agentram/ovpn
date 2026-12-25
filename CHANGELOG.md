@@ -4,6 +4,45 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog and this repository uses plain semantic versions without a `v` prefix.
 
+## 1.24.0
+
+@@137@@
+- A user over the traffic limit stays blocked after a restart of Xray or the server (#139). Servers
+  get this with their next update or deploy.
+- `server init` installs OVPN again on a server that the provider reinstalled, with the same users
+  and keys, and says that its traffic counters are lost (#140). A server that only does not answer
+  is never treated as empty. `deploy` to an empty server names `server init`, and a changed SSH host
+  key is explained with the commands to check and trust the new one.
+- New users and subscriptions cannot differ from an existing user only in letter case, which Xray
+  ignores (#138). `config validate`, `deploy` and `doctor` find such users before Xray refuses the
+  configuration, and removing one of them no longer disconnects the other. When Xray refuses a
+  configuration, the command shows the reason.
+- A new connection through a pool goes to another server when the first one does not answer (#125).
+  Before, new connections failed for up to 7 seconds after a server was lost. Entry servers get this
+  with their next deploy.
+- New subscription links leave out `vless-xhttp-plain`, because apps on Xray released since July 2026
+  refuse it (#143). O Tunnel still gets it with a setup code, `--plain-xhttp` lists it for other
+  apps, and existing subscriptions stay as they are. `server profile enable`, `doctor` and the guides
+  lead to the encrypted `vless-xhttp-vlessenc`.
+- REALITY links accept only the fingerprints that work with the current Xray: `firefox`, `chrome`,
+  `safari` and `random` (#136).
+- The workspace (`~/.ovpn`) is open only to your account; the next command closes an existing one
+  (#141). OVPN refuses a workspace that a later version changed in an incompatible way and names the
+  version it needs. The security guide says what the workspace holds and what `OVPN_SECRET_KEY`
+  protects.
+- User changes no longer push out the backup from before an update (#142). One backup per day stays
+  for a week, at most 21 archives in each place. `ovpn server backup list <server>` shows them with
+  the reason of each. An update always rolls back to the backup it has just made.
+- `ovpn server test` checks everything an installation needs: system, processor, memory, disk space,
+  Docker, ports and clock (#145). It names the program that holds a port and says what to fix;
+  `--json` prints the report. `ovpn server init` runs the same checks before it changes the server.
+- `root` works on servers without the `sudo` program (#145).
+- `ovpn server reality check <server>` checks the REALITY target from the server and from your
+  computer, and `ovpn server reality suggest <server>` compares known sites and explains its choice
+  (#148). Neither changes anything. `doctor` warns when the target stops working from the server.
+- A session that drops while a configuration is copied leaves no unfinished file on the server.
+- Update OVPN Desk together with the CLI: an older Desk does not know the new rules for user changes.
+
 ## 1.23.0
 
 - Releases have ready-made programs for macOS, Linux and Windows again, with checksums and the
