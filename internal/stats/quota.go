@@ -38,9 +38,10 @@ type QuotaEnforcer struct {
 
 	// mu keeps a run that read older policies from removing a user that a later run unblocked.
 	mu sync.Mutex
-	// kept are the users that this process added after a block. One who leaves the policies is
-	// removed again: a run with older policies can add a user right after the CLI removed them.
-	kept map[runtimeIdentity]bool
+	// kept are the users, with their UUIDs, that this process added after a block. One who leaves
+	// the policies is removed again, and one with a new UUID is replaced: a run with older policies
+	// can add a user right after the CLI removed them.
+	kept map[runtimeIdentity]string
 }
 
 type runtimeIdentity struct{ inboundTag, email string }
@@ -89,7 +90,7 @@ func (q *QuotaEnforcer) Enforce(ctx context.Context, now time.Time) error {
 	blockedEmails := map[string]bool{}
 	over80Emails := map[string]bool{}
 	over95Emails := map[string]bool{}
-	firstErr := q.dropRemoved(ctx, policies)
+	firstErr := q.dropRemoved(ctx, policies, inactive)
 
 	for _, p := range policies {
 		quota := defaultQuota
@@ -99,9 +100,15 @@ func (q *QuotaEnforcer) Enforce(ctx context.Context, now time.Time) error {
 
 		state, hadBlock := states[p.Email]
 		isBlocked := state.Blocked
+		add := func() error {
+			if inactive[p.Email] {
+				return nil
+			}
+			return q.runtimeAdd(ctx, p.InboundTag, p.Email, p.UUID)
+		}
 		keep := func() {
-			if hadBlock && !inactive[p.Email] {
-				if err := q.runtimeAdd(ctx, p.InboundTag, p.Email, p.UUID); err != nil {
+			if hadBlock {
+				if err := add(); err != nil {
 					firstErr = combineFirst(firstErr, fmt.Errorf("keep access of %s after a block: %w", p.Email, err))
 				}
 			}
@@ -113,7 +120,7 @@ func (q *QuotaEnforcer) Enforce(ctx context.Context, now time.Time) error {
 				keep()
 				continue
 			}
-			if err := q.runtimeAdd(ctx, p.InboundTag, p.Email, p.UUID); err != nil {
+			if err := add(); err != nil {
 				firstErr = combineFirst(firstErr, fmt.Errorf("unblock %s after quota disabled: %w", p.Email, err))
 				blockedEmails[p.Email] = true
 				continue
@@ -149,7 +156,7 @@ func (q *QuotaEnforcer) Enforce(ctx context.Context, now time.Time) error {
 				}
 				continue
 			}
-			if err := q.runtimeAdd(ctx, p.InboundTag, p.Email, p.UUID); err != nil {
+			if err := add(); err != nil {
 				firstErr = combineFirst(firstErr, fmt.Errorf("unblock %s: %w", p.Email, err))
 				blockedEmails[p.Email] = true
 				continue
@@ -195,6 +202,7 @@ func (q *QuotaEnforcer) Enforce(ctx context.Context, now time.Time) error {
 }
 
 // runtimeAdd re-adds a user to the live inbound, validating that the runtime identity is complete.
+// An inbound that Xray does not have yet has nothing to add to: the deploy that brings it has the user.
 func (q *QuotaEnforcer) runtimeAdd(ctx context.Context, inboundTag, email, uuid string) error {
 	if q.Runtime == nil {
 		return fmt.Errorf("runtime manager is not configured")
@@ -203,31 +211,43 @@ func (q *QuotaEnforcer) runtimeAdd(ctx context.Context, inboundTag, email, uuid 
 		return fmt.Errorf("runtime identity is incomplete")
 	}
 	if err := q.Runtime.AddUser(ctx, inboundTag, email, uuid); err != nil {
+		if isRuntimeMissingError(err) {
+			return nil
+		}
 		if !isRuntimeAlreadyPresentError(err) {
 			q.recordEvent("unblock", "error")
 			return err
 		}
 	}
 	if q.kept == nil {
-		q.kept = map[runtimeIdentity]bool{}
+		q.kept = map[runtimeIdentity]string{}
 	}
-	q.kept[runtimeIdentity{inboundTag, email}] = true
+	q.kept[runtimeIdentity{inboundTag, email}] = uuid
 	return nil
 }
 
-// dropRemoved removes users that this process added and that the policies no longer have.
-func (q *QuotaEnforcer) dropRemoved(ctx context.Context, policies []model.QuotaUserPolicy) error {
-	wanted := map[runtimeIdentity]bool{}
+// dropRemoved removes users that this process added and that the policies no longer have, and
+// replaces those whose email now belongs to another UUID.
+func (q *QuotaEnforcer) dropRemoved(ctx context.Context, policies []model.QuotaUserPolicy, inactive map[string]bool) error {
+	wanted := map[runtimeIdentity]string{}
 	for _, p := range policies {
-		wanted[runtimeIdentity{p.InboundTag, p.Email}] = true
+		wanted[runtimeIdentity{p.InboundTag, p.Email}] = p.UUID
 	}
 	var firstErr error
-	for id := range q.kept {
-		if wanted[id] {
+	for id, uuid := range q.kept {
+		now := wanted[id]
+		if now == uuid {
 			continue
 		}
 		if err := q.runtimeRemove(ctx, id.inboundTag, id.email); err != nil {
 			firstErr = combineFirst(firstErr, fmt.Errorf("remove %s, who has no access any more: %w", id.email, err))
+			continue
+		}
+		if now != "" && !inactive[id.email] {
+			// Records the new UUID.
+			if err := q.runtimeAdd(ctx, id.inboundTag, id.email, now); err != nil {
+				firstErr = combineFirst(firstErr, fmt.Errorf("replace %s: %w", id.email, err))
+			}
 			continue
 		}
 		delete(q.kept, id)

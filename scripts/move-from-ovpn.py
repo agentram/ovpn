@@ -38,10 +38,14 @@ if [ "$1" != state ]; then
 fi
 say() { echo "server: $*"; echo "server: $*" >&3 || true; }
 stop_() { say "$*"; exit 1; }
+problems=""
+failed() { problems="$problems $*;"; }
 # Only names of this program: a domain or an address of the operator may contain the old name.
 rename() {
-  sed -E -e 's#(/opt/|/var/lib/|/var/log/|/var/lock/|/usr/local/sbin/|/usr/local/lib/|/tmp/)ovpn#\1xraykeeper#g' \
-    -e 's/\bovpn-(xray|web|agent|delivery|haproxy|conntrack|tor|camouflage|node)/xraykeeper-\1/g' \
+  sed -E -e '/^[[:space:]]*(domain|ignoreip|destemail|sender)[[:space:]]*=/b' \
+    -e 's#(/opt/|/var/lib/|/var/log/|/var/lock/|/usr/local/sbin/|/usr/local/lib/|/tmp/)ovpn#\1xraykeeper#g' \
+    -e 's/\bovpn-(conntrack-metrics|tor-exit|camouflage-cert)/xraykeeper-\1/g' \
+    -e 's/\bovpn-(xray|web|agent|delivery|haproxy)([^.A-Za-z0-9-]|$)/xraykeeper-\1\2/g' \
     -e 's/\bovpn_(host|tor)/xraykeeper_\1/g'
 }
 compose() (
@@ -52,7 +56,10 @@ compose() (
   docker compose --env-file .env $files "$@"
 )
 volume_dir() { docker volume inspect "$1" --format '{{.Mountpoint}}'; }
-installed() { [ -f "$new/docker-compose.yml" ] || docker ps -a --format '{{.Names}}' | grep -q '^xraykeeper-'; }
+installed() { [ -f "$new/docker-compose.yml" ]; }
+remove_new() {
+  docker ps -aq --filter label=com.docker.compose.project=xraykeeper | xargs -r docker rm -f
+}
 host_files() {
   for f in /etc/ssh/sshd_config.d/50-$1-hardening.conf /etc/systemd/system/$1-conntrack-metrics.service \
     /etc/systemd/system/$1-conntrack-metrics.timer /etc/systemd/journald.conf.d/60-$1.conf \
@@ -68,17 +75,19 @@ host_files() {
 timers() {
   command -v systemctl >/dev/null 2>&1 || return 0
   if [ "$1" = on ]; then systemctl daemon-reload; fi
+  bad=0
   while read -r timer; do
-    if [ "$1" = on ]; then systemctl enable --now "$2-$timer.timer"; else systemctl disable --now "$2-$timer.timer" || true; fi
+    if [ "$1" = on ]; then systemctl enable --now "$2-$timer.timer" || bad=1; else systemctl disable --now "$2-$timer.timer" || true; fi
   done <"$kept/timers"
   if [ "$1" = on ] && systemctl is-active --quiet fail2ban; then systemctl restart fail2ban || true; fi
+  return $bad
 }
 
 # state_ changes nothing and prints one word.
 state_() {
-  if installed; then
-    if [ -e "$kept/moving" ]; then echo interrupted; else echo moved; fi
+  if [ -e "$kept/lock" ] && ! flock -n "$kept/lock" true; then echo busy
   elif [ -e "$kept/moving" ]; then echo interrupted
+  elif installed; then echo moved
   elif [ ! -f "$old/docker-compose.yml" ]; then echo none
   elif [ "$(df -Pk /opt | awk 'NR==2 {print $4}')" -lt 524288 ]; then echo full
   else echo ready; fi
@@ -86,7 +95,7 @@ state_() {
 
 switch_() {
   # Record what runs before anything stops; "moving" makes `back` know that OVPN may be down.
-  rm -f "$kept/monitoring" "$kept/timers" "$kept/host-files" "$kept/host-files.tgz"
+  rm -f "$kept/monitoring" "$kept/timers" "$kept/host-files" "$kept/host-files.tgz" "$kept/aside" "$kept/counted"
   if docker ps --format '{{.Names}}' | grep -q '^ovpn-prometheus$'; then : >"$kept/monitoring"; fi
   : >"$kept/timers"
   if command -v systemctl >/dev/null 2>&1; then
@@ -147,35 +156,54 @@ back_() {
   [ -e "$kept/stopped" ] || stop_ "OVPN was not stopped by this script; nothing was changed"
   : >"$kept/moving"
   say "stopping XrayKeeper"
-  docker ps -aq --filter label=com.docker.compose.project=xraykeeper | xargs -r docker rm -f
-  docker network ls -q --filter label=com.docker.compose.project=xraykeeper | xargs -r docker network rm
+  # An installation that lost its operator can still be creating containers: without its files it stops.
+  if [ -e "$new" ]; then
+    aside="$kept/unused-$(date +%s)"
+    mv "$new" "$aside"
+    echo "$aside" >"$kept/aside"
+  fi
+  new=$(cat "$kept/aside" 2>/dev/null || echo /nonexistent)
+  remove_new
   if docker volume inspect xraykeeper_xraykeeper-agent-data >/dev/null 2>&1; then
     from=$(volume_dir xraykeeper_xraykeeper-agent-data)
     # Without a finished copy the old counters are the good ones.
-    if [ -s "$from/stats.db" ] && [ -s "$kept/host-files.tgz" ]; then
+    if [ -s "$from/stats.db" ] && [ -s "$kept/host-files.tgz" ] && [ ! -e "$kept/counted" ]; then
       say "copying the traffic counters back"
       to=$(volume_dir ovpn_ovpn-agent-data)
-      rm -f "$to/stats.db" "$to/stats.db-wal" "$to/stats.db-shm"
-      cp -a "$from/." "$to/"
+      rm -rf "$to/.back"
+      if mkdir "$to/.back" && cp -a "$from/." "$to/.back/"; then
+        rm -f "$to/stats.db" "$to/stats.db-wal" "$to/stats.db-shm"
+        cp -al "$to/.back/." "$to/"
+        : >"$kept/counted"
+      else
+        failed "traffic counters"
+      fi
+      rm -rf "$to/.back"
     fi
-    docker volume rm xraykeeper_xraykeeper-agent-data
   fi
   # A certificate can be renewed after the move.
-  if [ -d "$new/certs" ] && [ -d "$old/certs" ]; then cp -au "$new/certs/." "$old/certs/"; fi
-  if [ -d "$new/delivery/invites" ] && [ -d "$old/delivery/invites" ]; then cp -a "$new/delivery/invites/." "$old/delivery/invites/"; fi
-  if [ -s "$kept/host-files" ] && [ -s "$kept/host-files.tgz" ]; then
-    say "restoring the host settings"
-    timers off xraykeeper
-    tar -xzf "$kept/host-files.tgz" -C /
-    host_files xraykeeper | xargs -r rm -f
+  if [ -d "$new/certs" ] && [ -d "$old/certs" ]; then cp -au "$new/certs/." "$old/certs/" || failed certificates; fi
+  if [ -d "$new/delivery/invites" ] && [ -d "$old/delivery/invites" ]; then
+    cp -a "$new/delivery/invites/." "$old/delivery/invites/" || failed "device activations"
   fi
-  timers on ovpn
-  if [ -e "$new" ]; then mv "$new" "$kept/unused-$(date +%s)"; fi
   say "starting OVPN"
   scale=""
   if [ -e "$kept/monitoring" ] && [ ! -s "$old/monitoring/secrets/telegram_bot_token" ]; then scale="--scale ovpn-telegram-bot=0"; fi
   compose "$old" up -d $scale
-  rm -f "$kept/stopped" "$kept/moving"
+  # The rest does not keep OVPN from running.
+  remove_new || failed "old containers"
+  docker network ls -q --filter label=com.docker.compose.project=xraykeeper | xargs -r docker network rm || failed networks
+  if [ -s "$kept/host-files" ] && [ -s "$kept/host-files.tgz" ]; then
+    say "restoring the host settings"
+    timers off xraykeeper
+    if tar -xzf "$kept/host-files.tgz" -C /; then host_files xraykeeper | xargs -r rm -f; else failed "host settings"; fi
+  fi
+  timers on ovpn || failed timers
+  if docker volume inspect xraykeeper_xraykeeper-agent-data >/dev/null 2>&1; then
+    docker volume rm xraykeeper_xraykeeper-agent-data || failed "the new volume"
+  fi
+  if [ -n "$problems" ]; then stop_ "OVPN runs, but this was not finished:$problems. Fix the cause and run --back again"; fi
+  rm -f "$kept/stopped" "$kept/moving" "$kept/aside" "$kept/counted"
 }
 "$1_"
 """
@@ -327,9 +355,12 @@ class Server:
         for attempt in range(4):
             if attempt:
                 time.sleep(15)
+            state = self.remote("state")
+            if state.returncode == 0 and state.stdout.strip() == "ready":
+                fail(f"nothing was changed on {self.name}: it runs OVPN")
             if self.back() == 0:
                 fail(f"{self.name} runs OVPN as before")
-        fail(f"OVPN is NOT running on {self.name}: run `server {self.name} --back` as soon as the server answers. "
+        fail(f"OVPN may be NOT running on {self.name}: run `server {self.name} --back` as soon as the server answers. "
              "Its log is /opt/ovpn-backups/before-xraykeeper/log")
 
     def move(self):
@@ -345,6 +376,7 @@ class Server:
             fail(f"an earlier move of {self.name} was interrupted: run `server {self.name} --back`, then move it again")
         if state != "ready":
             fail({"moved": f"{self.name} runs XrayKeeper already", "none": f"no OVPN on {self.name}",
+                  "busy": f"another move works on {self.name}",
                   "full": f"less than 512 MB free on {self.name}"}.get(state, f"unexpected answer of {self.name}: {state}"))
         try:
             result = self.remote("switch")

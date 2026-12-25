@@ -20,6 +20,7 @@ import (
 type fakeXray struct {
 	config   map[string][]string
 	live     map[string]map[string]bool
+	uuids    map[string]string
 	counters map[string]int64
 }
 
@@ -39,11 +40,18 @@ func (x *fakeXray) restart() {
 	}
 }
 
-func (x *fakeXray) AddUser(_ context.Context, tag, email, _ string) error {
+func (x *fakeXray) AddUser(_ context.Context, tag, email, uuid string) error {
+	if x.live[tag] == nil {
+		return fmt.Errorf("rpc error: code = Unknown desc = app/proxyman/command: failed to get handler: %s > handler not found: %s", tag, tag)
+	}
 	if x.live[tag][email] {
 		return fmt.Errorf("rpc error: code = Unknown desc = proxy/vless: User %s already exists.", email)
 	}
 	x.live[tag][email] = true
+	if x.uuids == nil {
+		x.uuids = map[string]string{}
+	}
+	x.uuids[email] = uuid
 	return nil
 }
 
@@ -291,11 +299,70 @@ func TestUnblockedUserComesBackAfterXrayRestart(t *testing.T) {
 	if !xray.has(alice) {
 		t.Fatal("the test needs the late addition")
 	}
+
+	// The email got a new identity before the policies arrived.
+	renewed := slices.Clone(policies)
+	renewed[0].UUID = "uuid-new"
+	if err := store.ReplaceQuotaPolicies(ctx, renewed); err != nil {
+		t.Fatal(err)
+	}
+	enforce(later)
+	if !xray.has(alice) || xray.uuids[alice] != "uuid-new" {
+		t.Fatalf("the old identity is still active: %v", xray.uuids)
+	}
+
 	if err := store.ReplaceQuotaPolicies(ctx, policies[1:]); err != nil {
 		t.Fatal(err)
 	}
 	enforce(later)
 	if xray.has(alice) || !xray.has(bob) {
 		t.Fatalf("after the removal: alice=%v bob=%v", xray.has(alice), xray.has(bob))
+	}
+}
+
+// A profile can be enabled in the workspace before the deploy that brings its inbound.
+func TestMissingInboundDoesNotStopTheEnforcement(t *testing.T) {
+	ctx := context.Background()
+	store, err := remote.Open(ctx, filepath.Join(t.TempDir(), "data"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	const alice, bob, tag = "alice@example.com", "bob@example.com", "vless-reality"
+	quota := int64(100)
+	if err := store.ReplaceQuotaPolicies(ctx, []model.QuotaUserPolicy{
+		{Email: alice, UUID: "uuid-a", InboundTag: "not-deployed", QuotaEnabled: true, MonthlyQuotaByte: &quota},
+		{Email: alice, UUID: "uuid-a", InboundTag: tag, QuotaEnabled: true, MonthlyQuotaByte: &quota},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SetQuotaBlocked(ctx, alice, false, nil); err != nil {
+		t.Fatal(err)
+	}
+	past := time.Now().Add(-time.Hour)
+	if err := store.ReplaceUserPolicies(ctx, []model.UserPolicy{{Username: "bob", Email: bob, UUID: "uuid-b", InboundTag: tag, Enabled: true, ExpiryAt: &past}}); err != nil {
+		t.Fatal(err)
+	}
+	xray := newFakeXray(map[string][]string{tag: {bob}})
+	previous := newXrayStatsClient
+	newXrayStatsClient = func(context.Context, string) (xrayStatsClient, error) { return xray, nil }
+	defer func() { newXrayStatsClient = previous }()
+	quotas := &QuotaEnforcer{Store: store, Runtime: xray}
+	if err := quotas.Enforce(ctx, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if !xray.has(alice) {
+		t.Fatal("the deployed inbound lacks the user")
+	}
+
+	// Even a failed limit does not keep an expired user.
+	quotas.Runtime = &fakeRuntimeManager{addErr: fmt.Errorf("connection refused")}
+	xray.live[tag][bob] = true
+	collector := &Collector{Store: store, Quota: quotas, Expiry: &ExpiryEnforcer{Store: store, Runtime: xray}}
+	if err := collector.CollectOnce(ctx); err == nil || !strings.Contains(err.Error(), "enforce quota") {
+		t.Fatalf("the failed limit was not reported: %v", err)
+	}
+	if xray.has(bob) {
+		t.Fatal("an expired user kept access")
 	}
 }

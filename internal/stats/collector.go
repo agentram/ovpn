@@ -2,6 +2,7 @@ package stats
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"sync"
@@ -155,13 +156,13 @@ func (c *Collector) CollectOnce(ctx context.Context) error {
 	}
 	if c.Quota != nil {
 		if err := c.Quota.Enforce(ctx, now); err != nil {
+			// Expired users must lose access also when a limit could not be applied.
 			retErr = fmt.Errorf("enforce quota: %w", err)
-			return retErr
 		}
 	}
 	if c.Expiry != nil {
 		if err := c.Expiry.Enforce(ctx, now); err != nil {
-			retErr = fmt.Errorf("enforce expiry: %w", err)
+			retErr = errors.Join(retErr, fmt.Errorf("enforce expiry: %w", err))
 			return retErr
 		}
 	}

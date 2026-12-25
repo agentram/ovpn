@@ -24,7 +24,7 @@ case "$*" in
   "rm -f"*) grep -v '^xraykeeper-' "$s/all" >"$s/t"; cp "$s/t" "$s/all"; cp "$s/t" "$s/running" ;;
   "volume inspect"*) [ -d "$s/volumes/$3" ] || exit 1; echo "$s/volumes/$3" ;;
   "volume create"*) for v; do :; done; mkdir -p "$s/volumes/$v" ;;
-  "volume rm"*) rm -r "$s/volumes/$3" ;;
+  "volume rm"*) [ -z "$RM_FAILS" ] || exit 1; rm -r "$s/volumes/$3" ;;
   compose*stop) if [ -n "$STOP_FAILS" ]; then echo ovpn-agent >"$s/running"; exit 1; fi; : >"$s/running" ;;
   compose*up*) grep '^ovpn-' "$s/all" >"$s/running" ;;
 esac
@@ -92,7 +92,8 @@ class ServerDecisionTest(unittest.TestCase):
 
         def remote(action):
             self.actions.append(action)
-            code, out = self.results.get(action, (0, ""))
+            result = self.results.get(action, (0, ""))
+            code, out = result.pop(0) if isinstance(result, list) else result
             return subprocess.CompletedProcess([], code, stdout=out)
         clean = {k: v for k, v in os.environ.items() if not k.startswith("OVPN_")}
         for patch in (mock.patch.object(self.server, "remote", remote), mock.patch.object(self.server, "cli", lambda *a: self.cli(*a)),
@@ -104,7 +105,7 @@ class ServerDecisionTest(unittest.TestCase):
         return 1 if self.failing in args else 0
 
     def test_does_not_touch_a_server_that_is_not_ready(self):
-        for state in ("moved", "interrupted", "none", "full", "surprise"):
+        for state in ("moved", "interrupted", "none", "full", "busy", "surprise"):
             self.actions.clear()
             self.results["state"] = (0, state)
             with self.assertRaises(SystemExit):
@@ -125,16 +126,22 @@ class ServerDecisionTest(unittest.TestCase):
         self.assertEqual(self.actions, [])
 
     def test_returns_after_a_failure(self):
-        self.results["state"] = (0, "ready\n")
+        self.results["state"] = [(0, "ready\n"), (0, "interrupted\n")]
         self.failing = "init"
         with self.assertRaisesRegex(SystemExit, "runs OVPN as before"):
             self.server.move()
-        self.assertEqual(self.actions, ["state", "switch", "back"])
+        self.assertEqual(self.actions, ["state", "switch", "state", "back"])
         with sqlite3.connect(self.server.path) as db:
             self.assertEqual(db.execute("select last_deploy_at from servers").fetchone()[0], "2026-01-01")
-        self.results["back"] = (255, "")
+        self.results.update(state=[(0, "ready\n")] + [(255, "")] * 4, back=(255, ""))
         with self.assertRaisesRegex(SystemExit, "NOT running"):
             self.server.move()
+
+    def test_a_switch_that_never_started_is_no_alarm(self):
+        self.results.update(state=(0, "ready\n"), switch=(255, ""))
+        with self.assertRaisesRegex(SystemExit, "nothing was changed"):
+            self.server.move()
+        self.assertEqual(self.actions, ["state", "switch", "state"])
 
     def test_moves(self):
         self.results["state"] = (0, "ready\n")
@@ -156,7 +163,7 @@ class ServerScriptTest(unittest.TestCase):
             "opt/ovpn/delivery/invites/a": "claimed", "stub/running": "ovpn-xray\novpn-agent\novpn-prometheus\n",
             "stub/all": "ovpn-xray\novpn-agent\novpn-prometheus\n", "stub/volumes/ovpn_ovpn-agent-data/stats.db": "counters",
             "etc/letsencrypt/renewal-hooks/deploy/ovpn-camouflage-cert.sh":
-                f'domain="my-ovpn.example.test"\ncert_dir="{root}/opt/ovpn/certs"\ndocker ps | grep -qx ovpn-xray\n',
+                f'domain="ovpn-web.example.test"\ncert_dir="{root}/opt/ovpn/certs"\ndocker ps | grep -qx ovpn-xray\n',
             "bin/docker": DOCKER,
         }.items():
             (root / path).parent.mkdir(parents=True, exist_ok=True)
@@ -195,7 +202,7 @@ class ServerScriptTest(unittest.TestCase):
         self.assertEqual(self.run_script("state"), (0, "interrupted"))
         self.assertEqual(self.read("stub/volumes/xraykeeper_xraykeeper-agent-data/stats.db"), "counters")
         hook = self.read("etc/letsencrypt/renewal-hooks/deploy/xraykeeper-camouflage-cert.sh")
-        self.assertIn('domain="my-ovpn.example.test"', hook)
+        self.assertIn('domain="ovpn-web.example.test"', hook)
         self.assertIn("/opt/xraykeeper/certs", hook)
         self.assertIn("grep -qx xraykeeper-xray", hook)
         self.install()
@@ -225,6 +232,23 @@ class ServerScriptTest(unittest.TestCase):
         self.assertEqual(self.read("stub/running").split(), ["ovpn-xray", "ovpn-agent", "ovpn-prometheus"])
         self.assertEqual(self.read("stub/volumes/ovpn_ovpn-agent-data/stats.db"), "counters")
         self.assertIn("--profile monitoring up", self.read("stub/calls"))
+
+    def test_a_detail_does_not_keep_ovpn_from_starting(self):
+        self.assertEqual(self.run_script("switch")[0], 0)
+        self.install()
+        self.run_script("finish")
+        data = self.root / "stub/volumes/xraykeeper_xraykeeper-agent-data/stats.db"
+        data.write_text("more")
+        code, out = self.run_script("back", RM_FAILS="1")
+        self.assertNotEqual(code, 0)
+        self.assertIn("the new volume", out)
+        self.assertIn("ovpn-xray", self.read("stub/running"))
+        self.assertEqual(self.run_script("state"), (0, "interrupted"))
+        # OVPN counts again since then: a second run must not replace its counters.
+        (self.root / "stub/volumes/ovpn_ovpn-agent-data/stats.db").write_text("even more")
+        self.assertEqual(self.run_script("back")[0], 0)
+        self.assertEqual(self.read("stub/volumes/ovpn_ovpn-agent-data/stats.db"), "even more")
+        self.assertEqual(self.run_script("state"), (0, "ready"))
 
 
 if __name__ == "__main__":

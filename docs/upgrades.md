@@ -111,7 +111,7 @@ stay manual, because both interrupt connections:
 
 ## Move from OVPN 1.x
 
-XrayKeeper is the new name of OVPN. The commands, folders and containers have new names too, so version 2.0 needs one move of the workspace on your computer and of each server. Links, QR codes, users, keys, subscriptions and traffic counters stay the same. The history of Grafana and Prometheus starts again. The default Grafana login is now `xraykeeper` instead of `ovpn`; the password stays.
+XrayKeeper is the new name of OVPN. The commands, folders and containers have new names too, so version 2.0 needs one move of the workspace on your computer and of each server. Links, QR codes, users, keys, subscriptions and traffic counters stay the same. The history of Grafana and Prometheus starts again. Grafana starts anew too: its login is now `xraykeeper` instead of `ovpn`, and the password is the one from your settings, not one changed in Grafana.
 
 You need Python 3.9+ on your computer (macOS or Linux) and OVPN 1.24 on every server.
 
