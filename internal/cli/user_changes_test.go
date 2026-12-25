@@ -809,6 +809,7 @@ func TestJobInterruptedAfterTheSaveDoesNotUndoALaterChange(t *testing.T) {
 	if err := d.BeforeApply(ctx, plan); err != nil {
 		t.Fatal(err)
 	}
+	time.Sleep(1100 * time.Millisecond) // records keep the time of a change in seconds
 	f.mustRun("user", "disable", "--username", "alice")
 
 	d = &deskControl{dataDir: f.dir, template: f.app(nil)}
