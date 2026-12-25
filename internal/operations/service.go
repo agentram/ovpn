@@ -23,9 +23,11 @@ type Service struct {
 	mu        sync.Mutex
 	running   map[string]context.CancelFunc
 	failures  map[string]error
-	results   map[string]Result
-	wg        sync.WaitGroup
-	journal   *journal
+	// targetFailures holds the error of each failed target, by plan and target ID.
+	targetFailures map[string]map[string]error
+	results        map[string]Result
+	wg             sync.WaitGroup
+	journal        *journal
 	// pending keeps transient request values of unstarted plans in memory only.
 	pending map[string]pendingValues
 }
@@ -36,7 +38,7 @@ type pendingValues struct {
 }
 
 func New(ctx context.Context, workspace string, backend Backend) *Service {
-	return &Service{workspace: workspace, backend: backend, parent: ctx, running: map[string]context.CancelFunc{}, results: map[string]Result{}, failures: map[string]error{}, pending: map[string]pendingValues{}}
+	return &Service{workspace: workspace, backend: backend, parent: ctx, running: map[string]context.CancelFunc{}, results: map[string]Result{}, failures: map[string]error{}, targetFailures: map[string]map[string]error{}, pending: map[string]pendingValues{}}
 }
 func token() string {
 	var v [16]byte
@@ -128,6 +130,7 @@ func (s *Service) pruneJournal(journal *journal) error {
 	}
 	for _, id := range removed {
 		delete(s.failures, id)
+		delete(s.targetFailures, id)
 		delete(s.results, id)
 		delete(s.pending, id)
 	}
@@ -295,6 +298,9 @@ func (s *Service) execute(ctx context.Context, journal *journal, r record, recov
 		}
 		if guard, ok := s.backend.(ApplyGuard); ok {
 			if err := guard.BeforeApply(ctx, r.Plan); err != nil {
+				s.mu.Lock()
+				s.failures[r.Plan.ID] = err
+				s.mu.Unlock()
 				return err
 			}
 		}
@@ -313,6 +319,7 @@ func (s *Service) execute(ctx context.Context, journal *journal, r record, recov
 			fail := func(code string, err error) error {
 				return update(func() {
 					step.State, step.Code = "failed", code
+					s.failTarget(r.Plan.ID, step.Target.ID, err)
 					if ctx.Err() == nil {
 						s.failures[r.Plan.ID] = err
 					}
@@ -342,6 +349,7 @@ func (s *Service) execute(ctx context.Context, journal *journal, r record, recov
 				if err != nil {
 					step.State, step.Code = "recovery_required", safeCode(err)
 					s.failures[r.Plan.ID] = err
+					s.failTarget(r.Plan.ID, step.Target.ID, err)
 					// The backend sanitizes Text. Never retain delivery content or
 					// arbitrary data from an unsuccessful diagnostic.
 					if preservesFailedDiagnostic(r.Plan) && result.Text != "" {
@@ -556,3 +564,19 @@ func (s *Service) Close() {
 
 // Failure is private to the in-process CLI adapter; raw errors never cross the worker protocol.
 func (s *Service) Failure(id string) error { s.mu.Lock(); defer s.mu.Unlock(); return s.failures[id] }
+
+// TargetFailure returns why a target of the job failed in this process, also when it could not
+// be locked or backed up.
+func (s *Service) TargetFailure(id, target string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.targetFailures[id][target]
+}
+
+// failTarget is called with the lock held.
+func (s *Service) failTarget(id, target string, err error) {
+	if s.targetFailures[id] == nil {
+		s.targetFailures[id] = map[string]error{}
+	}
+	s.targetFailures[id][target] = err
+}

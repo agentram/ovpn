@@ -153,6 +153,12 @@ func (a *App) deployServer(srv model.Server, bootstrap bool) (err error) {
 	if err := a.store.AddDeployRevision(a.ctx, rev); err != nil {
 		return err
 	}
+	if bootstrap && !srv.Enabled {
+		// `server cleanup` took the server out of use; a new installation takes it back.
+		if _, err := a.takeServerIntoUse(srv); err != nil {
+			fmt.Fprintf(a.output(), "warning: server %s stays disabled: %v\nrun `ovpn server enable %s` after you fix it\n", srv.Name, err, srv.Name)
+		}
+	}
 	// These may wait for the server; the deploy is recorded already.
 	if a.haApply && srv.IsProxy() {
 		// The operation shrinks the routes after it verifies the entry: a detached backend
@@ -181,15 +187,21 @@ func (a *App) renderDeployBundle(srv model.Server, agentBinary, telegramBotBinar
 	var users []model.User
 	if a.dryRun {
 		// A preview renders the users a deploy would materialize without saving them (#107).
-		materialized, _, _, err := a.canonicalUsersOnServer(srv)
+		materialized, err := a.canonicalUsersOnServer(srv)
 		if err != nil {
 			return nil, deploy.Input{}, fmt.Errorf("materialize global users on %s: %w", srv.Name, err)
 		}
-		users = materialized
+		users = materialized.users
 	} else {
 		if err := a.materializeCanonicalUsersOnServer(srv); err != nil {
 			return nil, deploy.Input{}, fmt.Errorf("materialize global users on %s: %w", srv.Name, err)
 		}
+		// The bundle carries every change saved until now; a verified deploy finishes them.
+		pending, err := a.store.ListPendingUserChanges(a.ctx, srv.ID)
+		if err != nil {
+			return nil, deploy.Input{}, err
+		}
+		a.appliedUsers = pending
 		listed, err := a.store.ListUsers(a.ctx, srv.ID)
 		if err != nil {
 			return nil, deploy.Input{}, err

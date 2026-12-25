@@ -311,6 +311,8 @@ func (r *Runner) Lock(ctx context.Context, cfg Config) (context.Context, func(),
 		cancel()
 		return nil, nil, err
 	}
+	var diagnostics bytes.Buffer
+	cmd.Stderr = &diagnostics
 	if err = cmd.Start(); err != nil {
 		input.Close()
 		cancel()
@@ -345,8 +347,15 @@ func (r *Runner) Lock(ctx context.Context, cfg Config) (context.Context, func(),
 		err = context.DeadlineExceeded
 	}
 	if err != nil {
+		timedOut := errors.Is(err, context.DeadlineExceeded)
 		abort()
-		return nil, nil, fmt.Errorf("remote writer lock unavailable")
+		reason := "another operation is running on the server"
+		if text := strings.TrimSpace(diagnostics.String()); text != "" {
+			reason = text
+		} else if timedOut {
+			reason = "the server did not answer in time"
+		}
+		return nil, nil, fmt.Errorf("remote writer lock unavailable: %s", reason)
 	}
 	go func() { _, _ = io.Copy(io.Discard, output); cancel() }()
 	return lockCtx, release, nil

@@ -58,6 +58,7 @@ The SSH calls of one command share one connection per server through OpenSSH con
 | Restore runtime | `./ovpn server restore <server> --remote-path /opt/ovpn-backups/<archive>.tgz` |
 | Cleanup runtime | `./ovpn server cleanup <server> --confirm CLEANUP` |
 | Install again after the provider reinstalled the server | [Reinstalled server](upgrades.md#reinstalled-server) |
+| Take a server out of use, or back into use | `./ovpn server disable <server>`, `./ovpn server enable <server>` |
 | Move a server to a new address | `./ovpn server set-host <server> --host <new-address> --trust-fingerprint <SHA256:...>` |
 | Remove a server from local state | `./ovpn server remove <server> --confirm <server>` |
 
@@ -147,8 +148,20 @@ Cleanup defaults are conservative:
 - keeps remote backups
 - removes ovpn Docker volumes
 - includes monitoring cleanup if present
-- disables local server metadata
+- takes the server out of use; `server init` takes it back
 - does not remove local metadata; `--remove-local` still works but is deprecated in favour of `server remove`
+
+### Take a server out of use
+
+```bash
+./ovpn server disable <server>
+./ovpn server enable <server>
+./ovpn deploy <server>
+```
+
+`disable` only changes local state: user changes and subscriptions skip the server. While it runs, it keeps serving the users it has, also those you remove later, so run `server cleanup` when you can reach it. Stop subscription delivery on the server and detach it from its HA entry first.
+
+`enable` gives the server the users of the other servers in use, including removals and disabled access. The deploy applies them.
 
 ### Move a server to a new address
 
@@ -292,6 +305,18 @@ Top traffic consumers:
 
 When you add a new enabled VPN server, users are materialized from canonical local state during deploy.
 You should not need a separate sync command for normal multi-server operation.
+
+### When a server does not answer
+
+A user change is saved for all servers first and then applied to each of them. If a server cannot be reached, the command ends with an error that names the servers that still wait. Finish the change when the server is back, in any of these ways:
+
+- run the same command again (for `user add`, deploy the server instead);
+- run `./ovpn deploy <server>`;
+- change any user: the server then applies everything that waits.
+
+Until then that server serves its old users. Other users can be changed meanwhile, and a deploy never brings back a removed or disabled user. `./ovpn doctor <server>` warns while changes wait.
+
+If the server is gone for good, use `server disable` or `server remove`.
 
 ## Transport Profiles
 

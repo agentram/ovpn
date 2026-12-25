@@ -43,10 +43,6 @@ func (a *App) newUserAddCmd() *cobra.Command {
 			} else if _, err := uuid.Parse(add.uuid); err != nil {
 				return fmt.Errorf("--uuid must be a valid UUID")
 			}
-			targets, err := a.resolveUserMutationServers()
-			if err != nil {
-				return err
-			}
 			email := strings.TrimSpace(add.email)
 			if email == "" {
 				email = defaultUserEmail(add.username)
@@ -73,35 +69,10 @@ func (a *App) newUserAddCmd() *cobra.Command {
 				TagsCSV:          add.tags,
 			}
 
-			for _, srv := range targets {
-				if _, err := a.store.GetUser(a.ctx, srv.ID, add.username); err == nil {
-					return fmt.Errorf("user %s already exists on %s", add.username, srv.Name)
-				} else if !isNotFoundErr(err) {
-					return err
-				}
-			}
 			if err := a.refuseUserLike(add.username, email); err != nil {
 				return err
 			}
-
-			for _, srv := range targets {
-				user := template
-				user.ServerID = srv.ID
-				if err := a.addUserOnServer(srv, &user); err != nil {
-					return fmt.Errorf("add user on %s: %w", srv.Name, err)
-				}
-			}
-
-			if a.dryRun {
-				a.dryRunSummary()
-				return nil
-			}
-			if len(targets) == 1 {
-				fmt.Fprintf(a.output(), "user added: %s\n", add.username)
-			} else {
-				fmt.Fprintf(a.output(), "user added on %d servers: %s\n", len(targets), add.username)
-			}
-			return nil
+			return a.runUserChange(userChange{action: "add", username: add.username, user: template})
 		},
 	}
 	cmd.Flags().StringVar(&add.username, "username", "", "Username")
@@ -131,10 +102,6 @@ func (a *App) newUserExpirySetCmd() *cobra.Command {
 				return err
 			}
 			set.username = username
-			targets, err := a.resolveUserMutationServers()
-			if err != nil {
-				return err
-			}
 			expiry, err := model.ParseExpiryDate(set.date)
 			if err != nil {
 				return err
@@ -142,29 +109,7 @@ func (a *App) newUserExpirySetCmd() *cobra.Command {
 			if expiry == nil {
 				return fmt.Errorf("--date is required")
 			}
-			for _, srv := range targets {
-				if _, err := a.store.GetUser(a.ctx, srv.ID, set.username); err != nil {
-					if isNotFoundErr(err) {
-						return fmt.Errorf("user %s does not exist on %s", set.username, srv.Name)
-					}
-					return err
-				}
-			}
-			for _, srv := range targets {
-				if err := a.setUserExpiryOnServer(srv, set.username, expiry); err != nil {
-					return fmt.Errorf("set expiry on %s: %w", srv.Name, err)
-				}
-			}
-			if a.dryRun {
-				a.dryRunSummary()
-				return nil
-			}
-			if len(targets) == 1 {
-				fmt.Fprintf(a.output(), "expiry updated for user %s\n", set.username)
-			} else {
-				fmt.Fprintf(a.output(), "expiry updated for user %s on %d servers\n", set.username, len(targets))
-			}
-			return nil
+			return a.runUserChange(userChange{action: "expiry-set", username: set.username, expiry: expiry})
 		},
 	}
 	cmd.Flags().StringVar(&set.username, "username", "", "Username")
@@ -189,33 +134,7 @@ func (a *App) newUserExpiryClearCmd() *cobra.Command {
 				return err
 			}
 			clear.username = username
-			targets, err := a.resolveUserMutationServers()
-			if err != nil {
-				return err
-			}
-			for _, srv := range targets {
-				if _, err := a.store.GetUser(a.ctx, srv.ID, clear.username); err != nil {
-					if isNotFoundErr(err) {
-						return fmt.Errorf("user %s does not exist on %s", clear.username, srv.Name)
-					}
-					return err
-				}
-			}
-			for _, srv := range targets {
-				if err := a.setUserExpiryOnServer(srv, clear.username, nil); err != nil {
-					return fmt.Errorf("clear expiry on %s: %w", srv.Name, err)
-				}
-			}
-			if a.dryRun {
-				a.dryRunSummary()
-				return nil
-			}
-			if len(targets) == 1 {
-				fmt.Fprintf(a.output(), "expiry cleared for user %s\n", clear.username)
-			} else {
-				fmt.Fprintf(a.output(), "expiry cleared for user %s on %d servers\n", clear.username, len(targets))
-			}
-			return nil
+			return a.runUserChange(userChange{action: "expiry-clear", username: clear.username})
 		},
 	}
 	cmd.Flags().StringVar(&clear.username, "username", "", "Username")
@@ -238,33 +157,7 @@ func (a *App) newUserRemoveCmd() *cobra.Command {
 				return err
 			}
 			rm.username = username
-			targets, err := a.resolveUserMutationServers()
-			if err != nil {
-				return err
-			}
-			for _, srv := range targets {
-				if _, err := a.store.GetUser(a.ctx, srv.ID, rm.username); err != nil {
-					if isNotFoundErr(err) {
-						return fmt.Errorf("user %s does not exist on %s", rm.username, srv.Name)
-					}
-					return err
-				}
-			}
-			for _, srv := range targets {
-				if err := a.removeUserOnServer(srv, rm.username); err != nil {
-					return fmt.Errorf("remove user on %s: %w", srv.Name, err)
-				}
-			}
-			if a.dryRun {
-				a.dryRunSummary()
-				return nil
-			}
-			if len(targets) == 1 {
-				fmt.Fprintln(a.output(), "user removed")
-			} else {
-				fmt.Fprintf(a.output(), "user removed on %d servers\n", len(targets))
-			}
-			return nil
+			return a.runUserChange(userChange{action: "rm", username: rm.username})
 		},
 	}
 	cmd.Flags().StringVar(&rm.username, "username", "", "Username")
@@ -303,33 +196,7 @@ func (a *App) newUserSetEnabledCmd(enable bool) *cobra.Command {
 				return err
 			}
 			toggle.username = username
-			targets, err := a.resolveUserMutationServers()
-			if err != nil {
-				return err
-			}
-			for _, srv := range targets {
-				if _, err := a.store.GetUser(a.ctx, srv.ID, toggle.username); err != nil {
-					if isNotFoundErr(err) {
-						return fmt.Errorf("user %s does not exist on %s", toggle.username, srv.Name)
-					}
-					return err
-				}
-			}
-			for _, srv := range targets {
-				if err := a.setUserEnabledOnServer(srv, toggle.username, enable); err != nil {
-					return fmt.Errorf("set user %s on %s: %w", name, srv.Name, err)
-				}
-			}
-			if a.dryRun {
-				a.dryRunSummary()
-				return nil
-			}
-			if len(targets) == 1 {
-				fmt.Fprintf(a.output(), "user %s %sd\n", toggle.username, name)
-			} else {
-				fmt.Fprintf(a.output(), "user %s %sd on %d servers\n", toggle.username, name, len(targets))
-			}
-			return nil
+			return a.runUserChange(userChange{action: name, username: toggle.username, skipMissing: a.skipMissingUsers})
 		},
 	}
 	cmd.Flags().StringVar(&toggle.username, "username", "", "Username")

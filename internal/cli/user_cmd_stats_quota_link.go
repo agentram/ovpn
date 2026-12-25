@@ -155,33 +155,11 @@ func (a *App) newUserQuotaSetCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			targets, err := a.resolveUserMutationServers()
-			if err != nil {
-				return err
+			var quota *int64
+			if monthlyByte > 0 {
+				quota = &monthlyByte
 			}
-			for _, srv := range targets {
-				if _, err := a.store.GetUser(a.ctx, srv.ID, quotaSet.username); err != nil {
-					if isNotFoundErr(err) {
-						return fmt.Errorf("user %s does not exist on %s", quotaSet.username, srv.Name)
-					}
-					return err
-				}
-			}
-			for _, srv := range targets {
-				if err := a.setUserQuotaOnServer(srv, quotaSet.username, monthlyByte, quotaSet.enabled); err != nil {
-					return fmt.Errorf("quota set on %s: %w", srv.Name, err)
-				}
-			}
-			if a.dryRun {
-				a.dryRunSummary()
-				return nil
-			}
-			if len(targets) == 1 {
-				fmt.Fprintf(a.output(), "quota updated for user %s\n", quotaSet.username)
-			} else {
-				fmt.Fprintf(a.output(), "quota updated for user %s on %d servers\n", quotaSet.username, len(targets))
-			}
-			return nil
+			return a.runUserChange(userChange{action: "quota-set", username: quotaSet.username, quota: quota, enforce: quotaSet.enabled})
 		},
 	}
 	cmd.Flags().StringVar(&quotaSet.username, "username", "", "Username")

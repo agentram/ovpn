@@ -198,7 +198,8 @@ was missing. `ovpn doctor <server>` creates the directory and Xray starts within
 
 Managed subscriptions keep the profiles of the last verified deploy. If the archive is older
 than that deploy, those profiles and access changes made since the archive apply again only
-after the next deploy. Users disabled, expired or blocked locally stay out of subscriptions.
+after the next deploy. The restore names the users that changed since; those removed or disabled
+lose access at once, but run the deploy soon, because a restart of Xray loads the archive's users. Users disabled, expired or blocked locally stay out of subscriptions.
 A server removed with `server cleanup` returns to subscriptions only after a deploy.
 
 ### Which backups are kept

@@ -40,7 +40,8 @@ func (a *App) refuseUserLike(username, email string) error {
 
 // userPairs finds the pairs that a deploy of srv would bring to Xray. It reads local state only.
 func (a *App) userPairs(srv model.Server) ([]model.UserPair, error) {
-	users, _, _, err := a.canonicalUsersOnServer(srv)
+	wanted, err := a.canonicalUsersOnServer(srv)
+	users := wanted.users
 	if err != nil {
 		// The deploy reports this problem itself; the saved users can still be checked.
 		if users, err = a.store.ListUsers(a.ctx, srv.ID); err != nil {

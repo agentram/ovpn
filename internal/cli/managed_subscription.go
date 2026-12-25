@@ -11,11 +11,13 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
 
+	"ovpn/internal/backup"
 	"ovpn/internal/model"
 	"ovpn/internal/operations"
 	"ovpn/internal/subscription"
@@ -482,10 +484,47 @@ func (a *App) newManagedSubscriptionCmd(create bool) *cobra.Command {
 	return cmd
 }
 
+// BeforeApply checks what a new subscription needs and saves a user change for all servers,
+// so that the wanted state does not depend on which of them answer.
 func (d *deskControl) BeforeApply(ctx context.Context, plan operations.Plan) error {
-	if plan.Action != createSubscription {
+	if plan.Action == createSubscription {
+		if err := d.checkSubscriptionCreate(ctx, plan); err != nil {
+			return err
+		}
+	}
+	if !savedUserChange(plan.Action) {
 		return nil
 	}
+	request := nodeStepRequest(plan.Request)
+	a, err := d.instance(ctx, operations.Target{ID: "workspace"}, request.Action)
+	if err != nil {
+		return err
+	}
+	defer a.store.Close()
+	a.savingUserChange = true
+	a.resumingChange = d.resumedPlan == plan.ID
+	a.skipMissingUsers = plan.Action == disableSubscription
+	a.beforeUserSave = func() error {
+		_, _, err := backup.LocalBackup(d.dataDir, filepath.Join(d.dataDir, "backups"), backupReason(plan.Action))
+		return err
+	}
+	for _, target := range plan.Targets {
+		if raw, ok := strings.CutPrefix(target.ID, "node-"); ok {
+			id, err := strconv.ParseInt(raw, 10, 64)
+			if err != nil {
+				return operations.ErrInvalid
+			}
+			a.changeTargets = append(a.changeTargets, id)
+		}
+	}
+	cmd, err := prepareInvocation(a, request)
+	if err != nil {
+		return err
+	}
+	return cmd.RunE(cmd, request.Arguments)
+}
+
+func (d *deskControl) checkSubscriptionCreate(ctx context.Context, plan operations.Plan) error {
 	a, err := d.instance(ctx, operations.Target{ID: "workspace"}, plan.Action)
 	if err != nil {
 		return err

@@ -149,7 +149,7 @@ The old token stops working and the command prints a new URL. To stop delivery e
 ./ovpn subscription revoke --bundle-dir ./subscription-bundles --id <subscription-id>
 ```
 
-Revoking or rotating a subscription token stops future downloads. Already imported VPN credentials remain usable until the VPN user is disabled, removed or its credentials are changed. Use `user disable --username alice` or `user rm --username alice` to revoke VPN access across enabled servers, then refresh or revoke its published subscriptions.
+Revoking or rotating a subscription token stops future downloads. Already imported VPN credentials remain usable until the VPN user is disabled, removed or its credentials are changed. Use `user disable --username alice` or `user rm --username alice` to revoke VPN access across enabled servers. If the command names a server that still waits, [finish the change there](cli.md#when-a-server-does-not-answer). Then refresh or revoke its published subscriptions.
 
 ## Compatibility
 

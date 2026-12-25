@@ -77,10 +77,9 @@ func explainNotEmpty(srv model.Server, err error) error {
 }
 
 // explainHostKey adds what to do when the server shows an SSH host key that is not trusted,
-// which is expected after a reinstall. It connects once more, because the lock hides the reason.
-func (a *App) explainHostKey(srv model.Server, cause error) error {
-	_, err := a.execRemote(a.newRunner("server.hostkey"), sshFromServer(srv), presenceTimeout, "true")
-	if err == nil || !strings.Contains(err.Error(), "Host key verification failed") {
+// which is expected after a reinstall.
+func explainHostKey(srv model.Server, cause error) error {
+	if !strings.Contains(cause.Error(), "Host key verification failed") {
 		return fmt.Errorf("%s: %w", srv.Name, cause)
 	}
 	port := ""

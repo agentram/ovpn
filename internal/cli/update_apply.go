@@ -318,11 +318,11 @@ func (a *App) updateRestorePoint(srv model.Server) (updateRestorePoint, error) {
 	}
 	// The deploy can add users that the backup does not have. After a rollback the server then
 	// differs from the local record, so it is not recorded as deployed.
-	_, updates, adds, err := a.canonicalUsersOnServer(srv)
+	wanted, err := a.canonicalUsersOnServer(srv)
 	if err != nil {
 		return point, err
 	}
-	if state.Deploy == model.DeployCurrent && len(updates)+len(adds) == 0 {
+	if state.Deploy == model.DeployCurrent && wanted.changes.Empty() {
 		if point.settings, err = a.store.DeploySettingsHash(a.ctx, srv); err != nil {
 			return point, err
 		}
