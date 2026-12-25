@@ -14,6 +14,10 @@ var ErrStale = errors.New("STALE_PLAN")
 var ErrInvalid = errors.New("INVALID_PARAMS")
 var ErrUnavailable = errors.New("OPERATION_UNAVAILABLE")
 var ErrRuntimeAssetUnavailable = errors.New("RUNTIME_ASSET_UNAVAILABLE")
+var ErrSSHAccessFailed = errors.New("SSH_ACCESS_FAILED")
+
+// ErrServerNotReady means that a check before the installation failed and nothing was changed.
+var ErrServerNotReady = errors.New("SERVER_NOT_READY")
 
 type Field = api.Field
 type Action = api.Action

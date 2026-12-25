@@ -27,11 +27,14 @@ The files in a release are not signed by Apple or Microsoft. If you are not sure
 ./ovpn server test <server>
 ```
 
-This checks SSH access and passwordless `sudo`.
+This checks SSH access and everything the installation needs, and changes nothing. Each `FAIL` line has a hint; `server init` stops at the same problems before it changes the server. See [what is checked](cli.md#server-lifecycle).
 
 - **Host key is not known or changed.** Run `./ovpn server inspect --host <server-ip>` and compare the fingerprint with your provider's console. If a known key changed and you did not reinstall the server, stop and find out why.
 - **Permission denied.** `server add` uses your local user name and `~/.ssh/id_rsa` unless you set `--ssh-user` and `--ssh-identity`. Fix them with `./ovpn server set-ssh <server> --ssh-user root --ssh-identity <path>`.
-- **Port `443` is busy.** See what uses it with `sudo ss -lntup` on the server. OVPN needs this port.
+- **Administrator rights.** The user must be `root` or have passwordless `sudo`. `root` does not need the `sudo` program.
+- **Port `443` is busy.** The report names the program that uses it. Stop it or move it to another port: OVPN needs this one.
+- **The server is ARM64.** Set `OVPN_AGENT_GOARCH=arm64` and `OVPN_TELEGRAM_BOT_GOARCH=arm64` for `server init`, `deploy` and `update apply`.
+- **The clock is wrong.** Run `sudo timedatectl set-ntp true` on the server, and check the clock of your computer.
 - **Port `19000` or `19001` is busy.** Choose [another local port](security.md#loopback-conflict-policy).
 
 ## The server is unhealthy

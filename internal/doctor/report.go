@@ -17,6 +17,8 @@ const (
 )
 
 type Check struct {
+	// ID names the check for programs; only the checks before an installation have one.
+	ID      string   `json:"id,omitempty"`
 	Name    string   `json:"name"`
 	Status  Status   `json:"status"`
 	Message string   `json:"message"`
