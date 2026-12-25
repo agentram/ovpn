@@ -162,6 +162,7 @@ class ServerScriptTest(unittest.TestCase):
             "opt/ovpn/docker-compose.yml": "services:\n", "opt/ovpn/certs/fullchain.pem": "old",
             "opt/ovpn/delivery/invites/a": "claimed", "stub/running": "ovpn-xray\novpn-agent\novpn-prometheus\n",
             "stub/all": "ovpn-xray\novpn-agent\novpn-prometheus\n", "stub/volumes/ovpn_ovpn-agent-data/stats.db": "counters",
+            "stub/volumes/ovpn_ovpn-agent-data/agent.token": "token", "stub/volumes/ovpn_ovpn-agent-data/stats.db-wal": "old",
             "etc/letsencrypt/renewal-hooks/deploy/ovpn-camouflage-cert.sh":
                 f'domain="ovpn-web.example.test"\ncert_dir="{root}/opt/ovpn/certs"\ndocker ps | grep -qx ovpn-xray\n',
             "bin/docker": DOCKER,
@@ -211,12 +212,14 @@ class ServerScriptTest(unittest.TestCase):
         self.assertEqual(self.read("opt/xraykeeper/delivery/invites/a"), "claimed")
 
         (root / "stub/volumes/xraykeeper_xraykeeper-agent-data/stats.db").write_text("more")
+        (root / "stub/volumes/xraykeeper_xraykeeper-agent-data/stats.db-wal").unlink()
         cert = root / "opt/xraykeeper/certs/fullchain.pem"
         cert.write_text("renewed")
         later = cert.stat().st_mtime + 60
         os.utime(cert, (later, later))
         self.assertEqual(self.run_script("back")[0], 0, self.read("opt/ovpn-backups/before-xraykeeper/log"))
         self.assertEqual(self.read("stub/volumes/ovpn_ovpn-agent-data/stats.db"), "more")
+        self.assertEqual(sorted(p.name for p in (root / "stub/volumes/ovpn_ovpn-agent-data").iterdir()), ["agent.token", "stats.db"])
         self.assertEqual(self.read("opt/ovpn/certs/fullchain.pem"), "renewed")
         self.assertIn("ovpn-xray", self.read("stub/running"))
         self.assertTrue((root / "etc/letsencrypt/renewal-hooks/deploy/ovpn-camouflage-cert.sh").is_file())

@@ -172,9 +172,9 @@ back_() {
       say "copying the traffic counters back"
       to=$(volume_dir ovpn_ovpn-agent-data)
       rm -rf "$to/.back"
-      if mkdir "$to/.back" && cp -a "$from/." "$to/.back/"; then
-        rm -f "$to/stats.db" "$to/stats.db-wal" "$to/stats.db-shm"
-        cp -al "$to/.back/." "$to/"
+      # All files are on the disk before the old ones go.
+      if mkdir "$to/.back" && cp -a "$from/." "$to/.back/" &&
+        rm -f "$to/stats.db" "$to/stats.db-wal" "$to/stats.db-shm" && cp -alf "$to/.back/." "$to/"; then
         : >"$kept/counted"
       else
         failed "traffic counters"
