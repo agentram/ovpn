@@ -31,6 +31,35 @@ func markDeployed(t *testing.T, ctx context.Context, s *Store, id int64) {
 	}
 }
 
+func TestClearDeployForgetsOnlyTheDeploy(t *testing.T) {
+	ctx := context.Background()
+	s, err := Open(ctx, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	srv := mustAddStoreTestServer(t, ctx, s, storeCRUDServer("edge-a", model.ServerRoleVPN))
+	other := mustAddStoreTestServer(t, ctx, s, storeCRUDServer("edge-b", model.ServerRoleVPN))
+	markDeployed(t, ctx, s, srv.ID)
+	markDeployed(t, ctx, s, other.ID)
+	if err := s.ClearDeploy(ctx, srv.ID); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.GetServerByID(ctx, srv.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.LastDeployAt != nil || got.Host != srv.Host || got.RealityPrivateKey != srv.RealityPrivateKey {
+		t.Fatalf("after ClearDeploy: %+v", got)
+	}
+	if state := deployState(t, ctx, s, srv.ID); state.Deploy != model.DeployNever {
+		t.Fatalf("state: %+v", state)
+	}
+	if state := deployState(t, ctx, s, other.ID); state.Deploy != model.DeployCurrent {
+		t.Fatalf("another server changed: %+v", state)
+	}
+}
+
 func TestServerDeployStateFollowsSettingsThatNeedDeploy(t *testing.T) {
 	ctx := context.Background()
 	s, err := Open(ctx, t.TempDir())

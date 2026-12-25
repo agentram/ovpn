@@ -73,13 +73,20 @@ func (a *App) deployServer(srv model.Server, bootstrap bool) (err error) {
 	if err != nil {
 		return err
 	}
+	notEmpty := false
 	if bootstrap {
+		if notEmpty, err = a.prepareReinstall(&srv); err != nil {
+			return err
+		}
 		if err = deploy.BootstrapRemote(a.ctx, runner, sshCfg); err != nil {
 			return fmt.Errorf("bootstrap remote host %s for server %s: %w", srv.Host, srv.Name, err)
 		}
 	}
 	bundle, deployInput, err := a.renderDeployBundle(srv, agentBinary, telegramBotBinary)
 	if err != nil {
+		if notEmpty {
+			return explainNotEmpty(srv, err)
+		}
 		return err
 	}
 	defer deploy.CleanupBundle(bundle)
@@ -661,7 +668,7 @@ func (a *App) usersForRuntimeConfig(srv model.Server, users []model.User) ([]mod
 	}
 	status, err := a.fetchQuotaStatus(srv, "")
 	if err != nil {
-		return nil, fmt.Errorf("fetch remote quota status before rendering config on %s: %w", srv.Host, err)
+		return nil, &quotaStatusError{fmt.Errorf("fetch remote quota status before rendering config on %s: %w", srv.Host, err)}
 	}
 	blocked := make(map[string]model.QuotaUserStatus, len(status.Users))
 	for _, row := range status.Users {

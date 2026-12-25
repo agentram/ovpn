@@ -29,7 +29,7 @@ The files in a release are not signed by Apple or Microsoft. If you are not sure
 
 This checks SSH access and passwordless `sudo`.
 
-- **Host key is not known or changed.** Run `./ovpn server inspect --host <server-ip>` and compare the fingerprint with your provider's console. If a known key changed and you did not reinstall the server, stop and find out why.
+- **Host key is not known or changed.** Run `./ovpn server inspect --host <server-ip>` and compare the fingerprint with your provider's console. If a known key changed and you did not reinstall the server, stop and find out why. If you did, follow [reinstalled server](upgrades.md#reinstalled-server).
 - **Permission denied.** `server add` uses your local user name and `~/.ssh/id_rsa` unless you set `--ssh-user` and `--ssh-identity`. Fix them with `./ovpn server set-ssh <server> --ssh-user root --ssh-identity <path>`.
 - **Port `443` is busy.** See what uses it with `sudo ss -lntup` on the server. OVPN needs this port.
 - **Port `19000` or `19001` is busy.** Choose [another local port](security.md#loopback-conflict-policy).

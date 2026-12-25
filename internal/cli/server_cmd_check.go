@@ -216,7 +216,7 @@ func (a *App) newServerSetSSHCmd() *cobra.Command {
 	cmd.Flags().StringVar(&user, "ssh-user", "", "SSH user")
 	cmd.Flags().IntVar(&port, "ssh-port", 0, "SSH port")
 	cmd.Flags().StringVar(&identity, "ssh-identity", "", "SSH identity path, or empty to use the agent")
-	cmd.Flags().StringVar(&fingerprint, "trust-fingerprint", "", "Reviewed SHA256 host fingerprint for a new SSH port")
+	cmd.Flags().StringVar(&fingerprint, "trust-fingerprint", "", "Reviewed SHA256 host fingerprint for a new SSH port or a reinstalled server")
 	return cmd
 }
 
