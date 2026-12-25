@@ -29,7 +29,7 @@ The files in a release are not signed by Apple or Microsoft. If you are not sure
 
 This checks SSH access and passwordless `sudo`.
 
-- **Host key is not known or changed.** Run `./ovpn server inspect --host <server-ip>` and compare the fingerprint with your provider's console. If a known key changed and you did not reinstall the server, stop and find out why.
+- **Host key is not known or changed.** Run `./ovpn server inspect --host <server-ip>` and compare the fingerprint with your provider's console. If a known key changed and you did not reinstall the server, stop and find out why. If you did, follow [reinstalled server](upgrades.md#reinstalled-server).
 - **Permission denied.** `server add` uses your local user name and `~/.ssh/id_rsa` unless you set `--ssh-user` and `--ssh-identity`. Fix them with `./ovpn server set-ssh <server> --ssh-user root --ssh-identity <path>`.
 - **Two users are taken for one.** Xray ignores letter case in user names and emails, so `Dan` and `dan` cannot share a server. Remove one with `./ovpn user rm --username dan`, add this person again under another name and send the new link. The other user stays connected.
 - **`Xray says: ...`** This is the reason why Xray refused the configuration. The running server was not changed.

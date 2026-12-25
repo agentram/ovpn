@@ -219,6 +219,44 @@ same server does not remove the new archives.
 In addition, each deploy copies the previous server files to `/opt/ovpn-backups/ovpn-<time>`; the last
 7 copies stay.
 
+## Reinstalled server
+
+Use this when the provider reinstalled the system and the address stayed the same. Everything that OVPN needs is on your computer: users, keys, links and settings. The backups in `/opt/ovpn-backups` were on the server and are gone with it.
+
+1. The server has a new SSH host key. Compare the fingerprint with the provider's console, then trust it:
+
+   ```bash
+   ./ovpn server inspect --host <address>
+   ./ovpn server set-ssh <server> --trust-fingerprint <SHA256:...>
+   ```
+
+   If the second command answers `SSH_ACCESS_FAILED`, check that the server accepts your SSH key. Then remove the old host key with `ssh-keygen -R <address> -f ~/.ovpn/known_hosts` and repeat; for a port other than 22 write `'[<address>]:<port>'`.
+2. If you prepared the host with Ansible, run the same playbooks again. The self-SNI profile and subscription delivery need this: their certificate was on the server.
+3. Install OVPN and check the result:
+
+   ```bash
+   ./ovpn server init <server>
+   ./ovpn doctor <server>
+   ```
+
+`init` first checks over SSH that nothing of OVPN is on the server, and then says that it installs from the state on this computer. Links and subscriptions keep working. What changes:
+
+- **Traffic counters are lost.** Every user starts from zero, also those who were over the limit and had no access. To keep a person out, run `ovpn user disable` before `init`.
+- **Subscriptions** are copied to the server again if it delivers them. Devices activated after the last `ovpn subscription sync` need a new setup code.
+- **A server pool** needs no change: a pool server comes back with the same address and keys. A reinstalled entry is installed with the same commands.
+- **Monitoring** and the Telegram bot are not started. Set them up [again](monitoring.md).
+
+`deploy` does not install on an empty server; it tells you to run `init`.
+
+If `init` stops with `fetch remote quota status`, the server is not empty or could not be checked, and nothing was replaced. OVPN needs the list of users over their limit from the agent, or they would get access back. If the server was not reinstalled, run `ovpn restart <server>` or [restore a backup](#rollback-runbook). If it was, an earlier attempt may have left files. Look at them, and delete them only when you are sure that they are not needed:
+
+```bash
+ssh <ssh-user>@<address> 'sudo ls -A /opt/ovpn /opt/ovpn-backups; sudo docker ps -a; sudo docker volume ls'
+ssh <ssh-user>@<address> 'sudo rm -rf /opt/ovpn /opt/ovpn-backups'
+```
+
+Then start again from step 2.
+
 ## Decommission runbook
 
 1. Backup old server.

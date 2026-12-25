@@ -22,6 +22,7 @@ import (
 
 	"ovpn/internal/backup"
 	"ovpn/internal/defaults"
+	"ovpn/internal/deploy"
 	"ovpn/internal/doctor"
 	"ovpn/internal/ha"
 	"ovpn/internal/haproxy"
@@ -517,18 +518,22 @@ func (d *deskControl) Backup(ctx context.Context, p operations.Plan, target oper
 		return err
 	}
 	// A registered, uninitialised node has no remote runtime to back up. After `server set-host`
-	// the record looks deployed while the new host is still empty, so init always checks.
-	if p.Action == "server.init" || (server.LastDeployAt == nil && p.Action == "server.ha-apply") {
-		state, e := a.newRunner("server.detect").Exec(ctx, sshFromServer(*server), "if sudo -n test -d /opt/ovpn; then printf present; else printf absent; fi")
+	// or a reinstall the record looks deployed while the host is empty, so init always checks.
+	installs := p.Action == "server.init" || server.LastDeployAt == nil && p.Action == "server.ha-apply"
+	if installs || p.Action == "deploy" || p.Action == "server.ha-apply" {
+		presence, e := a.serverPresence(*server)
 		if e != nil {
 			return e
 		}
-		if strings.TrimSpace(state.Stdout) == "absent" {
+		if presence == deploy.PresenceAbsent && !installs {
+			return refuseEmptyServer(*server)
+		}
+		if presence == deploy.PresenceUnknown && server.LastDeployAt != nil && installs {
+			return fmt.Errorf("could not check whether OVPN is installed on %s (%s): sudo or Docker does not answer there", server.Name, server.Host)
+		}
+		if presence != deploy.PresencePresent && installs {
 			_, _, e := backup.LocalBackup(d.dataDir, filepath.Join(d.dataDir, "backups"), backupReason(p.Action))
 			return e
-		}
-		if strings.TrimSpace(state.Stdout) != "present" {
-			return errors.New("BACKUP_FAILED")
 		}
 	}
 	if p.Action == "update.apply" {
@@ -873,6 +878,9 @@ func (d *deskControl) Lock(ctx context.Context, p operations.Plan, target operat
 		lease, release, err = a.newRunner("operation.lock").Lock(ctx, sshFromServer(*server))
 		return err
 	})
+	if err != nil {
+		err = a.explainHostKey(*server, err)
+	}
 	return lease, release, err
 }
 

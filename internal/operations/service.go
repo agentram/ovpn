@@ -309,12 +309,21 @@ func (s *Service) execute(ctx context.Context, journal *journal, r record, recov
 			if ctx.Err() != nil {
 				return ctx.Err()
 			}
+			// fail ends a step that has changed nothing yet.
+			fail := func(code string, err error) error {
+				return update(func() {
+					step.State, step.Code = "failed", code
+					if ctx.Err() == nil {
+						s.failures[r.Plan.ID] = err
+					}
+				})
+			}
 			executeStep := func() error {
 				stepCtx := ctx
 				if locker, ok := s.backend.(TargetLocker); ok && r.Plan.Mutation {
 					lease, release, e := locker.Lock(ctx, r.Plan, step.Target)
 					if e != nil {
-						return update(func() { step.State, step.Code = "failed", "SERVER_BUSY" })
+						return fail("SERVER_BUSY", e)
 					}
 					defer release()
 					stepCtx = lease
@@ -323,7 +332,7 @@ func (s *Service) execute(ctx context.Context, journal *journal, r record, recov
 					return err
 				}
 				if err := s.backend.Backup(stepCtx, r.Plan, step.Target); err != nil {
-					return update(func() { step.State, step.Code = "failed", "BACKUP_FAILED" })
+					return fail("BACKUP_FAILED", err)
 				}
 				if err := update(func() { step.State = "applying" }); err != nil {
 					return err

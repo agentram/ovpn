@@ -56,6 +56,7 @@ The SSH calls of one command share one connection per server through OpenSSH con
 | List backups and their reasons | `./ovpn server backup list <server>` |
 | Restore runtime | `./ovpn server restore <server> --remote-path /opt/ovpn-backups/<archive>.tgz` |
 | Cleanup runtime | `./ovpn server cleanup <server> --confirm CLEANUP` |
+| Install again after the provider reinstalled the server | [Reinstalled server](upgrades.md#reinstalled-server) |
 | Move a server to a new address | `./ovpn server set-host <server> --host <new-address> --trust-fingerprint <SHA256:...>` |
 | Remove a server from local state | `./ovpn server remove <server> --confirm <server>` |
 
@@ -142,7 +143,7 @@ Cleanup defaults are conservative:
 ./ovpn server init <server>
 ```
 
-`server init` installs the runtime on the new host with the stored keys and users. Add `--ssh-port` to `set-host` when the new host uses another SSH port. If the server delivers subscriptions and they cannot be copied to the new host, `init` stops before it installs the runtime there; repeat it, or add `--allow-empty-delivery`.
+`server init` installs the runtime on the new host with the stored keys and users; traffic counters stay on the old host, so every user starts from zero. Add `--ssh-port` to `set-host` when the new host uses another SSH port. If the server delivers subscriptions and they cannot be copied to the new host, `init` stops before it installs the runtime there; repeat it, or add `--allow-empty-delivery`.
 
 If the domain is the old address itself, `--move-domain` is required and every user must refresh the subscription.
 

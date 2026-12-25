@@ -53,6 +53,8 @@ Quota-related metrics are rolling-window semantics:
 - `ovpn_agent_user_quota_percent`
 - `ovpn_agent_user_quota_blocked`
 
+The agent applies a traffic block again in every collection cycle, so a restart of Xray or of the server gives access back for one cycle at most. The notification comes only when a block starts or ends.
+
 Expiry-related metrics:
 
 - `ovpn_agent_user_expiry_timestamp_seconds`
