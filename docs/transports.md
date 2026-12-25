@@ -1,6 +1,6 @@
 # Connection profiles
 
-`ovpn` keeps the original TCP/REALITY profile for compatibility:
+`xraykeeper` keeps the original TCP/REALITY profile for compatibility:
 
 ```text
 vless-reality-tcp-vision = VLESS / TCP / REALITY / xtls-rprx-vision on 443/tcp
@@ -17,17 +17,17 @@ Transport profiles make that explicit: keep the default compatibility profile li
 | `vless-reality-tcp-vision` | default | `443/tcp` | VLESS + REALITY. Works with the most clients. |
 | `vless-tcp-tls-selfsni-web` | camouflage | `443/tcp` | TLS with a real certificate and an ordinary web page for other visitors. Cannot run next to REALITY: both need `443/tcp`. |
 | `vless-xhttp-vlessenc` | fallback | `13180/tcp` | XHTTP with VLESS Encryption: forward secrecy and replay protection. Not a defence against traffic analysis by itself. |
-| `vless-xhttp-plain` | fallback | `13179/tcp` | XHTTP without transport security. Works in O Tunnel; [newer apps refuse it](#plain-xhttp). The last fallback. |
+| `vless-xhttp-plain` | fallback | `13179/tcp` | XHTTP without transport security. Works in XrayKeeper Tunnel; [newer apps refuse it](#plain-xhttp). The last fallback. |
 
-The former `vless-reality-xhttp` and `vless-ws-tls-web` profiles are removed from the supported profile set. When an old local database contains one of those names, `ovpn` drops it while normalizing the server record; it is not listed, rendered, or available for new links. No manual cleanup command is required.
+The former `vless-reality-xhttp` and `vless-ws-tls-web` profiles are removed from the supported profile set. When an old local database contains one of those names, `xraykeeper` drops it while normalizing the server record; it is not listed, rendered, or available for new links. No manual cleanup command is required.
 
 ### Plain XHTTP
 
 Since July 2026, apps on Xray refuse VLESS without TLS or VLESS Encryption to a public address, so
-`vless-xhttp-plain` works only in O Tunnel and in apps with an older core. Use
+`vless-xhttp-plain` works only in XrayKeeper Tunnel and in apps with an older core. Use
 `vless-xhttp-vlessenc` instead: it has the same shape and is encrypted.
 
-- A new managed subscription link leaves the profile out when the server offers another one. O Tunnel
+- A new managed subscription link leaves the profile out when the server offers another one. XrayKeeper Tunnel
   gets it with a setup code. Add `--plain-xhttp` to `user subscription create` or `issue` to list it.
 - Subscriptions created before this change and links that people already use stay as they are.
 - `doctor` gives a hint while the plain profile is on and the encrypted one is off.
@@ -39,23 +39,23 @@ An HA proxy does not support `vless-xhttp-vlessenc`; use `vless-tcp-tls-selfsni-
 The fallback profiles are not magic. They give you controlled A/B testing and faster rotation when a network path degrades.
 The `vless-xhttp-plain` profile deliberately has `security=none`, `path=/`, and no REALITY parameters because it matches simple XHTTP profiles seen working in the field. That means Xray does not add REALITY/TLS transport security on this profile. HTTPS destinations inside the tunnel are still protected by HTTPS, but the VLESS/XHTTP transport itself is not protected like the REALITY profiles. Use it only when that tradeoff is acceptable, and keep monitoring whether it remains reliable for your users.
 
-The `vless-tcp-tls-selfsni-web` profile is different from both REALITY and plain XHTTP. It uses a real certificate for the same domain that clients connect to. Xray owns public `443/tcp`, valid VLESS clients pass through the TLS inbound, and ordinary or invalid HTTPS traffic falls back to an internal `ovpn-web` static site. This improves probing behavior because `https://<domain>/` returns a normal page, but it is not a guarantee that the traffic shape cannot be classified.
+The `vless-tcp-tls-selfsni-web` profile is different from both REALITY and plain XHTTP. It uses a real certificate for the same domain that clients connect to. Xray owns public `443/tcp`, valid VLESS clients pass through the TLS inbound, and ordinary or invalid HTTPS traffic falls back to an internal `xraykeeper-web` static site. This improves probing behavior because `https://<domain>/` returns a normal page, but it is not a guarantee that the traffic shape cannot be classified.
 
-`vless-xhttp-vlessenc` uses XHTTP `mode=auto` and Xray's `mlkem768x25519plus.native` VLESS Encryption mode. The server-side decryption value and client-side encryption value are different secrets. ovpn generates them once per VPN cluster, stores them encrypted in local state, and includes only the client value in links and QR codes. Generation runs over SSH on the selected server with its pinned Xray Docker image, so the operator workstation does not need Docker. Do not copy a server-side decryption value into a client or support request.
+`vless-xhttp-vlessenc` uses XHTTP `mode=auto` and Xray's `mlkem768x25519plus.native` VLESS Encryption mode. The server-side decryption value and client-side encryption value are different secrets. xraykeeper generates them once per VPN cluster, stores them encrypted in local state, and includes only the client value in links and QR codes. Generation runs over SSH on the selected server with its pinned Xray Docker image, so the operator workstation does not need Docker. Do not copy a server-side decryption value into a client or support request.
 
 ## Enable and Test
 
 List profiles:
 
 ```bash
-./ovpn server profile list <server>
+./xraykeeper server profile list <server>
 ```
 
 Enable an extra profile, here VLESS Encryption + XHTTP. Open its port through the host baseline first:
 
 ```yaml
 # ansible/inventories/production/host_vars/<server-hostname>.yml
-ovpn_firewall_extra_tcp_ports:
+xraykeeper_firewall_extra_tcp_ports:
   - 13180
 ```
 
@@ -64,14 +64,14 @@ cd ansible
 ANSIBLE_CONFIG=ansible.cfg ansible-playbook -i inventories/production/hosts.yml playbooks/host-maintenance.yml --limit <server-hostname>
 cd ..
 
-./ovpn server profile enable <server> vless-xhttp-vlessenc
-./ovpn deploy <server>
-./ovpn doctor <server>
+./xraykeeper server profile enable <server> vless-xhttp-vlessenc
+./xraykeeper deploy <server>
+./xraykeeper doctor <server>
 ```
 
-This profile is confirmed with O Tunnel and Mihomo. Treat Streisand, Happ, and Hiddify as unconfirmed until they import the link and pass real traffic tests with the installed client version.
+This profile is confirmed with XrayKeeper Tunnel and Mihomo. Treat Streisand, Happ, and Hiddify as unconfirmed until they import the link and pass real traffic tests with the installed client version.
 
-Self-SNI owns `443/tcp`, so switch to it instead of enabling it next to TCP/REALITY. The Ansible security role prepares the certificate, firewall and fallback site; the profile change happens in local ovpn state and is applied by deploy.
+Self-SNI owns `443/tcp`, so switch to it instead of enabling it next to TCP/REALITY. The Ansible security role prepares the certificate, firewall and fallback site; the profile change happens in local xraykeeper state and is applied by deploy.
 
 This works for both `vpn` and `proxy` servers. On a proxy, use its own domain and certificate; preset routing and HAProxy failover stay in place. Attached VPN backends must keep `vless-reality-tcp-vision` enabled on `443/tcp`: self-SNI changes only the client-to-proxy connection.
 
@@ -79,9 +79,9 @@ Point the domain's DNS records at the server and allow inbound `80/tcp` and `443
 
 ```yaml
 # ansible/inventories/production/host_vars/<server-hostname>.yml
-ovpn_camouflage_enabled: true
-ovpn_camouflage_domain: vpn-a.example.net
-ovpn_camouflage_cert_email: ops@example.net
+xraykeeper_camouflage_enabled: true
+xraykeeper_camouflage_domain: vpn-a.example.net
+xraykeeper_camouflage_cert_email: ops@example.net
 ```
 
 ```bash
@@ -90,10 +90,10 @@ cd ansible
 ANSIBLE_CONFIG=ansible.cfg ansible-playbook -i inventories/production/hosts.yml playbooks/security.yml --limit <server-hostname>
 cd ..
 
-./ovpn server profile switch <server> vless-tcp-tls-selfsni-web
-./ovpn config validate --server <server>
-./ovpn deploy <server>
-./ovpn doctor <server>
+./xraykeeper server profile switch <server> vless-tcp-tls-selfsni-web
+./xraykeeper config validate --server <server>
+./xraykeeper deploy <server>
+./xraykeeper doctor <server>
 
 # Invalid or ordinary HTTPS traffic should see a normal fallback page.
 curl --fail --show-error https://<domain>/
@@ -106,28 +106,28 @@ If an earlier init reset it, rerun the security playbook above to restore the
 Generate a profile-specific link:
 
 ```bash
-./ovpn user link --server <server> --username alice --profile vless-reality-tcp-vision
-./ovpn user qr --server <server> --username alice --profile vless-tcp-tls-selfsni-web --out ~/Downloads/alice-tls.png
-./ovpn user qr --server <server> --username alice --profile vless-xhttp-vlessenc --out ~/Downloads/alice-vlessenc.png
+./xraykeeper user link --server <server> --username alice --profile vless-reality-tcp-vision
+./xraykeeper user qr --server <server> --username alice --profile vless-tcp-tls-selfsni-web --out ~/Downloads/alice-tls.png
+./xraykeeper user qr --server <server> --username alice --profile vless-xhttp-vlessenc --out ~/Downloads/alice-vlessenc.png
 ```
 
 REALITY and TLS links default to `fp=firefox`. Existing profiles already imported by users do not change.
 Operators can still generate explicit variants:
 
 ```bash
-./ovpn user link --server <server> --username alice --profile vless-reality-tcp-vision --fingerprint chrome
-./ovpn user qr --server <server> --username alice --profile vless-reality-tcp-vision --fingerprint safari --spider-x /assets/alice.js --out ~/Downloads/alice-safari.png
-./ovpn user export --server <server> --username alice --profile vless-reality-tcp-vision --fingerprints firefox,safari,chrome --out ~/Downloads
+./xraykeeper user link --server <server> --username alice --profile vless-reality-tcp-vision --fingerprint chrome
+./xraykeeper user qr --server <server> --username alice --profile vless-reality-tcp-vision --fingerprint safari --spider-x /assets/alice.js --out ~/Downloads/alice-safari.png
+./xraykeeper user export --server <server> --username alice --profile vless-reality-tcp-vision --fingerprints firefox,safari,chrome --out ~/Downloads
 ```
 
 REALITY links accept `firefox`, `chrome`, `safari` and `random`. Xray 26.9.8 and later refuses other fingerprints on a REALITY server, because they do not always send a post-quantum key. TLS links accept all values.
 
-`--spider-x` is only for REALITY profiles. If omitted, ovpn generates a stable per-user path, so re-running link export does not create a different client profile each time.
+`--spider-x` is only for REALITY profiles. If omitted, xraykeeper generates a stable per-user path, so re-running link export does not create a different client profile each time.
 If you want the client spider to start from the target site's root or from a known real path, pass it explicitly, for example `--spider-x /`.
 For compatibility checks with older imported REALITY profiles, use `--legacy-reality`; it generates the previous client shape with `fp=chrome` and no `spx`:
 
 ```bash
-./ovpn user qr --server <server> --username alice --profile vless-reality-tcp-vision --legacy-reality --out ~/Downloads/alice-reality-legacy.png
+./xraykeeper user qr --server <server> --username alice --profile vless-reality-tcp-vision --legacy-reality --out ~/Downloads/alice-reality-legacy.png
 ```
 
 Profile-specific client fields:
@@ -139,20 +139,20 @@ Profile-specific client fields:
 | `vless-xhttp-plain` | no | no | none |
 | `vless-xhttp-vlessenc` | no | no | none |
 
-Passing an unsupported field fails before ovpn prints a link or writes a QR code.
+Passing an unsupported field fails before xraykeeper prints a link or writes a QR code.
 For example, `--spider-x` with `vless-tcp-tls-selfsni-web` fails because self-SNI uses normal TLS and fallback routing, not REALITY spidering.
 
 Export all enabled profiles for a user:
 
 ```bash
-./ovpn user export --server <server> --username alice --all-profiles --out ~/Downloads
+./xraykeeper user export --server <server> --username alice --all-profiles --out ~/Downloads
 ```
 
 Optionally switch the default profile used by `user link` when no `--profile` is passed:
 
 ```bash
-./ovpn server profile switch <server> vless-xhttp-vlessenc
-./ovpn deploy <server>
+./xraykeeper server profile switch <server> vless-xhttp-vlessenc
+./xraykeeper deploy <server>
 ```
 
 Do this only after testing with real clients. Switching the primary profile does not change already issued links; it only changes future link generation when `--profile` is omitted.
@@ -161,9 +161,9 @@ Keep the old profile enabled during testing.
 After users have migrated, disable a non-primary profile and redeploy:
 
 ```bash
-./ovpn server profile disable <server> vless-reality-tcp-vision
-./ovpn deploy <server>
-./ovpn doctor <server>
+./xraykeeper server profile disable <server> vless-reality-tcp-vision
+./xraykeeper deploy <server>
+./xraykeeper doctor <server>
 ```
 
 `disable` updates local desired state only. Old links for that profile keep working until the next successful deploy removes the Xray inbound.
@@ -178,7 +178,7 @@ Link and QR commands fail early when a requested profile is unknown or disabled.
 - `reality_server_name` must be covered by the TLS certificate presented by `reality_target`.
 - The target should be stable, reachable from the VPN host, and behave like a normal high-traffic HTTPS service.
 - Region-specific or “domestic” targets can make one network better and another worse; test them deliberately.
-- Changing target/SNI requires updating server config, running `ovpn deploy`, and issuing fresh REALITY links.
+- Changing target/SNI requires updating server config, running `xraykeeper deploy`, and issuing fresh REALITY links.
 
 ### Check a target and choose another one
 
@@ -187,9 +187,9 @@ client connection reaches it too. When the site changes its TLS settings or is b
 connect. Check it from both ends, because the server and your users see different networks:
 
 ```bash
-ovpn server reality check <server>
-ovpn server reality check <server> --target www.example.com
-ovpn server reality suggest <server>
+xraykeeper server reality check <server>
+xraykeeper server reality check <server> --target www.example.com
+xraykeeper server reality suggest <server>
 ```
 
 The commands change nothing. They look at the site from the server over SSH and from your computer,
@@ -216,7 +216,7 @@ paying customers. A site is suggested only when both ends see no problem; the fi
 that answers the server fastest, because a near site looks natural. The list is a start: a site in the
 network or country of the server can be better, so check your own idea with `--target`.
 
-The command to apply the suggestion is printed at the end. `ovpn doctor <server>` repeats the TLS
+The command to apply the suggestion is printed at the end. `xraykeeper doctor <server>` repeats the TLS
 part of the check from the server and warns when the target stops working.
 
 ### Change the target
@@ -226,8 +226,8 @@ and short ID remain cluster identity parameters, while target/SNI can be changed
 on one test server without blocking its deployment:
 
 ```bash
-ovpn server set-reality-target <server> www.trip.com
-ovpn deploy <server>
+xraykeeper server set-reality-target <server> www.trip.com
+xraykeeper deploy <server>
 ```
 
 The command changes local desired state until `deploy` is run. Generate new
@@ -251,7 +251,7 @@ transport does.
 Check the target from both ends when investigating a REALITY failure:
 
 ```bash
-ovpn server reality check <server>
+xraykeeper server reality check <server>
 ```
 
 The target must be reachable from the VPN host and its certificate must cover
@@ -280,10 +280,10 @@ refuse clients that report an old version, including some based on sing-box. On 
 update Xray, or set the minimum explicitly:
 
 ```bash
-ovpn server backup <server>
-ovpn server set-reality-min-client-version <server> 1.0.0
-ovpn deploy <server>
-ovpn doctor <server>
+xraykeeper server backup <server>
+xraykeeper server set-reality-min-client-version <server> 1.0.0
+xraykeeper deploy <server>
+xraykeeper doctor <server>
 ```
 
 Existing links remain valid. The setting survives init, redeploy, updates and user changes; new
@@ -306,17 +306,17 @@ Client support differs by transport and version:
 
 - TCP + REALITY + vision is the compatibility baseline.
 - XHTTP is newer. Test the exact client and version before sending it broadly.
-- Plain XHTTP works in O Tunnel. Apps on Xray released since July 2026 import it but refuse to connect.
-- VLESS Encryption + XHTTP requires a client implementation that supports the generated `encryption` parameter. O Tunnel and Mihomo are confirmed; other clients are not yet confirmed.
+- Plain XHTTP works in XrayKeeper Tunnel. Apps on Xray released since July 2026 import it but refuse to connect.
+- VLESS Encryption + XHTTP requires a client implementation that supports the generated `encryption` parameter. XrayKeeper Tunnel and Mihomo are confirmed; other clients are not yet confirmed.
 - TCP/TLS self-SNI needs a real certificate and a client that supports VLESS TCP TLS with vision flow. It is useful when you want the domain to answer like an ordinary HTTPS endpoint.
 - WS/TLS with a real web front is a separate implementation step, not just another link parameter.
 
 When a user reports “connected, but nothing loads”, compare profiles instead of guessing:
 
 ```bash
-./ovpn user diagnose --server <server> --username alice --since 24h
-./ovpn user debug start --server <server> --username alice --duration 15m
-./ovpn user debug show --server <server> --username alice --since 15m
+./xraykeeper user diagnose --server <server> --username alice --since 24h
+./xraykeeper user debug start --server <server> --username alice --duration 15m
+./xraykeeper user debug show --server <server> --username alice --since 15m
 ```
 
 Look for whether the server sees accepted connections, rejected connections, destination attempts, and source-network changes. If accepted counts rise but traffic stalls, the problem is likely after the profile reaches Xray.
@@ -324,11 +324,11 @@ Look for whether the server sees accepted connections, rejected connections, des
 ## Operational Notes
 
 - Do not promise that any profile is unblockable. Treat profiles as resilience tools.
-- Avoid opening ports you do not use; `ovpn` exposes extra Xray ports only for enabled deployable profiles.
+- Avoid opening ports you do not use; `xraykeeper` exposes extra Xray ports only for enabled deployable profiles.
 - Do not enable VLESS Encryption on the self-SNI profile: Xray's VLESS `decryption` setting is incompatible with the fallback model used by that profile.
 - Use separate users for separate people/devices when you need meaningful diagnostics.
 - REALITY failed-auth traffic is handled by its configured target. A local fake website is only technically correct for a separate TLS/WebSocket web-front design.
-- The self-SNI profile uses Xray VLESS TCP/TLS fallback. Per Xray's fallback model, fallback is available for VLESS/Trojan TCP+TLS and forwards failed auth or non-VLESS traffic to the configured destination. In `ovpn`, that destination is the internal `ovpn-web` sidecar.
+- The self-SNI profile uses Xray VLESS TCP/TLS fallback. Per Xray's fallback model, fallback is available for VLESS/Trojan TCP+TLS and forwards failed auth or non-VLESS traffic to the configured destination. In `xraykeeper`, that destination is the internal `xraykeeper-web` sidecar.
 
 References:
 

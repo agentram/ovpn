@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"ovpn/internal/ssh/sshtest"
+	"xraykeeper/internal/ssh/sshtest"
 )
 
 func TestMuxSharesOneConnectionPerServerAndCleansUp(t *testing.T) {

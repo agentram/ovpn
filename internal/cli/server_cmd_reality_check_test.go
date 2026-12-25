@@ -12,10 +12,10 @@ import (
 	"testing"
 	"time"
 
-	"ovpn/internal/doctor"
-	"ovpn/internal/model"
-	"ovpn/internal/realitytarget"
-	"ovpn/internal/ssh"
+	"xraykeeper/internal/doctor"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/realitytarget"
+	"xraykeeper/internal/ssh"
 )
 
 const goodRealityFromServer = `|exit=0
@@ -93,7 +93,7 @@ func TestRealityCheckShowsBothEndsAndChangesNothing(t *testing.T) {
 	}
 
 	out, err = runReality(t, app, "check", "main", "--target", "shop.example.com")
-	if err != nil || !strings.Contains(out, "Nothing was changed") || !strings.Contains(out, "ovpn server set-reality-target main shop.example.com:443\n") {
+	if err != nil || !strings.Contains(out, "Nothing was changed") || !strings.Contains(out, "xraykeeper server set-reality-target main shop.example.com:443\n") {
 		t.Fatalf("%v\n%s", err, out)
 	}
 	srv, err := app.store.GetServerByName(app.ctx, "main")
@@ -115,7 +115,7 @@ func TestRealityCheckFindsASiteThatIsBlockedOnlyHere(t *testing.T) {
 	if report.Status != realitytarget.StatusProblem || report.Computer.Status != realitytarget.StatusProblem || report.Server.Status != realitytarget.StatusOK {
 		t.Errorf("%+v", report)
 	}
-	if out, _ = runReality(t, app, "check", "main"); !strings.Contains(out, "Only this computer sees a problem") || !strings.Contains(out, "ovpn server reality suggest main") {
+	if out, _ = runReality(t, app, "check", "main"); !strings.Contains(out, "Only this computer sees a problem") || !strings.Contains(out, "xraykeeper server reality suggest main") {
 		t.Errorf("no explanation:\n%s", out)
 	}
 }
@@ -162,7 +162,7 @@ func TestRealitySuggestPicksOnlySitesThatBothEndsReach(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"Now in use:", "Suggested: a.example.com:443. It answers the server in 12 ms", "The current target works too", "ovpn server set-reality-target main a.example.com:443\n", "the site cannot be reached"} {
+	for _, want := range []string{"Now in use:", "Suggested: a.example.com:443. It answers the server in 12 ms", "The current target works too", "xraykeeper server set-reality-target main a.example.com:443\n", "the site cannot be reached"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("missing %q in\n%s", want, out)
 		}

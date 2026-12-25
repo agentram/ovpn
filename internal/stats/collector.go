@@ -7,8 +7,8 @@ import (
 	"sync"
 	"time"
 
-	"ovpn/internal/store/remote"
-	"ovpn/internal/xrayapi"
+	"xraykeeper/internal/store/remote"
+	"xraykeeper/internal/xrayapi"
 )
 
 type Observer interface {

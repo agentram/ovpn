@@ -41,7 +41,7 @@ build_pdf() {
 }
 
 if [ "$#" -gt 0 ]; then
-  build_pdf "${OVPN_CLIENTS_MD:-docs/clients.md}" "$1"
+  build_pdf "${XRAYKEEPER_CLIENTS_MD:-docs/clients.md}" "$1"
 else
   build_pdf docs/clients.md docs/clients.pdf
   build_pdf docs/clients-ru.md docs/clients-ru.pdf

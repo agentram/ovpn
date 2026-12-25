@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"time"
 
-	"ovpn/internal/model"
-	"ovpn/internal/store/local"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/store/local"
 )
 
 // workspace creates a two-node inventory with different eligible identities and

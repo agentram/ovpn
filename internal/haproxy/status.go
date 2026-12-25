@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"ovpn/internal/haproxy/api"
+	"xraykeeper/internal/haproxy/api"
 
 	"github.com/prometheus/common/expfmt"
 	prommodel "github.com/prometheus/common/model"
@@ -85,9 +85,9 @@ func Parse(reader io.Reader) (Status, error) {
 		if labels["proxy"] != "foreign_backends" || metric.GetGauge().GetValue() != 1 {
 			continue
 		}
-		node := strings.TrimPrefix(labels["server"], "ovpn_node_")
+		node := strings.TrimPrefix(labels["server"], "xraykeeper_node_")
 		id, e := strconv.ParseInt(node, 10, 64)
-		if e != nil || id <= 0 || labels["server"] != "ovpn_node_"+strconv.FormatInt(id, 10) {
+		if e != nil || id <= 0 || labels["server"] != "xraykeeper_node_"+strconv.FormatInt(id, 10) {
 			continue
 		}
 		if !strings.Contains("|UP|DOWN|MAINT|DRAIN|NOLB|", "|"+labels["state"]+"|") {

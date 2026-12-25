@@ -73,10 +73,10 @@ def response(url):
 class Lab:
     def __init__(self, directory):
         self.directory = directory
-        self.worker = directory / "ovpn"
+        self.worker = directory / "xraykeeper"
         self.fixture = directory / "fixture"
         self.workspace = directory / "workspace"
-        command("go", "build", "-o", self.worker, "./cmd/ovpn", timeout=240)
+        command("go", "build", "-o", self.worker, "./cmd/xraykeeper", timeout=240)
         command("go", "build", "-o", self.fixture, "./tests/e2e/fixture", timeout=240)
 
     def cli(self, *args, fail=None, workspace=None, timeout=45):
@@ -221,7 +221,7 @@ def cli(lab, tools):
             lab.cli("observe", "install", tool, timeout=180)
         command("go", "test", "-v", "./internal/integrations", "-run",
                 "^TestInstalledToolsCarryHTTPSWithoutDirectFallback$", "-count=1",
-                env={**os.environ, "OVPN_TEST_TOOL_STATE": str(lab.workspace)}, timeout=180)
+                env={**os.environ, "XRAYKEEPER_TEST_TOOL_STATE": str(lab.workspace)}, timeout=180)
 
 
 def main():
@@ -229,7 +229,7 @@ def main():
     parser.add_argument("suite", choices=("cli",))
     parser.add_argument("--tools", action="store_true", help="install and exercise real pinned Checker and Knife binaries")
     args = parser.parse_args()
-    with tempfile.TemporaryDirectory(prefix="ovpn-e2e-") as directory:
+    with tempfile.TemporaryDirectory(prefix="xraykeeper-e2e-") as directory:
         cli(Lab(Path(directory)), args.tools)
 
 

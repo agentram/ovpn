@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"ovpn/internal/model"
+	"xraykeeper/internal/model"
 )
 
 func TestServerProfileDisableRemovesNonPrimaryProfile(t *testing.T) {
@@ -62,7 +62,7 @@ func TestServerProfileDisableRejectsPrimaryProfile(t *testing.T) {
 	}
 	for _, want := range []string{
 		"cannot disable primary profile " + model.TransportProfileRealityTCPVision + " on main",
-		"ovpn server profile switch main <other-profile>",
+		"xraykeeper server profile switch main <other-profile>",
 		"then redeploy",
 	} {
 		if !strings.Contains(err.Error(), want) {
@@ -129,7 +129,7 @@ func TestServerProfileEnableRejectsTLSSelfSNIRealityConflict(t *testing.T) {
 	}
 	for _, want := range []string{
 		"profile " + model.TransportProfileTLSSelfSNIWeb + " conflicts with an enabled 443/tcp profile on main",
-		"ovpn server profile switch main " + model.TransportProfileTLSSelfSNIWeb,
+		"xraykeeper server profile switch main " + model.TransportProfileTLSSelfSNIWeb,
 		"then redeploy",
 	} {
 		if !strings.Contains(err.Error(), want) {

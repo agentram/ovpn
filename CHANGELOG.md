@@ -4,6 +4,19 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog and this repository uses plain semantic versions without a `v` prefix.
 
+## 2.0.0
+
+- OVPN is now XrayKeeper: the command `xraykeeper`, the settings `XRAYKEEPER_*`, the workspace
+  `~/.xraykeeper`, the server folder `/opt/xraykeeper`, containers, metrics and Ansible variables (#170).
+  There are no aliases for the old names.
+- This version does not update a server of 1.x in place. `scripts/move-from-ovpn.py` moves the workspace
+  (#171) and then each server (#172), with a break of about a minute per server, and can go back.
+  Links, QR codes, users, keys, subscriptions and traffic counters stay the same. Grafana and Prometheus
+  start with an empty history. See [the guide](docs/upgrades.md#move-from-ovpn-1x).
+- A user who gets access back when the 30-day traffic window moves on keeps it after a restart of Xray
+  or the server (#174). A user over the limit is blocked again within a minute after a restart.
+- The name of a connection in an app starts with `xraykeeper-` in links made from now on.
+
 ## 1.24.0
 
 - Removing or changing a user while a server is down is saved for all servers at once (#137). The

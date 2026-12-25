@@ -108,7 +108,7 @@ func TestManagedBundleJSONCompatibility(t *testing.T) {
   "version": 1,
   "id": "` + id + `",
   "owner": "fixture",
-  "title": "ovpn",
+  "title": "xraykeeper",
   "token_hash": "` + tokenHash(token) + `",
   "entries": ` + entries + `,
   "managed_key": "` + tokenHash("managed-identity") + `",` + extra + `

@@ -13,13 +13,13 @@ import (
 	"testing"
 	"time"
 
-	"ovpn/internal/deploy"
-	"ovpn/internal/model"
-	"ovpn/internal/ssh"
+	"xraykeeper/internal/deploy"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/ssh"
 )
 
 func TestLocalBackupRestore(t *testing.T) {
-	tmp, err := os.MkdirTemp("", "ovpn-backup-")
+	tmp, err := os.MkdirTemp("", "xraykeeper-backup-")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,7 +57,7 @@ func TestBuildManifest(t *testing.T) {
 	t.Parallel()
 
 	now := time.Date(2026, 4, 5, 12, 0, 0, 0, time.UTC)
-	m := BuildManifest("main", "server", "/tmp/a.tgz", "deadbeef", "/opt/ovpn-backups/a.tgz", "alice", now)
+	m := BuildManifest("main", "server", "/tmp/a.tgz", "deadbeef", "/opt/xraykeeper-backups/a.tgz", "alice", now)
 	if m.Version != 1 || m.ServerName != "main" || m.Type != "server" {
 		t.Fatalf("unexpected manifest: %+v", m)
 	}
@@ -107,15 +107,15 @@ func TestLocalBackupExcludesNestedBackupDir(t *testing.T) {
 func TestBuildRemoteScripts(t *testing.T) {
 	t.Parallel()
 
-	backup := buildRemoteBackupScript("/opt/ovpn-backups/main-20260405T120000.tgz")
-	restore := buildRemoteRestoreScript("/opt/ovpn-backups/main-20260405T120000.tgz", "/opt/ovpn-backups/example-before-restore.tgz")
+	backup := buildRemoteBackupScript("/opt/xraykeeper-backups/main-20260405T120000.tgz")
+	restore := buildRemoteRestoreScript("/opt/xraykeeper-backups/main-20260405T120000.tgz", "/opt/xraykeeper-backups/example-before-restore.tgz")
 
-	for _, want := range []string{"ovpn-agent-data", "sudo cp -a", "sudo rm -rf \"$TMP/stack/logs\"", "tar -czf", "umask 077", "mv -T", "find /opt/ovpn-backups -maxdepth 1 -type f -name '*.tgz'"} {
+	for _, want := range []string{"xraykeeper-agent-data", "sudo cp -a", "sudo rm -rf \"$TMP/stack/logs\"", "tar -czf", "umask 077", "mv -T", "find /opt/xraykeeper-backups -maxdepth 1 -type f -name '*.tgz'"} {
 		if !strings.Contains(backup, want) {
 			t.Fatalf("backup script missing %q: %q", want, backup)
 		}
 	}
-	for _, want := range []string{"sudo tar -xzf", "sudo rm -rf /opt/ovpn", "ovpn-agent-data", "sudo install -d -m 0770 -o 65532 -g 65532 /opt/ovpn/logs"} {
+	for _, want := range []string{"sudo tar -xzf", "sudo rm -rf /opt/xraykeeper", "xraykeeper-agent-data", "sudo install -d -m 0770 -o 65532 -g 65532 /opt/xraykeeper/logs"} {
 		if !strings.Contains(restore, want) {
 			t.Fatalf("restore script missing %q: %q", want, restore)
 		}
@@ -133,7 +133,7 @@ func TestRemoteBackupRestoreUseRunnerAndWrapErrors(t *testing.T) {
 	if err != nil {
 		t.Fatalf("remote backup: %v", err)
 	}
-	if !strings.HasPrefix(remotePath, "/opt/ovpn-backups/manual.main-") {
+	if !strings.HasPrefix(remotePath, "/opt/xraykeeper-backups/manual.main-") {
 		t.Fatalf("unexpected remote backup path=%q", remotePath)
 	}
 	if err := RemoteRestore(ctx, runner, cfg, server, remotePath); err != nil {
@@ -144,7 +144,7 @@ func TestRemoteBackupRestoreUseRunnerAndWrapErrors(t *testing.T) {
 func TestLocalBackupCapturesCommittedWALAndNeverFollowsSymlinks(t *testing.T) {
 	ctx := context.Background()
 	data := t.TempDir()
-	db, err := sql.Open("sqlite", filepath.Join(data, "ovpn.db"))
+	db, err := sql.Open("sqlite", filepath.Join(data, "xraykeeper.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -171,7 +171,7 @@ func TestLocalBackupCapturesCommittedWALAndNeverFollowsSymlinks(t *testing.T) {
 	if err = LocalRestore(restored, archive); err != nil {
 		t.Fatal(err)
 	}
-	copy, err := sql.Open("sqlite", filepath.Join(restored, "ovpn.db"))
+	copy, err := sql.Open("sqlite", filepath.Join(restored, "xraykeeper.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -185,24 +185,24 @@ func TestLocalBackupCapturesCommittedWALAndNeverFollowsSymlinks(t *testing.T) {
 	}
 }
 func TestRemoteRestoreRejectsShellInput(t *testing.T) {
-	if err := RemoteRestore(context.Background(), &ssh.Runner{DryRun: true}, ssh.Config{}, model.Server{}, "/opt/ovpn-backups/x.tgz;touch injected"); err == nil {
+	if err := RemoteRestore(context.Background(), &ssh.Runner{DryRun: true}, ssh.Config{}, model.Server{}, "/opt/xraykeeper-backups/x.tgz;touch injected"); err == nil {
 		t.Fatal("accepted shell input")
 	}
 }
 
 func TestBackupNamesAndRestoreOrderingProtectExistingRuntime(t *testing.T) {
 	for _, name := range []string{"Friendly server", "server; echo unsafe", "../../backup", "用户服务器"} {
-		path := "/opt/ovpn-backups/" + archiveName(name, 1) + "-sample.tgz"
+		path := "/opt/xraykeeper-backups/" + archiveName(name, 1) + "-sample.tgz"
 		if !safeArchivePath(path) {
 			t.Fatal("server label escaped its archive name")
 		}
 	}
-	script := buildRemoteRestoreScript("/opt/ovpn-backups/main.tgz", "/opt/ovpn-backups/example-before-restore.tgz")
+	script := buildRemoteRestoreScript("/opt/xraykeeper-backups/main.tgz", "/opt/xraykeeper-backups/example-before-restore.tgz")
 	verified := strings.Index(script, "sha256sum -c")
 	stopped := strings.Index(script, "docker-compose.yml down")
-	replaced := strings.Index(script, "sudo rm -rf /opt/ovpn")
+	replaced := strings.Index(script, "sudo rm -rf /opt/xraykeeper")
 	staged := strings.Index(script, "sudo tar -xzf")
-	snapshot := strings.Index(script, "if sudo test -d /opt/ovpn; then snapshot ")
+	snapshot := strings.Index(script, "if sudo test -d /opt/xraykeeper; then snapshot ")
 	started := strings.Index(script, "up -d --force-recreate")
 	listed := strings.Index(script, "ARCHIVE")
 	if verified < 0 || staged <= verified || snapshot <= staged || stopped <= snapshot ||
@@ -218,7 +218,7 @@ func TestRemoteBackupAndRestoreScriptsParseBeforeExecution(t *testing.T) {
 	if _, err := exec.LookPath("sh"); err != nil {
 		t.Skip("requires a POSIX shell")
 	}
-	for _, script := range []string{buildRemoteBackupScript("/opt/ovpn-backups/example.tgz"), buildRemoteRestoreScript("/opt/ovpn-backups/example.tgz", "/opt/ovpn-backups/example-before-restore.tgz")} {
+	for _, script := range []string{buildRemoteBackupScript("/opt/xraykeeper-backups/example.tgz"), buildRemoteRestoreScript("/opt/xraykeeper-backups/example.tgz", "/opt/xraykeeper-backups/example-before-restore.tgz")} {
 		command := exec.Command("sh", "-n")
 		command.Stdin = strings.NewReader(script)
 		if out, err := command.CombinedOutput(); err != nil {

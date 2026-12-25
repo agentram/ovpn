@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"ovpn/internal/model"
-	"ovpn/internal/operations"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/operations"
 
 	"github.com/spf13/cobra"
 )

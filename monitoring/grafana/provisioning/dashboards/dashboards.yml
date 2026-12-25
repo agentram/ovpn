@@ -1,9 +1,9 @@
 apiVersion: 1
 
 providers:
-  - name: ovpn-dashboards
+  - name: xraykeeper-dashboards
     orgId: 1
-    folder: ovpn
+    folder: xraykeeper
     type: file
     disableDeletion: false
     updateIntervalSeconds: 30

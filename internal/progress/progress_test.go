@@ -49,11 +49,11 @@ func TestMessageHidesHostsAndAddresses(t *testing.T) {
 		"ssh: connect to host node-1.example.net port 22: timed out": "ssh: connect to host [host] port 22: timed out",
 		"dial tcp 2001:db8::1 port 443: refused":                     "dial tcp [address] port 443: refused",
 		"dial fe80:0:0:0:200:f8ff:fe21:67cf: no route":               "dial [address]: no route",
-		"write /opt/ovpn/xray/config.json: permission denied":        "write /opt/ovpn/xray/config.json: permission denied",
+		"write /opt/xraykeeper/xray/config.json: permission denied":  "write /opt/xraykeeper/xray/config.json: permission denied",
 		"at 12:30:45 the agent returned 502":                         "at 12:30:45 the agent returned 502",
 		"route 2001:db8:: unreachable, net 2001:db8::/32.":           "route [address] unreachable, net [address]/32.",
 		"fetch https://get.example.sh/install.sh failed":             "fetch https://[host]/install.sh failed",
-		"open /var/lib/ovpn.d/state.sqlite: busy":                    "open /var/lib/ovpn.d/state.sqlite: busy",
+		"open /var/lib/xraykeeper.d/state.sqlite: busy":              "open /var/lib/xraykeeper.d/state.sqlite: busy",
 		"config.persist: context.DeadlineExceeded":                   "config.persist: context.DeadlineExceeded",
 		"run ./scripts/setup.sh":                                     "run ./scripts/setup.sh",
 	}

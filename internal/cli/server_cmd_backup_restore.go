@@ -9,10 +9,10 @@ import (
 	"github.com/jedib0t/go-pretty/v6/table"
 	"github.com/spf13/cobra"
 
-	"ovpn/internal/backup"
-	"ovpn/internal/model"
-	"ovpn/internal/progress"
-	"ovpn/internal/telegrambot"
+	"xraykeeper/internal/backup"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/progress"
+	"xraykeeper/internal/telegrambot"
 )
 
 // newServerBackupCmd builds the `server backup` command that snapshots the remote runtime.
@@ -58,7 +58,7 @@ func (a *App) newServerBackupListCmd() *cobra.Command {
 			}
 			fmt.Fprintf(a.output(), "Backups on %s:\n%s\n", srv.Name, renderBackupTable(remote))
 			if len(remote) > 0 {
-				fmt.Fprintf(a.output(), "restore one with `ovpn server restore %s --remote-path <archive>`\n", srv.Name)
+				fmt.Fprintf(a.output(), "restore one with `xraykeeper server restore %s --remote-path <archive>`\n", srv.Name)
 			}
 			return nil
 		},
@@ -121,7 +121,7 @@ func (a *App) backupServer(name string, reason backup.Reason) (rec model.BackupR
 			Event:    "backup",
 			Status:   status,
 			Severity: severity,
-			Source:   "ovpn-cli",
+			Source:   "xraykeeper-cli",
 			Message:  message,
 		})
 	}()
@@ -190,7 +190,7 @@ func (a *App) newServerRestoreCmd() *cobra.Command {
 					Event:    "restore",
 					Status:   status,
 					Severity: severity,
-					Source:   "ovpn-cli",
+					Source:   "xraykeeper-cli",
 					Message:  message,
 				})
 			}()

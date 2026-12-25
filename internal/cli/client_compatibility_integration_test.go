@@ -22,20 +22,20 @@ import (
 	"testing"
 	"time"
 
-	"ovpn/internal/clientcfg"
-	"ovpn/internal/defaults"
-	"ovpn/internal/deploy"
-	"ovpn/internal/model"
-	"ovpn/internal/probe"
-	"ovpn/internal/subscription"
-	"ovpn/internal/xraycfg"
+	"xraykeeper/internal/clientcfg"
+	"xraykeeper/internal/defaults"
+	"xraykeeper/internal/deploy"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/probe"
+	"xraykeeper/internal/subscription"
+	"xraykeeper/internal/xraycfg"
 )
 
 // This opt-in regression uses synthetic identities and an isolated Docker network.
 // Only image downloads need Internet access; tunnel traffic stays in the fixture.
 func TestClientCoreCompatibility(t *testing.T) {
-	if os.Getenv("OVPN_TEST_CLIENT_COMPAT") != "1" {
-		t.Skip("set OVPN_TEST_CLIENT_COMPAT=1 to test client cores with Docker")
+	if os.Getenv("XRAYKEEPER_TEST_CLIENT_COMPAT") != "1" {
+		t.Skip("set XRAYKEEPER_TEST_CLIENT_COMPAT=1 to test client cores with Docker")
 	}
 	images := map[string]string{
 		"xray":      defaults.DefaultXrayImage(""),
@@ -48,7 +48,7 @@ func TestClientCoreCompatibility(t *testing.T) {
 			mustCompatibilityDocker(t, "pull", image)
 		}
 	}
-	network := fmt.Sprintf("ovpn-client-compat-%d", time.Now().UnixNano())
+	network := fmt.Sprintf("xraykeeper-client-compat-%d", time.Now().UnixNano())
 	mustCompatibilityDocker(t, "network", "create", network)
 	t.Cleanup(func() { _, _ = compatibilityDocker("network", "rm", network) })
 	certDir, err := writeValidationTLSSelfSNICertificate()
@@ -62,12 +62,12 @@ func TestClientCoreCompatibility(t *testing.T) {
   ssl_protocols TLSv1.3;
   ssl_certificate /fixture/fullchain.pem;
   ssl_certificate_key /fixture/privkey.pem;
-  location / { return 200 "ovpn-client-compatibility\n"; }
+  location / { return 200 "xraykeeper-client-compatibility\n"; }
 }`
 	writeCompatibilityFile(t, filepath.Join(certDir, "nginx.conf"), []byte(nginx))
 	fixture := network + "-fixture"
 	startCompatibilityContainer(t, fixture, network, []string{
-		"--network-alias", "ovpn-target.invalid", "--user", "0:0",
+		"--network-alias", "xraykeeper-target.invalid", "--user", "0:0",
 		"-p", "127.0.0.1::443",
 		"-v", certDir + ":/fixture:ro", "-v", filepath.Join(certDir, "nginx.conf") + ":/etc/nginx/conf.d/default.conf:ro",
 		defaults.DefaultWebImage,
@@ -82,7 +82,7 @@ func TestClientCoreCompatibility(t *testing.T) {
 		t.Fatal("invalid fixture certificate")
 	}
 	fixturePort := strings.TrimSpace(mustCompatibilityDocker(t, "port", fixture, "443"))
-	if err := waitCompatibilityFixture(fixturePort, roots, "ovpn-validation.invalid"); err != nil {
+	if err := waitCompatibilityFixture(fixturePort, roots, "xraykeeper-validation.invalid"); err != nil {
 		t.Fatal(err)
 	}
 	key, err := ecdh.X25519().GenerateKey(rand.Reader)
@@ -95,11 +95,11 @@ func TestClientCoreCompatibility(t *testing.T) {
 		t.Fatal(err)
 	}
 	serverContainer := network + "-server"
-	srv.Domain = "ovpn-validation.invalid"
+	srv.Domain = "xraykeeper-validation.invalid"
 	srv.RealityPrivateKey = base64.RawURLEncoding.EncodeToString(key.Bytes())
 	srv.RealityPublicKey = base64.RawURLEncoding.EncodeToString(key.PublicKey().Bytes())
-	srv.RealityServerName = "ovpn-validation.invalid"
-	srv.RealityTarget = "ovpn-target.invalid:443"
+	srv.RealityServerName = "xraykeeper-validation.invalid"
+	srv.RealityTarget = "xraykeeper-target.invalid:443"
 	if err := app.store.UpdateServer(app.ctx, srv); err != nil {
 		t.Fatal(err)
 	}
@@ -204,7 +204,7 @@ func TestClientCoreCompatibility(t *testing.T) {
 			defer tunnel.Close()
 			result, checkErr := probe.Check(context.Background(), probe.Options{
 				URL: "https://" + fixtureIP + "/", ExpectedStatus: 200, Timeout: 8 * time.Second,
-				MaxBodyBytes: 1024, RootCAs: roots, ServerName: "ovpn-validation.invalid",
+				MaxBodyBytes: 1024, RootCAs: roots, ServerName: "xraykeeper-validation.invalid",
 			}, tunnel.DialContext)
 			if result.Success != wantPass {
 				t.Fatalf("native/%s traffic passed=%v, want %v: %v", fingerprint, result.Success, wantPass, checkErr)
@@ -264,7 +264,7 @@ func TestClientCoreCompatibility(t *testing.T) {
 				time.Sleep(100 * time.Millisecond)
 			}
 		}
-		transport := &http.Transport{Proxy: http.ProxyURL(&url.URL{Scheme: "socks5", Host: port}), TLSClientConfig: &tls.Config{RootCAs: roots, ServerName: "ovpn-validation.invalid", MinVersion: tls.VersionTLS13}}
+		transport := &http.Transport{Proxy: http.ProxyURL(&url.URL{Scheme: "socks5", Host: port}), TLSClientConfig: &tls.Config{RootCAs: roots, ServerName: "xraykeeper-validation.invalid", MinVersion: tls.VersionTLS13}}
 		defer transport.CloseIdleConnections()
 		client := &http.Client{Transport: transport, Timeout: 8 * time.Second}
 		response, requestErr := client.Get("https://" + fixtureIP + "/")
@@ -272,7 +272,7 @@ func TestClientCoreCompatibility(t *testing.T) {
 		if requestErr == nil {
 			body, err := io.ReadAll(response.Body)
 			_ = response.Body.Close()
-			passed = err == nil && response.StatusCode == http.StatusOK && string(body) == "ovpn-client-compatibility\n"
+			passed = err == nil && response.StatusCode == http.StatusOK && string(body) == "xraykeeper-client-compatibility\n"
 		}
 		if !wantPass && core == "sing-box" {
 			logs, _ := compatibilityDocker("logs", name)
@@ -290,7 +290,7 @@ func TestClientCoreCompatibility(t *testing.T) {
 	t.Run("native-default-policy", func(t *testing.T) { check(t, "native", "firefox", true) })
 	t.Run("subscription-default-policy", func(t *testing.T) { check(t, "native-subscription", "firefox", true) })
 	t.Run("sing-box-default-policy", func(t *testing.T) { check(t, "sing-box", "chrome", true) })
-	// Links from before 1.22.0 do not ask Mihomo for the post-quantum key; `ovpn update` warns about it.
+	// Links from before 1.22.0 do not ask Mihomo for the post-quantum key; `xraykeeper update` warns about it.
 	t.Run("mihomo-old-link-refused", func(t *testing.T) { check(t, "mihomo-old-link", "chrome", false) })
 	renderServer("26.3.27", true)
 	mustCompatibilityDocker(t, "restart", serverContainer)
@@ -366,7 +366,7 @@ func waitCompatibilityFixture(address string, roots *x509.CertPool, serverName s
 		if err == nil {
 			body, readErr := io.ReadAll(io.LimitReader(response.Body, 1024))
 			_ = response.Body.Close()
-			if readErr == nil && response.StatusCode == http.StatusOK && string(body) == "ovpn-client-compatibility\n" {
+			if readErr == nil && response.StatusCode == http.StatusOK && string(body) == "xraykeeper-client-compatibility\n" {
 				return nil
 			}
 		}
@@ -387,7 +387,7 @@ func TestCompatibilityFixtureWaitsForExpectedHTTPSResponse(t *testing.T) {
 		case 2:
 			_, _ = io.WriteString(w, "wrong fixture")
 		default:
-			_, _ = io.WriteString(w, "ovpn-client-compatibility\n")
+			_, _ = io.WriteString(w, "xraykeeper-client-compatibility\n")
 		}
 	}))
 	defer server.Close()

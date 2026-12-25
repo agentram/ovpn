@@ -8,7 +8,7 @@ import (
 	"sync"
 	"time"
 
-	"ovpn/internal/store/remote"
+	"xraykeeper/internal/store/remote"
 )
 
 const DefaultQuotaWindow = 30 * 24 * time.Hour

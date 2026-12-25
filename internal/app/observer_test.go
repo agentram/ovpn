@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"ovpn/internal/app/dto"
-	"ovpn/internal/model"
-	"ovpn/internal/store/local"
+	"xraykeeper/internal/app/dto"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/store/local"
 )
 
 func TestObservationUsesClientOnlyStateAndRejectsInactiveIdentities(t *testing.T) {

@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"ovpn/internal/model"
+	"xraykeeper/internal/model"
 )
 
 func TestCounterAndAggregates(t *testing.T) {

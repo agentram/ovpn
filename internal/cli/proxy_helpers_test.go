@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"ovpn/internal/model"
+	"xraykeeper/internal/model"
 )
 
 func TestEnsureProxyGeodataAssetsRequiresPairedOverrides(t *testing.T) {
@@ -17,11 +17,11 @@ func TestEnsureProxyGeodataAssetsRequiresPairedOverrides(t *testing.T) {
 	if err := os.WriteFile(geositePath, []byte("geosite"), 0o644); err != nil {
 		t.Fatalf("write geosite: %v", err)
 	}
-	t.Setenv("OVPN_PROXY_GEOSITE_PATH", geositePath)
-	t.Setenv("OVPN_PROXY_GEOIP_PATH", "")
+	t.Setenv("XRAYKEEPER_PROXY_GEOSITE_PATH", geositePath)
+	t.Setenv("XRAYKEEPER_PROXY_GEOIP_PATH", "")
 
 	_, _, err := app.ensureProxyGeodataAssets(*proxy)
-	if err == nil || !strings.Contains(err.Error(), "OVPN_PROXY_GEOIP_PATH is required") {
+	if err == nil || !strings.Contains(err.Error(), "XRAYKEEPER_PROXY_GEOIP_PATH is required") {
 		t.Fatalf("expected paired override error, got %v", err)
 	}
 }
@@ -38,8 +38,8 @@ func TestEnsureProxyGeodataAssetsUsesExplicitOverrides(t *testing.T) {
 	if err := os.WriteFile(geoipPath, []byte("geoip"), 0o644); err != nil {
 		t.Fatalf("write geoip: %v", err)
 	}
-	t.Setenv("OVPN_PROXY_GEOSITE_PATH", geositePath)
-	t.Setenv("OVPN_PROXY_GEOIP_PATH", geoipPath)
+	t.Setenv("XRAYKEEPER_PROXY_GEOSITE_PATH", geositePath)
+	t.Setenv("XRAYKEEPER_PROXY_GEOIP_PATH", geoipPath)
 
 	gotGeosite, gotGeoip, err := app.ensureProxyGeodataAssets(*proxy)
 	if err != nil {
@@ -272,8 +272,8 @@ func TestCheckProxyTopologyWarnsWhenGeodataIsStale(t *testing.T) {
 	}
 
 	app := newGlobalUsersTestApp(t)
-	t.Setenv("OVPN_PROXY_GEOSITE_PATH", geositePath)
-	t.Setenv("OVPN_PROXY_GEOIP_PATH", geoipPath)
+	t.Setenv("XRAYKEEPER_PROXY_GEOSITE_PATH", geositePath)
+	t.Setenv("XRAYKEEPER_PROXY_GEOIP_PATH", geoipPath)
 	proxy := addServerBackendTestServer(t, app, "proxy-ru", model.ServerRoleProxy, "proxy-pub", "")
 	backend := addServerBackendTestServer(t, app, "backend-a", model.ServerRoleVPN, "vpn-pub", "svc-a")
 	if err := app.store.UpsertProxyBackend(app.ctx, &model.ProxyBackend{

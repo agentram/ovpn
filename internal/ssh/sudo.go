@@ -7,12 +7,12 @@ import (
 
 // sudoHelperDir holds the stand-in for sudo on servers that have none. It is outside the
 // default PATH, so nothing but our own commands finds it.
-var sudoHelperDir = "/usr/local/lib/ovpn"
+var sudoHelperDir = "/usr/local/lib/xraykeeper"
 
 // sudoHelper runs its arguments. The remote commands use no sudo option but -n; any other one
 // could change what runs, so it is refused.
 const sudoHelper = `#!/bin/sh
-# Written by ovpn: this server has no sudo, and root does not need it.
+# Written by xraykeeper: this server has no sudo, and root does not need it.
 if [ "${1-}" = -n ]; then shift; fi
 case "${1-}" in
   -*) echo "this option of sudo needs the sudo package: $1" >&2; exit 1 ;;
@@ -41,9 +41,9 @@ func remoteCommand(ctx context.Context, cfg Config, cmd string) string {
 // same time never see half of it.
 func sudoHelperPrefix(dir string) string {
 	return `if [ "$(id -u)" = 0 ] && ! command -v sudo >/dev/null 2>&1; then
-ovpn_sudo='` + sudoHelper + `'
-if [ "$(cat ` + dir + `/sudo 2>/dev/null)" != "$ovpn_sudo" ]; then
-(umask 022; mkdir -p ` + dir + ` && printf '%s\n' "$ovpn_sudo" >` + dir + `/sudo.$$ && chmod 755 ` + dir + `/sudo.$$ && mv -f ` + dir + `/sudo.$$ ` + dir + `/sudo)
+xraykeeper_sudo='` + sudoHelper + `'
+if [ "$(cat ` + dir + `/sudo 2>/dev/null)" != "$xraykeeper_sudo" ]; then
+(umask 022; mkdir -p ` + dir + ` && printf '%s\n' "$xraykeeper_sudo" >` + dir + `/sudo.$$ && chmod 755 ` + dir + `/sudo.$$ && mv -f ` + dir + `/sudo.$$ ` + dir + `/sudo)
 fi
 PATH=` + dir + `:$PATH; export PATH
 fi

@@ -17,8 +17,8 @@ import (
 
 	_ "modernc.org/sqlite"
 
-	"ovpn/internal/observation"
-	"ovpn/internal/util"
+	"xraykeeper/internal/observation"
+	"xraykeeper/internal/util"
 )
 
 type record struct {

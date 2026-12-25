@@ -10,10 +10,10 @@ import (
 	"testing"
 	"time"
 
-	"ovpn/internal/doctor"
-	"ovpn/internal/model"
-	"ovpn/internal/operations"
-	"ovpn/internal/ssh"
+	"xraykeeper/internal/doctor"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/operations"
+	"xraykeeper/internal/ssh"
 )
 
 const (
@@ -148,7 +148,7 @@ func TestExistingPairIsReportedBeforeADeployTouchesTheServer(t *testing.T) {
 			t.Fatal("the pair was deployed")
 		}
 		requireBothNames(t, err.Error())
-		if !strings.Contains(err.Error(), "ovpn user rm --username") {
+		if !strings.Contains(err.Error(), "xraykeeper user rm --username") {
 			t.Fatalf("no way to fix it: %v", err)
 		}
 	}
@@ -175,7 +175,7 @@ func TestDoctorReportsAnExistingPair(t *testing.T) {
 	}
 	for _, check := range report.Checks {
 		if check.Name == "User names" {
-			if check.Status != doctor.StatusFail || !strings.Contains(check.Hint, "ovpn user rm") {
+			if check.Status != doctor.StatusFail || !strings.Contains(check.Hint, "xraykeeper user rm") {
 				t.Fatalf("unexpected check: %+v", check)
 			}
 			requireBothNames(t, check.Message)

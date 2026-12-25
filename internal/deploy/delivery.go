@@ -9,21 +9,21 @@ const DeliveryListen = "127.0.0.1:8088"
 // RemoteDeliveryDir holds bundles pushed from the control workspace and invitation state.
 const RemoteDeliveryDir = RemoteDir + "/delivery"
 
-const deliveryService = `  ovpn-delivery:
-    image: ${OVPN_AGENT_IMAGE}
-    container_name: ovpn-delivery
+const deliveryService = `  xraykeeper-delivery:
+    image: ${XRAYKEEPER_AGENT_IMAGE}
+    container_name: xraykeeper-delivery
     restart: unless-stopped
-    command: ["/usr/local/bin/ovpn-agent", "delivery", "--listen", "` + DeliveryListen + `", "--bundle-dir", "/srv/delivery/bundles", "--invite-dir", "/srv/delivery/invites"]
-    network_mode: "service:ovpn-web"
+    command: ["/usr/local/bin/xraykeeper-agent", "delivery", "--listen", "` + DeliveryListen + `", "--bundle-dir", "/srv/delivery/bundles", "--invite-dir", "/srv/delivery/invites"]
+    network_mode: "service:xraykeeper-web"
     read_only: true
     security_opt:
       - no-new-privileges:true
     volumes:
-      - ./agent/ovpn-agent:/usr/local/bin/ovpn-agent:ro
+      - ./agent/xraykeeper-agent:/usr/local/bin/xraykeeper-agent:ro
       - ./delivery/bundles:/srv/delivery/bundles:ro
       - ./delivery/invites:/srv/delivery/invites
     depends_on:
-      - ovpn-web
+      - xraykeeper-web
     logging:
       driver: json-file
       options:
@@ -33,7 +33,7 @@ const deliveryService = `  ovpn-delivery:
 `
 
 func injectSubscriptionDelivery(compose []byte) []byte {
-	marker := "  # OVPN_CAMOUFLAGE_WEB_SERVICE\n"
+	marker := "  # XRAYKEEPER_CAMOUFLAGE_WEB_SERVICE\n"
 	return []byte(strings.Replace(string(compose), marker, deliveryService+marker, 1))
 }
 

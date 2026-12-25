@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"ovpn/internal/model"
-	"ovpn/internal/xraycfg"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/xraycfg"
 )
 
 func TestProxyProfileSwitchToSelfSNIRendersWithRealityBackend(t *testing.T) {

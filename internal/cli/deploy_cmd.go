@@ -5,8 +5,8 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"ovpn/internal/deploy"
-	"ovpn/internal/telegrambot"
+	"xraykeeper/internal/deploy"
+	"xraykeeper/internal/telegrambot"
 )
 
 // deployCmd builds the `deploy` command that renders and pushes the runtime stack to a server.
@@ -27,11 +27,11 @@ func (a *App) deployCmd() *cobra.Command {
 	return cmd
 }
 
-// restartCmd builds the `restart` command that restarts xray and ovpn-agent via docker compose.
+// restartCmd builds the `restart` command that restarts xray and xraykeeper-agent via docker compose.
 func (a *App) restartCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "restart <server>",
-		Short: "Restart xray and ovpn-agent via docker compose",
+		Short: "Restart xray and xraykeeper-agent via docker compose",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) (err error) {
 			srv, err := a.store.GetServerByName(a.ctx, args[0])
@@ -51,7 +51,7 @@ func (a *App) restartCmd() *cobra.Command {
 					Event:    "restart",
 					Status:   status,
 					Severity: severity,
-					Source:   "ovpn-cli",
+					Source:   "xraykeeper-cli",
 					Message:  message,
 				})
 			}()

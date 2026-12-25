@@ -1,5 +1,5 @@
 {
-  "name": "ovpn-site-tests",
+  "name": "xraykeeper-site-tests",
   "private": true,
   "type": "module",
   "scripts": {

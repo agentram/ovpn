@@ -5,7 +5,7 @@ import (
 	"strings"
 )
 
-// Presence tells how much of OVPN a host has. Only PresenceAbsent proves that nothing of OVPN
+// Presence tells how much of XrayKeeper a host has. Only PresenceAbsent proves that nothing of XrayKeeper
 // ran there; every other value, also an unexpected one, must be treated as an existing install.
 type Presence string
 
@@ -22,7 +22,7 @@ const (
 )
 
 // agentVolumeDir holds the traffic counters and stays on disk when Docker itself is removed.
-const agentVolumeDir = "/var/lib/docker/volumes/ovpn_ovpn-agent-data"
+const agentVolumeDir = "/var/lib/docker/volumes/xraykeeper_xraykeeper-agent-data"
 
 // PresenceCommand prints the Presence of the host. It changes nothing.
 func PresenceCommand() string {
@@ -52,7 +52,7 @@ if [ -d "$d" ]; then
       *) echo present; exit 0 ;;
     esac
   done
-  if [ -e "$d/agent/ovpn-agent" ]; then echo present; exit 0; fi
+  if [ -e "$d/agent/xraykeeper-agent" ]; then echo present; exit 0; fi
 fi
 if [ -e "$v" ]; then echo partial; exit 0; fi
 if [ -e "$b" ]; then
@@ -61,8 +61,8 @@ if [ -e "$b" ]; then
 fi
 if command -v docker >/dev/null 2>&1; then
   names=$(docker ps -a --format "{{.Names}}" 2>/dev/null) || { echo unknown; exit 0; }
-  volumes=$(docker volume ls -q --filter label=com.docker.compose.project=ovpn 2>/dev/null) || { echo unknown; exit 0; }
-  if [ -n "$volumes" ] || printf "%%s\n" "$names" | grep -q "^ovpn-"; then echo partial; exit 0; fi
+  volumes=$(docker volume ls -q --filter label=com.docker.compose.project=xraykeeper 2>/dev/null) || { echo unknown; exit 0; }
+  if [ -n "$volumes" ] || printf "%%s\n" "$names" | grep -q "^xraykeeper-"; then echo partial; exit 0; fi
 fi
 echo absent`, dir, backups, volume)
 	return "sudo -n sh -c " + shellQuote(script) + " || echo unknown"

@@ -10,18 +10,18 @@ import (
 	"strings"
 	"time"
 
-	"ovpn/internal/deploy"
-	"ovpn/internal/model"
-	"ovpn/internal/progress"
-	"ovpn/internal/ssh"
-	"ovpn/internal/telegrambot"
-	"ovpn/internal/util"
+	"xraykeeper/internal/deploy"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/progress"
+	"xraykeeper/internal/ssh"
+	"xraykeeper/internal/telegrambot"
+	"xraykeeper/internal/util"
 )
 
 // remoteHTTPStatusMarker separates a response body from its HTTP status in curl output.
-const remoteHTTPStatusMarker = "\nOVPN_HTTP_STATUS:"
+const remoteHTTPStatusMarker = "\nXRAYKEEPER_HTTP_STATUS:"
 
-// fetchRemoteAgent calls an ovpn-agent endpoint on a server and returns the response body.
+// fetchRemoteAgent calls an xraykeeper-agent endpoint on a server and returns the response body.
 func (a *App) fetchRemoteAgent(srv model.Server, method, url string, payload any) ([]byte, error) {
 	return a.fetchRemoteHTTP(srv, method, url, payload)
 }
@@ -66,17 +66,17 @@ func agentStatusError(srv model.Server, method, url string, status int, body str
 	if status == http.StatusUnauthorized {
 		// A 401 is always an agent auth-token mismatch, not a transient runtime error. Spell out
 		// the likely cause so the operator fixes the token/version skew instead of assuming a flake.
-		return &agentError{status, fmt.Sprintf("remote http call %s %s on %s returned 401: %s; the ovpn-agent rejected the auth token — ensure this CLI and the deployed agent are the same ovpn version and run `ovpn deploy %s` to re-sync OVPN_AGENT_TOKEN", method, url, srv.Host, msg, srv.Name)}
+		return &agentError{status, fmt.Sprintf("remote http call %s %s on %s returned 401: %s; the xraykeeper-agent rejected the auth token — ensure this CLI and the deployed agent are the same xraykeeper version and run `xraykeeper deploy %s` to re-sync XRAYKEEPER_AGENT_TOKEN", method, url, srv.Host, msg, srv.Name)}
 	}
 	return &agentError{status, fmt.Sprintf("remote http call %s %s on %s returned %d: %s", method, url, srv.Host, status, msg)}
 }
 
 // agentTokenPrelude reads the agent token on the host into a shell variable.
 func agentTokenPrelude() string {
-	return fmt.Sprintf("OVPN_AGENT_TOKEN=$(sudo -n sed -n 's/^OVPN_AGENT_TOKEN=//p' %s/.env 2>/dev/null | head -n1); ", deploy.RemoteDir)
+	return fmt.Sprintf("XRAYKEEPER_AGENT_TOKEN=$(sudo -n sed -n 's/^XRAYKEEPER_AGENT_TOKEN=//p' %s/.env 2>/dev/null | head -n1); ", deploy.RemoteDir)
 }
 
-// buildAgentHTTPCommand builds the remote shell command that calls an ovpn-agent endpoint.
+// buildAgentHTTPCommand builds the remote shell command that calls an xraykeeper-agent endpoint.
 //
 // The agent bearer token is read from the host-side .env that started the agent container, so the
 // operator never has to keep it in local state and both sides always agree on the value. An empty
@@ -85,10 +85,10 @@ func agentTokenPrelude() string {
 func buildAgentHTTPCommand(method, url string, payload any) string {
 	tokenPrelude := agentTokenPrelude()
 	if payload == nil {
-		return tokenPrelude + fmt.Sprintf("curl --max-time 10 -sS -H \"Authorization: Bearer ${OVPN_AGENT_TOKEN}\" -w '\\nOVPN_HTTP_STATUS:%%{http_code}' -X %s '%s'", method, url)
+		return tokenPrelude + fmt.Sprintf("curl --max-time 10 -sS -H \"Authorization: Bearer ${XRAYKEEPER_AGENT_TOKEN}\" -w '\\nXRAYKEEPER_HTTP_STATUS:%%{http_code}' -X %s '%s'", method, url)
 	}
 	b, _ := json.Marshal(payload)
-	return tokenPrelude + fmt.Sprintf("cat <<'JSON' | curl --max-time 10 -sS -H \"Authorization: Bearer ${OVPN_AGENT_TOKEN}\" -w '\\nOVPN_HTTP_STATUS:%%{http_code}' -X %s -H 'Content-Type: application/json' -d @- '%s'\n%s\nJSON", method, url, string(b))
+	return tokenPrelude + fmt.Sprintf("cat <<'JSON' | curl --max-time 10 -sS -H \"Authorization: Bearer ${XRAYKEEPER_AGENT_TOKEN}\" -w '\\nXRAYKEEPER_HTTP_STATUS:%%{http_code}' -X %s -H 'Content-Type: application/json' -d @- '%s'\n%s\nJSON", method, url, string(b))
 }
 
 // maxBatchCommand keeps a batch below the 128 KiB that Linux allows for one argument.
@@ -147,13 +147,13 @@ func (a *App) postRemoteAgentAll(srv model.Server, calls ...agentPost) (int, err
 func buildAgentPostAllCommand(urls []string, calls []agentPost) (string, error) {
 	var b strings.Builder
 	b.WriteString(agentTokenPrelude())
-	b.WriteString(`ovpn_post() { answer=$(curl --max-time 10 -sS -H "Authorization: Bearer ${OVPN_AGENT_TOKEN}" -w '\nOVPN_HTTP_STATUS:%{http_code}' -X POST -H 'Content-Type: application/json' -d @- "$1") || exit 1; printf '%s\n' "$answer"; case "$answer" in *OVPN_HTTP_STATUS:2[0-9][0-9]) ;; *) exit 0;; esac; }`)
+	b.WriteString(`xraykeeper_post() { answer=$(curl --max-time 10 -sS -H "Authorization: Bearer ${XRAYKEEPER_AGENT_TOKEN}" -w '\nXRAYKEEPER_HTTP_STATUS:%{http_code}' -X POST -H 'Content-Type: application/json' -d @- "$1") || exit 1; printf '%s\n' "$answer"; case "$answer" in *XRAYKEEPER_HTTP_STATUS:2[0-9][0-9]) ;; *) exit 0;; esac; }`)
 	for i, call := range calls {
 		raw, err := json.Marshal(call.payload)
 		if err != nil {
 			return "", err
 		}
-		fmt.Fprintf(&b, "\novpn_post '%s' <<'JSON'\n%s\nJSON", urls[i], raw)
+		fmt.Fprintf(&b, "\nxraykeeper_post '%s' <<'JSON'\n%s\nJSON", urls[i], raw)
 	}
 	return b.String(), nil
 }
@@ -164,7 +164,7 @@ type agentReply struct {
 	err  error
 }
 
-// getRemoteAgentAll reads several ovpn-agent endpoints over one SSH connection, because a
+// getRemoteAgentAll reads several xraykeeper-agent endpoints over one SSH connection, because a
 // connection can take seconds on a slow link. Replies follow the order of urls, and an
 // endpoint that fails does not affect the others.
 func (a *App) getRemoteAgentAll(srv model.Server, maxTime int, urls ...string) []agentReply {
@@ -196,7 +196,7 @@ func (a *App) getRemoteAgentAll(srv model.Server, maxTime int, urls ...string) [
 // buildAgentGetAllCommand requests every URL in turn with one curl process. The time limit
 // in seconds applies to each request. Failures are visible in the per-request status.
 func buildAgentGetAllCommand(maxTime int, urls []string) string {
-	return agentTokenPrelude() + fmt.Sprintf("curl --max-time %d -sS -H \"Authorization: Bearer ${OVPN_AGENT_TOKEN}\" -w '\\nOVPN_HTTP_STATUS:%%{http_code}\\n' '%s' || true", maxTime, strings.Join(urls, "' '"))
+	return agentTokenPrelude() + fmt.Sprintf("curl --max-time %d -sS -H \"Authorization: Bearer ${XRAYKEEPER_AGENT_TOKEN}\" -w '\\nXRAYKEEPER_HTTP_STATUS:%%{http_code}\\n' '%s' || true", maxTime, strings.Join(urls, "' '"))
 }
 
 // splitRemoteHTTPResponses returns count responses, each ending with its status marker.
@@ -243,10 +243,10 @@ func httpStatusText(status int) string {
 
 // agentHostPort returns the validated host port that maps to the agent, defaulting to 19000.
 func (a *App) agentHostPort() string {
-	raw := strings.TrimSpace(envOr("OVPN_AGENT_HOST_PORT", "19000"))
+	raw := strings.TrimSpace(envOr("XRAYKEEPER_AGENT_HOST_PORT", "19000"))
 	p, err := strconv.Atoi(raw)
 	if err != nil || p <= 0 || p > 65535 {
-		a.log().Warn("invalid OVPN_AGENT_HOST_PORT, falling back to default 19000", "value", raw)
+		a.log().Warn("invalid XRAYKEEPER_AGENT_HOST_PORT, falling back to default 19000", "value", raw)
 		return "19000"
 	}
 	return strconv.Itoa(p)
@@ -264,10 +264,10 @@ func (a *App) agentURL(path string) string {
 
 // telegramBotHostPort returns the validated host port that maps to the Telegram bot, defaulting to 19001.
 func (a *App) telegramBotHostPort() string {
-	raw := strings.TrimSpace(envOr("OVPN_TELEGRAM_BOT_HOST_PORT", "19001"))
+	raw := strings.TrimSpace(envOr("XRAYKEEPER_TELEGRAM_BOT_HOST_PORT", "19001"))
 	p, err := strconv.Atoi(raw)
 	if err != nil || p <= 0 || p > 65535 {
-		a.log().Warn("invalid OVPN_TELEGRAM_BOT_HOST_PORT, falling back to default 19001", "value", raw)
+		a.log().Warn("invalid XRAYKEEPER_TELEGRAM_BOT_HOST_PORT, falling back to default 19001", "value", raw)
 		return "19001"
 	}
 	return strconv.Itoa(p)
@@ -275,7 +275,7 @@ func (a *App) telegramBotHostPort() string {
 
 // telegramNotifyURL returns the bot notify endpoint URL on the host.
 func (a *App) telegramNotifyURL() string {
-	return envOr("OVPN_TELEGRAM_NOTIFY_URL", "http://127.0.0.1:"+a.telegramBotHostPort()+"/notify")
+	return envOr("XRAYKEEPER_TELEGRAM_NOTIFY_URL", "http://127.0.0.1:"+a.telegramBotHostPort()+"/notify")
 }
 
 // sendTelegramNotifyEvent makes a best-effort delivery of a notify event when Telegram targets are configured.
@@ -285,14 +285,14 @@ func (a *App) sendTelegramNotifyEvent(srv model.Server, ev telegrambot.NotifyEve
 	}
 	// Telegram notifications are optional. Try best-effort delivery when either owner
 	// or notify chat IDs are configured for this CLI process.
-	if len(util.ParseCSV(envOr("OVPN_TELEGRAM_NOTIFY_CHAT_IDS", ""))) == 0 && strings.TrimSpace(envOr("OVPN_TELEGRAM_OWNER_USER_ID", "")) == "" {
+	if len(util.ParseCSV(envOr("XRAYKEEPER_TELEGRAM_NOTIFY_CHAT_IDS", ""))) == 0 && strings.TrimSpace(envOr("XRAYKEEPER_TELEGRAM_OWNER_USER_ID", "")) == "" {
 		return
 	}
 	if strings.TrimSpace(ev.Event) == "" {
 		return
 	}
 	if strings.TrimSpace(ev.Source) == "" {
-		ev.Source = "ovpn-cli"
+		ev.Source = "xraykeeper-cli"
 	}
 	if strings.TrimSpace(ev.Status) == "" {
 		ev.Status = "info"
@@ -313,7 +313,7 @@ func (a *App) postRemoteNotifyBestEffort(srv model.Server, endpoint string, payl
 	}
 	encoded := base64.StdEncoding.EncodeToString(raw)
 	remoteCmd := fmt.Sprintf(
-		"set -e; payload_file=/tmp/ovpn-notify.json; printf '%%s' %q | base64 -d > \"$payload_file\"; curl -fsS -X POST -H 'Content-Type: application/json' --data @\"$payload_file\" %q >/dev/null 2>&1 || true; rm -f \"$payload_file\"",
+		"set -e; payload_file=/tmp/xraykeeper-notify.json; printf '%%s' %q | base64 -d > \"$payload_file\"; curl -fsS -X POST -H 'Content-Type: application/json' --data @\"$payload_file\" %q >/dev/null 2>&1 || true; rm -f \"$payload_file\"",
 		encoded,
 		endpoint,
 	)

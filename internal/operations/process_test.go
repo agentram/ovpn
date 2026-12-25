@@ -46,11 +46,11 @@ func (b fileBackend) Apply(ctx context.Context, _ Plan, target Target, recovery 
 // The helper is a real second process so ownership cannot be inferred from an
 // in-memory map, and killing it skips every Go defer and checkpoint.
 func TestOperationProcessHelper(t *testing.T) {
-	mode := os.Getenv("OVPN_OPERATION_HELPER")
+	mode := os.Getenv("XRAYKEEPER_OPERATION_HELPER")
 	if mode == "" {
 		return
 	}
-	dir := os.Getenv("OVPN_OPERATION_WORKSPACE")
+	dir := os.Getenv("XRAYKEEPER_OPERATION_WORKSPACE")
 	if mode == "lock" {
 		if e := WithWriter(dir, func() error {
 			if e := os.WriteFile(filepath.Join(dir, "entered"), nil, 0o600); e != nil {
@@ -82,7 +82,7 @@ func TestOperationProcessHelper(t *testing.T) {
 func helper(t *testing.T, dir, mode, marker string) *exec.Cmd {
 	t.Helper()
 	cmd := exec.Command(os.Args[0], "-test.run=^TestOperationProcessHelper$")
-	cmd.Env = append(os.Environ(), "OVPN_OPERATION_HELPER="+mode, "OVPN_OPERATION_WORKSPACE="+dir)
+	cmd.Env = append(os.Environ(), "XRAYKEEPER_OPERATION_HELPER="+mode, "XRAYKEEPER_OPERATION_WORKSPACE="+dir)
 	if e := cmd.Start(); e != nil {
 		t.Fatal(e)
 	}

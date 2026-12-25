@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"ovpn/internal/model"
+	"xraykeeper/internal/model"
 )
 
 func TestStatsCommandsFetchPrintAndCacheRows(t *testing.T) {
@@ -170,7 +170,7 @@ func TestStatsShowsUsagePerProfile(t *testing.T) {
 	if err := json.Unmarshal([]byte(run("--server", "main", "--json")), &report); err != nil || report.Profiles != nil || report.ProfilesCode != "PROFILE_USAGE_UNAVAILABLE" {
 		t.Fatalf("failing agent json = %+v, %v", report, err)
 	}
-	if text = run("--server", "main"); strings.Contains(text, "ovpn deploy") || !strings.Contains(text, "did not answer") {
+	if text = run("--server", "main"); strings.Contains(text, "xraykeeper deploy") || !strings.Contains(text, "did not answer") {
 		t.Fatalf("failing agent output:\n%s", text)
 	}
 	agentFails = false

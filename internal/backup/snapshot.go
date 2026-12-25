@@ -15,13 +15,13 @@ import (
 
 	_ "modernc.org/sqlite"
 
-	"ovpn/internal/util"
+	"xraykeeper/internal/util"
 )
 
 // SQLite's online snapshot includes committed WAL pages while collectors continue.
 // Files are streamed into a private archive; symlinks cannot import external data.
 func writeSnapshot(dataDir, outDir, archive string) (err error) {
-	stage, err := os.MkdirTemp("", "ovpn-snapshot-")
+	stage, err := os.MkdirTemp("", "xraykeeper-snapshot-")
 	if err != nil {
 		return err
 	}

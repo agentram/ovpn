@@ -31,7 +31,7 @@ func TestFilesystemJSONAndHashHelpers(t *testing.T) {
 	if got := PrettyJSON(func() {}); got != "{}" {
 		t.Fatalf("expected marshal fallback, got %s", got)
 	}
-	if HomeDir() == "" || !strings.HasSuffix(DefaultDataDir(), ".ovpn") {
+	if HomeDir() == "" || !strings.HasSuffix(DefaultDataDir(), ".xraykeeper") {
 		t.Fatalf("unexpected home/default data dir: home=%q data=%q", HomeDir(), DefaultDataDir())
 	}
 	if NowUTC().Location().String() != "UTC" {

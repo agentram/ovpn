@@ -17,12 +17,12 @@ import (
 	"modernc.org/sqlite"
 	sqlite3 "modernc.org/sqlite/lib"
 
-	"ovpn/internal/model"
+	"xraykeeper/internal/model"
 )
 
 // OpenReadOnly opens existing state without creation or schema migration.
 func OpenReadOnly(ctx context.Context, dataDir string) (*Store, error) {
-	path, err := filepath.Abs(filepath.Join(dataDir, "ovpn.db"))
+	path, err := filepath.Abs(filepath.Join(dataDir, "xraykeeper.db"))
 	if err != nil {
 		return nil, err
 	}
@@ -113,7 +113,7 @@ func (s *Store) GetClientServer(ctx context.Context, id int64) (*model.Server, e
 // opens the copy read-only; Close removes the copy. An older workspace is previewed as
 // the new version would see it, and stays as it was.
 func OpenForDryRun(ctx context.Context, dataDir string) (*Store, error) {
-	source, err := filepath.Abs(filepath.Join(dataDir, "ovpn.db"))
+	source, err := filepath.Abs(filepath.Join(dataDir, "xraykeeper.db"))
 	if err != nil {
 		return nil, err
 	}
@@ -145,7 +145,7 @@ var snapshots = struct {
 func newSnapshotDir() (string, func(), error) {
 	snapshots.Lock()
 	defer snapshots.Unlock()
-	dir, err := os.MkdirTemp("", "ovpn-dry-run-")
+	dir, err := os.MkdirTemp("", "xraykeeper-dry-run-")
 	if err != nil {
 		return "", nil, err
 	}
@@ -177,7 +177,7 @@ func removeAll(dir string) {
 }
 
 func openSnapshot(ctx context.Context, source, tmp string) (*Store, error) {
-	if err := snapshotDatabase(ctx, source, filepath.Join(tmp, "ovpn.db")); err != nil {
+	if err := snapshotDatabase(ctx, source, filepath.Join(tmp, "xraykeeper.db")); err != nil {
 		return nil, fmt.Errorf("snapshot local state: %w", err)
 	}
 	migrated, err := Open(ctx, tmp)

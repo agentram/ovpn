@@ -11,11 +11,11 @@ import (
 	"testing"
 	"time"
 
-	"ovpn/internal/ha"
-	"ovpn/internal/haproxy"
-	"ovpn/internal/model"
-	"ovpn/internal/operations"
-	"ovpn/internal/xraycfg"
+	"xraykeeper/internal/ha"
+	"xraykeeper/internal/haproxy"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/operations"
+	"xraykeeper/internal/xraycfg"
 )
 
 const removalServiceUUID = "11111111-1111-1111-1111-111111111111"
@@ -175,7 +175,7 @@ func TestOnlyHAApplyRendersAnEntryWithoutBackends(t *testing.T) {
 	f := newHARemovalFixture(t)
 	f.detach(t, f.first)
 	f.detach(t, f.second)
-	if _, err := f.app.buildXraySpec(*f.entry, nil); err == nil || !strings.Contains(err.Error(), "ovpn server ha-apply entry-fixture") {
+	if _, err := f.app.buildXraySpec(*f.entry, nil); err == nil || !strings.Contains(err.Error(), "xraykeeper server ha-apply entry-fixture") {
 		t.Fatal("a plain deploy rendered an entry without backends", err)
 	}
 	f.app.haApply = true
@@ -307,7 +307,7 @@ func fakeRemote(t *testing.T, a *App) func(bool) {
 	}
 	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
 	// Keep the operator's own bot settings out of rendered test bundles.
-	for _, key := range []string{"OVPN_TELEGRAM_BOT_TOKEN", "OVPN_TELEGRAM_BOT_TOKEN_FILE", "OVPN_TELEGRAM_NOTIFY_CHAT_IDS", "OVPN_TELEGRAM_ALLOWED_CHAT_IDS", "OVPN_TELEGRAM_ALLOWED_USER_IDS", "OVPN_TELEGRAM_OWNER_USER_ID"} {
+	for _, key := range []string{"XRAYKEEPER_TELEGRAM_BOT_TOKEN", "XRAYKEEPER_TELEGRAM_BOT_TOKEN_FILE", "XRAYKEEPER_TELEGRAM_NOTIFY_CHAT_IDS", "XRAYKEEPER_TELEGRAM_ALLOWED_CHAT_IDS", "XRAYKEEPER_TELEGRAM_ALLOWED_USER_IDS", "XRAYKEEPER_TELEGRAM_OWNER_USER_ID"} {
 		t.Setenv(key, "")
 	}
 	geo := t.TempDir()
@@ -316,15 +316,15 @@ func fakeRemote(t *testing.T, a *App) func(bool) {
 			t.Fatal(err)
 		}
 	}
-	for _, name := range []string{"ovpn-agent", "ovpn-telegram-bot"} {
+	for _, name := range []string{"xraykeeper-agent", "xraykeeper-telegram-bot"} {
 		if err := os.WriteFile(filepath.Join(geo, name), []byte(name), 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}
-	t.Setenv("OVPN_AGENT_BINARY", filepath.Join(geo, "ovpn-agent"))
-	t.Setenv("OVPN_TELEGRAM_BOT_BINARY", filepath.Join(geo, "ovpn-telegram-bot"))
-	t.Setenv("OVPN_PROXY_GEOSITE_PATH", filepath.Join(geo, "geosite.dat"))
-	t.Setenv("OVPN_PROXY_GEOIP_PATH", filepath.Join(geo, "geoip.dat"))
+	t.Setenv("XRAYKEEPER_AGENT_BINARY", filepath.Join(geo, "xraykeeper-agent"))
+	t.Setenv("XRAYKEEPER_TELEGRAM_BOT_BINARY", filepath.Join(geo, "xraykeeper-telegram-bot"))
+	t.Setenv("XRAYKEEPER_PROXY_GEOSITE_PATH", filepath.Join(geo, "geosite.dat"))
+	t.Setenv("XRAYKEEPER_PROXY_GEOIP_PATH", filepath.Join(geo, "geoip.dat"))
 	a.remoteHTTPHook = func(model.Server, string, string, any) ([]byte, error) { return []byte(`{}`), nil }
 	return func(fail bool) {
 		t.Helper()
@@ -446,7 +446,7 @@ func TestRoutedBackendKeepsTheRelayProfile(t *testing.T) {
 		_, _, err := captureStdoutStderr(t, cmd.Execute)
 		return err
 	}
-	if err := disable(); err == nil || !strings.Contains(err.Error(), "ovpn server ha-apply entry-fixture") {
+	if err := disable(); err == nil || !strings.Contains(err.Error(), "xraykeeper server ha-apply entry-fixture") {
 		t.Fatal("a routed backend lost the relay profile", err)
 	}
 	if err := f.app.recordProxyRoutes(*f.entry, []model.Server{*f.first}); err != nil {

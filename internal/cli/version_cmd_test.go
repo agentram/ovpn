@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"ovpn/internal/version"
+	"xraykeeper/internal/version"
 )
 
 func TestVersionCommandPrintsPinnedVersion(t *testing.T) {

@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"ovpn/internal/model"
-	"ovpn/internal/store/remote"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/store/remote"
 )
 
 const (
@@ -21,7 +21,7 @@ const (
 	defaultBatchSize         = 1000
 	defaultMaxAccessLogBytes = 30 * 1024 * 1024
 	offsetMetaKey            = "connection_access_log_offset"
-	DefaultAccessLogPath     = "/var/log/ovpn/xray-access.log"
+	DefaultAccessLogPath     = "/var/log/xraykeeper/xray-access.log"
 	DefaultDiagnosticsMode   = "basic"
 	DiagnosticsModeOff       = "off"
 	DiagnosticsModeBasic     = "basic"

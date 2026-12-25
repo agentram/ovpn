@@ -7,10 +7,10 @@ import (
 	"strings"
 	"time"
 
-	"ovpn/internal/deploy"
-	"ovpn/internal/doctor"
-	"ovpn/internal/model"
-	"ovpn/internal/ssh"
+	"xraykeeper/internal/deploy"
+	"xraykeeper/internal/doctor"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/ssh"
 )
 
 func (a *App) checkVLESSEncryptionProfilePort(runner *ssh.Runner, cfg ssh.Config) doctor.Check {
@@ -29,7 +29,7 @@ func (a *App) checkVLESSEncryptionProfilePort(runner *ssh.Runner, cfg ssh.Config
 			Status:  doctor.StatusWarn,
 			Message: "could not verify the experimental profile listener and firewall",
 			Details: []string{err.Error()},
-			Hint:    "Verify TCP/13180 manually, add it to `ovpn_firewall_extra_tcp_ports`, then run Ansible and `ovpn deploy <server>`.",
+			Hint:    "Verify TCP/13180 manually, add it to `xraykeeper_firewall_extra_tcp_ports`, then run Ansible and `xraykeeper deploy <server>`.",
 		}
 	}
 
@@ -48,31 +48,31 @@ func (a *App) checkVLESSEncryptionProfilePort(runner *ssh.Runner, cfg ssh.Config
 	if !listening {
 		check.Status = doctor.StatusWarn
 		check.Message = "the enabled VLESS Encryption profile is not listening on TCP/13180"
-		check.Hint = "Run `ovpn deploy <server>` and inspect Xray config/logs before issuing client links."
+		check.Hint = "Run `xraykeeper deploy <server>` and inspect Xray config/logs before issuing client links."
 		return check
 	}
 	if ufwState == "blocked" || ufwState == "unknown" {
 		check.Status = doctor.StatusWarn
 		check.Message = "TCP/13180 is listening but managed UFW does not allow it"
-		check.Hint = "Add 13180 to `ovpn_firewall_extra_tcp_ports`, apply the Ansible security role, then rerun `ovpn doctor <server>`."
+		check.Hint = "Add 13180 to `xraykeeper_firewall_extra_tcp_ports`, apply the Ansible security role, then rerun `xraykeeper doctor <server>`."
 	}
 	return check
 }
 
-// checkAgentHealth verifies that ovpn-agent is reachable and that its Xray API checks pass.
+// checkAgentHealth verifies that xraykeeper-agent is reachable and that its Xray API checks pass.
 func (a *App) checkAgentHealth(runner *ssh.Runner, cfg ssh.Config, srv model.Server) doctor.Check {
 	agentBaseURL := a.agentBaseURL()
 	check := doctor.Check{
-		Name:    "Xray API and ovpn-agent health",
+		Name:    "Xray API and xraykeeper-agent health",
 		Status:  doctor.StatusPass,
-		Message: "ovpn-agent is reachable and API checks passed",
+		Message: "xraykeeper-agent is reachable and API checks passed",
 	}
 	healthBody, err := a.fetchRemoteAgent(srv, "GET", a.agentURL("/health"), nil)
 	if err != nil {
 		check.Status = doctor.StatusFail
-		check.Message = "ovpn-agent health endpoint is not reachable"
+		check.Message = "xraykeeper-agent health endpoint is not reachable"
 		check.Details = []string{err.Error()}
-		check.Hint = fmt.Sprintf("Check `ovpn-agent` container logs and ensure the service is running on %s.", agentBaseURL)
+		check.Hint = fmt.Sprintf("Check `xraykeeper-agent` container logs and ensure the service is running on %s.", agentBaseURL)
 		return check
 	}
 	var health agentHealth
@@ -80,7 +80,7 @@ func (a *App) checkAgentHealth(runner *ssh.Runner, cfg ssh.Config, srv model.Ser
 		check.Status = doctor.StatusWarn
 		check.Message = "health endpoint returned non-JSON response"
 		check.Details = []string{string(healthBody)}
-		check.Hint = "Ensure ovpn-agent is up-to-date and healthy."
+		check.Hint = "Ensure xraykeeper-agent is up-to-date and healthy."
 		return check
 	}
 	check.Details = append(check.Details, "xray_api="+health.XrayAPI)
@@ -95,7 +95,7 @@ func (a *App) checkAgentHealth(runner *ssh.Runner, cfg ssh.Config, srv model.Ser
 	}
 	if health.XrayAPIReachable != nil && !*health.XrayAPIReachable {
 		check.Status = doctor.StatusFail
-		check.Message = "ovpn-agent is up, but xray API is unreachable"
+		check.Message = "xraykeeper-agent is up, but xray API is unreachable"
 		check.Hint = "Check xray container health and API config binding."
 	}
 
@@ -116,13 +116,13 @@ func (a *App) checkAgentHealth(runner *ssh.Runner, cfg ssh.Config, srv model.Ser
 	// Authenticate the probe the same way real agent calls do (token sourced from the host .env),
 	// so a token-protected runtime route answers with 405 (GET on a POST-only endpoint) rather
 	// than 401. A bare unauthenticated probe would otherwise look unhealthy.
-	runtimeProbeCmd := fmt.Sprintf("OVPN_AGENT_TOKEN=$(sudo -n sed -n 's/^OVPN_AGENT_TOKEN=//p' %s/.env 2>/dev/null | head -n1); curl -sS -o /dev/null -w '%%{http_code}' -H \"Authorization: Bearer ${OVPN_AGENT_TOKEN}\" '%s/runtime/user/add'", deploy.RemoteDir, agentBaseURL)
+	runtimeProbeCmd := fmt.Sprintf("XRAYKEEPER_AGENT_TOKEN=$(sudo -n sed -n 's/^XRAYKEEPER_AGENT_TOKEN=//p' %s/.env 2>/dev/null | head -n1); curl -sS -o /dev/null -w '%%{http_code}' -H \"Authorization: Bearer ${XRAYKEEPER_AGENT_TOKEN}\" '%s/runtime/user/add'", deploy.RemoteDir, agentBaseURL)
 	runtimeRes, runtimeErr := a.execRemote(runner, cfg, 10*time.Second, runtimeProbeCmd)
 	if runtimeErr != nil {
 		if check.Status == doctor.StatusPass {
 			check.Status = doctor.StatusWarn
 			check.Message = "runtime route probe failed"
-			check.Hint = "Check ovpn-agent runtime handlers."
+			check.Hint = "Check xraykeeper-agent runtime handlers."
 		}
 		check.Details = append(check.Details, "runtime_probe_error="+runtimeErr.Error())
 	} else {
@@ -134,7 +134,7 @@ func (a *App) checkAgentHealth(runner *ssh.Runner, cfg ssh.Config, srv model.Ser
 			if check.Status == doctor.StatusPass {
 				check.Status = doctor.StatusWarn
 				check.Message = "runtime endpoint returned unexpected status"
-				check.Hint = "Check ovpn-agent runtime route behavior and logs."
+				check.Hint = "Check xraykeeper-agent runtime route behavior and logs."
 			}
 		}
 	}
@@ -179,7 +179,7 @@ func (a *App) checkDisk(runner *ssh.Runner, cfg ssh.Config) doctor.Check {
 		case usedPct >= 95:
 			status = doctor.StatusFail
 			message = "critical disk pressure detected"
-			hint = "Free disk space under /var/lib/docker and /opt/ovpn before restarting services."
+			hint = "Free disk space under /var/lib/docker and /opt/xraykeeper before restarting services."
 		case usedPct >= 85:
 			if status != doctor.StatusFail {
 				status = doctor.StatusWarn
@@ -198,7 +198,7 @@ func (a *App) checkDisk(runner *ssh.Runner, cfg ssh.Config) doctor.Check {
 				message = "agent stats database is missing"
 			}
 			if hint == "" {
-				hint = "Check ovpn-agent volume mount and permissions."
+				hint = "Check xraykeeper-agent volume mount and permissions."
 			}
 		}
 	}
@@ -208,7 +208,7 @@ func (a *App) checkDisk(runner *ssh.Runner, cfg ssh.Config) doctor.Check {
 			message = "backup directory is missing"
 		}
 		if hint == "" {
-			hint = "Create /opt/ovpn-backups to keep remote backup flow operational."
+			hint = "Create /opt/xraykeeper-backups to keep remote backup flow operational."
 		}
 	}
 	if len(details) == 0 {
@@ -227,14 +227,14 @@ func (a *App) checkDisk(runner *ssh.Runner, cfg ssh.Config) doctor.Check {
 func buildDoctorDiskCommand() string {
 	cmd := strings.Join([]string{
 		"set -u",
-		"for p in / /var /opt/ovpn /var/lib/docker; do",
+		"for p in / /var /opt/xraykeeper /var/lib/docker; do",
 		"  if [ -d \"$p\" ]; then",
 		"    df -Pk \"$p\" | awk -v path=\"$p\" 'NR==2{printf \"DF=%s,%s,%s,%s,%s\\n\", path,$2,$3,$4,$5}'",
 		"  fi",
 		"done",
 		fmt.Sprintf("if [ -d %s ]; then echo BACKUP_DIR=1; else echo BACKUP_DIR=0; fi", shellQuote(deploy.RemoteBackupDir)),
-		"if sudo -n docker inspect ovpn-agent >/dev/null 2>&1; then",
-		"  SRC=$(sudo -n docker inspect ovpn-agent --format '{{range .Mounts}}{{if eq .Destination \"/var/lib/ovpn-agent\"}}{{.Source}}{{end}}{{end}}' 2>/dev/null || true)",
+		"if sudo -n docker inspect xraykeeper-agent >/dev/null 2>&1; then",
+		"  SRC=$(sudo -n docker inspect xraykeeper-agent --format '{{range .Mounts}}{{if eq .Destination \"/var/lib/xraykeeper-agent\"}}{{.Source}}{{end}}{{end}}' 2>/dev/null || true)",
 		"  if [ -n \"$SRC\" ]; then",
 		"    echo AGENT_DB_PATH=$SRC/stats.db",
 		"    if sudo -n test -f \"$SRC/stats.db\"; then echo AGENT_DB_EXISTS=1; else echo AGENT_DB_EXISTS=0; fi",
@@ -246,7 +246,7 @@ func buildDoctorDiskCommand() string {
 
 // collectDoctorLogs fetches recent logs for each runtime service, keyed by service name.
 func (a *App) collectDoctorLogs(srv model.Server, tail int) map[string]string {
-	services := []string{"xray", "ovpn-agent"}
+	services := []string{"xray", "xraykeeper-agent"}
 	if srv.IsProxy() {
 		services = append(services, "haproxy")
 	}
@@ -281,7 +281,7 @@ func addRemoteSkips(report *doctor.Report, includeSSH bool) {
 		"Deploy root and files",
 		"Compose stack state",
 		"Xray config validation",
-		"Xray API and ovpn-agent health",
+		"Xray API and xraykeeper-agent health",
 		"Disk and filesystem health",
 		versionsCheckName,
 	}

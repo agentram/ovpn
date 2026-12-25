@@ -7,10 +7,10 @@ import (
 	"strings"
 	"time"
 
-	"ovpn/internal/clientcfg"
-	"ovpn/internal/model"
-	"ovpn/internal/util"
-	"ovpn/internal/xraycfg"
+	"xraykeeper/internal/clientcfg"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/util"
+	"xraykeeper/internal/xraycfg"
 )
 
 type Options struct {
@@ -69,7 +69,7 @@ func Link(srv model.Server, u model.User, profile string, opts ...Options) (stri
 		return "", unsupportedProfile(profile)
 	}
 	if !srv.IsTransportProfileEnabled(profile) {
-		return "", fmt.Errorf("profile %s is not enabled on server %s; enable and deploy it first with `ovpn server profile enable %s %s` and `ovpn deploy %s`, or choose an enabled profile from `ovpn server profile list %s`", profile, srv.Name, srv.Name, profile, srv.Name, srv.Name)
+		return "", fmt.Errorf("profile %s is not enabled on server %s; enable and deploy it first with `xraykeeper server profile enable %s %s` and `xraykeeper deploy %s`, or choose an enabled profile from `xraykeeper server profile list %s`", profile, srv.Name, srv.Name, profile, srv.Name, srv.Name)
 	}
 	if options.LegacyReality {
 		if meta.Kind != "reality" {
@@ -99,7 +99,7 @@ func Link(srv model.Server, u model.User, profile string, opts ...Options) (stri
 	if meta.Kind == "reality" {
 		shortID = firstShortID(srv.RealityShortIDs)
 		if shortID == "" {
-			return "", fmt.Errorf("server %s has no REALITY short-id configured for profile %s; check `ovpn server profile list %s` and try a non-REALITY profile such as %s if it is enabled", srv.Name, profile, srv.Name, model.TransportProfileVLESSEncXHTTP)
+			return "", fmt.Errorf("server %s has no REALITY short-id configured for profile %s; check `xraykeeper server profile list %s` and try a non-REALITY profile such as %s if it is enabled", srv.Name, profile, srv.Name, model.TransportProfileVLESSEncXHTTP)
 		}
 		if options.NoSpiderX && strings.TrimSpace(options.SpiderX) != "" {
 			return "", fmt.Errorf("use only one of --spider-x or --no-spider-x")
@@ -128,7 +128,7 @@ func Link(srv model.Server, u model.User, profile string, opts ...Options) (stri
 			return "", fmt.Errorf("profile %s has no valid client encryption value on server %s; disable and re-enable the profile to provision its cluster key pair", profile, srv.Name)
 		}
 	}
-	label := "ovpn-" + u.Username
+	label := "xraykeeper-" + u.Username
 	if requestedProfile || profile != model.TransportProfileRealityTCPVision {
 		label += "-" + profile
 	}

@@ -9,7 +9,7 @@ import (
 	"runtime"
 	"sync"
 
-	"ovpn/internal/util"
+	"xraykeeper/internal/util"
 )
 
 const (
@@ -19,7 +19,7 @@ const (
 
 // Files and folders of a workspace that hold keys, users or history.
 var (
-	privateFiles = []string{"ovpn.db", "ovpn.db-wal", "ovpn.db-shm", "ovpn.db-journal", "secret.key", "known_hosts"}
+	privateFiles = []string{"xraykeeper.db", "xraykeeper.db-wal", "xraykeeper.db-shm", "xraykeeper.db-journal", "secret.key", "known_hosts"}
 	privateDirs  = []string{"backups", "operations", "observations", "delivery", "secrets"}
 )
 
@@ -29,7 +29,7 @@ var unprotectedWarning sync.Once
 var chmodInRoot = (*os.Root).Chmod
 
 // protectWorkspace closes the workspace to other accounts of this computer. It changes the
-// workspace folder and what OVPN keeps in it, never a parent folder or the target of a link.
+// workspace folder and what XrayKeeper keeps in it, never a parent folder or the target of a link.
 // A file system or an owner that does not allow this gets a warning, not an error.
 func protectWorkspace(dataDir string) {
 	if runtime.GOOS == "windows" {

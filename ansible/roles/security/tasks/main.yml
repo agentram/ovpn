@@ -6,8 +6,8 @@
 
 - name: Build effective public HTTP/HTTPS toggles
   ansible.builtin.set_fact:
-    security_firewall_effective_http: "{{ (ovpn_firewall_allow_http | bool) or (ovpn_camouflage_enabled | default(false) | bool) }}"
-    security_firewall_effective_https: "{{ ovpn_firewall_allow_https | bool }}"
+    security_firewall_effective_http: "{{ (xraykeeper_firewall_allow_http | bool) or (xraykeeper_camouflage_enabled | default(false) | bool) }}"
+    security_firewall_effective_https: "{{ xraykeeper_firewall_allow_https | bool }}"
 
 - name: Build effective public service port sets
   ansible.builtin.set_fact:
@@ -17,23 +17,23 @@
           security_firewall_effective_ssh_ports
           + ([80] if security_firewall_effective_http else [])
           + ([443] if security_firewall_effective_https else [])
-          + (ovpn_firewall_extra_tcp_ports | default([]) | map('int') | list)
+          + (xraykeeper_firewall_extra_tcp_ports | default([]) | map('int') | list)
         ) | unique | sort
       }}
-    security_firewall_effective_udp_ports: "{{ (ovpn_firewall_extra_udp_ports | default([]) | map('int') | list) | unique | sort }}"
+    security_firewall_effective_udp_ports: "{{ (xraykeeper_firewall_extra_udp_ports | default([]) | map('int') | list) | unique | sort }}"
 
 - name: Assert fixed SSH policy (port 22 only)
   ansible.builtin.assert:
     that:
-      - (ovpn_ssh_port | default(22) | int) == 22
-      - (ovpn_firewall_ssh_port | default(22) | int) == 22
-      - (ovpn_firewall_additional_ssh_ports | default([]) | length) == 0
-      - not (ovpn_disable_default_ssh_port | default(false) | bool)
-      - not (ovpn_confirm_disable_default_ssh_port | default(false) | bool)
+      - (xraykeeper_ssh_port | default(22) | int) == 22
+      - (xraykeeper_firewall_ssh_port | default(22) | int) == 22
+      - (xraykeeper_firewall_additional_ssh_ports | default([]) | length) == 0
+      - not (xraykeeper_disable_default_ssh_port | default(false) | bool)
+      - not (xraykeeper_confirm_disable_default_ssh_port | default(false) | bool)
     fail_msg: "SSH port migration is removed from this project. Keep SSH on port 22."
 
 - name: Configure unattended security upgrades (optional)
-  when: ovpn_enable_unattended_upgrades | bool
+  when: xraykeeper_enable_unattended_upgrades | bool
   block:
     - name: Enable unattended upgrades package config
       ansible.builtin.copy:
@@ -47,10 +47,10 @@
           APT::Periodic::AutocleanInterval "7";
           APT::Periodic::Unattended-Upgrade "1";
 
-    - name: Install ovpn unattended upgrades policy
+    - name: Install xraykeeper unattended upgrades policy
       ansible.builtin.template:
-        src: unattended-upgrades-ovpn.j2
-        dest: /etc/apt/apt.conf.d/52ovpn-unattended-upgrades
+        src: unattended-upgrades-xraykeeper.j2
+        dest: /etc/apt/apt.conf.d/52xraykeeper-unattended-upgrades
         owner: root
         group: root
         mode: "0644"
@@ -62,7 +62,7 @@
         enabled: true
 
 - name: Disable unattended upgrades package config when unattended upgrades are off
-  when: not (ovpn_enable_unattended_upgrades | bool)
+  when: not (xraykeeper_enable_unattended_upgrades | bool)
   ansible.builtin.copy:
     dest: /etc/apt/apt.conf.d/20auto-upgrades
     owner: root
@@ -74,17 +74,17 @@
       APT::Periodic::AutocleanInterval "7";
       APT::Periodic::Unattended-Upgrade "0";
 
-- name: Remove ovpn unattended upgrades policy when unattended upgrades are off
-  when: not (ovpn_enable_unattended_upgrades | bool)
+- name: Remove xraykeeper unattended upgrades policy when unattended upgrades are off
+  when: not (xraykeeper_enable_unattended_upgrades | bool)
   ansible.builtin.file:
-    path: /etc/apt/apt.conf.d/52ovpn-unattended-upgrades
+    path: /etc/apt/apt.conf.d/52xraykeeper-unattended-upgrades
     state: absent
 
 - name: Remove declared apt source files (optional)
   ansible.builtin.file:
     path: "{{ item }}"
     state: absent
-  loop: "{{ ovpn_remove_apt_source_files | default([]) }}"
+  loop: "{{ xraykeeper_remove_apt_source_files | default([]) }}"
   register: security_removed_apt_sources
 
 - name: Refresh apt cache after apt source cleanup
@@ -96,21 +96,21 @@
 
 - name: Purge declared packages (optional)
   ansible.builtin.apt:
-    name: "{{ ovpn_purge_packages | default([]) }}"
+    name: "{{ xraykeeper_purge_packages | default([]) }}"
     state: absent
     purge: true
     autoremove: true
-  when: (ovpn_purge_packages | default([]) | length) > 0
+  when: (xraykeeper_purge_packages | default([]) | length) > 0
 
 - name: Check sensitive runtime files
   ansible.builtin.stat:
     path: "{{ item.path }}"
   loop:
-    - path: "{{ ovpn_deploy_root }}/.env"
+    - path: "{{ xraykeeper_deploy_root }}/.env"
       owner: root
       group: root
       mode: "0600"
-    - path: "{{ ovpn_xray_config_path }}"
+    - path: "{{ xraykeeper_xray_config_path }}"
       owner: root
       group: "65532"
       mode: "0640"
@@ -131,12 +131,12 @@
 
 - name: Check backup root
   ansible.builtin.stat:
-    path: "{{ ovpn_backup_root }}"
+    path: "{{ xraykeeper_backup_root }}"
   register: security_backup_root
 
 - name: Lock down backup root
   ansible.builtin.file:
-    path: "{{ ovpn_backup_root }}"
+    path: "{{ xraykeeper_backup_root }}"
     owner: root
     group: root
     mode: "0750"
@@ -144,7 +144,7 @@
 
 - name: Find existing backup archives
   ansible.builtin.find:
-    paths: "{{ ovpn_backup_root }}"
+    paths: "{{ xraykeeper_backup_root }}"
     patterns: "*.tgz"
     file_type: file
   register: security_backup_archives
@@ -170,17 +170,17 @@
         group: root
         mode: "0755"
 
-    - name: Install ovpn journald limits
+    - name: Install xraykeeper journald limits
       ansible.builtin.template:
-        src: journald-ovpn.conf.j2
-        dest: /etc/systemd/journald.conf.d/60-ovpn.conf
+        src: journald-xraykeeper.conf.j2
+        dest: /etc/systemd/journald.conf.d/60-xraykeeper.conf
         owner: root
         group: root
         mode: "0644"
       notify: Restart systemd-journald
 
     - name: Vacuum journald archives by size target
-      ansible.builtin.command: "journalctl --vacuum-size={{ ovpn_journald_system_max_use }}"
+      ansible.builtin.command: "journalctl --vacuum-size={{ xraykeeper_journald_system_max_use }}"
       changed_when: false
       when: not ansible_check_mode
 
@@ -188,14 +188,14 @@
   ansible.builtin.import_tasks: swapfile.yml
 
 - name: Configure conntrack limits for VPN/NAT workloads
-  when: ovpn_manage_conntrack | default(true) | bool
+  when: xraykeeper_manage_conntrack | default(true) | bool
   block:
     - name: Validate conntrack limits
       ansible.builtin.assert:
         that:
-          - (ovpn_conntrack_max | default(65536) | int) >= 8192
-          - (ovpn_conntrack_tcp_timeout_established | default(86400) | int) >= 3600
-        fail_msg: "Keep ovpn_conntrack_max >= 8192 and ovpn_conntrack_tcp_timeout_established >= 3600."
+          - (xraykeeper_conntrack_max | default(65536) | int) >= 8192
+          - (xraykeeper_conntrack_tcp_timeout_established | default(86400) | int) >= 3600
+        fail_msg: "Keep xraykeeper_conntrack_max >= 8192 and xraykeeper_conntrack_tcp_timeout_established >= 3600."
 
     - name: Ensure nf_conntrack module is loaded
       ansible.builtin.command: modprobe nf_conntrack
@@ -204,7 +204,7 @@
 
     - name: Persist nf_conntrack module loading
       ansible.builtin.copy:
-        dest: /etc/modules-load.d/98-ovpn-conntrack.conf
+        dest: /etc/modules-load.d/98-xraykeeper-conntrack.conf
         owner: root
         group: root
         mode: "0644"
@@ -213,13 +213,13 @@
 
     - name: Persist conntrack sysctl settings
       ansible.builtin.copy:
-        dest: /etc/sysctl.d/98-ovpn-conntrack.conf
+        dest: /etc/sysctl.d/98-xraykeeper-conntrack.conf
         owner: root
         group: root
         mode: "0644"
         content: |
-          net.netfilter.nf_conntrack_max = {{ ovpn_conntrack_max | default(65536) | int }}
-          net.netfilter.nf_conntrack_tcp_timeout_established = {{ ovpn_conntrack_tcp_timeout_established | default(86400) | int }}
+          net.netfilter.nf_conntrack_max = {{ xraykeeper_conntrack_max | default(65536) | int }}
+          net.netfilter.nf_conntrack_tcp_timeout_established = {{ xraykeeper_conntrack_tcp_timeout_established | default(86400) | int }}
 
     - name: Apply conntrack sysctl settings
       ansible.builtin.command: sysctl --system
@@ -228,7 +228,7 @@
 
     - name: Ensure node-exporter textfile directory exists
       ansible.builtin.file:
-        path: "{{ ovpn_node_exporter_textfile_dir | default('/var/lib/ovpn-node-exporter-textfile') }}"
+        path: "{{ xraykeeper_node_exporter_textfile_dir | default('/var/lib/xraykeeper-node-exporter-textfile') }}"
         state: directory
         owner: root
         group: root
@@ -236,24 +236,24 @@
 
     - name: Install conntrack metrics writer
       ansible.builtin.template:
-        src: ovpn-conntrack-metrics.sh.j2
-        dest: /usr/local/sbin/ovpn-conntrack-metrics.sh
+        src: xraykeeper-conntrack-metrics.sh.j2
+        dest: /usr/local/sbin/xraykeeper-conntrack-metrics.sh
         owner: root
         group: root
         mode: "0755"
 
     - name: Install conntrack metrics service
       ansible.builtin.template:
-        src: ovpn-conntrack-metrics.service.j2
-        dest: /etc/systemd/system/ovpn-conntrack-metrics.service
+        src: xraykeeper-conntrack-metrics.service.j2
+        dest: /etc/systemd/system/xraykeeper-conntrack-metrics.service
         owner: root
         group: root
         mode: "0644"
 
     - name: Install conntrack metrics timer
       ansible.builtin.template:
-        src: ovpn-conntrack-metrics.timer.j2
-        dest: /etc/systemd/system/ovpn-conntrack-metrics.timer
+        src: xraykeeper-conntrack-metrics.timer.j2
+        dest: /etc/systemd/system/xraykeeper-conntrack-metrics.timer
         owner: root
         group: root
         mode: "0644"
@@ -264,19 +264,19 @@
       when: not ansible_check_mode
 
     - name: Write initial conntrack metrics
-      ansible.builtin.command: /usr/local/sbin/ovpn-conntrack-metrics.sh
+      ansible.builtin.command: /usr/local/sbin/xraykeeper-conntrack-metrics.sh
       changed_when: false
       when: not ansible_check_mode
 
     - name: Enable and start conntrack metrics timer
       ansible.builtin.systemd:
-        name: ovpn-conntrack-metrics.timer
+        name: xraykeeper-conntrack-metrics.timer
         state: started
         enabled: true
       when: not ansible_check_mode
 
 - name: Configure UFW firewall (optional)
-  when: ovpn_manage_firewall | bool
+  when: xraykeeper_manage_firewall | bool
   block:
     - name: Keep UFW forwarding compatible with Docker bridge networking
       ansible.builtin.lineinfile:
@@ -314,7 +314,7 @@
 
     - name: Remove obsolete TCP port allows
       ansible.builtin.command: "ufw delete allow {{ item }}/tcp"
-      loop: "{{ ovpn_firewall_remove_tcp_ports | default([]) | map('int') | list }}"
+      loop: "{{ xraykeeper_firewall_remove_tcp_ports | default([]) | map('int') | list }}"
       loop_control:
         label: "{{ item }}/tcp"
       register: security_ufw_remove_tcp
@@ -328,10 +328,10 @@
 
 - name: Configure self-SNI camouflage prerequisites (optional)
   ansible.builtin.include_tasks: camouflage.yml
-  when: ovpn_camouflage_enabled | default(false) | bool
+  when: xraykeeper_camouflage_enabled | default(false) | bool
 
 - name: Configure SSH hardening drop-in
-  when: ovpn_harden_ssh | bool
+  when: xraykeeper_harden_ssh | bool
   block:
     - name: Ensure sshd config drop-in directory exists
       ansible.builtin.file:
@@ -346,18 +346,18 @@
         security_ssh_permit_root_login_mode: >-
           {{
             'no'
-            if not (ovpn_ssh_permit_root_login | bool)
+            if not (xraykeeper_ssh_permit_root_login | bool)
             else (
               'prohibit-password'
-              if (ovpn_ssh_pubkey_auth_only | bool)
+              if (xraykeeper_ssh_pubkey_auth_only | bool)
               else 'yes'
             )
           }}
 
-    - name: Install ovpn sshd hardening drop-in
+    - name: Install xraykeeper sshd hardening drop-in
       ansible.builtin.template:
-        src: sshd-ovpn-hardening.conf.j2
-        dest: /etc/ssh/sshd_config.d/50-ovpn-hardening.conf
+        src: sshd-xraykeeper-hardening.conf.j2
+        dest: /etc/ssh/sshd_config.d/50-xraykeeper-hardening.conf
         owner: root
         group: root
         mode: "0644"
@@ -378,12 +378,12 @@
         timeout: 20
         connect_timeout: 3
       loop: "{{ security_ssh_effective_ports }}"
-      when: ovpn_validate_ssh_ports | bool
+      when: xraykeeper_validate_ssh_ports | bool
       delegate_to: localhost
       become: false
 
 - name: Install and configure fail2ban (optional)
-  when: ovpn_use_fail2ban | bool
+  when: xraykeeper_use_fail2ban | bool
   block:
     - name: Install fail2ban
       ansible.builtin.apt:
@@ -391,10 +391,10 @@
         state: present
         update_cache: true
 
-    - name: Deploy ovpn fail2ban jail configuration
+    - name: Deploy xraykeeper fail2ban jail configuration
       ansible.builtin.template:
-        src: jail-ovpn.local.j2
-        dest: /etc/fail2ban/jail.d/ovpn.local
+        src: jail-xraykeeper.local.j2
+        dest: /etc/fail2ban/jail.d/xraykeeper.local
         owner: root
         group: root
         mode: "0644"
@@ -407,7 +407,7 @@
         enabled: true
 
 - name: Enable Tor exit blocking profile (optional)
-  when: ovpn_block_tor_exit_nodes | bool
+  when: xraykeeper_block_tor_exit_nodes | bool
   block:
     - name: Install Tor exit blocking dependencies
       ansible.builtin.apt:
@@ -418,16 +418,16 @@
 
     - name: Install Tor exit updater script
       ansible.builtin.template:
-        src: ovpn-tor-exit-update.sh.j2
-        dest: /usr/local/sbin/ovpn-tor-exit-update.sh
+        src: xraykeeper-tor-exit-update.sh.j2
+        dest: /usr/local/sbin/xraykeeper-tor-exit-update.sh
         owner: root
         group: root
         mode: "0755"
 
     - name: Install Tor exit updater service unit
       ansible.builtin.template:
-        src: ovpn-tor-exit-update.service.j2
-        dest: /etc/systemd/system/ovpn-tor-exit-update.service
+        src: xraykeeper-tor-exit-update.service.j2
+        dest: /etc/systemd/system/xraykeeper-tor-exit-update.service
         owner: root
         group: root
         mode: "0644"
@@ -435,8 +435,8 @@
 
     - name: Install Tor exit updater timer unit
       ansible.builtin.template:
-        src: ovpn-tor-exit-update.timer.j2
-        dest: /etc/systemd/system/ovpn-tor-exit-update.timer
+        src: xraykeeper-tor-exit-update.timer.j2
+        dest: /etc/systemd/system/xraykeeper-tor-exit-update.timer
         owner: root
         group: root
         mode: "0644"
@@ -446,38 +446,38 @@
       ansible.builtin.meta: flush_handlers
 
     - name: Run Tor exit updater now (fail-open)
-      ansible.builtin.command: /usr/local/sbin/ovpn-tor-exit-update.sh
+      ansible.builtin.command: /usr/local/sbin/xraykeeper-tor-exit-update.sh
       when: not ansible_check_mode
       changed_when: false
 
     - name: Enable and start Tor exit updater timer
       ansible.builtin.systemd:
-        name: ovpn-tor-exit-update.timer
+        name: xraykeeper-tor-exit-update.timer
         enabled: true
         state: started
       when: not ansible_check_mode
 
 - name: Disable Tor exit blocking profile when turned off
-  when: not (ovpn_block_tor_exit_nodes | bool)
+  when: not (xraykeeper_block_tor_exit_nodes | bool)
   block:
     - name: Stop Tor exit updater timer
       ansible.builtin.systemd:
-        name: ovpn-tor-exit-update.timer
+        name: xraykeeper-tor-exit-update.timer
         enabled: false
         state: stopped
       failed_when: false
 
     - name: Stop Tor exit updater service
       ansible.builtin.systemd:
-        name: ovpn-tor-exit-update.service
+        name: xraykeeper-tor-exit-update.service
         enabled: false
         state: stopped
       failed_when: false
 
     - name: Remove Tor exit iptables drop rule
       ansible.builtin.command: >-
-        iptables -D INPUT -p tcp --dport {{ ovpn_tor_exit_block_port | int }}
-        -m set --match-set ovpn_tor_exit src -j DROP
+        iptables -D INPUT -p tcp --dport {{ xraykeeper_tor_exit_block_port | int }}
+        -m set --match-set xraykeeper_tor_exit src -j DROP
       register: security_tor_rule_remove
       failed_when: security_tor_rule_remove.rc not in [0, 1, 2, 127]
       changed_when: security_tor_rule_remove.rc == 0
@@ -487,7 +487,7 @@
         if ! command -v ipset >/dev/null 2>&1; then
           exit 0
         fi
-        ipset destroy ovpn_tor_exit
+        ipset destroy xraykeeper_tor_exit
       register: security_tor_set_remove
       failed_when: security_tor_set_remove.rc not in [0, 1]
       changed_when: security_tor_set_remove.rc == 0
@@ -497,24 +497,24 @@
         if ! command -v ipset >/dev/null 2>&1; then
           exit 0
         fi
-        ipset destroy ovpn_tor_exit_tmp
+        ipset destroy xraykeeper_tor_exit_tmp
       register: security_tor_tmp_set_remove
       failed_when: security_tor_tmp_set_remove.rc not in [0, 1]
       changed_when: security_tor_tmp_set_remove.rc == 0
 
     - name: Remove Tor exit updater script
       ansible.builtin.file:
-        path: /usr/local/sbin/ovpn-tor-exit-update.sh
+        path: /usr/local/sbin/xraykeeper-tor-exit-update.sh
         state: absent
 
     - name: Remove Tor exit updater service unit
       ansible.builtin.file:
-        path: /etc/systemd/system/ovpn-tor-exit-update.service
+        path: /etc/systemd/system/xraykeeper-tor-exit-update.service
         state: absent
       notify: Reload systemd daemon
 
     - name: Remove Tor exit updater timer unit
       ansible.builtin.file:
-        path: /etc/systemd/system/ovpn-tor-exit-update.timer
+        path: /etc/systemd/system/xraykeeper-tor-exit-update.timer
         state: absent
       notify: Reload systemd daemon

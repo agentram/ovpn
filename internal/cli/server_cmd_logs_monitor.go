@@ -9,8 +9,8 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"ovpn/internal/deploy"
-	"ovpn/internal/telegrambot"
+	"xraykeeper/internal/deploy"
+	"xraykeeper/internal/telegrambot"
 )
 
 // newServerLogsCmd builds the `server logs` command that streams remote compose logs.
@@ -57,7 +57,7 @@ func (a *App) newServerLogsCmd() *cobra.Command {
 			return nil
 		},
 	}
-	cmd.Flags().StringVar(&service, "service", "", "Service name: xray|ovpn-agent|prometheus|alertmanager|grafana|node-exporter|cadvisor|ovpn-telegram-bot (default: all)")
+	cmd.Flags().StringVar(&service, "service", "", "Service name: xray|xraykeeper-agent|prometheus|alertmanager|grafana|node-exporter|cadvisor|xraykeeper-telegram-bot (default: all)")
 	cmd.Flags().IntVar(&tail, "tail", 200, "Number of lines from the end of logs")
 	cmd.Flags().BoolVar(&follow, "follow", false, "Follow log output")
 	return cmd
@@ -158,20 +158,20 @@ func (a *App) newServerMonitorTelegramSetupCmd() *cobra.Command {
 		RunE: func(cmd *cobra.Command, args []string) error {
 			token := strings.TrimSpace(setup.token)
 			if token == "" {
-				token = envOr("OVPN_TELEGRAM_BOT_TOKEN", "")
+				token = envOr("XRAYKEEPER_TELEGRAM_BOT_TOKEN", "")
 			}
 			if strings.TrimSpace(token) == "" {
-				return errors.New("telegram token is required; pass --token or set OVPN_TELEGRAM_BOT_TOKEN / OVPN_TELEGRAM_BOT_TOKEN_FILE")
+				return errors.New("telegram token is required; pass --token or set XRAYKEEPER_TELEGRAM_BOT_TOKEN / XRAYKEEPER_TELEGRAM_BOT_TOKEN_FILE")
 			}
 
 			notifyChatIDs := strings.TrimSpace(setup.notifyChatIDs)
 			if notifyChatIDs == "" {
-				notifyChatIDs = envOr("OVPN_TELEGRAM_NOTIFY_CHAT_IDS", "")
+				notifyChatIDs = envOr("XRAYKEEPER_TELEGRAM_NOTIFY_CHAT_IDS", "")
 			}
 
 			ownerUserID := strings.TrimSpace(setup.ownerUserID)
 			if ownerUserID == "" {
-				ownerUserID = envOr("OVPN_TELEGRAM_OWNER_USER_ID", "")
+				ownerUserID = envOr("XRAYKEEPER_TELEGRAM_OWNER_USER_ID", "")
 			}
 			if strings.TrimSpace(notifyChatIDs) != "" {
 				if _, err := telegrambot.ParseIDSetCSV(notifyChatIDs); err != nil {
@@ -206,8 +206,8 @@ func (a *App) newServerMonitorTelegramSetupCmd() *cobra.Command {
 			fmt.Fprintf(a.output(), "- dry-run mode: %v\n", a.dryRun)
 
 			restoreEnv := setEnvOverrides(map[string]string{
-				"OVPN_TELEGRAM_NOTIFY_CHAT_IDS": notifyChatIDs,
-				"OVPN_TELEGRAM_OWNER_USER_ID":   ownerUserID,
+				"XRAYKEEPER_TELEGRAM_NOTIFY_CHAT_IDS": notifyChatIDs,
+				"XRAYKEEPER_TELEGRAM_OWNER_USER_ID":   ownerUserID,
 			})
 			defer restoreEnv()
 
@@ -231,14 +231,14 @@ func (a *App) newServerMonitorTelegramSetupCmd() *cobra.Command {
 				}
 			}
 			if err := a.waitForRemoteHTTPReady(*srv, "http://127.0.0.1:"+a.telegramBotHostPort()+"/health", 45*time.Second); err != nil {
-				return fmt.Errorf("telegram bot did not become ready on %s: %w; check `ovpn server logs %s --service ovpn-telegram-bot --tail 200`", srv.Host, err, srv.Name)
+				return fmt.Errorf("telegram bot did not become ready on %s: %w; check `xraykeeper server logs %s --service xraykeeper-telegram-bot --tail 200`", srv.Host, err, srv.Name)
 			}
 			if setup.testNotify {
 				_, err := a.fetchRemoteHTTP(*srv, "POST", a.telegramNotifyURL(), telegrambot.NotifyEvent{
 					Event:    "telegram_setup",
 					Status:   "success",
 					Severity: "info",
-					Source:   "ovpn-cli",
+					Source:   "xraykeeper-cli",
 					Message:  fmt.Sprintf("telegram setup completed for server %s", srv.Name),
 				})
 				if err != nil {
@@ -249,7 +249,7 @@ func (a *App) newServerMonitorTelegramSetupCmd() *cobra.Command {
 			return nil
 		},
 	}
-	cmd.Flags().StringVar(&setup.token, "token", "", "Telegram bot token (or set OVPN_TELEGRAM_BOT_TOKEN / OVPN_TELEGRAM_BOT_TOKEN_FILE)")
+	cmd.Flags().StringVar(&setup.token, "token", "", "Telegram bot token (or set XRAYKEEPER_TELEGRAM_BOT_TOKEN / XRAYKEEPER_TELEGRAM_BOT_TOKEN_FILE)")
 	cmd.Flags().StringVar(&setup.notifyChatIDs, "notify-chat-ids", "", "Comma-separated Telegram chat IDs for alerts/events")
 	cmd.Flags().StringVar(&setup.ownerUserID, "owner-user-id", "", "Telegram owner user ID")
 	cmd.Flags().BoolVar(&setup.monitorUp, "monitor-up", true, "Bring monitoring stack up after deploy")

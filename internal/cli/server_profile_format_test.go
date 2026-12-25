@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"ovpn/internal/model"
+	"xraykeeper/internal/model"
 )
 
 func TestRenderServerProfileTableUsesReadableColumns(t *testing.T) {

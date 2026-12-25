@@ -6,8 +6,8 @@ import (
 	"errors"
 	"time"
 
-	"ovpn/internal/model"
-	"ovpn/internal/util"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/util"
 )
 
 // AddDeployRevision records a completed deploy revision.

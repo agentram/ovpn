@@ -195,7 +195,7 @@ test.describe("home page", () => {
   test("shows everything without scripts", async ({ browser }) => {
     const context = await browser.newContext({ javaScriptEnabled: false });
     const page = await context.newPage();
-    await page.goto("http://127.0.0.1:4179/ovpn/");
+    await page.goto("http://127.0.0.1:4179/xraykeeper/");
     await expect(page.locator(".site-nav")).toBeVisible();
     for (const stage of await page.locator(".stage").all()) await expect(stage).toBeVisible();
     await page.setViewportSize({ width: 390, height: 844 });
@@ -216,7 +216,7 @@ test.describe("home page", () => {
       await expect(page.locator(".stage.is-active")).toHaveCount(1);
     }
     await expect(page.locator(".stage.is-typing")).toHaveCount(0, { timeout: 8000 });
-    await expect(stages.nth(3).locator(".cmd")).toContainText("ovpn user link --server frankfurt");
+    await expect(stages.nth(3).locator(".cmd")).toContainText("xraykeeper user link --server frankfurt");
   });
 
   test("the recording plays in view, pauses and jumps to a chapter", async ({ page }) => {
@@ -298,7 +298,7 @@ test.describe("home page", () => {
     expect(tests).toBeGreaterThan(700);
     // Every command in the text is a command of the program.
     const program = readdirSync(`${repository}internal/cli`).filter((name) => name.endsWith(".go") && !name.endsWith("_test.go")).map((name) => file(`internal/cli/${name}`)).join("\n");
-    for (const [, command] of home.matchAll(/<code>(?:ovpn )?((?:server|user|observe) [a-z -]+|deploy|doctor)<\/code>/g)) {
+    for (const [, command] of home.matchAll(/<code>(?:xraykeeper )?((?:server|user|observe) [a-z -]+|deploy|doctor)<\/code>/g)) {
       for (const word of command.split(" ")) expect(program, command).toMatch(new RegExp(`(?:Use:\\s+|command\\()"${word}\\b`));
     }
   });
@@ -394,14 +394,14 @@ test.describe("home page", () => {
     });
   }
 
-  test("the command line, Desk and O Tunnel lead to their demos", async ({ page }) => {
+  test("the command line, Desk and XrayKeeper Tunnel lead to their demos", async ({ page }) => {
     await open(page, "");
     const ways = page.locator("#ways article");
-    await expect(ways.getByRole("heading")).toHaveText(["Command line", "OVPN Desk", "O Tunnel"]);
+    await expect(ways.getByRole("heading")).toHaveText(["Command line", "XrayKeeper Desk", "XrayKeeper Tunnel"]);
     for (const [index, id] of ["cli", "desk", "phones"].entries()) {
       await page.goto("");
       await ways.nth(index).getByRole("link", { name: /^Try/ }).click();
-      await expect(page).toHaveURL(new RegExp(`/ovpn/demo/#${id}$`));
+      await expect(page).toHaveURL(new RegExp(`/xraykeeper/demo/#${id}$`));
       await expect(page.locator(`#${id}`)).toBeInViewport();
     }
   });
@@ -476,27 +476,27 @@ test.describe("demo", () => {
       await input.press("Enter");
       await expect(log).toContainText(answer);
     };
-    await run("ovpn user add --username sofia --expiry 2099-01-31", "user added on 2 servers: sofia");
-    await run("./ovpn user quota-set --username=sofia --monthly-gb=50", "quota updated for user sofia on 2 servers");
-    await run("ovpn user list --server frankfurt", /sofia@global +│ ok +│ 2099-01-31 │ 0\.00GB \/ 50\.00GB/);
-    await run("ovpn user disable --username sofia", "user sofia disabled on 2 servers");
-    await run("ovpn user link --server frankfurt --username sofia", "@fra.example.com:443");
+    await run("xraykeeper user add --username sofia --expiry 2099-01-31", "user added on 2 servers: sofia");
+    await run("./xraykeeper user quota-set --username=sofia --monthly-gb=50", "quota updated for user sofia on 2 servers");
+    await run("xraykeeper user list --server frankfurt", /sofia@global +│ ok +│ 2099-01-31 │ 0\.00GB \/ 50\.00GB/);
+    await run("xraykeeper user disable --username sofia", "user sofia disabled on 2 servers");
+    await run("xraykeeper user link --server frankfurt --username sofia", "@fra.example.com:443");
     await expect(log.getByRole("img")).toBeVisible();
-    await run("ovpn user list", 'Error: required flag(s) "server" not set');
-    await run("ovpn doctor nowhere", "Error: not found");
-    await run("ovpn server profile enable frankfurt vless-xhttp-vlessenc", "enabled profile vless-xhttp-vlessenc on frankfurt");
-    await run("ovpn server profile list frankfurt", /vless-xhttp-vlessenc +│ fallback +│ 13180 │ yes/);
-    await run("ovpn server profile enable frankfurt nothing", 'Error: unsupported transport profile "nothing"');
+    await run("xraykeeper user list", 'Error: required flag(s) "server" not set');
+    await run("xraykeeper doctor nowhere", "Error: not found");
+    await run("xraykeeper server profile enable frankfurt vless-xhttp-vlessenc", "enabled profile vless-xhttp-vlessenc on frankfurt");
+    await run("xraykeeper server profile list frankfurt", /vless-xhttp-vlessenc +│ fallback +│ 13180 │ yes/);
+    await run("xraykeeper server profile enable frankfurt nothing", 'Error: unsupported transport profile "nothing"');
     await run("rm -rf /", "This sample does not have that command.");
-    await run("ovpn --dry-run user add --username lucas", "dry-run: local state and servers unchanged");
-    await run("ovpn user expiry-set --username sofia --date 2027-02-30", "Write the date as YYYY-MM-DD");
-    await run("ovpn server add --name amsterdam --host 203.0.113.30 --domain ams.example.com", "server added: amsterdam (id=3 role=vpn)");
-    await run("ovpn doctor amsterdam", "Install the server first: ovpn server init amsterdam");
-    await run("ovpn server init amsterdam", "country of amsterdam: NL");
-    await run("ovpn user list --server amsterdam", /sofia@global +│ disabled/);
-    await run("ovpn --dry-run user add --username lucas", "dry-run: would add user lucas (lucas@global) on amsterdam");
+    await run("xraykeeper --dry-run user add --username lucas", "dry-run: local state and servers unchanged");
+    await run("xraykeeper user expiry-set --username sofia --date 2027-02-30", "Write the date as YYYY-MM-DD");
+    await run("xraykeeper server add --name amsterdam --host 203.0.113.30 --domain ams.example.com", "server added: amsterdam (id=3 role=vpn)");
+    await run("xraykeeper doctor amsterdam", "Install the server first: xraykeeper server init amsterdam");
+    await run("xraykeeper server init amsterdam", "country of amsterdam: NL");
+    await run("xraykeeper user list --server amsterdam", /sofia@global +│ disabled/);
+    await run("xraykeeper --dry-run user add --username lucas", "dry-run: would add user lucas (lucas@global) on amsterdam");
     await input.press("ArrowUp");
-    await expect(input).toHaveValue("ovpn --dry-run user add --username lucas");
+    await expect(input).toHaveValue("xraykeeper --dry-run user add --username lucas");
     await run("clear", "");
     await expect(log.locator(".t-row")).toHaveCount(0);
   });
@@ -505,7 +505,7 @@ test.describe("demo", () => {
     test(`tables of the terminal are clean rectangles in ${languages[folder]}`, async ({ page }) => {
       await open(page, `${folder}demo/`);
       const input = page.locator("#t-input");
-      for (const command of ["ovpn user list --server frankfurt", "ovpn user top --server frankfurt"]) {
+      for (const command of ["xraykeeper user list --server frankfurt", "xraykeeper user top --server frankfurt"]) {
         await input.fill(command);
         await input.press("Enter");
       }
@@ -540,11 +540,11 @@ test.describe("demo", () => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await open(page, "demo/");
     const source = read("assets/terminal.js");
-    const commands = new Set([...source.matchAll(/["`]((?:ovpn) [^"`]+)["`]/g)].map(([, text]) => text.replace(/\$\{date\((\d+)\)\}/, "2099-01-31")).filter((text) => !text.includes("${")));
+    const commands = new Set([...source.matchAll(/["`]((?:xraykeeper) [^"`]+)["`]/g)].map(([, text]) => text.replace(/\$\{date\((\d+)\)\}/, "2099-01-31")).filter((text) => !text.includes("${")));
     expect(commands.size).toBeGreaterThan(12);
     const input = page.getByRole("textbox", { name: "Command" });
     // sofia must exist before the others can use her.
-    for (const command of ["ovpn user add --username sofia", ...[...commands].filter((text) => text !== "ovpn user add --username sofia")]) {
+    for (const command of ["xraykeeper user add --username sofia", ...[...commands].filter((text) => text !== "xraykeeper user add --username sofia")]) {
       await input.fill(command);
       await input.press("Enter");
     }
@@ -603,12 +603,12 @@ test.describe("demo", () => {
     page.on("websocket", (socket) => sent.push(socket.url()));
     await open(page, "demo/");
 
-    await page.getByRole("textbox", { name: "Command" }).fill("ovpn user add --username visitor-one");
+    await page.getByRole("textbox", { name: "Command" }).fill("xraykeeper user add --username visitor-one");
     await page.getByRole("button", { name: "Run" }).click();
     await expect(page.getByRole("log")).toContainText("user added on 2 servers: visitor-one");
-    await page.getByRole("textbox", { name: "Command" }).fill("ovpn user link --server helsinki --username visitor-one");
+    await page.getByRole("textbox", { name: "Command" }).fill("xraykeeper user link --server helsinki --username visitor-one");
     await page.getByRole("button", { name: "Run" }).click();
-    await expect(page.getByRole("log").getByRole("img", { name: "Demo QR code, no access" })).toHaveAttribute("src", /\/ovpn\/assets\/qr-demo\.svg$/);
+    await expect(page.getByRole("log").getByRole("img", { name: "Demo QR code, no access" })).toHaveAttribute("src", /\/xraykeeper\/assets\/qr-demo\.svg$/);
 
     for (const kind of ["ios", "android"]) {
       const phone = page.locator(`[data-phone="${kind}"]`);
@@ -631,12 +631,12 @@ test.describe("demo", () => {
     await expect(dialog.getByRole("img").first()).toBeVisible({ timeout: 40000 });
     // The code is one fixed picture, never made from what somebody typed.
     expect(await dialog.getByRole("img").first().getAttribute("src")).toMatch(/\/assets\/qr-[\w-]+\.png$/);
-    await expect(dialog.getByRole("textbox").last()).toHaveValue("https://agentram.github.io/ovpn/demo/code/");
+    await expect(dialog.getByRole("textbox").last()).toHaveValue("https://agentram.github.io/xraykeeper/demo/code/");
 
     expect(sent).toEqual([]);
     expect(await context.cookies()).toEqual([]);
     const kept = await page.evaluate(async () => ({ local: Object.keys(localStorage), session: Object.keys(sessionStorage), databases: (await indexedDB.databases()).length }));
-    expect(kept.local.filter((key) => !["ovpn-desk.theme", "ovpn-desk.language"].includes(key))).toEqual([]);
+    expect(kept.local.filter((key) => !["xraykeeper-desk.theme", "xraykeeper-desk.language"].includes(key))).toEqual([]);
     expect({ ...kept, local: 0 }).toEqual({ local: 0, session: [], databases: 0 });
   });
 
@@ -648,7 +648,7 @@ test.describe("demo", () => {
     context.on("page", () => { ran += 1; });
     await page.setViewportSize({ width: 1440, height: 900 });
     await open(page, "demo/");
-    for (const command of [attack, `ovpn doctor ${attack}`, `ovpn user add --username ${attack}`, `ovpn server profile enable frankfurt ${attack}`, "constructor", "__proto__ x", "ovpn user link --server __proto__ --username constructor"]) {
+    for (const command of [attack, `xraykeeper doctor ${attack}`, `xraykeeper user add --username ${attack}`, `xraykeeper server profile enable frankfurt ${attack}`, "constructor", "__proto__ x", "xraykeeper user link --server __proto__ --username constructor"]) {
       await page.getByRole("textbox", { name: "Command" }).fill(command);
       await page.getByRole("button", { name: "Run", exact: true }).click();
     }
@@ -692,10 +692,10 @@ test.describe("demo", () => {
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex");
     expect(read("sitemap.xml")).not.toContain("demo/code");
     await page.getByRole("link", { name: "Back to the demo" }).click();
-    await expect(page).toHaveURL(/\/ovpn\/demo\/$/);
+    await expect(page).toHaveURL(/\/xraykeeper\/demo\/$/);
     await page.goBack();
     await page.getByRole("link", { name: "Set up your own server" }).click();
-    await expect(page).toHaveURL(/\/ovpn\/#quick-start$/);
+    await expect(page).toHaveURL(/\/xraykeeper\/#quick-start$/);
   });
 
   test("the desktop app comes with the licenses of its libraries", async ({ page }) => {
@@ -718,7 +718,7 @@ test.describe("demo", () => {
 });
 
 test.describe("companion apps", () => {
-  const repositories = ["ovpn-desktop-manager", "ovpn-android-client", "ovpn-ios-client"];
+  const repositories = ["xraykeeper-desk", "xraykeeper-android", "xraykeeper-ios"];
 
   test("are named but not linked while the repositories are private", async ({ page }) => {
     await page.route("**/assets/site-config.js", (route) => route.fulfill({
@@ -731,7 +731,7 @@ test.describe("companion apps", () => {
     for (const link of await page.locator("[data-app]").all()) await expect(link).toBeHidden();
   });
 
-  test("OVPN Desk and O Tunnel for Android are public and linked, the iPhone app is not", async ({ page }) => {
+  test("XrayKeeper Desk and XrayKeeper Tunnel for Android are public and linked, the iPhone app is not", async ({ page }) => {
     await open(page, "");
     for (const name of repositories.slice(0, 2)) await expect(page.locator(`a[href="https://github.com/agentram/${name}"]`)).toBeVisible();
     for (const name of repositories.slice(2)) await expect(page.locator(`a[href*="${name}"]`)).toHaveCount(0);
@@ -746,7 +746,7 @@ test.describe("downloads", () => {
     const buttons = page.locator('[data-download="core"] a');
     await expect(buttons).toHaveCount(names.length);
     for (const [index, name] of names.entries()) {
-      await expect(buttons.nth(index)).toHaveAttribute("href", `https://github.com/agentram/ovpn/releases/latest/download/${name}`);
+      await expect(buttons.nth(index)).toHaveAttribute("href", `https://github.com/agentram/xraykeeper/releases/latest/download/${name}`);
     }
   });
 
@@ -760,28 +760,28 @@ test.describe("downloads", () => {
     for (const app of ["desk", "android"]) for (const place of await page.locator(`[data-download="${app}"]`).all()) await expect(place).toBeHidden();
   });
 
-  test("offer OVPN Desk for every system in every language", async ({ page }) => {
-    const latest = "https://github.com/agentram/ovpn-desktop-manager/releases/latest/download/";
+  test("offer XrayKeeper Desk for every system in every language", async ({ page }) => {
+    const latest = "https://github.com/agentram/xraykeeper-desk/releases/latest/download/";
     for (const [folder, label] of [["", "Download for {system}"], ["ru/", "Скачать для {system}"], ["zh/", "下载 {system} 版"]]) {
       await open(page, folder);
       const buttons = page.locator('[data-download="desk"] a');
       await expect(buttons).toHaveText(["macOS ARM", "macOS Intel", "Windows x86-64", "Linux x86-64"].map((system) => label.replace("{system}", system)));
       expect(await buttons.evaluateAll((links) => links.map((link) => link.href))).toEqual(
-        ["macos-arm64.tar.gz", "macos-amd64.tar.gz", "windows-amd64.zip", "linux-amd64.tar.gz"].map((file) => `${latest}ovpn-desk-${file}`));
+        ["macos-arm64.tar.gz", "macos-amd64.tar.gz", "windows-amd64.zip", "linux-amd64.tar.gz"].map((file) => `${latest}xraykeeper-desk-${file}`));
       await expect(page.locator('.get-app a[href$="/docs/install.md#download"]')).toBeVisible();
     }
   });
 
-  test("offer O Tunnel for Android in every language", async ({ page }) => {
+  test("offer XrayKeeper Tunnel for Android in every language", async ({ page }) => {
     for (const [folder, label] of [["", "Download for Android"], ["ru/", "Скачать для Android"], ["zh/", "下载 Android 版"]]) {
       await open(page, folder);
       await expect(page.locator('[data-download="android"]').getByRole("link", { name: label })).toHaveAttribute("href",
-        "https://github.com/agentram/ovpn-android-client/releases/latest/download/o-tunnel-android.apk");
+        "https://github.com/agentram/xraykeeper-android/releases/latest/download/xraykeeper-tunnel-android.apk");
     }
   });
 
   test("appear from one list", async ({ page }) => {
-    const href = "https://github.com/agentram/ovpn/releases/download/9.9.9/example.dmg";
+    const href = "https://github.com/agentram/xraykeeper/releases/download/9.9.9/example.dmg";
     await useConfig(page, withFiles("desk", `[{ system: "macOS", href: "${href}" }]`));
     await open(page, "");
     await expect(page.locator('[data-download="desk"]').getByRole("link", { name: "Download for macOS" })).toHaveAttribute("href", href);
@@ -808,8 +808,8 @@ test.describe("languages", () => {
         }));
         expect(about).toEqual({
           lang: tag,
-          alternates: [...Object.entries(languages).map(([other, code]) => `${code} https://agentram.github.io/ovpn/${other}${path}`), `x-default https://agentram.github.io/ovpn/${path}`],
-          links: Object.entries(languages).map(([other, code]) => `${code} /ovpn/${other}${path}`),
+          alternates: [...Object.entries(languages).map(([other, code]) => `${code} https://agentram.github.io/xraykeeper/${other}${path}`), `x-default https://agentram.github.io/xraykeeper/${path}`],
+          links: Object.entries(languages).map(([other, code]) => `${code} /xraykeeper/${other}${path}`),
           current: tag,
         });
       }
@@ -820,16 +820,16 @@ test.describe("languages", () => {
     await page.setViewportSize({ width: 360, height: 740 });
     await open(page, "doc.html?doc=transports.md#enable-and-test");
     await page.getByRole("link", { name: "Рус – Русский" }).click();
-    await expect(page).toHaveURL(/\/ovpn\/ru\/doc\.html\?doc=transports\.md#enable-and-test$/);
+    await expect(page).toHaveURL(/\/xraykeeper\/ru\/doc\.html\?doc=transports\.md#enable-and-test$/);
     await expect(page.locator("#enable-and-test")).toBeInViewport();
     await expect(page.locator(".doc-language")).toContainText("Руководства написаны на английском");
     await page.getByRole("link", { name: "中文 – 简体中文" }).click();
-    await expect(page).toHaveURL(/\/ovpn\/zh\/doc\.html\?doc=transports\.md#enable-and-test$/);
+    await expect(page).toHaveURL(/\/xraykeeper\/zh\/doc\.html\?doc=transports\.md#enable-and-test$/);
     await page.locator(".doc-nav summary").click();
     await expect(page.locator("#doc-nav").getByRole("link", { name: "命令指南" })).toBeVisible();
     // Nobody is sent to another language without asking.
     await page.goto("");
-    await expect(page).toHaveURL(/\/ovpn\/$/);
+    await expect(page).toHaveURL(/\/xraykeeper\/$/);
   });
 
   test("the demos speak the language of the page", async ({ page }) => {
@@ -886,7 +886,7 @@ test.describe("guides", () => {
       const uneven = await page.$$eval("#doc-content table", (tables) => tables.flatMap((table) => [...table.rows].filter((row) => row.cells.length !== table.rows[0].cells.length).map((row) => row.textContent)));
       expect(uneven).toEqual([]);
       // What the site has stays on the site; the rest is marked as a link that leaves it.
-      const leaving = await page.$$eval("#doc-content a, #doc-nav a", (links) => links.map((link) => link.href).filter((href) => /github\.com\/agentram\/ovpn\/(blob|tree)\/main\/docs\/|agentram\.github\.io/.test(href)));
+      const leaving = await page.$$eval("#doc-content a, #doc-nav a", (links) => links.map((link) => link.href).filter((href) => /github\.com\/agentram\/xraykeeper\/(blob|tree)\/main\/docs\/|agentram\.github\.io/.test(href)));
       expect(leaving).toEqual([]);
     });
   }
@@ -898,13 +898,13 @@ test.describe("guides", () => {
 
   test("links stay on the site however they are written, and others are marked", async ({ page }) => {
     await page.route("**/testing.md", (route) => route.fulfill({ contentType: "text/markdown", body: [
-      "# Links", "", "[a](https://github.com/agentram/ovpn/blob/main/docs/cli.md#user-lifecycle) [b](./monitoring.md#connection-diagnostics) [c](https://agentram.github.io/ovpn/support/) [d](../SECURITY.md) [e](#two--words)", "", "## Two & words", "",
+      "# Links", "", "[a](https://github.com/agentram/xraykeeper/blob/main/docs/cli.md#user-lifecycle) [b](./monitoring.md#connection-diagnostics) [c](https://agentram.github.io/xraykeeper/support/) [d](../SECURITY.md) [e](#two--words)", "", "## Two & words", "",
       "```", "╭────┬───╮", "│ ID │ N │", "╰────┴───╯", "```",
     ].join("\n") }));
     await open(page, "ru/doc.html?doc=testing.md");
     const links = page.locator("#doc-content p a");
     expect(await links.evaluateAll((list) => list.map((link) => link.getAttribute("href")))).toEqual([
-      "doc.html?doc=cli.md#user-lifecycle", "doc.html?doc=monitoring.md#connection-diagnostics", "support/", "https://github.com/agentram/ovpn/blob/main/SECURITY.md", "#two--words"]);
+      "doc.html?doc=cli.md#user-lifecycle", "doc.html?doc=monitoring.md#connection-diagnostics", "support/", "https://github.com/agentram/xraykeeper/blob/main/SECURITY.md", "#two--words"]);
     expect(await links.evaluateAll((list) => list.map((link) => getComputedStyle(link, "::after").content !== "none"))).toEqual([false, false, false, true, false]);
     await expect(page.locator("#two--words")).toBeVisible();
     const widths = await page.locator("#doc-content pre").evaluate((block) => [...block.querySelectorAll(".box")].filter((box) => /[╮│╯]/.test(box.textContent)).map((box) => Math.round(box.getBoundingClientRect().right * 2) / 2));
@@ -914,17 +914,17 @@ test.describe("guides", () => {
 
   test("the menu and the first page come from the index of the guides", async ({ page }) => {
     await page.route("**/README.md", (route) => route.fulfill({ contentType: "text/markdown", body: [
-      "# OVPN documentation", "", "Start with the [quick start](../README.md#quick-start).", "", "## For operators", "", "**Run**", "",
+      "# XrayKeeper documentation", "", "Start with the [quick start](../README.md#quick-start).", "", "## For operators", "", "**Run**", "",
       "- [Brand new guide](brand-new.md): text", "- [Host setup](../README.ansible.md): text", "- [Client guide](clients.md) ([Russian](clients-ru.md)): text", "",
-      "## Related projects", "", "- [OVPN Desk](https://github.com/agentram/ovpn-desktop-manager): desktop app",
+      "## Related projects", "", "- [XrayKeeper Desk](https://github.com/agentram/xraykeeper-desk): desktop app",
     ].join("\n") }));
     await open(page, "doc.html");
     const menu = page.locator("#doc-nav");
     await expect(menu.getByRole("link", { name: "Brand new guide" })).toHaveAttribute("href", "doc.html?doc=brand-new.md");
-    await expect(menu.getByRole("link", { name: "Host setup" })).toHaveAttribute("href", "https://github.com/agentram/ovpn/blob/main/README.ansible.md");
+    await expect(menu.getByRole("link", { name: "Host setup" })).toHaveAttribute("href", "https://github.com/agentram/xraykeeper/blob/main/README.ansible.md");
     await expect(menu.getByRole("link", { name: "Инструкция по подключению" })).toBeVisible();
     await expect(page.locator("#doc-content").getByRole("link", { name: "quick start" })).toHaveAttribute("href", "./#quick-start");
-    if (/desk: false/.test(read("assets/site-config.js"))) await expect(page.locator('a[href*="ovpn-desktop-manager"]')).toHaveCount(0);
+    if (/desk: false/.test(read("assets/site-config.js"))) await expect(page.locator('a[href*="xraykeeper-desk"]')).toHaveCount(0);
   });
 
   test("code in a guide copies exactly", async ({ page, context }) => {
@@ -956,25 +956,25 @@ test("every local link and anchor exists", async ({ page, baseURL }) => {
   const switches = new Set(Object.keys(languages).flatMap((folder) => pages.map((path) => new URL(folder + path, baseURL).href.replace(/\?.*$/, ""))));
   // These anchors of the previous site are linked from outside.
   for (const id of ["quick-start", "design", "architecture", "automation", "docs"]) {
-    expect(anchors.get("/ovpn/")).toContain(id);
+    expect(anchors.get("/xraykeeper/")).toContain(id);
   }
   const broken = [];
   for (const [from, href] of found) {
     const url = new URL(href);
     if (url.origin !== new URL(baseURL).origin) {
-      const file = /^\/agentram\/ovpn\/(?:blob|tree)\/main\/(.+)$/.exec(url.pathname);
+      const file = /^\/agentram\/xraykeeper\/(?:blob|tree)\/main\/(.+)$/.exec(url.pathname);
       if (url.hostname === "github.com" && file && !existsSync(`${docs}../${decodeURIComponent(file[1])}`)) broken.push(`${from} -> ${href}`);
       continue;
     }
     // A visitor stays in the language of the page, except with the language switch.
     const folder = /^(?:ru|zh)\//.exec(from)?.[0] || "";
-    if (existsSync(`${docs}${url.pathname.replace("/ovpn/", "").replace(/^(ru|zh)\//, "")}`) && !url.pathname.startsWith(`/ovpn/${folder}`) && !switches.has(href) && !/\/(?:assets|demo\/desk)\//.test(url.pathname)) broken.push(`${from} leaves its language: ${href}`);
+    if (existsSync(`${docs}${url.pathname.replace("/xraykeeper/", "").replace(/^(ru|zh)\//, "")}`) && !url.pathname.startsWith(`/xraykeeper/${folder}`) && !switches.has(href) && !/\/(?:assets|demo\/desk)\//.test(url.pathname)) broken.push(`${from} leaves its language: ${href}`);
     const guide = url.searchParams.get("doc");
     if (guide && !guides.includes(guide)) broken.push(`${from} -> ${href}`);
     const known = anchors.get(url.pathname + url.search);
     const missing = known
       ? url.hash && !known.has(decodeURIComponent(url.hash.slice(1)))
-      : !existsSync(docs + url.pathname.replace(/^\/ovpn\//, ""));
+      : !existsSync(docs + url.pathname.replace(/^\/xraykeeper\//, ""));
     if (missing) broken.push(`${from} -> ${href}`);
   }
   expect([...new Set(broken)]).toEqual([]);
@@ -998,14 +998,14 @@ test("every page describes itself", async ({ page, baseURL }) => {
       policy: document.querySelector('meta[http-equiv="Content-Security-Policy"]').content,
       icons: [...document.querySelectorAll('link[rel*="icon"]')].map((link) => link.href),
     }));
-    expect(meta.title).toContain("OVPN");
+    expect(meta.title).toContain("XrayKeeper");
     expect(meta.description.length).toBeGreaterThan(50);
     expect(meta.policy).not.toContain("unsafe");
     for (const url of [meta.image, ...meta.icons]) {
-      expect(existsSync(docs + new URL(url).pathname.replace(/^\/ovpn\//, "")), url).toBe(true);
+      expect(existsSync(docs + new URL(url).pathname.replace(/^\/xraykeeper\//, "")), url).toBe(true);
     }
   }
   const map = read("sitemap.xml");
-  for (const path of ["", "doc.html", "demo/", "support/", "donate/"]) expect(map).toContain(`<loc>https://agentram.github.io/ovpn/${path}</loc>`);
-  expect(baseURL).toContain("/ovpn/");
+  for (const path of ["", "doc.html", "demo/", "support/", "donate/"]) expect(map).toContain(`<loc>https://agentram.github.io/xraykeeper/${path}</loc>`);
+  expect(baseURL).toContain("/xraykeeper/");
 });

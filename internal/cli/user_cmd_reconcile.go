@@ -7,7 +7,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"ovpn/internal/model"
+	"xraykeeper/internal/model"
 )
 
 type reconcileAction struct {
@@ -32,7 +32,7 @@ func (a *App) newUserReconcileCmd() *cobra.Command {
 		Long: "Repair local user-state drift by copying one server's local user rows to another server.\n\n" +
 			"Normal operators should not need this command: user mutations already apply to all enabled VPN servers,\n" +
 			"and deploy materializes canonical users onto a newly added server automatically.\n\n" +
-			"Use this only when local ~/.ovpn state has drifted after manual database edits, an old migration,\n" +
+			"Use this only when local ~/.xraykeeper state has drifted after manual database edits, an old migration,\n" +
 			"or a failed repair. The command changes local state only; run deploy for affected servers afterwards.",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {

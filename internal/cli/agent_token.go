@@ -9,21 +9,21 @@ import (
 	"path/filepath"
 	"strings"
 
-	"ovpn/internal/util"
+	"xraykeeper/internal/util"
 )
 
 // agentTokenFileName is the local file under the data dir that persists the generated
-// ovpn-agent bearer token so it stays stable across deploys.
+// xraykeeper-agent bearer token so it stays stable across deploys.
 const agentTokenFileName = "agent-token"
 
-// agentToken resolves the bearer token used to authenticate CLI -> ovpn-agent mutating calls.
+// agentToken resolves the bearer token used to authenticate CLI -> xraykeeper-agent mutating calls.
 //
-// Precedence: an explicit OVPN_AGENT_TOKEN env (operator-managed), then a token persisted under
+// Precedence: an explicit XRAYKEEPER_AGENT_TOKEN env (operator-managed), then a token persisted under
 // the local data dir, otherwise a freshly generated token that is persisted for reuse. The token
 // is rendered into the remote .env so the agent container and the operator's curl calls always
 // share the same value without storing it anywhere except the host and the operator machine.
 func (a *App) agentToken() (string, error) {
-	if v := strings.TrimSpace(os.Getenv("OVPN_AGENT_TOKEN")); v != "" {
+	if v := strings.TrimSpace(os.Getenv("XRAYKEEPER_AGENT_TOKEN")); v != "" {
 		return v, nil
 	}
 	dataDir := a.dataDir
@@ -50,7 +50,7 @@ func (a *App) agentToken() (string, error) {
 				return "", err
 			}
 			a.dryRunAgentToken = token
-			a.log().Info("dry-run: a new ovpn-agent auth token would be saved", "path", tokenPath)
+			a.log().Info("dry-run: a new xraykeeper-agent auth token would be saved", "path", tokenPath)
 		}
 		return a.dryRunAgentToken, nil
 	}
@@ -64,7 +64,7 @@ func (a *App) agentToken() (string, error) {
 	if err := os.WriteFile(tokenPath, []byte(token+"\n"), 0o600); err != nil {
 		return "", fmt.Errorf("persist agent token %s: %w", tokenPath, err)
 	}
-	a.log().Info("generated ovpn-agent auth token", "path", tokenPath)
+	a.log().Info("generated xraykeeper-agent auth token", "path", tokenPath)
 	return token, nil
 }
 

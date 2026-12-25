@@ -21,19 +21,19 @@ import (
 
 	"github.com/skip2/go-qrcode"
 
-	"ovpn/internal/backup"
-	"ovpn/internal/defaults"
-	"ovpn/internal/deploy"
-	"ovpn/internal/doctor"
-	"ovpn/internal/ha"
-	"ovpn/internal/haproxy"
-	"ovpn/internal/logx"
-	"ovpn/internal/model"
-	"ovpn/internal/operations"
-	"ovpn/internal/progress"
-	"ovpn/internal/ssh"
-	"ovpn/internal/store/local"
-	"ovpn/internal/util"
+	"xraykeeper/internal/backup"
+	"xraykeeper/internal/defaults"
+	"xraykeeper/internal/deploy"
+	"xraykeeper/internal/doctor"
+	"xraykeeper/internal/ha"
+	"xraykeeper/internal/haproxy"
+	"xraykeeper/internal/logx"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/operations"
+	"xraykeeper/internal/progress"
+	"xraykeeper/internal/ssh"
+	"xraykeeper/internal/store/local"
+	"xraykeeper/internal/util"
 
 	"github.com/google/uuid"
 	"github.com/spf13/cobra"
@@ -306,7 +306,7 @@ func (d *deskControl) Prepare(ctx context.Context, request operations.Request) (
 		}
 		targets = nil
 		for _, server := range servers {
-			targets = append(targets, operations.Target{ID: fmt.Sprintf("node-%d", server.ID), Name: server.Name, XrayImage: logx.Sanitize(deployImages(targetXrayVersion(server.XrayVersion))["ovpn-xray"])})
+			targets = append(targets, operations.Target{ID: fmt.Sprintf("node-%d", server.ID), Name: server.Name, XrayImage: logx.Sanitize(deployImages(targetXrayVersion(server.XrayVersion))["xraykeeper-xray"])})
 		}
 		stopOnFailure = true
 	}
@@ -397,7 +397,7 @@ func (d *deskControl) Prepare(ctx context.Context, request operations.Request) (
 			// A disabled server keeps the users it had; it gets the current ones when it is enabled.
 			if user.Username == request.Values["username"] && action != "user.rm" && slices.ContainsFunc(enabled, func(s model.Server) bool { return s.ID == user.ServerID }) {
 				if seenUUID != "" && seenUUID != user.UUID {
-					return operations.Plan{}, &codedError{code: "IDENTITY_CONFLICT", detail: fmt.Errorf("user %s has different IDs on the servers; copy the users of one server with `ovpn user reconcile --from-server <server> --all`", username)}
+					return operations.Plan{}, &codedError{code: "IDENTITY_CONFLICT", detail: fmt.Errorf("user %s has different IDs on the servers; copy the users of one server with `xraykeeper user reconcile --from-server <server> --all`", username)}
 				}
 				seenUUID = user.UUID
 			}
@@ -478,7 +478,7 @@ func (d *deskControl) instance(ctx context.Context, target operations.Target, ac
 	if findErr != nil {
 		return nil, operations.ErrInvalid
 	}
-	if selected.Annotations["ovpn.local-state"] != "none" {
+	if selected.Annotations["xraykeeper.local-state"] != "none" {
 		a.store, err = local.Open(ctx, d.dataDir)
 		if err != nil {
 			return nil, err
@@ -558,7 +558,7 @@ func (d *deskControl) Backup(ctx context.Context, p operations.Plan, target oper
 			return refuseEmptyServer(*server)
 		}
 		if presence == deploy.PresenceUnknown && server.LastDeployAt != nil && installs {
-			return fmt.Errorf("could not check whether OVPN is installed on %s (%s): sudo or Docker does not answer there", server.Name, server.Host)
+			return fmt.Errorf("could not check whether XrayKeeper is installed on %s (%s): sudo or Docker does not answer there", server.Name, server.Host)
 		}
 		if presence != deploy.PresencePresent && installs {
 			_, _, e := backup.LocalBackup(d.dataDir, filepath.Join(d.dataDir, "backups"), backupReason(p.Action))

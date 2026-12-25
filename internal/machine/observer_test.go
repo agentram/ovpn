@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"ovpn/internal/app"
-	"ovpn/internal/machine/protocol"
+	"xraykeeper/internal/app"
+	"xraykeeper/internal/machine/protocol"
 )
 
 func TestObservationRPCsRequireConsentAndStrictFieldsWithoutCreatingState(t *testing.T) {

@@ -55,7 +55,7 @@ func TestNewWorkspaceIsPrivate(t *testing.T) {
 	if got := modeOf(t, dir); got != 0o700 {
 		t.Errorf("workspace mode %o", got)
 	}
-	for _, name := range []string{"ovpn.db", "ovpn.db-wal", "ovpn.db-shm"} {
+	for _, name := range []string{"xraykeeper.db", "xraykeeper.db-wal", "xraykeeper.db-shm"} {
 		if got := modeOf(t, filepath.Join(dir, name)); got != 0o600 {
 			t.Errorf("%s mode %o", name, got)
 		}
@@ -71,26 +71,26 @@ func TestExistingWorkspaceBecomesPrivate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// A second program, such as OVPN Desk, keeps the database open meanwhile.
+	// A second program, such as XrayKeeper Desk, keeps the database open meanwhile.
 	defer store.Close()
 	addTestServer(t, store, "main", "192.0.2.1")
 
 	outside := filepath.Join(parent, "outside")
 	mkdirMode(t, outside, 0o755)
 	writeMode(t, filepath.Join(outside, "file"), 0o644)
-	files := []string{"secret.key", "known_hosts", "backups/ovpn-local-20260101T000001.tgz", "operations/journal.db", "operations/journal.key", "observations/history.db", "delivery/labels.json", "secrets/token"}
+	files := []string{"secret.key", "known_hosts", "backups/xraykeeper-local-20260101T000001.tgz", "operations/journal.db", "operations/journal.key", "observations/history.db", "delivery/labels.json", "secrets/token"}
 	for _, name := range files {
 		mkdirMode(t, filepath.Dir(filepath.Join(dir, name)), 0o755)
 		writeMode(t, filepath.Join(dir, name), 0o644)
 	}
-	for _, name := range []string{"ovpn.db", "ovpn.db-wal", "ovpn.db-shm"} {
+	for _, name := range []string{"xraykeeper.db", "xraykeeper.db-wal", "xraykeeper.db-shm"} {
 		files = append(files, name)
 		if err := os.Chmod(filepath.Join(dir, name), 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
 	writeMode(t, filepath.Join(dir, "notes.txt"), 0o644)
-	if err := os.Symlink(filepath.Join(outside, "file"), filepath.Join(dir, "backups", "ovpn-local-link.tgz")); err != nil {
+	if err := os.Symlink(filepath.Join(outside, "file"), filepath.Join(dir, "backups", "xraykeeper-local-link.tgz")); err != nil {
 		t.Fatal(err)
 	}
 	mkdirMode(t, dir, 0o755)
@@ -124,7 +124,7 @@ func TestProtectionStaysInsideTheWorkspace(t *testing.T) {
 	ctx := context.Background()
 	outside := filepath.Join(t.TempDir(), "outside")
 	mkdirMode(t, outside, 0o755)
-	writeMode(t, filepath.Join(outside, "ovpn-local-1.tgz"), 0o644)
+	writeMode(t, filepath.Join(outside, "xraykeeper-local-1.tgz"), 0o644)
 
 	linked := filepath.Join(t.TempDir(), "data")
 	mkdirMode(t, linked, 0o755)
@@ -144,11 +144,11 @@ func TestProtectionStaysInsideTheWorkspace(t *testing.T) {
 			t.Fatal(err)
 		}
 		_ = store.Close()
-		if got := modeOf(t, filepath.Join(dir, "ovpn.db")); got != 0o600 {
+		if got := modeOf(t, filepath.Join(dir, "xraykeeper.db")); got != 0o600 {
 			t.Errorf("database mode %o in %s", got, dir)
 		}
 	}
-	for path, want := range map[string]fs.FileMode{outside: 0o755, filepath.Join(outside, "ovpn-local-1.tgz"): 0o644, linked: 0o700, shared: 0o777, home: 0o755} {
+	for path, want := range map[string]fs.FileMode{outside: 0o755, filepath.Join(outside, "xraykeeper-local-1.tgz"): 0o644, linked: 0o700, shared: 0o777, home: 0o755} {
 		if got := modeOf(t, path); got != want {
 			t.Errorf("%s has mode %o, want %o", path, got, want)
 		}

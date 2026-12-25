@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"strings"
 
-	"ovpn/internal/model"
+	"xraykeeper/internal/model"
 )
 
 var ErrInvalid = errors.New("INVALID_PARAMS")

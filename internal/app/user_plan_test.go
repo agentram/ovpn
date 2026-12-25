@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"ovpn/internal/app/dto"
-	"ovpn/internal/model"
-	"ovpn/internal/store/local"
+	"xraykeeper/internal/app/dto"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/store/local"
 )
 
 func planFixture(t *testing.T, count int) (ReadService, *local.Store, []model.Server) {

@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"ovpn/internal/doctor"
-	"ovpn/internal/model"
-	"ovpn/internal/subscription"
+	"xraykeeper/internal/doctor"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/subscription"
 )
 
 // newPlainXHTTPApp publishes REALITY and plain XHTTP of one server for alice.
@@ -90,7 +90,7 @@ func TestNewSubscriptionLinkLeavesPlainXHTTPOutUntilAsked(t *testing.T) {
 }
 
 func TestPlainXHTTPLeadsToTheEncryptedProfile(t *testing.T) {
-	const next = "ovpn server profile enable main vless-xhttp-vlessenc"
+	const next = "xraykeeper server profile enable main vless-xhttp-vlessenc"
 	for _, command := range []string{"enable", "switch"} {
 		app := newTestAppWithServer(t, false)
 		out := &strings.Builder{}

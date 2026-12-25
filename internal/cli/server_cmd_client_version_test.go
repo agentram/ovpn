@@ -6,11 +6,11 @@ import (
 	"strings"
 	"testing"
 
-	"ovpn/internal/deploy"
-	"ovpn/internal/doctor"
-	"ovpn/internal/model"
-	"ovpn/internal/store/local"
-	"ovpn/internal/xraycfg"
+	"xraykeeper/internal/deploy"
+	"xraykeeper/internal/doctor"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/store/local"
+	"xraykeeper/internal/xraycfg"
 )
 
 func TestRealityClientVersionPersistsAcrossReopenDeployAndUserChanges(t *testing.T) {
@@ -25,7 +25,7 @@ func TestRealityClientVersionPersistsAcrossReopenDeployAndUserChanges(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(stdout, "ovpn deploy main") || !strings.Contains(stdout, "outdated TLS fingerprints") {
+	if !strings.Contains(stdout, "xraykeeper deploy main") || !strings.Contains(stdout, "outdated TLS fingerprints") {
 		t.Fatalf("missing apply instructions or tradeoff: %s", stdout)
 	}
 	if err := app.store.Close(); err != nil {

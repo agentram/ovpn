@@ -5,12 +5,12 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"ovpn/internal/app/dto"
 	"path/filepath"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
+	"xraykeeper/internal/app/dto"
 )
 
 func TestReadOnlyMissingStateAndExclusiveOwner(t *testing.T) {

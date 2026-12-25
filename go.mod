@@ -1,4 +1,4 @@
-module ovpn
+module xraykeeper
 
 go 1.27.5
 

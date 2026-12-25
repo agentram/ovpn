@@ -124,10 +124,10 @@ func (r *Runner) run(ctx context.Context, cfg Config, log *slog.Logger, args []s
 }
 
 // UploadVar names the shell variable that holds the uploaded file in an ExecFile script.
-const UploadVar = "OVPN_UPLOAD"
+const UploadVar = "XRAYKEEPER_UPLOAD"
 
 // ExecFile sends a local file and runs script with it on the host in one session. The
-// script finds the file at "$OVPN_UPLOAD": a private temporary file that is removed when
+// script finds the file at "$XRAYKEEPER_UPLOAD": a private temporary file that is removed when
 // the script ends, fails or loses its connection.
 func (r *Runner) ExecFile(ctx context.Context, cfg Config, localPath, script string) (Result, error) {
 	file, err := os.Open(localPath)
@@ -150,7 +150,7 @@ func (r *Runner) ExecFile(ctx context.Context, cfg Config, localPath, script str
 // runs in a subshell because it may set its own exit trap, and a signal must also run the
 // trap here: dash skips it on HUP and TERM unless they exit through it.
 func UploadScript(sum, script string) string {
-	return "set -e; " + UploadVar + "=$(mktemp /tmp/ovpn-upload.XXXXXX); export " + UploadVar +
+	return "set -e; " + UploadVar + "=$(mktemp /tmp/xraykeeper-upload.XXXXXX); export " + UploadVar +
 		"; trap 'rm -f \"$" + UploadVar + "\"' EXIT; trap 'exit 1' HUP INT TERM; cat > \"$" + UploadVar +
 		"\"; printf '%s  %s\\n' " + sum + " \"$" + UploadVar + "\" | sha256sum -c - >/dev/null\n(\n" + script + "\n)"
 }
@@ -289,7 +289,7 @@ func sanitizeRemoteCmd(cmd string) string {
 }
 
 // LockFile is the lock on a server that every command which changes it takes.
-const LockFile = "/var/lock/ovpn-control.lock"
+const LockFile = "/var/lock/xraykeeper-control.lock"
 
 // Lock keeps a remote kernel lock until release or context cancellation. It also
 // excludes writers using another local workspace; an interrupted SSH releases it.
@@ -298,7 +298,7 @@ func (r *Runner) Lock(ctx context.Context, cfg Config) (context.Context, func(),
 		return ctx, func() {}, nil
 	}
 	lockCtx, cancel := context.WithCancel(ctx)
-	args := append(withMux(ctx, cfg, sshArgs(cfg)), target(cfg), remoteCommand(ctx, cfg, "sudo -n flock -n "+LockFile+" sh -c 'printf \"OVPN_LOCKED\\n\"; cat >/dev/null'"))
+	args := append(withMux(ctx, cfg, sshArgs(cfg)), target(cfg), remoteCommand(ctx, cfg, "sudo -n flock -n "+LockFile+" sh -c 'printf \"XRAYKEEPER_LOCKED\\n\"; cat >/dev/null'"))
 	cmd := exec.CommandContext(lockCtx, "ssh", args...)
 	input, err := cmd.StdinPipe()
 	if err != nil {
@@ -321,7 +321,7 @@ func (r *Runner) Lock(ctx context.Context, cfg Config) (context.Context, func(),
 	ready := make(chan error, 1)
 	go func() {
 		line, e := bufio.NewReader(output).ReadString('\n')
-		if e == nil && line != "OVPN_LOCKED\n" {
+		if e == nil && line != "XRAYKEEPER_LOCKED\n" {
 			e = fmt.Errorf("unexpected remote lock response")
 		}
 		ready <- e

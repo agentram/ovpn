@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"ovpn/internal/app/dto"
-	"ovpn/internal/observation"
-	"ovpn/internal/observer"
+	"xraykeeper/internal/app/dto"
+	"xraykeeper/internal/observation"
+	"xraykeeper/internal/observer"
 )
 
 type sourceFixture struct {

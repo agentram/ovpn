@@ -40,7 +40,7 @@ func TestBuildDoctorDiskCommandUsesStatementSeparators(t *testing.T) {
 	if strings.Contains(cmd, "do;") {
 		t.Fatalf("did not expect shell control token 'do;' in command, got %q", cmd)
 	}
-	if !strings.Contains(cmd, "set -u\nfor p in / /var /opt/ovpn /var/lib/docker; do") {
+	if !strings.Contains(cmd, "set -u\nfor p in / /var /opt/xraykeeper /var/lib/docker; do") {
 		t.Fatalf("expected newline-separated preamble, got %q", cmd)
 	}
 }

@@ -5,7 +5,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"ovpn/internal/model"
+	"xraykeeper/internal/model"
 )
 
 // newServerBackendCmd builds the `server backend` command group for managing proxy backend attachments.
@@ -130,7 +130,7 @@ func (a *App) newServerBackendDetachCmd() *cobra.Command {
 			if err := a.store.DeleteProxyBackend(a.ctx, proxy.ID, backend.ID); err != nil {
 				return err
 			}
-			fmt.Fprintf(a.output(), "backend detached: proxy=%s backend=%s\nnext: ovpn server ha-apply %s\n", proxy.Name, backend.Name, proxy.Name)
+			fmt.Fprintf(a.output(), "backend detached: proxy=%s backend=%s\nnext: xraykeeper server ha-apply %s\n", proxy.Name, backend.Name, proxy.Name)
 			return nil
 		},
 	}

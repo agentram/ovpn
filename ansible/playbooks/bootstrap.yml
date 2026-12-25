@@ -1,5 +1,5 @@
 ---
-- name: Bootstrap ovpn hosts (Debian/Ubuntu)
+- name: Bootstrap xraykeeper hosts (Debian/Ubuntu)
   hosts: vpn_servers:proxy_servers
   become: true
   gather_facts: true
@@ -14,14 +14,14 @@
             (ansible_distribution == "Ubuntu" and (ansible_distribution_major_version | int) >= 22)
         fail_msg: "This bootstrap supports Debian 12+ and Ubuntu 22.04+"
 
-    - name: Assert required ovpn host vars are set
+    - name: Assert required xraykeeper host vars are set
       ansible.builtin.assert:
         that:
-          - ovpn_domain is defined
-          - ovpn_domain | length > 0
-          - ovpn_deploy_root is defined
-          - ovpn_deploy_root | length > 0
-        fail_msg: "Set ovpn_domain and ovpn_deploy_root in inventory/group_vars before bootstrap"
+          - xraykeeper_domain is defined
+          - xraykeeper_domain | length > 0
+          - xraykeeper_deploy_root is defined
+          - xraykeeper_deploy_root | length > 0
+        fail_msg: "Set xraykeeper_domain and xraykeeper_deploy_root in inventory/group_vars before bootstrap"
 
     - name: Apply swapfile baseline before package installation
       ansible.builtin.include_role:
@@ -31,5 +31,5 @@
   roles:
     - role: common
     - role: docker
-    - role: ovpn_host
+    - role: xraykeeper_host
     - role: security

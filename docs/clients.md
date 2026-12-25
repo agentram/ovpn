@@ -2,7 +2,7 @@
 
 This guide shows how to connect with the personal `vless://` link or QR code that your administrator gave you.
 
-The project also has its own phone app. [Download O Tunnel for Android](https://github.com/agentram/ovpn-android-client/releases/latest/download/o-tunnel-android.apk); the version for iOS is in development. It accepts the same links and QR codes, and setup codes that start with `OT1:`. The steps below are for apps from other projects.
+The project also has its own phone app. [Download XrayKeeper Tunnel for Android](https://github.com/agentram/xraykeeper-android/releases/latest/download/xraykeeper-tunnel-android.apk); the version for iOS is in development. It accepts the same links and QR codes, and setup codes that start with `OT1:`. The steps below are for apps from other projects.
 
 ## Table of contents
 

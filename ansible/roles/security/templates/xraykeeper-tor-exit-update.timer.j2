@@ -1,0 +1,11 @@
+[Unit]
+Description=Run xraykeeper Tor exit IP set updater
+
+[Timer]
+OnBootSec=2m
+OnCalendar={{ xraykeeper_tor_update_schedule }}
+Persistent=true
+RandomizedDelaySec=15m
+
+[Install]
+WantedBy=timers.target

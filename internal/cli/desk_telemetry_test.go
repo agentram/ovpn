@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"ovpn/internal/app/dto"
-	"ovpn/internal/model"
+	"xraykeeper/internal/app/dto"
+	"xraykeeper/internal/model"
 )
 
 func TestTelemetryKeepsMissingUsageUnknownAndNeverProjectsPrivateIdentities(t *testing.T) {
@@ -89,7 +89,7 @@ func TestTelemetryReadsTheAgentOverOneSSHConnection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("OVPN_AGENT_HOST_PORT", address.Port())
+	t.Setenv("XRAYKEEPER_AGENT_HOST_PORT", address.Port())
 
 	// The fake ssh records the connection and runs the remote command locally.
 	bin := t.TempDir()

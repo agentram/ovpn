@@ -5,10 +5,10 @@ import (
 	"strings"
 	"time"
 
-	"ovpn/internal/deploy"
-	"ovpn/internal/doctor"
-	"ovpn/internal/model"
-	"ovpn/internal/ssh"
+	"xraykeeper/internal/deploy"
+	"xraykeeper/internal/doctor"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/ssh"
 )
 
 // checkSSH verifies SSH authentication and remote command execution; the bool reports whether to continue with remote checks.
@@ -64,7 +64,7 @@ func (a *App) checkSudo(runner *ssh.Runner, cfg ssh.Config) doctor.Check {
 			Status:  doctor.StatusFail,
 			Message: "cannot verify sudo/docker permissions",
 			Details: []string{err.Error()},
-			Hint:    "Ensure the SSH user has passwordless sudo as required by ovpn.",
+			Hint:    "Ensure the SSH user has passwordless sudo as required by xraykeeper.",
 		}
 	}
 	kv := doctor.ParseKV(res.Stdout)
@@ -90,7 +90,7 @@ func (a *App) checkSudo(runner *ssh.Runner, cfg ssh.Config) doctor.Check {
 	if !sudoOK {
 		check.Status = doctor.StatusFail
 		check.Message = "passwordless sudo is not available"
-		check.Hint = "Grant NOPASSWD sudo for the ovpn operator user."
+		check.Hint = "Grant NOPASSWD sudo for the xraykeeper operator user."
 		return check
 	}
 	if !dockerOK {
@@ -116,7 +116,7 @@ func (a *App) checkDocker(runner *ssh.Runner, cfg ssh.Config) doctor.Check {
 			Status:  doctor.StatusFail,
 			Message: "docker/compose checks failed to execute",
 			Details: []string{err.Error()},
-			Hint:    "Install Docker Engine and docker compose plugin, then run `ovpn server init <server>`.",
+			Hint:    "Install Docker Engine and docker compose plugin, then run `xraykeeper server init <server>`.",
 		}
 	}
 	kv := doctor.ParseKV(res.Stdout)
@@ -133,7 +133,7 @@ func (a *App) checkDocker(runner *ssh.Runner, cfg ssh.Config) doctor.Check {
 	if strings.TrimSpace(kv["DOCKER_VERSION"]) == "" {
 		check.Status = doctor.StatusFail
 		check.Message = "docker is not installed"
-		check.Hint = "Install Docker on the host (`ovpn server init <server>` handles this)."
+		check.Hint = "Install Docker on the host (`xraykeeper server init <server>` handles this)."
 		return check
 	}
 	if kv["DOCKER_DAEMON"] != "1" {
@@ -157,7 +157,7 @@ func (a *App) checkDeployFiles(runner *ssh.Runner, cfg ssh.Config, srv model.Ser
 		deploy.RemoteDir + "/docker-compose.yml",
 		deploy.RemoteDir + "/.env",
 		deploy.RemoteDir + "/xray/config.json",
-		deploy.RemoteDir + "/agent/ovpn-agent",
+		deploy.RemoteDir + "/agent/xraykeeper-agent",
 	}
 	if srv.IsProxy() {
 		paths = append(paths,
@@ -170,16 +170,16 @@ func (a *App) checkDeployFiles(runner *ssh.Runner, cfg ssh.Config, srv model.Ser
 	for _, p := range paths {
 		cmdParts = append(cmdParts, fmt.Sprintf("if [ -e %s ]; then echo EXISTS_%s=1; else echo EXISTS_%s=0; fi", shellQuote(p), sanitizeKey(p), sanitizeKey(p)))
 	}
-	cmdParts = append(cmdParts, fmt.Sprintf("if [ -d %s ]; then stat -c 'OVPN_OWNER=%%U:%%G OVPN_MODE=%%a' %s; fi", shellQuote(deploy.RemoteDir), shellQuote(deploy.RemoteDir)))
+	cmdParts = append(cmdParts, fmt.Sprintf("if [ -d %s ]; then stat -c 'XRAYKEEPER_OWNER=%%U:%%G XRAYKEEPER_MODE=%%a' %s; fi", shellQuote(deploy.RemoteDir), shellQuote(deploy.RemoteDir)))
 	cmdParts = append(cmdParts, fmt.Sprintf("if [ -d %s ]; then echo BACKUP_DIR=1; else echo BACKUP_DIR=0; fi", shellQuote(deploy.RemoteBackupDir)))
 	res, err := a.execRemote(runner, cfg, 20*time.Second, withRemoteTimeout(10, strings.Join(cmdParts, "; ")))
 	if err != nil {
 		return doctor.Check{
 			Name:    "Deploy root and files",
 			Status:  doctor.StatusFail,
-			Message: "cannot inspect remote ovpn files",
+			Message: "cannot inspect remote xraykeeper files",
 			Details: []string{err.Error()},
-			Hint:    "Run `ovpn server init <server>` and `ovpn deploy <server>`.",
+			Hint:    "Run `xraykeeper server init <server>` and `xraykeeper deploy <server>`.",
 		}
 	}
 	kv := doctor.ParseKV(res.Stdout)
@@ -192,7 +192,7 @@ func (a *App) checkDeployFiles(runner *ssh.Runner, cfg ssh.Config, srv model.Ser
 	check := doctor.Check{
 		Name:    "Deploy root and files",
 		Status:  doctor.StatusPass,
-		Message: "required ovpn files are present",
+		Message: "required xraykeeper files are present",
 		Details: []string{
 			"backup_dir=" + kvOr(kv, "BACKUP_DIR", "0"),
 			"owner_mode=" + strings.TrimSpace(extractOwnerMode(res.Stdout)),
@@ -200,15 +200,15 @@ func (a *App) checkDeployFiles(runner *ssh.Runner, cfg ssh.Config, srv model.Ser
 	}
 	if len(missing) > 0 {
 		check.Status = doctor.StatusFail
-		check.Message = "required ovpn files are missing"
+		check.Message = "required xraykeeper files are missing"
 		check.Details = append(check.Details, "missing="+strings.Join(missing, ", "))
-		check.Hint = "Run `ovpn deploy <server>` to re-upload compose/config files."
+		check.Hint = "Run `xraykeeper deploy <server>` to re-upload compose/config files."
 		return check
 	}
 	if kv["BACKUP_DIR"] != "1" {
 		check.Status = doctor.StatusWarn
 		check.Message = "deploy files are present, but backup dir is missing"
-		check.Hint = "Create backup directory or run `ovpn server init <server>` again."
+		check.Hint = "Create backup directory or run `xraykeeper server init <server>` again."
 	}
 	return check
 }
@@ -231,7 +231,7 @@ func (a *App) checkProxyServiceRuntimeIdentity(runner *ssh.Runner, cfg ssh.Confi
 			Status:  doctor.StatusFail,
 			Message: "cannot verify proxy backend service identity in runtime config",
 			Details: []string{err.Error()},
-			Hint:    "Redeploy the backend and confirm /opt/ovpn/xray/config.json contains proxy-service@cluster.",
+			Hint:    "Redeploy the backend and confirm /opt/xraykeeper/xray/config.json contains proxy-service@cluster.",
 		}
 	}
 	kv := doctor.ParseKV(res.Stdout)
@@ -247,7 +247,7 @@ func (a *App) checkProxyServiceRuntimeIdentity(runner *ssh.Runner, cfg ssh.Confi
 	if kv["PROXY_SERVICE_IDENTITY"] != "1" {
 		check.Status = doctor.StatusFail
 		check.Message = "backend runtime config is missing the proxy relay service identity"
-		check.Hint = "Run `ovpn deploy <backend>` after attaching it to a proxy so the live backend config includes proxy-service@cluster."
+		check.Hint = "Run `xraykeeper deploy <backend>` after attaching it to a proxy so the live backend config includes proxy-service@cluster."
 	}
 	return check
 }
@@ -263,7 +263,7 @@ func (a *App) checkComposeState(runner *ssh.Runner, cfg ssh.Config, srv model.Se
 			Status:  doctor.StatusFail,
 			Message: "docker compose config validation failed",
 			Details: []string{err.Error()},
-			Hint:    "Run `ovpn config validate --server <server>` and redeploy.",
+			Hint:    "Run `xraykeeper config validate --server <server>` and redeploy.",
 		}
 	}
 
@@ -275,7 +275,7 @@ func (a *App) checkComposeState(runner *ssh.Runner, cfg ssh.Config, srv model.Se
 			Status:  doctor.StatusFail,
 			Message: "cannot read compose service state",
 			Details: []string{err.Error()},
-			Hint:    "Check docker compose health and run `ovpn server logs <server>`.",
+			Hint:    "Check docker compose health and run `xraykeeper server logs <server>`.",
 		}
 	}
 	states, err := doctor.ParseComposePS(psRes.Stdout)
@@ -285,7 +285,7 @@ func (a *App) checkComposeState(runner *ssh.Runner, cfg ssh.Config, srv model.Se
 			Status:  doctor.StatusWarn,
 			Message: "compose config is valid, but service state output was not parseable",
 			Details: []string{strings.TrimSpace(psRes.Stdout)},
-			Hint:    "Run `ovpn server status <server>` for raw status output.",
+			Hint:    "Run `xraykeeper server status <server>` for raw status output.",
 		}
 	}
 
@@ -293,9 +293,9 @@ func (a *App) checkComposeState(runner *ssh.Runner, cfg ssh.Config, srv model.Se
 	for _, st := range states {
 		byService[st.Service] = st
 	}
-	required := []string{"xray", "ovpn-agent"}
+	required := []string{"xray", "xraykeeper-agent"}
 	if srv.IsTransportProfileEnabled(model.TransportProfileTLSSelfSNIWeb) {
-		required = append(required, "ovpn-web")
+		required = append(required, "xraykeeper-web")
 	}
 	if srv.IsProxy() {
 		required = append(required, "haproxy")
@@ -310,7 +310,7 @@ func (a *App) checkComposeState(runner *ssh.Runner, cfg ssh.Config, srv model.Se
 			status = doctor.StatusFail
 			message = "required compose services are missing"
 			details = append(details, svc+"=missing")
-			hint = "Run `ovpn deploy <server>` to create missing services."
+			hint = "Run `xraykeeper deploy <server>` to create missing services."
 			continue
 		}
 		details = append(details, fmt.Sprintf("%s=%s %s", svc, trimState(st.State), trimState(st.Status)))
@@ -323,12 +323,12 @@ func (a *App) checkComposeState(runner *ssh.Runner, cfg ssh.Config, srv model.Se
 				message = servicesRestarting
 			}
 			if hint == "" {
-				hint = "Inspect service logs with `ovpn server logs <server> --service " + svc + " --tail 200`."
+				hint = "Inspect service logs with `xraykeeper server logs <server> --service " + svc + " --tail 200`."
 			}
 		default:
 			status = doctor.StatusFail
 			message = "one or more required services are not running"
-			hint = "Inspect logs and restart/deploy: `ovpn server logs <server> --service " + svc + " --tail 200`."
+			hint = "Inspect logs and restart/deploy: `xraykeeper server logs <server> --service " + svc + " --tail 200`."
 		}
 	}
 	return doctor.Check{
@@ -352,8 +352,8 @@ func (a *App) checkXrayConfig(runner *ssh.Runner, cfg ssh.Config) doctor.Check {
 		fmt.Sprintf("sudo chmod 770 %s/logs", deploy.RemoteDir),
 		fmt.Sprintf("extra_mounts=''; if [ -f %s/geodata/geosite.dat ]; then extra_mounts=\"$extra_mounts -v %s/geodata/geosite.dat:/usr/local/share/xray/geosite.dat:ro\"; fi", deploy.RemoteDir, deploy.RemoteDir),
 		fmt.Sprintf("if [ -f %s/geodata/geoip.dat ]; then extra_mounts=\"$extra_mounts -v %s/geodata/geoip.dat:/usr/local/share/xray/geoip.dat:ro\"; fi", deploy.RemoteDir, deploy.RemoteDir),
-		"tls_selfsni_cert_dir=${OVPN_TLS_SELFSNI_CERT_DIR:-/opt/ovpn/certs}; if [ -d \"$tls_selfsni_cert_dir\" ]; then extra_mounts=\"$extra_mounts -v $tls_selfsni_cert_dir:/etc/xray/certs:ro\"; fi",
-		fmt.Sprintf("eval sudo -n docker run --rm -v %s/xray/config.json:/etc/xray/config.json:ro -v %s/logs:/var/log/ovpn $extra_mounts $XRAY_IMAGE run -test -config /etc/xray/config.json", deploy.RemoteDir, deploy.RemoteDir),
+		"tls_selfsni_cert_dir=${XRAYKEEPER_TLS_SELFSNI_CERT_DIR:-/opt/xraykeeper/certs}; if [ -d \"$tls_selfsni_cert_dir\" ]; then extra_mounts=\"$extra_mounts -v $tls_selfsni_cert_dir:/etc/xray/certs:ro\"; fi",
+		fmt.Sprintf("eval sudo -n docker run --rm -v %s/xray/config.json:/etc/xray/config.json:ro -v %s/logs:/var/log/xraykeeper $extra_mounts $XRAY_IMAGE run -test -config /etc/xray/config.json", deploy.RemoteDir, deploy.RemoteDir),
 	}, "; ")
 	res, err := a.execRemote(runner, cfg, 40*time.Second, cmd)
 	if err != nil {
@@ -362,7 +362,7 @@ func (a *App) checkXrayConfig(runner *ssh.Runner, cfg ssh.Config) doctor.Check {
 			Status:  doctor.StatusFail,
 			Message: "xray config test failed",
 			Details: []string{deploy.WithXrayOutput(err, res).Error()},
-			Hint:    "Run `ovpn config validate --server <server>` and fix xray config fields.",
+			Hint:    "Run `xraykeeper config validate --server <server>` and fix xray config fields.",
 		}
 	}
 	details := trimmedLines(res.Stdout)

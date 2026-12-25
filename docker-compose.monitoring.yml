@@ -1,7 +1,7 @@
 services:
   prometheus:
     image: ${PROMETHEUS_IMAGE}
-    container_name: ovpn-prometheus
+    container_name: xraykeeper-prometheus
     restart: unless-stopped
     profiles: ["monitoring"]
     command:
@@ -14,7 +14,7 @@ services:
     volumes:
       - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ./monitoring/prometheus/rules:/etc/prometheus/rules:ro
-      - ovpn-prometheus-data:/prometheus
+      - xraykeeper-prometheus-data:/prometheus
     expose:
       - "9090"
     depends_on:
@@ -25,11 +25,11 @@ services:
         max-size: "10m"
         max-file: "5"
     networks:
-      - ovpn-net
+      - xraykeeper-net
 
   alertmanager:
     image: ${ALERTMANAGER_IMAGE}
-    container_name: ovpn-alertmanager
+    container_name: xraykeeper-alertmanager
     restart: unless-stopped
     profiles: ["monitoring"]
     command:
@@ -46,37 +46,37 @@ services:
         max-size: "10m"
         max-file: "5"
     networks:
-      - ovpn-net
+      - xraykeeper-net
 
-  ovpn-telegram-bot:
-    image: ${OVPN_TELEGRAM_BOT_IMAGE}
-    container_name: ovpn-telegram-bot
+  xraykeeper-telegram-bot:
+    image: ${XRAYKEEPER_TELEGRAM_BOT_IMAGE}
+    container_name: xraykeeper-telegram-bot
     restart: unless-stopped
     profiles: ["monitoring"]
     command:
-      - /usr/local/bin/ovpn-telegram-bot
+      - /usr/local/bin/xraykeeper-telegram-bot
       - --listen=:8080
-      - --agent-url=http://ovpn-agent:9090
+      - --agent-url=http://xraykeeper-agent:9090
       - --prometheus-url=http://prometheus:9090
       - --alertmanager-url=http://alertmanager:9093
       - --grafana-url=http://grafana:3000
       - --node-exporter-url=http://node-exporter:9100
       - --cadvisor-url=http://cadvisor:8080
-      - --haproxy-url=${OVPN_TELEGRAM_HAPROXY_URL:-}
+      - --haproxy-url=${XRAYKEEPER_TELEGRAM_HAPROXY_URL:-}
       - --telegram-token-file=/run/secrets/telegram_bot_token
       - --admin-token-file=/run/secrets/telegram_admin_token
-      - --notify-chat-ids=${OVPN_TELEGRAM_NOTIFY_CHAT_IDS}
-      - --owner-user-id=${OVPN_TELEGRAM_OWNER_USER_ID}
-      - --clients-pdf-path=${OVPN_TELEGRAM_CLIENTS_PDF_PATH}
-      - --clients-ru-pdf-path=${OVPN_TELEGRAM_CLIENTS_RU_PDF_PATH}
-      - --link-config-file=/opt/ovpn-telegram-bot/link-config.json
-      - --telegram-api-fallback-ips=${OVPN_TELEGRAM_API_FALLBACK_IPS:-149.154.167.220}
+      - --notify-chat-ids=${XRAYKEEPER_TELEGRAM_NOTIFY_CHAT_IDS}
+      - --owner-user-id=${XRAYKEEPER_TELEGRAM_OWNER_USER_ID}
+      - --clients-pdf-path=${XRAYKEEPER_TELEGRAM_CLIENTS_PDF_PATH}
+      - --clients-ru-pdf-path=${XRAYKEEPER_TELEGRAM_CLIENTS_RU_PDF_PATH}
+      - --link-config-file=/opt/xraykeeper-telegram-bot/link-config.json
+      - --telegram-api-fallback-ips=${XRAYKEEPER_TELEGRAM_API_FALLBACK_IPS:-149.154.167.220}
     ports:
-      - "127.0.0.1:${OVPN_TELEGRAM_BOT_HOST_PORT:-19001}:8080"
+      - "127.0.0.1:${XRAYKEEPER_TELEGRAM_BOT_HOST_PORT:-19001}:8080"
     volumes:
-      - ./monitoring/telegram-bot/ovpn-telegram-bot:/usr/local/bin/ovpn-telegram-bot:ro
-      - ./monitoring/telegram-bot/assets:/opt/ovpn-telegram-bot/assets:ro
-      - ./monitoring/telegram-bot/link-config.json:/opt/ovpn-telegram-bot/link-config.json:ro
+      - ./monitoring/telegram-bot/xraykeeper-telegram-bot:/usr/local/bin/xraykeeper-telegram-bot:ro
+      - ./monitoring/telegram-bot/assets:/opt/xraykeeper-telegram-bot/assets:ro
+      - ./monitoring/telegram-bot/link-config.json:/opt/xraykeeper-telegram-bot/link-config.json:ro
       - ./monitoring/secrets/telegram_bot_token:/run/secrets/telegram_bot_token:ro
       - ./monitoring/secrets/telegram_admin_token:/run/secrets/telegram_admin_token:ro
       - /var/run/docker.sock:/var/run/docker.sock
@@ -92,17 +92,17 @@ services:
         max-size: "10m"
         max-file: "5"
     networks:
-      - ovpn-net
+      - xraykeeper-net
 
   grafana:
     image: ${GRAFANA_IMAGE}
-    container_name: ovpn-grafana
+    container_name: xraykeeper-grafana
     restart: unless-stopped
     profiles: ["monitoring"]
     ports:
       - "127.0.0.1:${GRAFANA_PORT:-3000}:3000"
     environment:
-      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-ovpn}
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-xraykeeper}
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-change-me-now}
       GF_USERS_ALLOW_SIGN_UP: "false"
       GF_ANALYTICS_REPORTING_ENABLED: "false"
@@ -110,7 +110,7 @@ services:
       GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
       GF_LOG_LEVEL: warn
     volumes:
-      - ovpn-grafana-data:/var/lib/grafana
+      - xraykeeper-grafana-data:/var/lib/grafana
       - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
       - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
     depends_on:
@@ -121,11 +121,11 @@ services:
         max-size: "10m"
         max-file: "5"
     networks:
-      - ovpn-net
+      - xraykeeper-net
 
   node-exporter:
     image: ${NODE_EXPORTER_IMAGE}
-    container_name: ovpn-node-exporter
+    container_name: xraykeeper-node-exporter
     restart: unless-stopped
     profiles: ["monitoring"]
     command:
@@ -134,7 +134,7 @@ services:
     volumes:
       - /:/host:ro,rslave
       - /run/udev:/run/udev:ro
-      - /var/lib/ovpn-node-exporter-textfile:/var/lib/node-exporter/textfile:ro
+      - /var/lib/xraykeeper-node-exporter-textfile:/var/lib/node-exporter/textfile:ro
     expose:
       - "9100"
     logging:
@@ -143,11 +143,11 @@ services:
         max-size: "10m"
         max-file: "5"
     networks:
-      - ovpn-net
+      - xraykeeper-net
 
   cadvisor:
     image: ${CADVISOR_IMAGE}
-    container_name: ovpn-cadvisor
+    container_name: xraykeeper-cadvisor
     restart: unless-stopped
     profiles: ["monitoring"]
     command:
@@ -169,12 +169,12 @@ services:
         max-size: "10m"
         max-file: "5"
     networks:
-      - ovpn-net
+      - xraykeeper-net
 
 volumes:
-  ovpn-prometheus-data:
-  ovpn-grafana-data:
+  xraykeeper-prometheus-data:
+  xraykeeper-grafana-data:
 
 networks:
-  ovpn-net:
+  xraykeeper-net:
     driver: bridge

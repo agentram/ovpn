@@ -9,28 +9,28 @@ import (
 	"path/filepath"
 	"strings"
 
-	"ovpn/internal/operations"
-	"ovpn/internal/runtimeassets"
-	"ovpn/internal/version"
+	"xraykeeper/internal/operations"
+	"xraykeeper/internal/runtimeassets"
+	"xraykeeper/internal/version"
 )
 
-// ensureAgentBinary resolves a linux ovpn-agent binary to ship: an override path, an embedded asset, or a source build.
+// ensureAgentBinary resolves a linux xraykeeper-agent binary to ship: an override path, an embedded asset, or a source build.
 func (a *App) ensureAgentBinary() (string, error) {
 	return a.ensureRuntimeBinary(runtimeBinarySpec{
-		Name:       "ovpn-agent",
-		Override:   "OVPN_AGENT_BINARY",
-		ArchEnv:    "OVPN_AGENT_GOARCH",
-		SourcePath: "./cmd/ovpn-agent",
+		Name:       "xraykeeper-agent",
+		Override:   "XRAYKEEPER_AGENT_BINARY",
+		ArchEnv:    "XRAYKEEPER_AGENT_GOARCH",
+		SourcePath: "./cmd/xraykeeper-agent",
 	})
 }
 
-// ensureTelegramBotBinary resolves a linux ovpn-telegram-bot binary to ship: an override path, an embedded asset, or a source build.
+// ensureTelegramBotBinary resolves a linux xraykeeper-telegram-bot binary to ship: an override path, an embedded asset, or a source build.
 func (a *App) ensureTelegramBotBinary() (string, error) {
 	return a.ensureRuntimeBinary(runtimeBinarySpec{
-		Name:       "ovpn-telegram-bot",
-		Override:   "OVPN_TELEGRAM_BOT_BINARY",
-		ArchEnv:    "OVPN_TELEGRAM_BOT_GOARCH",
-		SourcePath: "./cmd/ovpn-telegram-bot",
+		Name:       "xraykeeper-telegram-bot",
+		Override:   "XRAYKEEPER_TELEGRAM_BOT_BINARY",
+		ArchEnv:    "XRAYKEEPER_TELEGRAM_BOT_GOARCH",
+		SourcePath: "./cmd/xraykeeper-telegram-bot",
 	})
 }
 
@@ -59,7 +59,7 @@ func (a *App) ensureRuntimeBinary(spec runtimeBinarySpec) (string, error) {
 	if isRepoRoot(a.repoRoot) {
 		return a.buildRuntimeBinaryFromSource(spec, goarch)
 	}
-	return "", fmt.Errorf("resolve %s runtime binary for linux/%s: no embedded asset is available and no source checkout is available; use an ovpn release built with runtime assets, set %s=/absolute/path/to/%s, or run from the ovpn checkout with Go installed (OVPN_REPO_ROOT=/absolute/path/to/ovpn): %w", spec.Name, goarch, spec.Override, spec.Name, operations.ErrRuntimeAssetUnavailable)
+	return "", fmt.Errorf("resolve %s runtime binary for linux/%s: no embedded asset is available and no source checkout is available; use an xraykeeper release built with runtime assets, set %s=/absolute/path/to/%s, or run from the xraykeeper checkout with Go installed (XRAYKEEPER_REPO_ROOT=/absolute/path/to/xraykeeper): %w", spec.Name, goarch, spec.Override, spec.Name, operations.ErrRuntimeAssetUnavailable)
 }
 
 func (a *App) validateRuntimeBinaryOverride(spec runtimeBinarySpec, p string) (string, error) {
@@ -126,7 +126,7 @@ func runtimeBinaryCacheDir(goarch string) string {
 	if err != nil || strings.TrimSpace(base) == "" {
 		base = os.TempDir()
 	}
-	return filepath.Join(base, "ovpn", "runtime-assets", version.Current(), runtimeassets.LinuxGOOS+"_"+goarch)
+	return filepath.Join(base, "xraykeeper", "runtime-assets", version.Current(), runtimeassets.LinuxGOOS+"_"+goarch)
 }
 
 func (a *App) buildRuntimeBinaryFromSource(spec runtimeBinarySpec, goarch string) (string, error) {
@@ -143,7 +143,7 @@ func (a *App) buildRuntimeBinaryFromSource(spec runtimeBinarySpec, goarch string
 	if output, err := cmd.CombinedOutput(); err != nil {
 		var execErr *exec.Error
 		if errors.As(err, &execErr) && errors.Is(execErr.Err, exec.ErrNotFound) {
-			return "", fmt.Errorf("build %s from source: Go toolchain is required for source fallback; use an ovpn release built with runtime assets or set %s=/absolute/path/to/%s", spec.Name, spec.Override, spec.Name)
+			return "", fmt.Errorf("build %s from source: Go toolchain is required for source fallback; use an xraykeeper release built with runtime assets or set %s=/absolute/path/to/%s", spec.Name, spec.Override, spec.Name)
 		}
 		return "", fmt.Errorf("build %s from source: %w: %s", spec.Name, err, string(output))
 	}

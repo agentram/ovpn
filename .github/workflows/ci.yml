@@ -134,9 +134,9 @@ jobs:
           trap 'rm -rf "$runtime_assets"' EXIT
           mkdir -p "$runtime_assets/linux_amd64" "$runtime_assets/linux_arm64"
           for runtime_arch in amd64 arm64; do
-            printf 'fake ovpn-agent %s\n' "$runtime_arch" > "$runtime_assets/linux_${runtime_arch}/ovpn-agent"
-            printf 'fake ovpn-telegram-bot %s\n' "$runtime_arch" > "$runtime_assets/linux_${runtime_arch}/ovpn-telegram-bot"
-            chmod 755 "$runtime_assets/linux_${runtime_arch}/ovpn-agent" "$runtime_assets/linux_${runtime_arch}/ovpn-telegram-bot"
+            printf 'fake xraykeeper-agent %s\n' "$runtime_arch" > "$runtime_assets/linux_${runtime_arch}/xraykeeper-agent"
+            printf 'fake xraykeeper-telegram-bot %s\n' "$runtime_arch" > "$runtime_assets/linux_${runtime_arch}/xraykeeper-telegram-bot"
+            chmod 755 "$runtime_assets/linux_${runtime_arch}/xraykeeper-agent" "$runtime_assets/linux_${runtime_arch}/xraykeeper-telegram-bot"
           done
           go test -tags runtimeassets ./internal/runtimeassets ./internal/cli
 

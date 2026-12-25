@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"ovpn/internal/model"
-	"ovpn/internal/store/remote"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/store/remote"
 )
 
 // fakeXray keeps the users of each inbound and their traffic counters in memory, like Xray does.

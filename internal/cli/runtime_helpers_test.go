@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"ovpn/internal/model"
+	"xraykeeper/internal/model"
 )
 
 func TestRedeployKeepsExpiredUsersDisabledWithoutQuotaBlocks(t *testing.T) {
@@ -77,7 +77,7 @@ func TestRuntimeHelpersQuotaBlockedFilteringAndApply(t *testing.T) {
 	if err != nil {
 		t.Fatalf("usersForRuntimeConfig: %v", err)
 	}
-	if !filtered[0].Enabled || filtered[1].Enabled || !filtered[1].QuotaBlocked || filtered[2].Enabled {
+	if !filtered[0].Enabled || !filtered[1].Enabled || !filtered[1].QuotaBlocked || filtered[2].Enabled {
 		t.Fatalf("unexpected filtered users: %+v", filtered)
 	}
 	if err := app.applyRuntimeUser(*srv, users[0], true); !errors.Is(err, errRuntimeQuotaBlocked) {
@@ -146,7 +146,7 @@ func TestRuntimePolicySyncRetriesReturnActionableErrors(t *testing.T) {
 	app.remoteHTTPHook = func(model.Server, string, string, any) ([]byte, error) {
 		return nil, errors.New("dial tcp 127.0.0.1 port refused")
 	}
-	if err := app.syncQuotaPolicy(*srv); err == nil || !strings.Contains(err.Error(), "ovpn-agent is not reachable") {
+	if err := app.syncQuotaPolicy(*srv); err == nil || !strings.Contains(err.Error(), "xraykeeper-agent is not reachable") {
 		t.Fatalf("expected actionable quota sync error, got %v", err)
 	}
 	if sleepCalls != 15 {
@@ -175,30 +175,30 @@ func TestRemoteHTTPAndPortHelpersBranches(t *testing.T) {
 		t.Fatalf("expected dry-run invalid response error, got %v", err)
 	}
 
-	if _, _, err := parseRemoteHTTPResponse("body\nOVPN_HTTP_STATUS:0"); err == nil || !strings.Contains(err.Error(), "invalid HTTP status") {
+	if _, _, err := parseRemoteHTTPResponse("body\nXRAYKEEPER_HTTP_STATUS:0"); err == nil || !strings.Contains(err.Error(), "invalid HTTP status") {
 		t.Fatalf("expected invalid zero status, got %v", err)
 	}
 	if got := httpStatusText(599); got != "HTTP error" {
 		t.Fatalf("unexpected unknown status text: %q", got)
 	}
 
-	t.Setenv("OVPN_AGENT_HOST_PORT", "bad")
-	t.Setenv("OVPN_TELEGRAM_BOT_HOST_PORT", "70000")
+	t.Setenv("XRAYKEEPER_AGENT_HOST_PORT", "bad")
+	t.Setenv("XRAYKEEPER_TELEGRAM_BOT_HOST_PORT", "70000")
 	if got := app.agentHostPort(); got != "19000" {
 		t.Fatalf("agent host port fallback=%q", got)
 	}
 	if got := app.telegramBotHostPort(); got != "19001" {
 		t.Fatalf("telegram host port fallback=%q", got)
 	}
-	t.Setenv("OVPN_AGENT_HOST_PORT", "19002")
-	t.Setenv("OVPN_TELEGRAM_BOT_HOST_PORT", "19003")
+	t.Setenv("XRAYKEEPER_AGENT_HOST_PORT", "19002")
+	t.Setenv("XRAYKEEPER_TELEGRAM_BOT_HOST_PORT", "19003")
 	if got := app.agentURL("health"); got != "http://127.0.0.1:19002/health" {
 		t.Fatalf("agent url=%q", got)
 	}
 	if got := app.telegramNotifyURL(); got != "http://127.0.0.1:19003/notify" {
 		t.Fatalf("telegram notify URL=%q", got)
 	}
-	t.Setenv("OVPN_TELEGRAM_NOTIFY_URL", "http://notify.local/hook")
+	t.Setenv("XRAYKEEPER_TELEGRAM_NOTIFY_URL", "http://notify.local/hook")
 	if got := app.telegramNotifyURL(); got != "http://notify.local/hook" {
 		t.Fatalf("telegram notify override=%q", got)
 	}

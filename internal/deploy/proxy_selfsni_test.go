@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"ovpn/internal/model"
-	"ovpn/internal/xraycfg"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/xraycfg"
 )
 
 func TestRenderProxyBundleSelfSNIKeepsHAProxyAndGeodata(t *testing.T) {
@@ -47,12 +47,12 @@ func TestRenderProxyBundleSelfSNIKeepsHAProxyAndGeodata(t *testing.T) {
 				}
 			}
 			selfSNI := profile == model.TransportProfileTLSSelfSNIWeb
-			for _, entry := range []string{"  ovpn-web:\n", "      - ovpn-web\n", ":/etc/xray/certs:ro", ":/usr/share/nginx/html:ro", "./web/nginx.conf:"} {
+			for _, entry := range []string{"  xraykeeper-web:\n", "      - xraykeeper-web\n", ":/etc/xray/certs:ro", ":/usr/share/nginx/html:ro", "./web/nginx.conf:"} {
 				if strings.Contains(compose, entry) != selfSNI {
 					t.Fatalf("unexpected self-SNI dependency %q for %s", entry, profile)
 				}
 			}
-			xraySection := strings.Split(compose, "\n  # OVPN_CAMOUFLAGE_WEB_SERVICE")[0]
+			xraySection := strings.Split(compose, "\n  # XRAYKEEPER_CAMOUFLAGE_WEB_SERVICE")[0]
 			if strings.Count(xraySection, "    depends_on:\n") != 1 {
 				t.Fatal("Xray must have one dependencies block")
 			}

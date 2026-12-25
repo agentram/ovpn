@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"ovpn/internal/model"
+	"xraykeeper/internal/model"
 )
 
 func TestCheckUsersPagesOnlyActiveAssignmentsOnSelectedServer(t *testing.T) {

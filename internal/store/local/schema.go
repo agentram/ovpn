@@ -4,14 +4,14 @@ import (
 	"context"
 	"fmt"
 
-	"ovpn/internal/version"
+	"xraykeeper/internal/version"
 )
 
 // schemaVersion says which programs may write the database. SQLite keeps it as user_version;
 // a program that finds a higher number than its own refuses to open the database.
 //
 // Do not raise it for a change that an older program can live with, such as a new table or a
-// new column with a default: that would lock out an older OVPN Desk for nothing. Raise it when
+// new column with a default: that would lock out an older XrayKeeper Desk for nothing. Raise it when
 // an older program would damage the data or misread it. Then set schemaRelease to the release
 // that brings the change, and call stampSchema before the change is made.
 //
@@ -21,7 +21,7 @@ const (
 	schemaRelease = "1.24.0"
 )
 
-// CodeWorkspaceNewer is the stable code of NewerWorkspaceError for OVPN Desk.
+// CodeWorkspaceNewer is the stable code of NewerWorkspaceError for XrayKeeper Desk.
 const CodeWorkspaceNewer = "WORKSPACE_NEWER"
 
 // NewerWorkspaceError reports a database that only a newer program may use.
@@ -31,11 +31,11 @@ type NewerWorkspaceError struct {
 }
 
 func (e *NewerWorkspaceError) Error() string {
-	needed := "a newer ovpn"
+	needed := "a newer xraykeeper"
 	if e.Release != "" {
-		needed = "ovpn " + e.Release + " or later"
+		needed = "xraykeeper " + e.Release + " or later"
 	}
-	return fmt.Sprintf("a newer version of OVPN changed this workspace: it needs %s, and this is %s. Update ovpn, or OVPN Desk if you use it", needed, version.Current())
+	return fmt.Sprintf("a newer version of XrayKeeper changed this workspace: it needs %s, and this is %s. Update xraykeeper, or XrayKeeper Desk if you use it", needed, version.Current())
 }
 
 // Code returns the stable code of the error.

@@ -8,22 +8,22 @@ import (
 	"testing"
 	"time"
 
-	"ovpn/internal/backup"
-	"ovpn/internal/model"
-	"ovpn/internal/operations"
+	"xraykeeper/internal/backup"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/operations"
 )
 
 func TestBackupBeforeAnUpdateOutlivesUserChanges(t *testing.T) {
 	f := newUpdateFixture(t)
 	// The clock was ahead when this backup was made. It is not the backup of the update.
-	ahead := &model.BackupRecord{ServerID: f.main.ID, Type: "server", Path: "/missing.tgz", CreatedAt: time.Now().Add(time.Hour), RemotePath: "/opt/ovpn-backups/main-ahead.tgz"}
+	ahead := &model.BackupRecord{ServerID: f.main.ID, Type: "server", Path: "/missing.tgz", CreatedAt: time.Now().Add(time.Hour), RemotePath: "/opt/xraykeeper-backups/main-ahead.tgz"}
 	if err := f.app.store.AddBackupRecord(f.app.ctx, ahead); err != nil {
 		t.Fatal(err)
 	}
 	if out, err := f.run(t, "update", "apply", "main"); err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}
-	if n := f.commands(t, f.main, "snapshot /opt/ovpn-backups/update.main-"); n != 1 {
+	if n := f.commands(t, f.main, "snapshot /opt/xraykeeper-backups/update.main-"); n != 1 {
 		t.Fatalf("%d remote backups name the update, want 1", n)
 	}
 	// The step that a user change takes before it touches a server.
@@ -34,7 +34,7 @@ func TestBackupBeforeAnUpdateOutlivesUserChanges(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if n := f.commands(t, f.main, "snapshot /opt/ovpn-backups/user.main-"); n != 9 {
+	if n := f.commands(t, f.main, "snapshot /opt/xraykeeper-backups/user.main-"); n != 9 {
 		t.Fatalf("%d remote backups name the user change, want 9", n)
 	}
 	archives, err := backup.ListLocal(filepath.Join(f.app.dataDir, "data", "backups"))
@@ -82,7 +82,7 @@ func TestServerBackupListShowsReasons(t *testing.T) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"ovpn-local-20260601T000001.tgz", "ovpn-user-20260602T000001.000000000.tgz"} {
+	for _, name := range []string{"xraykeeper-local-20260601T000001.tgz", "xraykeeper-user-20260602T000001.000000000.tgz"} {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte("x"), 0o600); err != nil {
 			t.Fatal(err)
 		}
@@ -90,7 +90,7 @@ func TestServerBackupListShowsReasons(t *testing.T) {
 	bin := t.TempDir()
 	script := `#!/bin/sh
 [ ! -e '` + bin + `/down' ] || exit 255
-printf 'NOW 1781524800\nARCHIVE 1781500000.1 2048 /opt/ovpn-backups/update.main-20260615T050640.000000001.tgz\nARCHIVE 1781400000.1 2048 /opt/ovpn-backups/main-20260614T012000.tgz\n'
+printf 'NOW 1781524800\nARCHIVE 1781500000.1 2048 /opt/xraykeeper-backups/update.main-20260615T050640.000000001.tgz\nARCHIVE 1781400000.1 2048 /opt/xraykeeper-backups/main-20260614T012000.tgz\n'
 `
 	if err := os.WriteFile(filepath.Join(bin, "ssh"), []byte(script), 0o700); err != nil {
 		t.Fatal(err)
@@ -110,10 +110,10 @@ printf 'NOW 1781524800\nARCHIVE 1781500000.1 2048 /opt/ovpn-backups/update.main-
 		t.Fatal(err)
 	}
 	for archive, reason := range map[string]string{
-		"/opt/ovpn-backups/update.main-20260615T050640.000000001.tgz": "before update",
-		"/opt/ovpn-backups/main-20260614T012000.tgz":                  "not recorded",
-		filepath.Join(dir, "ovpn-local-20260601T000001.tgz"):          "not recorded",
-		filepath.Join(dir, "ovpn-user-20260602T000001.000000000.tgz"): "user change",
+		"/opt/xraykeeper-backups/update.main-20260615T050640.000000001.tgz": "before update",
+		"/opt/xraykeeper-backups/main-20260614T012000.tgz":                  "not recorded",
+		filepath.Join(dir, "xraykeeper-local-20260601T000001.tgz"):          "not recorded",
+		filepath.Join(dir, "xraykeeper-user-20260602T000001.000000000.tgz"): "user change",
 	} {
 		found := false
 		for _, line := range strings.Split(out, "\n") {
@@ -127,7 +127,7 @@ printf 'NOW 1781524800\nARCHIVE 1781500000.1 2048 /opt/ovpn-backups/update.main-
 	if err := os.WriteFile(filepath.Join(bin, "down"), nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if out, err = list(); err == nil || !strings.Contains(out, "ovpn-user-") {
+	if out, err = list(); err == nil || !strings.Contains(out, "xraykeeper-user-") {
 		t.Fatalf("%v\n%s", err, out)
 	}
 }

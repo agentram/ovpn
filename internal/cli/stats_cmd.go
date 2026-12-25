@@ -9,7 +9,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"ovpn/internal/model"
+	"xraykeeper/internal/model"
 )
 
 // statsCmd builds the `stats` command group for viewing and syncing traffic stats.
@@ -157,7 +157,7 @@ func (a *App) statsCmd() *cobra.Command {
 	return cmd
 }
 
-// statsReport is the JSON form of `ovpn stats`. Profiles holds aggregates only.
+// statsReport is the JSON form of `xraykeeper stats`. Profiles holds aggregates only.
 type statsReport struct {
 	Server       string                    `json:"server"`
 	Users        []model.UserTraffic       `json:"users"`

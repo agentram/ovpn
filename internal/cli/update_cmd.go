@@ -8,8 +8,8 @@ import (
 	"github.com/jedib0t/go-pretty/v6/table"
 	"github.com/spf13/cobra"
 
-	"ovpn/internal/defaults"
-	"ovpn/internal/version"
+	"xraykeeper/internal/defaults"
+	"xraykeeper/internal/version"
 )
 
 // updateCmd builds `update`, which only reports, and `update apply`, which updates servers.
@@ -17,11 +17,11 @@ func (a *App) updateCmd() *cobra.Command {
 	var offline, jsonOutput bool
 	cmd := &cobra.Command{
 		Use:   "update",
-		Short: "Show which servers are behind this OVPN release",
-		Long: `Show which servers are behind this OVPN release. Nothing is changed.
+		Short: "Show which servers are behind this XrayKeeper release",
+		Long: `Show which servers are behind this XrayKeeper release. Nothing is changed.
 
 The command reads every enabled server over SSH and asks GitHub for the newest
-OVPN release; --offline skips the question to GitHub.`,
+XrayKeeper release; --offline skips the question to GitHub.`,
 		Args:         cobra.NoArgs,
 		SilenceUsage: true,
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -57,7 +57,7 @@ OVPN release; --offline skips the question to GitHub.`,
 			return nil
 		},
 	}
-	cmd.Flags().BoolVar(&offline, "offline", false, "Do not ask GitHub for the newest OVPN release")
+	cmd.Flags().BoolVar(&offline, "offline", false, "Do not ask GitHub for the newest XrayKeeper release")
 	cmd.Flags().BoolVar(&jsonOutput, "json", false, "Print the report as JSON")
 	cmd.AddCommand(a.updateApplyCmd())
 	return cmd
@@ -68,7 +68,7 @@ func (a *App) updateApplyCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "apply <server> [server...]",
 		Short: "Back up and update servers one at a time; a failed update is rolled back",
-		Long: `Update the named servers, or every enabled one with --all, to this OVPN release.
+		Long: `Update the named servers, or every enabled one with --all, to this XrayKeeper release.
 
 Servers are updated one at a time: VPN servers first, pool entries last. Each one
 is checked, backed up, updated and checked again. When a check fails, the server
@@ -139,14 +139,14 @@ func (u serverUpdate) summary() string {
 
 func (r updateReport) text() string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "This CLI is OVPN %s", r.CLI)
+	fmt.Fprintf(&b, "This CLI is XrayKeeper %s", r.CLI)
 	order, ok := defaults.CompareVersions(r.CLI, r.Latest)
 	switch {
 	case r.LatestError != "":
 		fmt.Fprintf(&b, "; %s.\n", r.LatestError)
 	case ok && order < 0:
-		fmt.Fprintf(&b, "; %s is available: https://github.com/agentram/ovpn/releases/tag/%s\n", r.Latest, r.Latest)
-		b.WriteString("Install it first, then run `ovpn update` again.\n")
+		fmt.Fprintf(&b, "; %s is available: https://github.com/agentram/xraykeeper/releases/tag/%s\n", r.Latest, r.Latest)
+		b.WriteString("Install it first, then run `xraykeeper update` again.\n")
 	case ok:
 		b.WriteString(", the newest release.\n")
 	default:
@@ -158,7 +158,7 @@ func (r updateReport) text() string {
 	}
 	tw := table.NewWriter()
 	tw.SetStyle(table.StyleRounded)
-	tw.AppendHeader(table.Row{"Server", "Role", "State", "OVPN", "Xray", "Other images"})
+	tw.AppendHeader(table.Row{"Server", "Role", "State", "XrayKeeper", "Xray", "Other images"})
 	var notes, behind []string
 	for _, u := range r.Servers {
 		core, xray, other := "-", "-", 0
@@ -167,7 +167,7 @@ func (r updateReport) text() string {
 		}
 		for _, change := range u.Changes {
 			switch change.Component {
-			case "ovpn":
+			case "xraykeeper":
 				core = change.From + " -> " + change.To
 			case "xray":
 				xray = change.From + " -> " + change.To
@@ -204,9 +204,9 @@ func (r updateReport) text() string {
 		fmt.Fprintf(&b, "- %s\n", note)
 	}
 	if len(behind) > 0 {
-		fmt.Fprintf(&b, "Update one server: ovpn update apply %s\n", behind[0])
+		fmt.Fprintf(&b, "Update one server: xraykeeper update apply %s\n", behind[0])
 		if len(behind) > 1 {
-			b.WriteString("Update all of them, one at a time: ovpn update apply --all\n")
+			b.WriteString("Update all of them, one at a time: xraykeeper update apply --all\n")
 		}
 	}
 	return b.String()

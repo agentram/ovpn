@@ -6,7 +6,7 @@
   start.addEventListener("click", () => {
     const frame = document.createElement("iframe");
     frame.src = `${desk}?theme=dark&lang=${document.documentElement.lang.slice(0, 2)}`;
-    frame.title = t("OVPN Desk with sample data");
+    frame.title = t("XrayKeeper Desk with sample data");
     start.textContent = t("Starting…");
     frame.addEventListener("load", () => {
       start.previousElementSibling.remove();

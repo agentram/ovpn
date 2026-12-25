@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"ovpn/internal/model"
-	"ovpn/internal/subscription"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/subscription"
 )
 
 func addSubscriptionServer(t *testing.T, app *App, name string, enabled bool) model.Server {

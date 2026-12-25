@@ -1,0 +1,17 @@
+# Managed by Ansible (xraykeeper security role)
+[DEFAULT]
+bantime = {{ xraykeeper_fail2ban_bantime }}
+findtime = {{ xraykeeper_fail2ban_findtime }}
+maxretry = {{ xraykeeper_fail2ban_maxretry }}
+banaction = {{ xraykeeper_fail2ban_banaction }}
+ignoreip = {{ xraykeeper_fail2ban_ignoreip | join(' ') }}
+{% if xraykeeper_fail2ban_destemail | default('') | length > 0 %}
+destemail = {{ xraykeeper_fail2ban_destemail }}
+sender = {{ xraykeeper_fail2ban_sender }}
+{% endif %}
+action = {{ xraykeeper_fail2ban_action }}
+
+[sshd]
+enabled = {{ 'true' if (xraykeeper_fail2ban_sshd_enabled | bool) else 'false' }}
+port = {{ security_ssh_effective_ports | join(',') }}
+backend = systemd

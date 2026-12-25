@@ -10,7 +10,7 @@ import (
 
 	"github.com/skip2/go-qrcode"
 
-	"ovpn/internal/model"
+	"xraykeeper/internal/model"
 )
 
 func TestUserLinkDefaultPrintsTerminalQR(t *testing.T) {
@@ -151,7 +151,7 @@ func TestUserLinkCanSelectTransportProfile(t *testing.T) {
 		t.Fatalf("user link --profile plain-xhttp: %v", err)
 	}
 	link := strings.TrimSpace(stdout)
-	for _, want := range []string{":13179?", "type=xhttp", "path=%2F", "#ovpn-alice-vless-xhttp-plain"} {
+	for _, want := range []string{":13179?", "type=xhttp", "path=%2F", "#xraykeeper-alice-vless-xhttp-plain"} {
 		if !strings.Contains(link, want) {
 			t.Fatalf("profile link missing %q: %s", want, link)
 		}
@@ -550,9 +550,9 @@ func TestUserLinkRejectsDisabledTransportProfileWithTip(t *testing.T) {
 	}
 	for _, want := range []string{
 		"profile " + model.TransportProfilePlainXHTTP + " is not enabled on server main",
-		"ovpn server profile enable main " + model.TransportProfilePlainXHTTP,
-		"ovpn deploy main",
-		"ovpn server profile list main",
+		"xraykeeper server profile enable main " + model.TransportProfilePlainXHTTP,
+		"xraykeeper deploy main",
+		"xraykeeper server profile list main",
 	} {
 		if !strings.Contains(err.Error(), want) {
 			t.Fatalf("expected error to contain %q, got %v", want, err)
@@ -598,7 +598,7 @@ func TestUserExportAllProfilesWritesLinksAndQRs(t *testing.T) {
 		if err != nil {
 			t.Fatalf("read exported link for %s: %v", profile, err)
 		}
-		if !strings.Contains(string(raw), "#ovpn-alice-"+profile) {
+		if !strings.Contains(string(raw), "#xraykeeper-alice-"+profile) {
 			t.Fatalf("exported link for %s missing profile label: %s", profile, string(raw))
 		}
 		assertPNGQRCodeFile(t, base+".png")
@@ -812,7 +812,7 @@ func captureStdoutStderr(t *testing.T, fn func() error) (string, string, error) 
 	return stdout, stderr, runErr
 }
 
-const testAliceVLESSLink = "vless://11111111-1111-1111-1111-111111111111@example.com:443?security=reality&encryption=none&pbk=pub&fp=firefox&type=tcp&flow=xtls-rprx-vision&sni=www.microsoft.com&sid=abcd1234&spx=%2Fassets%2F08ac542059c2.js&support-x25519mlkem768=true#ovpn-alice"
+const testAliceVLESSLink = "vless://11111111-1111-1111-1111-111111111111@example.com:443?security=reality&encryption=none&pbk=pub&fp=firefox&type=tcp&flow=xtls-rprx-vision&sni=www.microsoft.com&sid=abcd1234&spx=%2Fassets%2F08ac542059c2.js&support-x25519mlkem768=true#xraykeeper-alice"
 
 func TestRealityLinksAcceptOnlyFingerprintsThatWork(t *testing.T) {
 	app := newTestAppWithLinkedUser(t)

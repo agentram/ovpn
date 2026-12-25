@@ -1,4 +1,4 @@
-// Serves docs/ the way GitHub Pages does: under /ovpn/, with byte ranges for the video.
+// Serves docs/ the way GitHub Pages does: under /xraykeeper/, with byte ranges for the video.
 // Usage: node tests/site/serve.mjs   (PORT and HOST are optional)
 import { createReadStream } from "node:fs";
 import { stat } from "node:fs/promises";
@@ -27,9 +27,9 @@ createServer(async (request, response) => {
   const reply = (status, headers = {}, body = "") => response.writeHead(status, headers).end(body);
   try {
     const path = decodeURIComponent(new URL(request.url, "http://site").pathname);
-    if (path === "/" || path === "/ovpn") return reply(302, { location: "/ovpn/" });
-    if (!path.startsWith("/ovpn/")) return reply(404);
-    let file = normalize(join(root, path.slice("/ovpn".length)));
+    if (path === "/" || path === "/xraykeeper") return reply(302, { location: "/xraykeeper/" });
+    if (!path.startsWith("/xraykeeper/")) return reply(404);
+    let file = normalize(join(root, path.slice("/xraykeeper".length)));
     if (!file.startsWith(root + sep) && file !== root) return reply(404);
     if ((await stat(file)).isDirectory()) {
       if (!path.endsWith("/")) return reply(301, { location: `${path}/` });
@@ -53,4 +53,4 @@ createServer(async (request, response) => {
   } catch {
     reply(404, { "content-type": "text/plain" }, "Not found");
   }
-}).listen(port, host, () => console.log(`Site: http://${host}:${port}/ovpn/`));
+}).listen(port, host, () => console.log(`Site: http://${host}:${port}/xraykeeper/`));

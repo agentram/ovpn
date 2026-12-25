@@ -16,11 +16,11 @@ import (
 	"testing"
 	"time"
 
-	"ovpn/internal/model"
-	"ovpn/internal/operations"
-	"ovpn/internal/ssh/sshtest"
-	"ovpn/internal/stats"
-	"ovpn/internal/store/local"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/operations"
+	"xraykeeper/internal/ssh/sshtest"
+	"xraykeeper/internal/stats"
+	"xraykeeper/internal/store/local"
 )
 
 // fleet runs commands through the operation coordinator against two fake servers, "main"
@@ -111,7 +111,7 @@ func (f *fleet) open() *local.Store {
 	return st
 }
 
-// agent answers as ovpn-agent does.
+// agent answers as xraykeeper-agent does.
 func (f *fleet) agent(srv model.Server, method, url string, payload any) ([]byte, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -217,7 +217,7 @@ func (f *fleet) mustRun(args ...string) string {
 	f.t.Helper()
 	out, err := f.run(args...)
 	if err != nil {
-		f.t.Fatalf("ovpn %s: %v\n%s", strings.Join(args, " "), err, out)
+		f.t.Fatalf("xraykeeper %s: %v\n%s", strings.Join(args, " "), err, out)
 	}
 	return out
 }
@@ -315,7 +315,7 @@ func TestUserChangeWithOneServerDownIsFinishedByTheSameCommand(t *testing.T) {
 				if err == nil {
 					t.Fatalf("%s: a partly finished change reported success", failure.mode)
 				}
-				for _, want := range []string{"done: main", "still waits: second", failure.reason, "ovpn deploy second"} {
+				for _, want := range []string{"done: main", "still waits: second", failure.reason, "xraykeeper deploy second"} {
 					if !strings.Contains(err.Error(), want) {
 						t.Errorf("%s: message misses %q:\n%v", failure.mode, want, err)
 					}
@@ -404,11 +404,11 @@ func TestQuotaResetNamesTheServersItDidNotReach(t *testing.T) {
 func TestUserAddWithOneServerDown(t *testing.T) {
 	f := newFleet(t)
 	f.mode("second", "down")
-	if _, err := f.run("user", "add", "--username", "carol"); err == nil || !strings.Contains(err.Error(), "ovpn deploy second") {
+	if _, err := f.run("user", "add", "--username", "carol"); err == nil || !strings.Contains(err.Error(), "xraykeeper deploy second") {
 		t.Fatalf("unexpected result: %v", err)
 	}
 	_, err := f.run("user", "add", "--username", "carol")
-	if err == nil || !strings.Contains(err.Error(), "already exists on main, second") || !strings.Contains(err.Error(), "ovpn deploy second") {
+	if err == nil || !strings.Contains(err.Error(), "already exists on main, second") || !strings.Contains(err.Error(), "xraykeeper deploy second") {
 		t.Fatalf("the refusal does not say how to finish: %v", err)
 	}
 	f.mode("second", "")
@@ -545,7 +545,7 @@ func TestDeskKeepsTheConflictCodes(t *testing.T) {
 func TestServerOutOfUseAndBack(t *testing.T) {
 	f := newFleet(t)
 	f.mode("second", "down")
-	if out := f.mustRun("server", "disable", "second"); !strings.Contains(out, "ovpn server cleanup second") {
+	if out := f.mustRun("server", "disable", "second"); !strings.Contains(out, "xraykeeper server cleanup second") {
 		t.Fatalf("no warning about the running server:\n%s", out)
 	}
 	f.mustRun("user", "rm", "--username", "alice")
@@ -555,7 +555,7 @@ func TestServerOutOfUseAndBack(t *testing.T) {
 
 	f.mode("second", "")
 	out := f.mustRun("server", "enable", "second")
-	if !strings.Contains(out, "alice") || !strings.Contains(out, "ovpn deploy second") {
+	if !strings.Contains(out, "alice") || !strings.Contains(out, "xraykeeper deploy second") {
 		t.Fatalf("unexpected output:\n%s", out)
 	}
 	if f.user("second", "alice") != nil || f.user("second", "bob").Enabled || limitOf(*f.user("second", "bob")) != 4096 || f.user("second", "carol") == nil {
@@ -686,7 +686,7 @@ func TestDifferentIDsAreNotPrinted(t *testing.T) {
 	}
 }
 
-// An older OVPN Desk adds a user again without recording that the server still has the old one.
+// An older XrayKeeper Desk adds a user again without recording that the server still has the old one.
 func TestRemovalPutsBackANewUserWithTheSameNameAndEmail(t *testing.T) {
 	f := newFleet(t)
 	f.mode("second", "down")
@@ -771,7 +771,7 @@ func TestStoppedCommandSaysThatTheChangeIsSaved(t *testing.T) {
 		})
 	}
 	_, err := f.run("user", "rm", "--username", "alice")
-	if err == nil || !strings.Contains(err.Error(), "is saved and waits on") || !strings.Contains(err.Error(), "ovpn deploy second") {
+	if err == nil || !strings.Contains(err.Error(), "is saved and waits on") || !strings.Contains(err.Error(), "xraykeeper deploy second") {
 		t.Fatalf("unexpected result: %v", err)
 	}
 	f.mustRun("user", "rm", "--username", "alice")

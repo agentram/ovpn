@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"ovpn/internal/model"
+	"xraykeeper/internal/model"
 )
 
 func TestRenderServerJSONIncludesRequiredSections(t *testing.T) {
@@ -92,7 +92,7 @@ func TestRenderServerJSONIncludesAccessLogWhenConfigured(t *testing.T) {
 		RealityServerName: "www.microsoft.com",
 		RealityTarget:     "www.microsoft.com:443",
 		ShortIDs:          []string{"abcd"},
-		AccessLogPath:     "/var/log/ovpn/xray-access.log",
+		AccessLogPath:     "/var/log/xraykeeper/xray-access.log",
 		Users: []model.User{{
 			Username: "alice",
 			UUID:     "11111111-1111-1111-1111-111111111111",
@@ -108,7 +108,7 @@ func TestRenderServerJSONIncludesAccessLogWhenConfigured(t *testing.T) {
 		t.Fatalf("unmarshal: %v", err)
 	}
 	logCfg := cfg["log"].(map[string]any)
-	if got := logCfg["access"]; got != "/var/log/ovpn/xray-access.log" {
+	if got := logCfg["access"]; got != "/var/log/xraykeeper/xray-access.log" {
 		t.Fatalf("unexpected access log path: %v", got)
 	}
 }
@@ -120,7 +120,7 @@ func TestBuildVLESSLink(t *testing.T) {
 		ServerName: "www.microsoft.com",
 		Password:   "pubkey",
 		ShortID:    "abcd",
-		Label:      "ovpn user",
+		Label:      "xraykeeper user",
 		SpiderX:    "/assets/user.js",
 	})
 	if !strings.HasPrefix(link, "vless://") {
@@ -129,7 +129,7 @@ func TestBuildVLESSLink(t *testing.T) {
 	if !strings.Contains(link, "pbk=pubkey") {
 		t.Fatalf("missing pbk")
 	}
-	if !strings.Contains(link, "#ovpn%20user") {
+	if !strings.Contains(link, "#xraykeeper%20user") {
 		t.Fatalf("label not escaped: %s", link)
 	}
 	if !strings.Contains(link, "fp=firefox") || !strings.Contains(link, "spx=%2Fassets%2Fuser.js") {
@@ -144,9 +144,9 @@ func TestBuildVLESSLinkProfiles(t *testing.T) {
 		Address: "example.com",
 		UUID:    "11111111-1111-1111-1111-111111111111",
 		Profile: model.TransportProfilePlainXHTTP,
-		Label:   "ovpn plain",
+		Label:   "xraykeeper plain",
 	})
-	for _, want := range []string{":13179?", "security=none", "type=xhttp", "path=%2F", "mode=auto", "#ovpn%20plain"} {
+	for _, want := range []string{":13179?", "security=none", "type=xhttp", "path=%2F", "mode=auto", "#xraykeeper%20plain"} {
 		if !strings.Contains(plainXHTTP, want) {
 			t.Fatalf("plain xhttp link missing %q: %s", want, plainXHTTP)
 		}
@@ -160,9 +160,9 @@ func TestBuildVLESSLinkProfiles(t *testing.T) {
 		UUID:       "11111111-1111-1111-1111-111111111111",
 		ServerName: "example.com",
 		Profile:    model.TransportProfileTLSSelfSNIWeb,
-		Label:      "ovpn tls",
+		Label:      "xraykeeper tls",
 	})
-	for _, want := range []string{":443?", "security=tls", "type=tcp", "flow=xtls-rprx-vision", "sni=example.com", "alpn=http%2F1.1", "fp=firefox", "headerType=none", "#ovpn%20tls"} {
+	for _, want := range []string{":443?", "security=tls", "type=tcp", "flow=xtls-rprx-vision", "sni=example.com", "alpn=http%2F1.1", "fp=firefox", "headerType=none", "#xraykeeper%20tls"} {
 		if !strings.Contains(tlsSelfSNI, want) {
 			t.Fatalf("tls self-sni link missing %q: %s", want, tlsSelfSNI)
 		}
@@ -177,7 +177,7 @@ func TestBuildVLESSLinkProfiles(t *testing.T) {
 		UUID:       "11111111-1111-1111-1111-111111111111",
 		Profile:    model.TransportProfileVLESSEncXHTTP,
 		Encryption: clientEncryption,
-		Label:      "ovpn encrypted",
+		Label:      "xraykeeper encrypted",
 	})
 	for _, want := range []string{
 		":13180?",
@@ -187,7 +187,7 @@ func TestBuildVLESSLinkProfiles(t *testing.T) {
 		"mode=auto",
 		"flow=xtls-rprx-vision",
 		"encryption=" + url.QueryEscape(clientEncryption),
-		"#ovpn%20encrypted",
+		"#xraykeeper%20encrypted",
 	} {
 		if !strings.Contains(vlessEncXHTTP, want) {
 			t.Fatalf("vless encryption xhttp link missing %q: %s", want, vlessEncXHTTP)
@@ -367,7 +367,7 @@ func TestRenderServerJSONIncludesTLSSelfSNIWebFallback(t *testing.T) {
 		EnabledProfiles:        []string{model.TransportProfileTLSSelfSNIWeb},
 		TLSSelfSNICertFile:     "/certs/fullchain.pem",
 		TLSSelfSNIKeyFile:      "/certs/privkey.pem",
-		TLSSelfSNIFallbackDest: "ovpn-web:8080",
+		TLSSelfSNIFallbackDest: "xraykeeper-web:8080",
 		Users:                  []model.User{{UUID: "11111111-1111-1111-1111-111111111111", Email: "u@example.com", Enabled: true}},
 	})
 	if err != nil {
@@ -411,8 +411,8 @@ func TestRenderServerJSONIncludesTLSSelfSNIWebFallback(t *testing.T) {
 		t.Fatalf("expected one fallback, got %v", fallbacks)
 	}
 	fallback, _ := fallbacks[0].(map[string]any)
-	if got := fallback["dest"]; got != "ovpn-web:8080" {
-		t.Fatalf("fallback dest = %v, want ovpn-web:8080", got)
+	if got := fallback["dest"]; got != "xraykeeper-web:8080" {
+		t.Fatalf("fallback dest = %v, want xraykeeper-web:8080", got)
 	}
 	clients, _ := settings["clients"].([]any)
 	client, _ := clients[0].(map[string]any)
@@ -434,7 +434,7 @@ func TestValidateSpecRejectsTLSSelfSNIRealityPortConflict(t *testing.T) {
 		EnabledProfiles:        []string{model.TransportProfileRealityTCPVision, model.TransportProfileTLSSelfSNIWeb},
 		TLSSelfSNICertFile:     "/certs/fullchain.pem",
 		TLSSelfSNIKeyFile:      "/certs/privkey.pem",
-		TLSSelfSNIFallbackDest: "ovpn-web:8080",
+		TLSSelfSNIFallbackDest: "xraykeeper-web:8080",
 	})
 	if err == nil || !strings.Contains(err.Error(), "conflicts") {
 		t.Fatalf("expected tls self-sni 443 conflict, got %v", err)
@@ -448,7 +448,7 @@ func TestValidateSpecRejectsTLSSelfSNIMissingCertificate(t *testing.T) {
 		Domain:                 "example.com",
 		ThreatDNSServers:       []string{"9.9.9.9"},
 		EnabledProfiles:        []string{model.TransportProfileTLSSelfSNIWeb},
-		TLSSelfSNIFallbackDest: "ovpn-web:8080",
+		TLSSelfSNIFallbackDest: "xraykeeper-web:8080",
 	})
 	if err == nil || !strings.Contains(err.Error(), "certificate") {
 		t.Fatalf("expected tls certificate validation error, got %v", err)

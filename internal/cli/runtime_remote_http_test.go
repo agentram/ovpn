@@ -8,7 +8,7 @@ import (
 func TestParseRemoteHTTPResponse(t *testing.T) {
 	t.Parallel()
 
-	body, status, err := parseRemoteHTTPResponse(`{"ok":true}` + "\nOVPN_HTTP_STATUS:200")
+	body, status, err := parseRemoteHTTPResponse(`{"ok":true}` + "\nXRAYKEEPER_HTTP_STATUS:200")
 	if err != nil {
 		t.Fatalf("parse response: %v", err)
 	}
@@ -20,7 +20,7 @@ func TestParseRemoteHTTPResponse(t *testing.T) {
 func TestParseRemoteHTTPResponseKeepsHTTPErrorBody(t *testing.T) {
 	t.Parallel()
 
-	body, status, err := parseRemoteHTTPResponse(`{"error":"failed to remove user"}` + "\nOVPN_HTTP_STATUS:500")
+	body, status, err := parseRemoteHTTPResponse(`{"error":"failed to remove user"}` + "\nXRAYKEEPER_HTTP_STATUS:500")
 	if err != nil {
 		t.Fatalf("parse response: %v", err)
 	}
@@ -40,7 +40,7 @@ func TestParseRemoteHTTPResponseRejectsMissingStatus(t *testing.T) {
 func TestParseRemoteHTTPResponseRejectsInvalidStatus(t *testing.T) {
 	t.Parallel()
 
-	if _, _, err := parseRemoteHTTPResponse("body\nOVPN_HTTP_STATUS:not-a-status"); err == nil || !strings.Contains(err.Error(), "invalid HTTP status") {
+	if _, _, err := parseRemoteHTTPResponse("body\nXRAYKEEPER_HTTP_STATUS:not-a-status"); err == nil || !strings.Contains(err.Error(), "invalid HTTP status") {
 		t.Fatalf("expected invalid status error, got %v", err)
 	}
 }
@@ -49,15 +49,15 @@ func TestBuildAgentHTTPCommandSendsBearerToken(t *testing.T) {
 	t.Parallel()
 
 	get := buildAgentHTTPCommand("GET", "http://127.0.0.1:19000/health", nil)
-	if !strings.Contains(get, "OVPN_AGENT_TOKEN=$(sudo -n sed -n 's/^OVPN_AGENT_TOKEN=//p' /opt/ovpn/.env") {
+	if !strings.Contains(get, "XRAYKEEPER_AGENT_TOKEN=$(sudo -n sed -n 's/^XRAYKEEPER_AGENT_TOKEN=//p' /opt/xraykeeper/.env") {
 		t.Fatalf("GET command should source the token from the host .env: %q", get)
 	}
-	if !strings.Contains(get, `-H "Authorization: Bearer ${OVPN_AGENT_TOKEN}"`) {
+	if !strings.Contains(get, `-H "Authorization: Bearer ${XRAYKEEPER_AGENT_TOKEN}"`) {
 		t.Fatalf("GET command should send the bearer header: %q", get)
 	}
 
 	post := buildAgentHTTPCommand("POST", "http://127.0.0.1:19000/quota/reset", map[string]string{"email": "a@b"})
-	if !strings.Contains(post, `-H "Authorization: Bearer ${OVPN_AGENT_TOKEN}"`) {
+	if !strings.Contains(post, `-H "Authorization: Bearer ${XRAYKEEPER_AGENT_TOKEN}"`) {
 		t.Fatalf("POST command should send the bearer header: %q", post)
 	}
 	if !strings.Contains(post, "cat <<'JSON'") || !strings.Contains(post, `{"email":"a@b"}`) {
@@ -68,7 +68,7 @@ func TestBuildAgentHTTPCommandSendsBearerToken(t *testing.T) {
 func TestSplitRemoteHTTPResponsesKeepsOrderAndMissingAnswers(t *testing.T) {
 	t.Parallel()
 
-	raw := "{\"a\":1}\n\nOVPN_HTTP_STATUS:200\n\nOVPN_HTTP_STATUS:000\n{\"cut\":"
+	raw := "{\"a\":1}\n\nXRAYKEEPER_HTTP_STATUS:200\n\nXRAYKEEPER_HTTP_STATUS:000\n{\"cut\":"
 	parts := splitRemoteHTTPResponses(raw, 3)
 	if body, status, err := parseRemoteHTTPResponse(parts[0]); err != nil || status != 200 || strings.TrimSpace(body) != `{"a":1}` {
 		t.Fatalf("first response = %q, %d, %v", body, status, err)

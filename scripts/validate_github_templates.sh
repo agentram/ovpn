@@ -117,7 +117,7 @@ if File.exist?(funding_path)
       errors << "#{funding_path}: custom must be a non-empty array"
     else
       custom.each_with_index do |value, idx|
-        unless value.to_s.match?(%r{\Ahttps://agentram\.github\.io/ovpn/})
+        unless value.to_s.match?(%r{\Ahttps://agentram\.github\.io/xraykeeper/})
           errors << "#{funding_path}: custom[#{idx}] must point to the project Pages site"
         end
       end

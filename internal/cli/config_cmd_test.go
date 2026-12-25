@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"ovpn/internal/model"
+	"xraykeeper/internal/model"
 )
 
 func TestWriteValidationTLSSelfSNICertificate(t *testing.T) {
@@ -49,21 +49,21 @@ func TestConfigValidatePrivateInputsAndCleanup(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			t.Setenv("OVPN_PROXY_GEOSITE_PATH", site)
-			t.Setenv("OVPN_PROXY_GEOIP_PATH", ip)
+			t.Setenv("XRAYKEEPER_PROXY_GEOSITE_PATH", site)
+			t.Setenv("XRAYKEEPER_PROXY_GEOIP_PATH", ip)
 			argsPath := filepath.Join(dir, "args")
 			// Capture the path while it exists; verify its mode inside the fake command.
 			modeFlag := "-c '%a'"
 			if runtime.GOOS == "darwin" {
 				modeFlag = "-f '%Lp'"
 			}
-			script := "#!/bin/sh\nprintf '%s\\n' \"$@\" > \"$OVPN_TEST_CONFIG_ARGS\"\nfor arg do\ncase \"$arg\" in\n*:/etc/xray/config.json:ro) path=${arg%:/etc/xray/config.json:ro}; test -s \"$path\" || exit 90; mode=$(stat " + modeFlag + " \"$path\"); test \"$mode\" = 600 || exit 91;;\nesac\ndone\nexit \"$OVPN_TEST_CONFIG_EXIT\"\n"
+			script := "#!/bin/sh\nprintf '%s\\n' \"$@\" > \"$XRAYKEEPER_TEST_CONFIG_ARGS\"\nfor arg do\ncase \"$arg\" in\n*:/etc/xray/config.json:ro) path=${arg%:/etc/xray/config.json:ro}; test -s \"$path\" || exit 90; mode=$(stat " + modeFlag + " \"$path\"); test \"$mode\" = 600 || exit 91;;\nesac\ndone\nexit \"$XRAYKEEPER_TEST_CONFIG_EXIT\"\n"
 			if err := os.WriteFile(filepath.Join(dir, "docker"), []byte(script), 0o755); err != nil {
 				t.Fatal(err)
 			}
 			t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
-			t.Setenv("OVPN_TEST_CONFIG_ARGS", argsPath)
-			t.Setenv("OVPN_TEST_CONFIG_EXIT", exitCode)
+			t.Setenv("XRAYKEEPER_TEST_CONFIG_ARGS", argsPath)
+			t.Setenv("XRAYKEEPER_TEST_CONFIG_EXIT", exitCode)
 			cmd := app.configCmd()
 			cmd.SetArgs([]string{"validate", "--server", proxy.Name})
 			err := cmd.Execute()

@@ -14,12 +14,12 @@ import (
 	"testing"
 	"time"
 
-	"ovpn/internal/defaults"
-	"ovpn/internal/doctor"
-	"ovpn/internal/model"
-	"ovpn/internal/operations"
-	"ovpn/internal/ssh"
-	"ovpn/internal/version"
+	"xraykeeper/internal/defaults"
+	"xraykeeper/internal/doctor"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/operations"
+	"xraykeeper/internal/ssh"
+	"xraykeeper/internal/version"
 )
 
 // updateFixture is a deployed pool: main (alone), an entry and two pool servers behind it.
@@ -47,7 +47,7 @@ func newUpdateFixture(t *testing.T) *updateFixture {
 printf '%s\n' "$*" >> '` + f.log + `'
 if [ -s '` + f.fail + `' ]; then case "$*" in *"$(cat '` + f.fail + `')"*) [ ! -e '` + f.fail + `.once' ] || rm '` + f.fail + `'; exit 1;; esac; fi
 case "$*" in
-  *"flock -n"*) printf 'OVPN_LOCKED\n'; cat >/dev/null; exit 0;;
+  *"flock -n"*) printf 'XRAYKEEPER_LOCKED\n'; cat >/dev/null; exit 0;;
 esac
 exit 0
 `
@@ -142,17 +142,17 @@ func (f *updateFixture) remoteExec(cfg ssh.Config, _ time.Duration, cmd string) 
 		if replaced {
 			image = defaults.DefaultXrayImage("")
 		}
-		return ssh.Result{Stdout: "IMAGE_ovpn-xray=" + image + "\nIMAGE_ovpn-agent=" + defaults.DefaultAgentImage + "\n"}, nil
+		return ssh.Result{Stdout: "IMAGE_xraykeeper-xray=" + image + "\nIMAGE_xraykeeper-agent=" + defaults.DefaultAgentImage + "\n"}, nil
 	case strings.Contains(cmd, "ps --all --format json"):
 		state := "running"
 		if replaced && f.broken[cfg.Host] {
 			state = "exited"
 		}
-		return ssh.Result{Stdout: `[{"Service":"xray","State":"` + state + `"},{"Service":"ovpn-agent","State":"running"},{"Service":"haproxy","State":"running"}]`}, nil
+		return ssh.Result{Stdout: `[{"Service":"xray","State":"` + state + `"},{"Service":"xraykeeper-agent","State":"running"},{"Service":"haproxy","State":"running"}]`}, nil
 	case strings.Contains(cmd, "EXISTS_"):
 		out := "BACKUP_DIR=1\n"
-		for _, name := range []string{"", "/docker-compose.yml", "/.env", "/xray/config.json", "/agent/ovpn-agent", "/haproxy/haproxy.cfg", "/geodata/geosite.dat", "/geodata/geoip.dat"} {
-			out += "EXISTS_" + sanitizeKey("/opt/ovpn"+name) + "=1\n"
+		for _, name := range []string{"", "/docker-compose.yml", "/.env", "/xray/config.json", "/agent/xraykeeper-agent", "/haproxy/haproxy.cfg", "/geodata/geosite.dat", "/geodata/geoip.dat"} {
+			out += "EXISTS_" + sanitizeKey("/opt/xraykeeper"+name) + "=1\n"
 		}
 		return ssh.Result{Stdout: out}, nil
 	case strings.Contains(cmd, "PROXY_SERVICE_IDENTITY"):
@@ -180,7 +180,7 @@ func (f *updateFixture) remoteHTTP(srv model.Server, _, url string, _ any) ([]by
 // run executes a command through the same entry point as the binary.
 func (f *updateFixture) run(t *testing.T, args ...string) (string, error) {
 	t.Helper()
-	t.Setenv("OVPN_LOG_LEVEL", "error")
+	t.Setenv("XRAYKEEPER_LOG_LEVEL", "error")
 	a := f.app
 	app := &App{ctx: context.Background(), dataDir: filepath.Join(a.dataDir, "data"), remoteExecHook: a.remoteExecHook, remoteHTTPHook: a.remoteHTTPHook, sleepHook: a.sleepHook}
 	root := newRootCmd(app)
@@ -231,9 +231,9 @@ func TestUpdateApplyAllUpdatesTheEntryLast(t *testing.T) {
 			t.Errorf("%s keeps Xray %s", srv.Name, got)
 		}
 		if deploy, core := f.state(t, srv.ID); deploy != model.DeployCurrent || core != version.Current() {
-			t.Errorf("%s: deploy state %s, OVPN %s", srv.Name, deploy, core)
+			t.Errorf("%s: deploy state %s, XrayKeeper %s", srv.Name, deploy, core)
 		}
-		if n := f.commands(t, srv, "snapshot /opt/ovpn-backups/"); n != 1 {
+		if n := f.commands(t, srv, "snapshot /opt/xraykeeper-backups/"); n != 1 {
 			t.Errorf("%s: %d backups, want 1", srv.Name, n)
 		}
 	}
@@ -242,12 +242,12 @@ func TestUpdateApplyAllUpdatesTheEntryLast(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.exec = func(_, cmd string) (string, bool) {
-		return "IMAGE_ovpn-xray=" + defaults.DefaultXrayImage("") + "\n", cmd == runtimeVersionsCommand
+		return "IMAGE_xraykeeper-xray=" + defaults.DefaultXrayImage("") + "\n", cmd == runtimeVersionsCommand
 	}
 	if out, err = f.run(t, "update", "apply", "--all"); err != nil || strings.Count(out, "already up to date") != 4 {
 		t.Fatalf("second run: %v\n%s", err, out)
 	}
-	if f.commands(t, f.main, upCommand) != 0 || f.commands(t, f.main, "snapshot /opt/ovpn-backups/") != 0 {
+	if f.commands(t, f.main, upCommand) != 0 || f.commands(t, f.main, "snapshot /opt/xraykeeper-backups/") != 0 {
 		t.Fatal("an up-to-date server was changed")
 	}
 }
@@ -294,7 +294,7 @@ func TestUpdateRollsBackAndStopsAtTheFirstFailure(t *testing.T) {
 				t.Fatalf("saved Xray version = %s, want the previous %s", got, f.main.XrayVersion)
 			}
 			if deploy, core := f.state(t, f.main.ID); deploy != model.DeployCurrent || core != "1.20.0" {
-				t.Fatalf("after the rollback: deploy state %s, OVPN %s", deploy, core)
+				t.Fatalf("after the rollback: deploy state %s, XrayKeeper %s", deploy, core)
 			}
 			for _, srv := range []*model.Server{f.first, f.second, f.entry} {
 				if f.commands(t, srv, upCommand) != 0 || f.server(t, srv.ID).XrayVersion != srv.XrayVersion {
@@ -336,7 +336,7 @@ func TestUpdateLeavesTheServerAloneWhenItCannotStart(t *testing.T) {
 				t.Fatalf("saved Xray version changed to %s", got)
 			}
 			if deploy, core := f.state(t, f.first.ID); deploy != model.DeployCurrent || core != "1.20.0" {
-				t.Fatalf("deploy state %s, OVPN %s", deploy, core)
+				t.Fatalf("deploy state %s, XrayKeeper %s", deploy, core)
 			}
 		})
 	}
@@ -388,7 +388,7 @@ func TestUpdateRollsBackWhenAServiceKeepsRestarting(t *testing.T) {
 		if host != f.entry.Host || !strings.Contains(cmd, "ps --all --format json") || f.commands(t, f.entry, upCommand) == 0 {
 			return "", false
 		}
-		return `[{"Service":"xray","State":"running"},{"Service":"ovpn-agent","State":"running"},{"Service":"haproxy","State":"restarting"}]`, true
+		return `[{"Service":"xray","State":"running"},{"Service":"xraykeeper-agent","State":"running"},{"Service":"haproxy","State":"restarting"}]`, true
 	}
 	if _, err := f.run(t, "update", "apply", f.entry.Name); err == nil || !strings.Contains(err.Error(), servicesRestarting) || !strings.Contains(err.Error(), "rolled back") {
 		t.Fatalf("err = %v", err)
@@ -430,7 +430,7 @@ func testUpdateInterrupted(t *testing.T, busy bool) {
 	out, err := f.run(t, "update", "apply", "--all")
 	if busy {
 		// Never two writers at once: the operator gets the command instead.
-		if err == nil || !strings.Contains(err.Error(), "another command changes this server now") || !strings.Contains(err.Error(), "ovpn server restore main") || f.commands(t, f.main, "sudo tar -xzf") != 0 {
+		if err == nil || !strings.Contains(err.Error(), "another command changes this server now") || !strings.Contains(err.Error(), "xraykeeper server restore main") || f.commands(t, f.main, "sudo tar -xzf") != 0 {
 			t.Fatalf("err = %v\n%s", err, out)
 		}
 		return
@@ -517,7 +517,7 @@ func TestUpdateRefusesServersThatAreNotReady(t *testing.T) {
 	f.markDeployed(t, f.second, "99.0.0")
 	fresh := addServerBackendTestServer(t, a, "fresh", model.ServerRoleVPN, f.poolKey, "")
 	for args, want := range map[string]string{
-		"--all":                 "ovpn deploy main",
+		"--all":                 "xraykeeper deploy main",
 		f.second.Name:           "upgrade this CLI first",
 		fresh.Name:              "not deployed yet",
 		"missing":               `"missing" not found`,
@@ -543,7 +543,7 @@ func TestUpdateStartsWithAnEntryThatIsTooOld(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.markDeployed(t, &entry, "1.20.0")
-	if _, err := f.run(t, "update", "apply", f.first.Name); err == nil || !strings.Contains(err.Error(), "ovpn update apply "+f.entry.Name) || f.commands(t, f.first, upCommand) != 0 {
+	if _, err := f.run(t, "update", "apply", f.first.Name); err == nil || !strings.Contains(err.Error(), "xraykeeper update apply "+f.entry.Name) || f.commands(t, f.first, upCommand) != 0 {
 		t.Fatalf("err = %v", err)
 	}
 	out, err := f.run(t, "update", "apply", "--all", "--drop-old-clients")
@@ -604,7 +604,7 @@ func TestUpdateDryRunOnlyShowsThePlan(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"1. main: ovpn 1.20.0 -> " + version.Current(), "xray 26.7.28 -> " + defaults.DefaultXrayVersion, "4. " + f.entry.Name, "Nothing was changed"} {
+	for _, want := range []string{"1. main: xraykeeper 1.20.0 -> " + version.Current(), "xray 26.7.28 -> " + defaults.DefaultXrayVersion, "4. " + f.entry.Name, "Nothing was changed"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("missing %q in:\n%s", want, out)
 		}
@@ -618,7 +618,7 @@ func TestUpdateOverview(t *testing.T) {
 	f := newUpdateFixture(t)
 	release := "99.1.0"
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("User-Agent") != "ovpn" {
+		if r.Header.Get("User-Agent") != "xraykeeper" {
 			t.Errorf("User-Agent = %q", r.Header.Get("User-Agent"))
 		}
 		fmt.Fprintf(w, `{"tag_name":%q}`, release)
@@ -631,19 +631,19 @@ func TestUpdateOverview(t *testing.T) {
 		if cmd != runtimeVersionsCommand || host != f.main.Host {
 			return "", false
 		}
-		return "IMAGE_ovpn-xray=ghcr.io/xtls/xray-core:26.7.28\nIMAGE_ovpn-grafana=grafana/grafana:12.4.12\nIMAGE_other=private/app:1\nRESTART_NEEDED=1\nMPTCP=1\n", true
+		return "IMAGE_xraykeeper-xray=ghcr.io/xtls/xray-core:26.7.28\nIMAGE_xraykeeper-grafana=grafana/grafana:12.4.12\nIMAGE_other=private/app:1\nRESTART_NEEDED=1\nMPTCP=1\n", true
 	}
 	out, err := f.run(t, "update")
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"99.1.0 is available", "26.7.28 -> " + defaults.DefaultXrayVersion, "security: main: grafana", "MPTCP is on for the public port", "main: the host waits for a restart", "ovpn update apply main", "ovpn update apply --all"} {
+	for _, want := range []string{"99.1.0 is available", "26.7.28 -> " + defaults.DefaultXrayVersion, "security: main: grafana", "MPTCP is on for the public port", "main: the host waits for a restart", "xraykeeper update apply main", "xraykeeper update apply --all"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("missing %q in:\n%s", want, out)
 		}
 	}
 	if strings.Contains(out, "private/app") {
-		t.Error("the report names a container that is not part of OVPN")
+		t.Error("the report names a container that is not part of XrayKeeper")
 	}
 	release = "not a version"
 	if out, err = f.run(t, "update"); err != nil || !strings.Contains(out, "could not be read from GitHub") {
@@ -682,7 +682,7 @@ func TestMPTCPCheckIgnoresTheResolverOfDocker(t *testing.T) {
 		dir := t.TempDir()
 		for name, body := range map[string]string{
 			"sudo":    `shift; exec "$@"`,
-			"docker":  `if [ "$1" = inspect ]; then echo 4242; else echo IMAGE_ovpn-xray=example/xray:1; fi`,
+			"docker":  `if [ "$1" = inspect ]; then echo 4242; else echo IMAGE_xraykeeper-xray=example/xray:1; fi`,
 			"nsenter": "cat <<'EOF'\n" + listeners + "EOF",
 			"ss":      "exit 1",
 		} {
@@ -693,7 +693,7 @@ func TestMPTCPCheckIgnoresTheResolverOfDocker(t *testing.T) {
 		cmd := exec.Command("sh", "-c", runtimeVersionsCommand)
 		cmd.Env = append(os.Environ(), "PATH="+dir+string(os.PathListSeparator)+os.Getenv("PATH"))
 		out, err := cmd.CombinedOutput()
-		if err != nil || !strings.Contains(string(out), "IMAGE_ovpn-xray=example/xray:1") {
+		if err != nil || !strings.Contains(string(out), "IMAGE_xraykeeper-xray=example/xray:1") {
 			t.Fatalf("%v\n%s", err, out)
 		}
 		if got := strings.Contains(string(out), "MPTCP=1"); got != want {
@@ -705,10 +705,10 @@ func TestMPTCPCheckIgnoresTheResolverOfDocker(t *testing.T) {
 func TestDoctorWarnsAboutVersionsAndRestart(t *testing.T) {
 	a := newTestAppWithServer(t, false)
 	for out, want := range map[string]doctor.Status{
-		"IMAGE_ovpn-xray=" + defaults.DefaultXrayImage(""):                        doctor.StatusPass,
-		"IMAGE_ovpn-prometheus=prom/prometheus:v3.15.0":                           doctor.StatusWarn,
-		"IMAGE_ovpn-xray=" + defaults.DefaultXrayImage("") + "\nRESTART_NEEDED=1": doctor.StatusWarn,
-		"IMAGE_ovpn-xray=" + defaults.DefaultXrayImage("") + "\nMPTCP=1":          doctor.StatusWarn,
+		"IMAGE_xraykeeper-xray=" + defaults.DefaultXrayImage(""):                        doctor.StatusPass,
+		"IMAGE_xraykeeper-prometheus=prom/prometheus:v3.15.0":                           doctor.StatusWarn,
+		"IMAGE_xraykeeper-xray=" + defaults.DefaultXrayImage("") + "\nRESTART_NEEDED=1": doctor.StatusWarn,
+		"IMAGE_xraykeeper-xray=" + defaults.DefaultXrayImage("") + "\nMPTCP=1":          doctor.StatusWarn,
 	} {
 		a.remoteExecHook = func(ssh.Config, time.Duration, string) (ssh.Result, error) { return ssh.Result{Stdout: out}, nil }
 		if got := a.checkVersions(nil, ssh.Config{}, model.Server{Name: "main"}); got.Status != want {

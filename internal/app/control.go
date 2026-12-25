@@ -4,9 +4,9 @@ import (
 	"context"
 	"errors"
 
-	"ovpn/internal/ha"
-	"ovpn/internal/operations"
-	"ovpn/internal/store/local"
+	"xraykeeper/internal/ha"
+	"xraykeeper/internal/operations"
+	"xraykeeper/internal/store/local"
 )
 
 func (s *DesktopService) ControlReady() bool { return s.control != nil }

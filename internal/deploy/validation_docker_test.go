@@ -14,17 +14,17 @@ import (
 	"github.com/xtls/xray-core/common/geodata"
 	"google.golang.org/protobuf/proto"
 
-	"ovpn/internal/defaults"
+	"xraykeeper/internal/defaults"
 )
 
 // This regression needs a Docker daemon; ordinary unit tests remain offline.
 func TestValidateConfigWithDockerPrivateGeodata(t *testing.T) {
-	if os.Getenv("OVPN_TEST_DOCKER") != "1" {
-		t.Skip("set OVPN_TEST_DOCKER=1 to run the Docker regression")
+	if os.Getenv("XRAYKEEPER_TEST_DOCKER") != "1" {
+		t.Skip("set XRAYKEEPER_TEST_DOCKER=1 to run the Docker regression")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
-	image := os.Getenv("OVPN_TEST_XRAY_IMAGE")
+	image := os.Getenv("XRAYKEEPER_TEST_XRAY_IMAGE")
 	if image == "" {
 		image = defaults.DefaultXrayImage("")
 	}

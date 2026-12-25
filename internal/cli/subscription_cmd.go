@@ -10,7 +10,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"ovpn/internal/subscription"
+	"xraykeeper/internal/subscription"
 )
 
 func (a *App) subscriptionCmd() *cobra.Command {
@@ -23,7 +23,7 @@ func (a *App) subscriptionServeCmd() *cobra.Command {
 	opts := subscription.ServeOptions{}
 	cmd := &cobra.Command{
 		Use: "serve", Short: "Serve prepared bundles without opening local control state", Args: cobra.NoArgs,
-		Annotations: map[string]string{"ovpn.local-state": "none"},
+		Annotations: map[string]string{"xraykeeper.local-state": "none"},
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if a.dryRun {
 				return fmt.Errorf("subscription serve starts a listener; --dry-run is not supported")
@@ -46,7 +46,7 @@ func (a *App) subscriptionRevokeCmd() *cobra.Command {
 	var dir, id string
 	cmd := &cobra.Command{
 		Use: "revoke", Short: "Revoke delivery of a subscription without changing VPN users", Args: cobra.NoArgs,
-		Annotations: map[string]string{"ovpn.local-state": "none"},
+		Annotations: map[string]string{"xraykeeper.local-state": "none"},
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if a.dryRun {
 				return fmt.Errorf("subscription revoke removes a bundle; --dry-run is not supported")
@@ -65,7 +65,7 @@ func (a *App) subscriptionRevokeCmd() *cobra.Command {
 				if err := markDeliveryPending(a.deliveryPendingPath()); err != nil {
 					return err
 				}
-				fmt.Fprintln(cmd.OutOrStdout(), "the delivery server is updated by the next `ovpn subscription sync`")
+				fmt.Fprintln(cmd.OutOrStdout(), "the delivery server is updated by the next `xraykeeper subscription sync`")
 			}
 			return nil
 		},
@@ -82,8 +82,8 @@ func (a *App) subscriptionInviteCmd() *cobra.Command {
 	var ttl time.Duration
 	var checkService bool
 	cmd := &cobra.Command{
-		Use: "invite", Short: "Create a one-time O Tunnel setup code", Args: cobra.NoArgs,
-		Annotations: map[string]string{"ovpn.local-state": "none"},
+		Use: "invite", Short: "Create a one-time XrayKeeper Tunnel setup code", Args: cobra.NoArgs,
+		Annotations: map[string]string{"xraykeeper.local-state": "none"},
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if a.dryRun {
 				return fmt.Errorf("subscription invite writes credentials; --dry-run is not supported")

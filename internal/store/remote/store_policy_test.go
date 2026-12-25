@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"ovpn/internal/model"
+	"xraykeeper/internal/model"
 )
 
 func TestPolicyLookupMetaAndClearQuotaState(t *testing.T) {

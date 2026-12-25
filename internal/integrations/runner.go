@@ -21,11 +21,11 @@ import (
 	"sync"
 	"time"
 
-	"ovpn/internal/app/dto"
-	"ovpn/internal/clientcfg"
-	"ovpn/internal/probe"
-	"ovpn/internal/probequeue"
-	"ovpn/internal/version"
+	"xraykeeper/internal/app/dto"
+	"xraykeeper/internal/clientcfg"
+	"xraykeeper/internal/probe"
+	"xraykeeper/internal/probequeue"
+	"xraykeeper/internal/version"
 
 	metricdto "github.com/prometheus/client_model/go"
 	"github.com/prometheus/common/expfmt"
@@ -131,7 +131,7 @@ func Verify(ctx context.Context, tool Tool) (Tool, error) {
 	}
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	dir, err := os.MkdirTemp("", "ovpn-tool-version-*")
+	dir, err := os.MkdirTemp("", "xraykeeper-tool-version-*")
 	if err != nil {
 		return Tool{}, errors.New("TOOL_UNAVAILABLE")
 	}

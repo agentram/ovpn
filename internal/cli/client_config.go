@@ -4,9 +4,9 @@ import (
 	"os"
 	"path/filepath"
 
-	"ovpn/internal/clientcfg"
-	"ovpn/internal/clientprofile"
-	"ovpn/internal/model"
+	"xraykeeper/internal/clientcfg"
+	"xraykeeper/internal/clientprofile"
+	"xraykeeper/internal/model"
 )
 
 func validateClientCheckUser(srv model.Server, user model.User) error {
@@ -17,7 +17,7 @@ func clientConfigForUser(srv model.Server, user model.User, profile string, opts
 }
 
 func writePrivateClientConfig(path string, data []byte) error {
-	f, err := os.CreateTemp(filepath.Dir(path), ".ovpn-client-*")
+	f, err := os.CreateTemp(filepath.Dir(path), ".xraykeeper-client-*")
 	if err != nil {
 		return err
 	}

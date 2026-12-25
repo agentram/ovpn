@@ -18,8 +18,8 @@ func TestXrayModuleMatchesTheImage(t *testing.T) {
 
 func TestExampleFilesUseTheDefaultImages(t *testing.T) {
 	want := map[string]string{
-		"XRAY_IMAGE": DefaultXrayImage(""), "OVPN_AGENT_IMAGE": DefaultAgentImage, "OVPN_TELEGRAM_BOT_IMAGE": DefaultTelegramBotImage,
-		"OVPN_WEB_IMAGE": DefaultWebImage, "PROMETHEUS_IMAGE": DefaultPrometheusImage, "ALERTMANAGER_IMAGE": DefaultAlertmanagerImage,
+		"XRAY_IMAGE": DefaultXrayImage(""), "XRAYKEEPER_AGENT_IMAGE": DefaultAgentImage, "XRAYKEEPER_TELEGRAM_BOT_IMAGE": DefaultTelegramBotImage,
+		"XRAYKEEPER_WEB_IMAGE": DefaultWebImage, "PROMETHEUS_IMAGE": DefaultPrometheusImage, "ALERTMANAGER_IMAGE": DefaultAlertmanagerImage,
 		"GRAFANA_IMAGE": DefaultGrafanaImage, "NODE_EXPORTER_IMAGE": DefaultNodeExporterImage, "CADVISOR_IMAGE": DefaultCAdvisorImage,
 	}
 	for _, name := range []string{"../../.env.example", "../../examples/.env.example"} {
@@ -43,7 +43,7 @@ func TestExampleFilesUseTheDefaultImages(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, line := range []string{`ovpn_xray_version: "` + DefaultXrayVersion + `"`, `ovpn_agent_image: "` + DefaultAgentImage + `"`} {
+	for _, line := range []string{`xraykeeper_xray_version: "` + DefaultXrayVersion + `"`, `xraykeeper_agent_image: "` + DefaultAgentImage + `"`} {
 		if !strings.Contains(string(raw), line) {
 			t.Errorf("the example inventory misses %s", line)
 		}

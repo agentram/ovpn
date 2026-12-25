@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"ovpn/internal/model"
+	"xraykeeper/internal/model"
 )
 
 func TestInitOrDeployServerDryRunCompletesWorkflow(t *testing.T) {
@@ -301,8 +301,8 @@ func setRuntimeBinaryOverrides(t *testing.T) {
 		env  string
 		name string
 	}{
-		{env: "OVPN_AGENT_BINARY", name: "ovpn-agent"},
-		{env: "OVPN_TELEGRAM_BOT_BINARY", name: "ovpn-telegram-bot"},
+		{env: "XRAYKEEPER_AGENT_BINARY", name: "xraykeeper-agent"},
+		{env: "XRAYKEEPER_TELEGRAM_BOT_BINARY", name: "xraykeeper-telegram-bot"},
 	} {
 		path := filepath.Join(dir, spec.name)
 		if err := os.WriteFile(path, []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {

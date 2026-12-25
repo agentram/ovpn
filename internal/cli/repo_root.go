@@ -10,13 +10,13 @@ import (
 )
 
 func resolveRepoRoot(wd string) (string, error) {
-	if raw := strings.TrimSpace(os.Getenv("OVPN_REPO_ROOT")); raw != "" {
+	if raw := strings.TrimSpace(os.Getenv("XRAYKEEPER_REPO_ROOT")); raw != "" {
 		root := filepath.Clean(raw)
 		if !filepath.IsAbs(root) {
-			return "", errors.New("OVPN_REPO_ROOT must be an absolute path")
+			return "", errors.New("XRAYKEEPER_REPO_ROOT must be an absolute path")
 		}
 		if !isRepoRoot(root) {
-			return "", fmt.Errorf("OVPN_REPO_ROOT %q is not an ovpn source root", root)
+			return "", fmt.Errorf("XRAYKEEPER_REPO_ROOT %q is not an xraykeeper source root", root)
 		}
 		return root, nil
 	}
@@ -68,12 +68,12 @@ func isRepoRoot(root string) bool {
 	if err != nil {
 		return false
 	}
-	if !hasModulePath(string(mod), "ovpn") {
+	if !hasModulePath(string(mod), "xraykeeper") {
 		return false
 	}
 	for _, rel := range []string{
-		filepath.Join("cmd", "ovpn-agent"),
-		filepath.Join("cmd", "ovpn-telegram-bot"),
+		filepath.Join("cmd", "xraykeeper-agent"),
+		filepath.Join("cmd", "xraykeeper-telegram-bot"),
 	} {
 		// #nosec G703 -- fixed repository markers under the operator-selected local root.
 		info, err := os.Stat(filepath.Join(root, rel))

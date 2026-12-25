@@ -12,8 +12,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"ovpn/internal/logx"
-	"ovpn/internal/operations/api"
+	"xraykeeper/internal/logx"
+	"xraykeeper/internal/operations/api"
 )
 
 // Event states.

@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"ovpn/internal/deploy"
-	"ovpn/internal/model"
-	"ovpn/internal/store/local"
+	"xraykeeper/internal/deploy"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/store/local"
 )
 
 // A dry run must leave local state as it found it (#107).

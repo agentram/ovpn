@@ -19,9 +19,9 @@ func HomeDir() string {
 	return h
 }
 
-// DefaultDataDir returns the default ovpn local state directory (~/.ovpn).
+// DefaultDataDir returns the default xraykeeper local state directory (~/.xraykeeper).
 func DefaultDataDir() string {
-	return filepath.Join(HomeDir(), ".ovpn")
+	return filepath.Join(HomeDir(), ".xraykeeper")
 }
 
 // EnsureDir creates path (and parents) if it does not already exist.

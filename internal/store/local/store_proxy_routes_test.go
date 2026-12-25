@@ -7,7 +7,7 @@ import (
 	"reflect"
 	"testing"
 
-	"ovpn/internal/model"
+	"xraykeeper/internal/model"
 )
 
 func TestProxyRoutesAreSeededFromDeployedEntriesOnUpgrade(t *testing.T) {
@@ -112,7 +112,7 @@ func TestProxyRoutesAreSeededFromDeployedEntriesOnUpgrade(t *testing.T) {
 func TestProxyRoutesMigrateFromASchemaWithoutRoles(t *testing.T) {
 	ctx := context.Background()
 	dataDir := t.TempDir()
-	db, err := sql.Open(sqliteDriver, filepath.Join(dataDir, "ovpn.db"))
+	db, err := sql.Open(sqliteDriver, filepath.Join(dataDir, "xraykeeper.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

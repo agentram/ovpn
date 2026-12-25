@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
-	"ovpn/internal/deploy"
-	"ovpn/internal/model"
+	"xraykeeper/internal/deploy"
+	"xraykeeper/internal/model"
 )
 
 const presenceTimeout = 30 * time.Second
@@ -18,21 +18,21 @@ type quotaStatusError struct{ error }
 
 func (e *quotaStatusError) Unwrap() error { return e.error }
 
-// serverPresence asks the server how much of OVPN it has. An SSH failure is an error, never an
+// serverPresence asks the server how much of XrayKeeper it has. An SSH failure is an error, never an
 // empty server.
 func (a *App) serverPresence(srv model.Server) (deploy.Presence, error) {
 	res, err := a.execRemote(a.newRunner("server.detect"), sshFromServer(srv), presenceTimeout, deploy.PresenceCommand())
 	if err != nil {
-		return deploy.PresenceUnknown, fmt.Errorf("check whether OVPN is installed on %s: %w", srv.Host, err)
+		return deploy.PresenceUnknown, fmt.Errorf("check whether XrayKeeper is installed on %s: %w", srv.Host, err)
 	}
 	return deploy.ParsePresence(res.Stdout), nil
 }
 
 // prepareReinstall lets an install start from the local state when the server was deployed before
-// and has nothing of OVPN now: the provider reinstalled it, or `server set-host` moved the record
+// and has nothing of XrayKeeper now: the provider reinstalled it, or `server set-host` moved the record
 // to a new host. The traffic state is gone together with the agent, so there is nothing to ask
 // for. The saved deploy record is dropped, so an install that fails halfway can be repeated.
-// The result tells whether a server that was deployed before still has parts of OVPN.
+// The result tells whether a server that was deployed before still has parts of XrayKeeper.
 func (a *App) prepareReinstall(srv *model.Server) (bool, error) {
 	if srv.LastDeployAt == nil || a.dryRun {
 		return false, nil
@@ -53,7 +53,7 @@ func (a *App) prepareReinstall(srv *model.Server) (bool, error) {
 	}
 	srv.LastDeployAt = nil
 	out := a.output()
-	fmt.Fprintf(out, "nothing of OVPN is on %s (%s): installing it again from the state on this computer, with the same users and keys\n", srv.Name, srv.Host)
+	fmt.Fprintf(out, "nothing of XrayKeeper is on %s (%s): installing it again from the state on this computer, with the same users and keys\n", srv.Name, srv.Host)
 	fmt.Fprintln(out, "warning: the traffic counters of this server are lost; every user starts from zero, and users who were over their traffic limit have access again")
 	if delivers {
 		fmt.Fprintln(out, "subscriptions are copied to the server again; device activations made since the last sync are lost")
@@ -61,10 +61,10 @@ func (a *App) prepareReinstall(srv *model.Server) (bool, error) {
 	return false, nil
 }
 
-// refuseEmptyServer stops a deploy to a server without OVPN: only `server init` prepares Docker
+// refuseEmptyServer stops a deploy to a server without XrayKeeper: only `server init` prepares Docker
 // and says what is lost.
 func refuseEmptyServer(srv model.Server) error {
-	return fmt.Errorf("nothing of OVPN is on %s (%s): it is new or was reinstalled; install it with `ovpn server init %s`", srv.Name, srv.Host, srv.Name)
+	return fmt.Errorf("nothing of XrayKeeper is on %s (%s): it is new or was reinstalled; install it with `xraykeeper server init %s`", srv.Name, srv.Host, srv.Name)
 }
 
 // explainNotEmpty says why init did not treat the server as reinstalled.
@@ -73,7 +73,7 @@ func explainNotEmpty(srv model.Server, err error) error {
 	if !errors.As(err, &status) {
 		return err
 	}
-	return fmt.Errorf("%w; %s was not installed anew, because it is not proven empty and users over their traffic limit could get access back. Start OVPN there with `ovpn restart %s` or restore a backup; for a reinstalled server see docs/upgrades.md", err, srv.Name, srv.Name)
+	return fmt.Errorf("%w; %s was not installed anew, because it is not proven empty and users over their traffic limit could get access back. Start XrayKeeper there with `xraykeeper restart %s` or restore a backup; for a reinstalled server see docs/upgrades.md", err, srv.Name, srv.Name)
 }
 
 // explainHostKey adds what to do when the server shows an SSH host key that is not trusted,
@@ -86,5 +86,5 @@ func explainHostKey(srv model.Server, cause error) error {
 	if srv.SSHPort != 0 && srv.SSHPort != 22 {
 		port = fmt.Sprintf(" --ssh-port %d", srv.SSHPort)
 	}
-	return fmt.Errorf("the SSH host key of %s (%s) is not the trusted one. This is expected only after a reinstall: run `ovpn server inspect --host %s%s`, compare the fingerprint with the provider's console, then run `ovpn server set-ssh %s --trust-fingerprint <SHA256:...>`", srv.Name, srv.Host, srv.Host, port, srv.Name)
+	return fmt.Errorf("the SSH host key of %s (%s) is not the trusted one. This is expected only after a reinstall: run `xraykeeper server inspect --host %s%s`, compare the fingerprint with the provider's console, then run `xraykeeper server set-ssh %s --trust-fingerprint <SHA256:...>`", srv.Name, srv.Host, srv.Host, port, srv.Name)
 }

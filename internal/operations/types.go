@@ -6,7 +6,7 @@ import (
 	"encoding/json"
 
 	"errors"
-	"ovpn/internal/operations/api"
+	"xraykeeper/internal/operations/api"
 )
 
 var ErrBusy = errors.New("WORKSPACE_BUSY")

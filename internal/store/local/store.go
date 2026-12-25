@@ -8,7 +8,7 @@ import (
 
 	_ "modernc.org/sqlite"
 
-	"ovpn/internal/util"
+	"xraykeeper/internal/util"
 )
 
 const sqliteDriver = "sqlite"
@@ -29,7 +29,7 @@ func Open(ctx context.Context, dataDir string) (*Store, error) {
 		return nil, err
 	}
 	protectWorkspace(dataDir)
-	dbPath, err := filepath.Abs(filepath.Join(dataDir, "ovpn.db"))
+	dbPath, err := filepath.Abs(filepath.Join(dataDir, "xraykeeper.db"))
 	if err != nil {
 		return nil, err
 	}

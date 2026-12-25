@@ -8,17 +8,17 @@ import (
 	"strings"
 	"time"
 
-	"ovpn/internal/doctor"
-	"ovpn/internal/model"
-	"ovpn/internal/operations"
-	"ovpn/internal/preflight"
-	"ovpn/internal/progress"
-	"ovpn/internal/ssh"
+	"xraykeeper/internal/doctor"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/operations"
+	"xraykeeper/internal/preflight"
+	"xraykeeper/internal/progress"
+	"xraykeeper/internal/ssh"
 )
 
 const preflightTimeout = 45 * time.Second
 
-// preflightServer checks in one read-only SSH call whether OVPN can be installed on srv. The error
+// preflightServer checks in one read-only SSH call whether XrayKeeper can be installed on srv. The error
 // is the SSH failure; everything the server itself lacks is in the report.
 func (a *App) preflightServer(srv model.Server) (doctor.Report, error) {
 	report := doctor.NewReport(srv.Name)
@@ -41,7 +41,7 @@ func (a *App) preflightServer(srv model.Server) (doctor.Report, error) {
 			ID: preflight.CheckSSH, Name: "SSH access", Status: doctor.StatusFail,
 			Message: "the SSH login failed",
 			Details: []string{err.Error()},
-			Hint:    "Check the user, the key and the port, and correct them with `ovpn server set-ssh`.",
+			Hint:    "Check the user, the key and the port, and correct them with `xraykeeper server set-ssh`.",
 		})
 		report.Finalize()
 		return report, err
@@ -57,7 +57,7 @@ func (a *App) preflightServer(srv model.Server) (doctor.Report, error) {
 // preflightTarget lists what the stack of srv takes on the server.
 func (a *App) preflightTarget(srv model.Server) preflight.Target {
 	// Every stack publishes 443, whichever profiles it has.
-	target := preflight.Target{Ports: []preflight.Port{{Number: 443, Hint: "OVPN needs this port."}}}
+	target := preflight.Target{Ports: []preflight.Port{{Number: 443, Hint: "XrayKeeper needs this port."}}}
 	for _, name := range srv.NormalizedEnabledProfiles() {
 		profile, ok := model.LookupTransportProfile(name)
 		if !ok || slices.ContainsFunc(target.Ports, func(p preflight.Port) bool { return p.Number == profile.Port }) {
@@ -65,15 +65,15 @@ func (a *App) preflightTarget(srv model.Server) preflight.Target {
 		}
 		target.Ports = append(target.Ports, preflight.Port{
 			Number: profile.Port,
-			Hint:   fmt.Sprintf("Without this connection method the port is not needed: `ovpn server profile disable %s %s`.", srv.Name, profile.Name),
+			Hint:   fmt.Sprintf("Without this connection method the port is not needed: `xraykeeper server profile disable %s %s`.", srv.Name, profile.Name),
 		})
 	}
 	if port, err := strconv.Atoi(a.agentHostPort()); err == nil {
-		target.Ports = append(target.Ports, preflight.Port{Number: port, Loopback: true, Hint: "Or choose another local port for OVPN with `OVPN_AGENT_HOST_PORT`."})
+		target.Ports = append(target.Ports, preflight.Port{Number: port, Loopback: true, Hint: "Or choose another local port for XrayKeeper with `XRAYKEEPER_AGENT_HOST_PORT`."})
 	}
 	// The type of a program that the operator supplies is not known.
-	if strings.TrimSpace(os.Getenv("OVPN_AGENT_BINARY")) == "" {
-		if arch, err := normalizedRuntimeGOARCH(strings.TrimSpace(os.Getenv("OVPN_AGENT_GOARCH")), "OVPN_AGENT_GOARCH"); err == nil {
+	if strings.TrimSpace(os.Getenv("XRAYKEEPER_AGENT_BINARY")) == "" {
+		if arch, err := normalizedRuntimeGOARCH(strings.TrimSpace(os.Getenv("XRAYKEEPER_AGENT_GOARCH")), "XRAYKEEPER_AGENT_GOARCH"); err == nil {
 			target.Arch = arch
 		}
 	}

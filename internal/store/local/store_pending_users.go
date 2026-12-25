@@ -5,8 +5,8 @@ import (
 	"database/sql"
 	"time"
 
-	"ovpn/internal/model"
-	"ovpn/internal/util"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/util"
 )
 
 // PendingUserChange says that a server may still run an older state of one identity. The

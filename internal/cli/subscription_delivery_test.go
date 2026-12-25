@@ -13,9 +13,9 @@ import (
 	"testing"
 	"time"
 
-	"ovpn/internal/deploy"
-	"ovpn/internal/model"
-	"ovpn/internal/ssh"
+	"xraykeeper/internal/deploy"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/ssh"
 )
 
 const (
@@ -62,7 +62,7 @@ func TestServerDeliveryCommand(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !input.SubscriptionDelivery || !strings.Contains(string(compose), "ovpn-delivery:") {
+	if !input.SubscriptionDelivery || !strings.Contains(string(compose), "xraykeeper-delivery:") {
 		t.Fatal("deploy of a delivery server does not render the delivery service")
 	}
 

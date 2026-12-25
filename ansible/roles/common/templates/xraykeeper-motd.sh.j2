@@ -1,0 +1,12 @@
+#!/bin/sh
+cat <<'MOTD'
+
+XrayKeeper service host
+  Role: {{ 'proxy' if 'proxy_servers' in group_names else 'vpn-server' }}
+  Domain: {{ xraykeeper_domain | default(inventory_hostname) }}
+  Deploy root: {{ xraykeeper_deploy_root | default('/opt/xraykeeper') }}
+  Public VPN port: {{ xraykeeper_xray_inbound_port | default(443) }}/tcp
+  Monitoring: {{ 'SSH tunnel enabled for local Grafana access' if (xraykeeper_ssh_allow_tcp_forwarding | default(false) | bool) else 'SSH tunnel disabled by policy' }}
+  Maintenance: unattended security updates only; no automatic reboot
+
+MOTD

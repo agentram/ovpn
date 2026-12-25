@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"ovpn/internal/model"
+	"xraykeeper/internal/model"
 )
 
 func TestServerBackendListAndDetachFlows(t *testing.T) {

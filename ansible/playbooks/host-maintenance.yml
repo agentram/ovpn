@@ -1,5 +1,5 @@
 ---
-- name: Apply ovpn host maintenance without touching runtime scaffolding
+- name: Apply xraykeeper host maintenance without touching runtime scaffolding
   hosts: vpn_servers:proxy_servers
   become: true
   gather_facts: true

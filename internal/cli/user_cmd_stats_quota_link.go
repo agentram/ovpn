@@ -9,10 +9,10 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"ovpn/internal/clientcfg"
-	"ovpn/internal/clientprofile"
-	"ovpn/internal/model"
-	"ovpn/internal/xraycfg"
+	"xraykeeper/internal/clientcfg"
+	"xraykeeper/internal/clientprofile"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/xraycfg"
 )
 
 const quotaGBBytes int64 = 1024 * 1024 * 1024

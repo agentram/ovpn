@@ -13,8 +13,8 @@ import (
 	"strings"
 	"testing"
 
-	"ovpn/internal/clientcfg"
-	"ovpn/internal/observation"
+	"xraykeeper/internal/clientcfg"
+	"xraykeeper/internal/observation"
 
 	"github.com/xtls/xray-core/core"
 	"github.com/xtls/xray-core/infra/conf"
@@ -26,9 +26,9 @@ import (
 // Opt-in contract smoke: synthetic loopback VPNs carry small verified HTTPS
 // requests. Neither a production server nor its identities are used.
 func TestInstalledToolsCarryHTTPSWithoutDirectFallback(t *testing.T) {
-	dataDir := os.Getenv("OVPN_TEST_TOOL_STATE")
+	dataDir := os.Getenv("XRAYKEEPER_TEST_TOOL_STATE")
 	if dataDir == "" {
-		t.Skip("set OVPN_TEST_TOOL_STATE to an isolated workspace with installed tools")
+		t.Skip("set XRAYKEEPER_TEST_TOOL_STATE to an isolated workspace with installed tools")
 	}
 	st, err := observation.Open(dataDir, false)
 	if err != nil {

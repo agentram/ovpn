@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"ovpn/internal/deploy"
-	"ovpn/internal/model"
-	"ovpn/internal/ssh"
+	"xraykeeper/internal/deploy"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/ssh"
 )
 
 // reinstalled makes a server of the fixture empty: its agent answers only after a new install.
@@ -57,10 +57,10 @@ func TestInitInstallsAgainOnAReinstalledServer(t *testing.T) {
 			}
 
 			out, err := f.run(t, "deploy", srv.Name)
-			if err == nil || !strings.Contains(err.Error(), "ovpn server init "+srv.Name) {
+			if err == nil || !strings.Contains(err.Error(), "xraykeeper server init "+srv.Name) {
 				t.Fatalf("deploy to an empty server: %v\n%s", err, out)
 			}
-			if f.commands(t, srv, "/opt/ovpn/.incoming") != 0 || f.server(t, srv.ID).LastDeployAt == nil {
+			if f.commands(t, srv, "/opt/xraykeeper/.incoming") != 0 || f.server(t, srv.ID).LastDeployAt == nil {
 				t.Fatal("a refused deploy changed something")
 			}
 
@@ -68,7 +68,7 @@ func TestInitInstallsAgainOnAReinstalledServer(t *testing.T) {
 			if err != nil {
 				t.Fatalf("init: %v\n%s", err, out)
 			}
-			for _, want := range []string{"nothing of OVPN is on " + srv.Name, "traffic counters of this server are lost", "deploy complete"} {
+			for _, want := range []string{"nothing of XrayKeeper is on " + srv.Name, "traffic counters of this server are lost", "deploy complete"} {
 				if !strings.Contains(out, want) {
 					t.Errorf("output has no %q:\n%s", want, out)
 				}
@@ -100,8 +100,8 @@ func TestInitRefusesAServerThatIsNotProvenEmpty(t *testing.T) {
 		{name: "traces of an install", out: "partial", want: refusal},
 		{name: "Docker does not answer", out: "unknown", want: refusal},
 		{name: "no answer", out: "", want: refusal},
-		{name: "SSH error", err: errors.New("connection timed out"), want: "check whether OVPN is installed"},
-		{name: "SSH error after output", out: "absent", err: errors.New("connection lost"), want: "check whether OVPN is installed"},
+		{name: "SSH error", err: errors.New("connection timed out"), want: "check whether XrayKeeper is installed"},
+		{name: "SSH error after output", out: "absent", err: errors.New("connection lost"), want: "check whether XrayKeeper is installed"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newUpdateFixture(t)
@@ -113,7 +113,7 @@ func TestInitRefusesAServerThatIsNotProvenEmpty(t *testing.T) {
 			if err == nil || !strings.Contains(err.Error(), tc.want) {
 				t.Fatalf("init: %v, want %q", err, tc.want)
 			}
-			if f.commands(t, f.main, "/opt/ovpn/.incoming") != 0 {
+			if f.commands(t, f.main, "/opt/xraykeeper/.incoming") != 0 {
 				t.Fatal("a bundle was uploaded")
 			}
 			if f.server(t, f.main.ID).LastDeployAt == nil {
@@ -142,8 +142,8 @@ func TestReinstallRendersTheSameUsersAndKeys(t *testing.T) {
 	want := renderFixtureConfig(t, app, *all)
 	app.remoteHTTPHook = quotaStatusHook(users[0].Email)
 	limited := renderFixtureConfig(t, app, *all)
-	if reflect.DeepEqual(want, limited) {
-		t.Fatal("a user over the limit was rendered")
+	if !reflect.DeepEqual(want, limited) {
+		t.Fatal("a user over the limit left the saved configuration")
 	}
 
 	// After a reinstall the agent and its counters are gone, so a block saved in the local state has
@@ -235,7 +235,7 @@ func TestChangedHostKeyIsExplained(t *testing.T) {
 	if err == nil {
 		t.Fatalf("init succeeded:\n%s", out)
 	}
-	for _, want := range []string{"ovpn server inspect --host " + f.main.Host, "ovpn server set-ssh main --trust-fingerprint", "provider's console"} {
+	for _, want := range []string{"xraykeeper server inspect --host " + f.main.Host, "xraykeeper server set-ssh main --trust-fingerprint", "provider's console"} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("error has no %q: %v", want, err)
 		}

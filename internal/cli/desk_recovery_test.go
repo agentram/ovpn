@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"ovpn/internal/model"
-	"ovpn/internal/operations"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/operations"
 )
 
 func TestRecoveryRefusesUnrelatedChangesAndPreservesTrafficPolicy(t *testing.T) {

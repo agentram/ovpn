@@ -17,10 +17,10 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"ovpn/internal/backup"
-	"ovpn/internal/model"
-	"ovpn/internal/operations"
-	"ovpn/internal/subscription"
+	"xraykeeper/internal/backup"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/operations"
+	"xraykeeper/internal/subscription"
 )
 
 const (
@@ -473,7 +473,7 @@ func (a *App) newManagedSubscriptionCmd(create bool) *cobra.Command {
 	cmd.Flags().StringVar(&format, "format", "code", "Delivery method: code or link")
 	cmd.Flags().BoolVar(&share.qr, "qr", true, "Print a terminal QR code; use --qr=false for text only")
 	cmd.Flags().StringVar(&share.qrFile, "qr-file", "", "Save a PNG QR code to this path")
-	cmd.Flags().BoolVar(&plain, "plain-xhttp", false, "List vless-xhttp-plain in the HTTPS link for apps other than O Tunnel; an existing subscription keeps its setting")
+	cmd.Flags().BoolVar(&plain, "plain-xhttp", false, "List vless-xhttp-plain in the HTTPS link for apps other than XrayKeeper Tunnel; an existing subscription keeps its setting")
 	_ = cmd.MarkFlagRequired("username")
 	if create {
 		cmd.Flags().StringVar(&uuid, "uuid", "", "Operation identity")
@@ -683,7 +683,7 @@ func (a *App) issueManagedSubscription(username, uuid, origin, format string, cr
 				return errors.Join(err, rollback)
 			}
 			// Keep delivery hosts in step with the restored local state; a failed copy is retried
-			// by the next `ovpn subscription sync`.
+			// by the next `xraykeeper subscription sync`.
 			return errors.Join(err, a.pushSubscriptionDelivery())
 		}
 		if format == "link" {
@@ -708,7 +708,7 @@ func (a *App) issueManagedSubscription(username, uuid, origin, format string, cr
 	a.sharedData, _ = json.Marshal(map[string]string{"subscriptionId": id})
 	fmt.Fprintf(a.output(), "subscription id: %s\nprofiles: %d\n", id, len(entries))
 	if format == "link" && published.OmitsPlainXHTTP() {
-		fmt.Fprintln(a.output(), "note: the link leaves out vless-xhttp-plain, which newer apps refuse; O Tunnel gets it with a setup code. Pass --plain-xhttp to list it.")
+		fmt.Fprintln(a.output(), "note: the link leaves out vless-xhttp-plain, which newer apps refuse; XrayKeeper Tunnel gets it with a setup code. Pass --plain-xhttp to list it.")
 	}
 	return nil
 }
@@ -762,7 +762,7 @@ func (a *App) newManagedSubscriptionDisableCmd() *cobra.Command {
 				}
 			}
 			if err := a.pushSubscriptionDelivery(); err != nil {
-				return fmt.Errorf("subscription disabled locally; delivery server still serves it until `ovpn subscription sync` succeeds: %w", err)
+				return fmt.Errorf("subscription disabled locally; delivery server still serves it until `xraykeeper subscription sync` succeeds: %w", err)
 			}
 			return nil
 		},

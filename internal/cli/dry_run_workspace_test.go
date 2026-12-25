@@ -15,8 +15,8 @@ import (
 	"github.com/spf13/cobra"
 	_ "modernc.org/sqlite"
 
-	"ovpn/internal/model"
-	"ovpn/internal/store/local"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/store/local"
 )
 
 // A dry run writes nothing under the data directory (#110).
@@ -92,13 +92,13 @@ func seedWorkspace(t *testing.T) string {
 func TestDryRunCommandsLeaveEveryWorkspaceFileUnchanged(t *testing.T) {
 	clearTelegramSetupEnv(t)
 	setRuntimeBinaryOverrides(t)
-	t.Setenv("OVPN_AGENT_TOKEN", "")
-	t.Setenv("OVPN_PROXY_GEOSITE_PATH", "")
-	t.Setenv("OVPN_PROXY_GEOIP_PATH", "")
+	t.Setenv("XRAYKEEPER_AGENT_TOKEN", "")
+	t.Setenv("XRAYKEEPER_PROXY_GEOSITE_PATH", "")
+	t.Setenv("XRAYKEEPER_PROXY_GEOIP_PATH", "")
 	geodata := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write([]byte("geodata")) }))
 	defer geodata.Close()
-	t.Setenv("OVPN_PROXY_GEOSITE_URL", geodata.URL+"/geosite.dat")
-	t.Setenv("OVPN_PROXY_GEOIP_URL", geodata.URL+"/geoip.dat")
+	t.Setenv("XRAYKEEPER_PROXY_GEOSITE_URL", geodata.URL+"/geosite.dat")
+	t.Setenv("XRAYKEEPER_PROXY_GEOIP_URL", geodata.URL+"/geoip.dat")
 	dataDir := seedWorkspace(t)
 	scratch := isolateTempDir(t)
 	previous := scanHostKeysFn
@@ -158,7 +158,7 @@ func assertNoScratch(t *testing.T, label, dir string) {
 		t.Fatal(err)
 	}
 	for _, e := range entries {
-		if strings.HasPrefix(e.Name(), "ovpn-") {
+		if strings.HasPrefix(e.Name(), "xraykeeper-") {
 			t.Fatalf("%s left %s in the temporary directory", label, e.Name())
 		}
 	}
@@ -185,7 +185,7 @@ func TestDryRunNextToALiveWriter(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := os.Stat(filepath.Join(dataDir, "ovpn.db-wal")); err != nil {
+	if _, err := os.Stat(filepath.Join(dataDir, "xraykeeper.db-wal")); err != nil {
 		t.Fatalf("the writer keeps no log: %v", err)
 	}
 	before := hashTree(t, dataDir)
@@ -201,7 +201,7 @@ func TestDryRunNextToALiveWriter(t *testing.T) {
 	if err := os.MkdirAll(stale, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"ovpn.db", "ovpn.db-wal"} {
+	for _, name := range []string{"xraykeeper.db", "xraykeeper.db-wal"} {
 		raw, err := os.ReadFile(filepath.Join(dataDir, name))
 		if err != nil {
 			t.Fatal(err)
@@ -232,7 +232,7 @@ func TestDryRunOnA1112WorkspaceLeavesItUnchanged(t *testing.T) {
 	if err := os.MkdirAll(dataDir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	db, err := sql.Open("sqlite", filepath.Join(dataDir, "ovpn.db"))
+	db, err := sql.Open("sqlite", filepath.Join(dataDir, "xraykeeper.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -256,7 +256,7 @@ func TestDryRunReadsAnOlderSchemaWithoutUpgradingIt(t *testing.T) {
 	setRuntimeBinaryOverrides(t)
 	dataDir := seedWorkspace(t)
 	// Make the workspace look older: drop a table that the current schema creates.
-	db, err := sql.Open("sqlite", filepath.Join(dataDir, "ovpn.db"))
+	db, err := sql.Open("sqlite", filepath.Join(dataDir, "xraykeeper.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -271,7 +271,7 @@ func TestDryRunReadsAnOlderSchemaWithoutUpgradingIt(t *testing.T) {
 		t.Fatalf("deploy --dry-run on an older schema: %v", err)
 	}
 	assertTreeUnchanged(t, "dry run on an older schema", before, hashTree(t, dataDir))
-	db, err = sql.Open("sqlite", filepath.Join(dataDir, "ovpn.db"))
+	db, err = sql.Open("sqlite", filepath.Join(dataDir, "xraykeeper.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -323,7 +323,7 @@ func TestDryRunPreviewsValidateLikeTheChange(t *testing.T) {
 	if _, err := app.canonicalUsersOnServer(*target); err != nil {
 		t.Fatalf("valid preview: %v", err)
 	}
-	raw, err := sql.Open("sqlite", filepath.Join(dir, "ovpn.db"))
+	raw, err := sql.Open("sqlite", filepath.Join(dir, "xraykeeper.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

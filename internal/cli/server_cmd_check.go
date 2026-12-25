@@ -14,11 +14,11 @@ import (
 	"strings"
 	"time"
 
-	"ovpn/internal/doctor"
-	"ovpn/internal/model"
-	"ovpn/internal/observation"
-	"ovpn/internal/operations"
-	"ovpn/internal/ssh"
+	"xraykeeper/internal/doctor"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/observation"
+	"xraykeeper/internal/operations"
+	"xraykeeper/internal/ssh"
 
 	"github.com/spf13/cobra"
 	cryptossh "golang.org/x/crypto/ssh"

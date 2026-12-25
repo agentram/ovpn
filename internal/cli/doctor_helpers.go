@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	"ovpn/internal/ssh"
+	"xraykeeper/internal/ssh"
 )
 
 // execRemote runs a remote command with a timeout, routing through the test hook when one is set.
@@ -36,8 +36,8 @@ func sanitizeKey(path string) string {
 func extractOwnerMode(raw string) string {
 	for _, line := range strings.Split(raw, "\n") {
 		line = strings.TrimSpace(line)
-		if strings.HasPrefix(line, "OVPN_OWNER=") {
-			return strings.TrimPrefix(line, "OVPN_OWNER=")
+		if strings.HasPrefix(line, "XRAYKEEPER_OWNER=") {
+			return strings.TrimPrefix(line, "XRAYKEEPER_OWNER=")
 		}
 	}
 	return ""

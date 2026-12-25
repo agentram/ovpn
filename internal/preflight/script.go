@@ -1,4 +1,4 @@
-// Package preflight tells whether a server can take an OVPN installation before anything on it
+// Package preflight tells whether a server can take an XrayKeeper installation before anything on it
 // changes. The facts come from one read-only shell script, so a check costs one SSH session.
 package preflight
 

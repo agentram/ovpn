@@ -1,4 +1,4 @@
-// A sample terminal. It runs nothing: it answers a few commands of ovpn with
+// A sample terminal. It runs nothing: it answers a few commands of xraykeeper with
 // recorded text and tables in the format of the real program. All data is made up.
 (() => {
   const root = document.getElementById("terminal");
@@ -40,7 +40,7 @@
   const server = (name) => servers.find((item) => item.name === name) || fail("not found");
   const user = (name) => users.find((item) => item.name === name) || fail("not found");
   // A server answers only after init, as in the program.
-  const live = (name) => (server(name).ready ? server(name) : note(t("Install the server first: {command}", { command: `ovpn server init ${name}` })));
+  const live = (name) => (server(name).ready ? server(name) : note(t("Install the server first: {command}", { command: `xraykeeper server init ${name}` })));
   const total = (person, name) => (person.used[name] || [0, 0]).reduce((sum, value) => sum + value);
   const percent = (person, name) => (total(person, name) / person.quota) * 100;
   function state(person, name) {
@@ -106,7 +106,7 @@
       arg: "server",
       run: (_, name, dry, id) => {
         const item = live(name);
-        if (!id) note(t("Add a profile name: {command}", { command: `ovpn server profile enable ${name} vless-xhttp-vlessenc` }));
+        if (!id) note(t("Add a profile name: {command}", { command: `xraykeeper server profile enable ${name} vless-xhttp-vlessenc` }));
         if (!profiles.some(([known]) => known === id)) fail(`unsupported transport profile "${id}"`);
         if (id === "vless-tcp-tls-selfsni-web") note(t("TLS takes the place of REALITY on port 443, which this sample does not show. Try vless-xhttp-vlessenc."));
         item.extra = [...new Set([...(item.extra || []), id])];
@@ -124,9 +124,9 @@
         "[PASS] SSH connectivity: SSH auth and remote command execution are working",
         "[PASS] Sudo and permissions: sudo and docker permissions are sufficient",
         "[PASS] Docker and Compose availability: docker engine and compose plugin are available",
-        "[PASS] Deploy root and files: required ovpn files are present",
+        "[PASS] Deploy root and files: required xraykeeper files are present",
         "[PASS] Xray config validation: xray config test passed",
-        "[PASS] Xray API and ovpn-agent health: ovpn-agent is reachable and API checks passed",
+        "[PASS] Xray API and xraykeeper-agent health: xraykeeper-agent is reachable and API checks passed",
       ],
     },
     "user list": {
@@ -197,23 +197,23 @@
 
   // What to offer after each command, so that nobody needs to know the next word.
   const next = {
-    "server list": ["ovpn doctor frankfurt", "ovpn user list --server frankfurt", "ovpn server add --name amsterdam --host 203.0.113.30 --domain ams.example.com"],
-    "server add": ["ovpn server init amsterdam", "ovpn server list"],
-    "server init": ["ovpn doctor amsterdam", "ovpn --dry-run deploy amsterdam", "ovpn user list --server amsterdam"],
-    "deploy": ["ovpn doctor frankfurt", "ovpn server list", "ovpn user add --username sofia"],
-    "server profile list": ["ovpn server profile enable frankfurt vless-xhttp-vlessenc", "ovpn doctor frankfurt"],
-    "server profile enable": ["ovpn deploy frankfurt", "ovpn server profile list frankfurt"],
-    "doctor": ["ovpn user list --server frankfurt", "ovpn server profile list frankfurt", "ovpn user top --server frankfurt"],
-    "user list": ["ovpn user add --username sofia", `ovpn user expiry-set --username daniel --date ${date(90)}`, "ovpn user quota-set --username alex --monthly-gb 200"],
-    "user add": ["ovpn user link --server frankfurt --username sofia", "ovpn user list --server frankfurt", "ovpn user disable --username sofia"],
-    "user link": ["ovpn user list --server frankfurt", "ovpn user disable --username emma", "ovpn doctor helsinki"],
-    "user disable": ["ovpn user list --server frankfurt", "ovpn user enable --username emma", "ovpn server list"],
+    "server list": ["xraykeeper doctor frankfurt", "xraykeeper user list --server frankfurt", "xraykeeper server add --name amsterdam --host 203.0.113.30 --domain ams.example.com"],
+    "server add": ["xraykeeper server init amsterdam", "xraykeeper server list"],
+    "server init": ["xraykeeper doctor amsterdam", "xraykeeper --dry-run deploy amsterdam", "xraykeeper user list --server amsterdam"],
+    "deploy": ["xraykeeper doctor frankfurt", "xraykeeper server list", "xraykeeper user add --username sofia"],
+    "server profile list": ["xraykeeper server profile enable frankfurt vless-xhttp-vlessenc", "xraykeeper doctor frankfurt"],
+    "server profile enable": ["xraykeeper deploy frankfurt", "xraykeeper server profile list frankfurt"],
+    "doctor": ["xraykeeper user list --server frankfurt", "xraykeeper server profile list frankfurt", "xraykeeper user top --server frankfurt"],
+    "user list": ["xraykeeper user add --username sofia", `xraykeeper user expiry-set --username daniel --date ${date(90)}`, "xraykeeper user quota-set --username alex --monthly-gb 200"],
+    "user add": ["xraykeeper user link --server frankfurt --username sofia", "xraykeeper user list --server frankfurt", "xraykeeper user disable --username sofia"],
+    "user link": ["xraykeeper user list --server frankfurt", "xraykeeper user disable --username emma", "xraykeeper doctor helsinki"],
+    "user disable": ["xraykeeper user list --server frankfurt", "xraykeeper user enable --username emma", "xraykeeper server list"],
   };
-  const fallback = ["ovpn user list --server frankfurt", "ovpn user top --server frankfurt", "ovpn --dry-run user add --username lucas"];
+  const fallback = ["xraykeeper user list --server frankfurt", "xraykeeper user top --server frankfurt", "xraykeeper --dry-run user add --username lucas"];
 
   // A suggestion must work now: its server and user exist, and what it adds does not.
   function works(text) {
-    const [, name] = text.match(/^ovpn (?:--dry-run )?(?:doctor|deploy|server init) (\S+)/) || [];
+    const [, name] = text.match(/^xraykeeper (?:--dry-run )?(?:doctor|deploy|server init) (\S+)/) || [];
     const flag = (word) => text.match(new RegExp(`--${word} (\\S+)`))?.[1];
     const [has, needsServer, needsUser] = [(list, value) => list.some((item) => item.name === value), name || flag("server"), flag("username")];
     if (text.includes("server add")) return !has(servers, flag("name"));
@@ -224,7 +224,7 @@
 
   function answer(line) {
     const words = line.trim().split(/\s+/);
-    if (/^(\.\/)?ovpn$/.test(words[0])) words.shift();
+    if (/^(\.\/)?xraykeeper$/.test(words[0])) words.shift();
     const flags = {};
     const plain = [];
     for (let i = 0; i < words.length; i += 1) {
@@ -237,7 +237,7 @@
     const command = Object.hasOwn(commands, name || "") && commands[name];
     if (flags.help || !name || name === "help") {
       return { name: "", lines: [{ note: t("This sample knows these commands:") }, ...Object.entries(commands).map(([key, { arg, flags: list = [] }]) =>
-        `  ovpn ${key}${arg ? ` <${arg}>` : ""}${list.map((flag) => ` --${flag} …`).join("")}`)] };
+        `  xraykeeper ${key}${arg ? ` <${arg}>` : ""}${list.map((flag) => ` --${flag} …`).join("")}`)] };
     }
     if (!command) note(t("This sample does not have that command. Type help to see what it knows."));
     const dry = flags["dry-run"] && delete flags["dry-run"];
@@ -246,7 +246,7 @@
     const missing = (command.need || []).filter((flag) => !flags[flag]);
     if (missing.length) fail(`required flag(s) ${missing.map((flag) => `"${flag}"`).join(", ")} not set`);
     const arg = plain[name.split(" ").length];
-    if (command.arg && !arg) note(t("Add a server name: {command}", { command: `ovpn ${name} frankfurt` }));
+    if (command.arg && !arg) note(t("Add a server name: {command}", { command: `xraykeeper ${name} frankfurt` }));
     if (dry && !command.dry) note(t("In this sample, --dry-run works with user add and deploy."));
     return { name, lines: command.run(flags, arg, dry, plain[name.split(" ").length + 1]) };
   }
@@ -346,7 +346,7 @@
     if (!chips.contains(document.activeElement) && event.detail === 0) chips.querySelector("button")?.focus({ preventScroll: true });
   });
   print({ note: t("Pick a command below or type one. Type help for the list.") });
-  print("ovpn server list", "t-cmd");
-  answer("ovpn server list").lines.forEach((text) => print(text));
+  print("xraykeeper server list", "t-cmd");
+  answer("xraykeeper server list").lines.forEach((text) => print(text));
   offer(next["server list"]);
 })();

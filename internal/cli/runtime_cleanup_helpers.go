@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"ovpn/internal/model"
+	"xraykeeper/internal/model"
 )
 
 // cleanupRemoveBackupsEffective resolves whether cleanup should also delete remote backups, given the opposing flags.
@@ -61,14 +61,14 @@ func (a *App) latestServerBackupRecord(serverID int64) (*model.BackupRecord, err
 func (a *App) ensureRecentBackupForCleanup(srv model.Server, maxAge time.Duration) (*model.BackupRecord, time.Duration, error) {
 	latest, err := a.latestServerBackupRecord(srv.ID)
 	if err != nil {
-		return nil, 0, fmt.Errorf("backup safety check failed: no backup record found for server %s; run `ovpn server backup %s` first or pass --skip-backup-check", srv.Name, srv.Name)
+		return nil, 0, fmt.Errorf("backup safety check failed: no backup record found for server %s; run `xraykeeper server backup %s` first or pass --skip-backup-check", srv.Name, srv.Name)
 	}
 	age := time.Since(latest.CreatedAt)
 	if age < 0 {
 		age = 0
 	}
 	if age > maxAge {
-		return latest, age, fmt.Errorf("backup safety check failed: latest backup for server %s is too old (%s, path=%s, created_at=%s); run `ovpn server backup %s` first or pass --skip-backup-check", srv.Name, roundDuration(age), latest.Path, latest.CreatedAt.UTC().Format(time.RFC3339), srv.Name)
+		return latest, age, fmt.Errorf("backup safety check failed: latest backup for server %s is too old (%s, path=%s, created_at=%s); run `xraykeeper server backup %s` first or pass --skip-backup-check", srv.Name, roundDuration(age), latest.Path, latest.CreatedAt.UTC().Format(time.RFC3339), srv.Name)
 	}
 	return latest, age, nil
 }

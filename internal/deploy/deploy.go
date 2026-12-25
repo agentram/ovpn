@@ -11,18 +11,18 @@ import (
 	"strings"
 	"time"
 
-	"ovpn/internal/defaults"
-	"ovpn/internal/ssh"
+	"xraykeeper/internal/defaults"
+	"xraykeeper/internal/ssh"
 )
 
 const (
-	// RemoteDir is the canonical remote working directory managed by ovpn.
-	RemoteDir = "/opt/ovpn"
+	// RemoteDir is the canonical remote working directory managed by xraykeeper.
+	RemoteDir = "/opt/xraykeeper"
 	// RemoteBackupDir stores pre-deploy snapshots used for manual rollback/forensics.
-	RemoteBackupDir = "/opt/ovpn-backups"
+	RemoteBackupDir = "/opt/xraykeeper-backups"
 	// RemoteStageDir keeps uploaded candidate bundles isolated until validation passes.
 	RemoteStageDir = RemoteDir + "/.incoming"
-	// SnapshotRetentionCount caps retained pre-deploy ovpn-* snapshots in remote backup dir.
+	// SnapshotRetentionCount caps retained pre-deploy xraykeeper-* snapshots in remote backup dir.
 	SnapshotRetentionCount = 7
 	// XrayRuntimeGID is the GID the pinned ghcr.io/xtls/xray-core image runs as (distroless
 	// "nonroot"). config.json embeds the REALITY private key and every client UUID, so it is
@@ -82,7 +82,7 @@ func ValidateConfigWithDockerAndMounts(ctx context.Context, xrayImage string, co
 			return fmt.Errorf("xray config validation failed: %w: %s; hint: check read permissions for the local geodata files mounted into the validation container", err, strings.TrimSpace(string(out)))
 		}
 		if isLikelyXrayGeositeResourceError(string(out)) {
-			return fmt.Errorf("xray config validation failed: %w: %s; hint: set OVPN_SECURITY_PROFILE=off to bypass BT/tracker geosite rules when this image lacks geosite resources", err, strings.TrimSpace(string(out)))
+			return fmt.Errorf("xray config validation failed: %w: %s; hint: set XRAYKEEPER_SECURITY_PROFILE=off to bypass BT/tracker geosite rules when this image lacks geosite resources", err, strings.TrimSpace(string(out)))
 		}
 		return fmt.Errorf("xray config validation failed: %w: %s", err, strings.TrimSpace(string(out)))
 	}
@@ -140,7 +140,7 @@ func withRemoteTimeout(timeout time.Duration, cmd string) string {
 
 // UploadBundle archives the local bundle, then sends it and extracts it into the staging directory in one session.
 func UploadBundle(ctx context.Context, runner Runner, cfg ssh.Config, bundleDir string) error {
-	tarPath := filepath.Join(os.TempDir(), fmt.Sprintf("ovpn-%d.tar.gz", time.Now().UnixNano()))
+	tarPath := filepath.Join(os.TempDir(), fmt.Sprintf("xraykeeper-%d.tar.gz", time.Now().UnixNano()))
 	defer os.Remove(tarPath)
 	if err := createTarGz(tarPath, bundleDir, runtime.GOOS); err != nil {
 		return fmt.Errorf("create bundle archive: %w", err)
@@ -155,7 +155,7 @@ func UploadBundle(ctx context.Context, runner Runner, cfg ssh.Config, bundleDir 
 
 // buildDeployBackupCommand renders the script that snapshots the live runtime dir and prunes old snapshots.
 func buildDeployBackupCommand(backupStamp string) string {
-	return fmt.Sprintf("set -e; sudo install -d -m 0700 -o root -g root %[2]s; if [ -d %[1]s ]; then sudo cp -a %[1]s %[2]s/ovpn-%[3]s; fi; old_snapshots=$(sudo find %[2]s -mindepth 1 -maxdepth 1 -type d -name 'ovpn-*' -printf '%%T@ %%p\\n' | sort -nr | awk 'NR>%[4]d {print $2}'); if [ -n \"$old_snapshots\" ]; then printf '%%s\\n' \"$old_snapshots\" | xargs -r sudo rm -rf; fi", RemoteDir, RemoteBackupDir, backupStamp, SnapshotRetentionCount)
+	return fmt.Sprintf("set -e; sudo install -d -m 0700 -o root -g root %[2]s; if [ -d %[1]s ]; then sudo cp -a %[1]s %[2]s/xraykeeper-%[3]s; fi; old_snapshots=$(sudo find %[2]s -mindepth 1 -maxdepth 1 -type d -name 'xraykeeper-*' -printf '%%T@ %%p\\n' | sort -nr | awk 'NR>%[4]d {print $2}'); if [ -n \"$old_snapshots\" ]; then printf '%%s\\n' \"$old_snapshots\" | xargs -r sudo rm -rf; fi", RemoteDir, RemoteBackupDir, backupStamp, SnapshotRetentionCount)
 }
 
 // buildDeployComposeValidateCommand renders the `docker compose config` validation for a staged bundle.
@@ -166,13 +166,13 @@ func buildDeployComposeValidateCommand(dir string) string {
 // buildDeployTLSSelfSNIPreflightCommand fails before applying a bundle whose Xray config depends on
 // external self-SNI certificate files that have not been prepared by the Ansible security role.
 func buildDeployTLSSelfSNIPreflightCommand(dir string) string {
-	return fmt.Sprintf("set -e; cd %[1]s; if grep -q '/etc/xray/certs/fullchain.pem' xray/config.json; then . ./.env; cert_dir=${OVPN_TLS_SELFSNI_CERT_DIR:-/opt/ovpn/certs}; if ! sudo test -r \"$cert_dir/fullchain.pem\" || ! sudo test -r \"$cert_dir/privkey.pem\"; then echo \"missing TLS self-SNI certificate files in $cert_dir; run the Ansible security playbook with ovpn_camouflage_enabled=true before deploying vless-tcp-tls-selfsni-web\" >&2; exit 1; fi; fi", dir)
+	return fmt.Sprintf("set -e; cd %[1]s; if grep -q '/etc/xray/certs/fullchain.pem' xray/config.json; then . ./.env; cert_dir=${XRAYKEEPER_TLS_SELFSNI_CERT_DIR:-/opt/xraykeeper/certs}; if ! sudo test -r \"$cert_dir/fullchain.pem\" || ! sudo test -r \"$cert_dir/privkey.pem\"; then echo \"missing TLS self-SNI certificate files in $cert_dir; run the Ansible security playbook with xraykeeper_camouflage_enabled=true before deploying vless-tcp-tls-selfsni-web\" >&2; exit 1; fi; fi", dir)
 }
 
 // buildDeployXrayTestCommand renders the `xray -test` validation of a staged config inside the target image.
 func buildDeployXrayTestCommand(dir string) string {
 	// Validate config in the target image before compose up to catch incompatible syntax early.
-	return fmt.Sprintf("set -e; cd %[1]s; . ./.env; sudo mkdir -p %[1]s/logs; sudo chown %[2]d:%[2]d %[1]s/logs; sudo chmod 770 %[1]s/logs; extra_mounts=''; if [ -f %[1]s/geodata/geosite.dat ]; then extra_mounts=\"$extra_mounts -v %[1]s/geodata/geosite.dat:/usr/local/share/xray/geosite.dat:ro\"; fi; if [ -f %[1]s/geodata/geoip.dat ]; then extra_mounts=\"$extra_mounts -v %[1]s/geodata/geoip.dat:/usr/local/share/xray/geoip.dat:ro\"; fi; tls_selfsni_cert_dir=${OVPN_TLS_SELFSNI_CERT_DIR:-/opt/ovpn/certs}; if [ -d \"$tls_selfsni_cert_dir\" ]; then extra_mounts=\"$extra_mounts -v $tls_selfsni_cert_dir:/etc/xray/certs:ro\"; fi; eval sudo docker run --rm -v %[1]s/xray/config.json:/etc/xray/config.json:ro -v %[1]s/logs:/var/log/ovpn $extra_mounts $XRAY_IMAGE run -test -config /etc/xray/config.json", dir, XrayRuntimeGID)
+	return fmt.Sprintf("set -e; cd %[1]s; . ./.env; sudo mkdir -p %[1]s/logs; sudo chown %[2]d:%[2]d %[1]s/logs; sudo chmod 770 %[1]s/logs; extra_mounts=''; if [ -f %[1]s/geodata/geosite.dat ]; then extra_mounts=\"$extra_mounts -v %[1]s/geodata/geosite.dat:/usr/local/share/xray/geosite.dat:ro\"; fi; if [ -f %[1]s/geodata/geoip.dat ]; then extra_mounts=\"$extra_mounts -v %[1]s/geodata/geoip.dat:/usr/local/share/xray/geoip.dat:ro\"; fi; tls_selfsni_cert_dir=${XRAYKEEPER_TLS_SELFSNI_CERT_DIR:-/opt/xraykeeper/certs}; if [ -d \"$tls_selfsni_cert_dir\" ]; then extra_mounts=\"$extra_mounts -v $tls_selfsni_cert_dir:/etc/xray/certs:ro\"; fi; eval sudo docker run --rm -v %[1]s/xray/config.json:/etc/xray/config.json:ro -v %[1]s/logs:/var/log/xraykeeper $extra_mounts $XRAY_IMAGE run -test -config /etc/xray/config.json", dir, XrayRuntimeGID)
 }
 
 // buildDeployPullCommand renders the script that downloads the images a staged bundle needs and
@@ -214,11 +214,11 @@ func isXraySelfSNICertificatePermissionError(errText string) bool {
 
 // buildDeployApplyCommand renders the script that swaps the validated bundle into the live runtime directory, preserving existing secret files.
 func buildDeployApplyCommand() string {
-	// When ovpn-agent is running, truncating /opt/ovpn/agent/ovpn-agent in-place can fail with
-	// ETXTBSY ("Text file busy"). Same applies to ovpn-telegram-bot binary when monitoring is up.
+	// When xraykeeper-agent is running, truncating /opt/xraykeeper/agent/xraykeeper-agent in-place can fail with
+	// ETXTBSY ("Text file busy"). Same applies to xraykeeper-telegram-bot binary when monitoring is up.
 	// Unlink first, then copy staged files.
 	return fmt.Sprintf(
-		"set -e; token_file=%[1]s/monitoring/secrets/telegram_bot_token; token_backup=/tmp/ovpn-telegram-bot-token-prev; stage_token=%[2]s/monitoring/secrets/telegram_bot_token; admin_file=%[1]s/monitoring/secrets/telegram_admin_token; admin_backup=/tmp/ovpn-telegram-admin-token-prev; stage_admin=%[2]s/monitoring/secrets/telegram_admin_token; rm -f \"$token_backup\" \"$admin_backup\"; if [ -s \"$token_file\" ]; then cp -f \"$token_file\" \"$token_backup\"; fi; if [ -s \"$admin_file\" ]; then cp -f \"$admin_file\" \"$admin_backup\"; fi; mkdir -p %[1]s/agent %[1]s/monitoring/telegram-bot; rm -f %[1]s/agent/ovpn-agent %[1]s/monitoring/telegram-bot/ovpn-telegram-bot; sudo cp -a %[2]s/. %[1]s/; mkdir -p %[1]s/monitoring/secrets; sudo mkdir -p %[1]s/logs; sudo chown %[3]d:%[3]d %[1]s/logs; sudo chmod 770 %[1]s/logs; if [ ! -s \"$stage_token\" ] && [ -s \"$token_backup\" ]; then mv -f \"$token_backup\" \"$token_file\"; fi; if [ ! -s \"$stage_admin\" ] && [ -s \"$admin_backup\" ]; then mv -f \"$admin_backup\" \"$admin_file\"; fi; if [ -f %[1]s/.env ]; then chmod 600 %[1]s/.env; fi; if [ -f %[1]s/xray/config.json ]; then sudo chown 0:%[3]d %[1]s/xray/config.json; sudo chmod 640 %[1]s/xray/config.json; fi; if [ -f \"$token_file\" ]; then chmod 600 \"$token_file\"; fi; if [ -f \"$admin_file\" ]; then chmod 600 \"$admin_file\"; fi; rm -f \"$token_backup\" \"$admin_backup\"",
+		"set -e; token_file=%[1]s/monitoring/secrets/telegram_bot_token; token_backup=/tmp/xraykeeper-telegram-bot-token-prev; stage_token=%[2]s/monitoring/secrets/telegram_bot_token; admin_file=%[1]s/monitoring/secrets/telegram_admin_token; admin_backup=/tmp/xraykeeper-telegram-admin-token-prev; stage_admin=%[2]s/monitoring/secrets/telegram_admin_token; rm -f \"$token_backup\" \"$admin_backup\"; if [ -s \"$token_file\" ]; then cp -f \"$token_file\" \"$token_backup\"; fi; if [ -s \"$admin_file\" ]; then cp -f \"$admin_file\" \"$admin_backup\"; fi; mkdir -p %[1]s/agent %[1]s/monitoring/telegram-bot; rm -f %[1]s/agent/xraykeeper-agent %[1]s/monitoring/telegram-bot/xraykeeper-telegram-bot; sudo cp -a %[2]s/. %[1]s/; mkdir -p %[1]s/monitoring/secrets; sudo mkdir -p %[1]s/logs; sudo chown %[3]d:%[3]d %[1]s/logs; sudo chmod 770 %[1]s/logs; if [ ! -s \"$stage_token\" ] && [ -s \"$token_backup\" ]; then mv -f \"$token_backup\" \"$token_file\"; fi; if [ ! -s \"$stage_admin\" ] && [ -s \"$admin_backup\" ]; then mv -f \"$admin_backup\" \"$admin_file\"; fi; if [ -f %[1]s/.env ]; then chmod 600 %[1]s/.env; fi; if [ -f %[1]s/xray/config.json ]; then sudo chown 0:%[3]d %[1]s/xray/config.json; sudo chmod 640 %[1]s/xray/config.json; fi; if [ -f \"$token_file\" ]; then chmod 600 \"$token_file\"; fi; if [ -f \"$admin_file\" ]; then chmod 600 \"$admin_file\"; fi; rm -f \"$token_backup\" \"$admin_backup\"",
 		RemoteDir,
 		RemoteStageDir,
 		XrayRuntimeGID,
@@ -226,7 +226,7 @@ func buildDeployApplyCommand() string {
 }
 
 // monitoringFilesScript sets $monitor_files when this host runs the optional monitoring stack.
-const monitoringFilesScript = "monitor_files=''; monitor_services='ovpn-prometheus|ovpn-alertmanager|ovpn-grafana|ovpn-node-exporter|ovpn-cadvisor|ovpn-telegram-bot'; if [ -f docker-compose.monitoring.yml ] && sudo docker ps -a --format '{{.Names}}' | grep -Eq \"^($monitor_services)$\"; then monitor_files='-f docker-compose.monitoring.yml --profile monitoring'; fi"
+const monitoringFilesScript = "monitor_files=''; monitor_services='xraykeeper-prometheus|xraykeeper-alertmanager|xraykeeper-grafana|xraykeeper-node-exporter|xraykeeper-cadvisor|xraykeeper-telegram-bot'; if [ -f docker-compose.monitoring.yml ] && sudo docker ps -a --format '{{.Names}}' | grep -Eq \"^($monitor_services)$\"; then monitor_files='-f docker-compose.monitoring.yml --profile monitoring'; fi"
 
 // buildDeployUpCommand renders the `docker compose up` that force-recreates services, preserving an already-enabled monitoring stack.
 func buildDeployUpCommand() string {
@@ -234,7 +234,7 @@ func buildDeployUpCommand() string {
 	// by running containers on every deploy. Preserve an already-enabled monitoring stack
 	// by including the monitoring compose file only when monitoring containers already exist.
 	return fmt.Sprintf(
-		"set -e; cd %[1]s; %[2]s; if [ -n \"$monitor_files\" ] && [ ! -s monitoring/secrets/telegram_bot_token ]; then eval sudo docker compose --env-file .env -f docker-compose.yml $monitor_files up -d --force-recreate --remove-orphans --scale ovpn-telegram-bot=0; else eval sudo docker compose --env-file .env -f docker-compose.yml $monitor_files up -d --force-recreate --remove-orphans; fi",
+		"set -e; cd %[1]s; %[2]s; if [ -n \"$monitor_files\" ] && [ ! -s monitoring/secrets/telegram_bot_token ]; then eval sudo docker compose --env-file .env -f docker-compose.yml $monitor_files up -d --force-recreate --remove-orphans --scale xraykeeper-telegram-bot=0; else eval sudo docker compose --env-file .env -f docker-compose.yml $monitor_files up -d --force-recreate --remove-orphans; fi",
 		RemoteDir, monitoringFilesScript,
 	)
 }
@@ -246,17 +246,17 @@ func buildDeployStatusCommand() string {
 
 // buildMonitoringUpCommand renders the command that starts the monitoring stack, skipping the bot when no token is present.
 func buildMonitoringUpCommand() string {
-	return fmt.Sprintf("set -e; cd %s; if [ -s monitoring/secrets/telegram_bot_token ]; then sudo docker compose --env-file .env -f docker-compose.yml -f docker-compose.monitoring.yml --profile monitoring up -d --remove-orphans; else echo 'telegram token file is empty: starting monitoring without ovpn-telegram-bot' >&2; sudo docker compose --env-file .env -f docker-compose.yml -f docker-compose.monitoring.yml --profile monitoring up -d --remove-orphans --scale ovpn-telegram-bot=0; fi", RemoteDir)
+	return fmt.Sprintf("set -e; cd %s; if [ -s monitoring/secrets/telegram_bot_token ]; then sudo docker compose --env-file .env -f docker-compose.yml -f docker-compose.monitoring.yml --profile monitoring up -d --remove-orphans; else echo 'telegram token file is empty: starting monitoring without xraykeeper-telegram-bot' >&2; sudo docker compose --env-file .env -f docker-compose.yml -f docker-compose.monitoring.yml --profile monitoring up -d --remove-orphans --scale xraykeeper-telegram-bot=0; fi", RemoteDir)
 }
 
 // buildMonitoringDownCommand renders the command that stops and removes the monitoring services.
 func buildMonitoringDownCommand() string {
-	return fmt.Sprintf("set -e; cd %s; sudo docker compose --env-file .env -f docker-compose.yml -f docker-compose.monitoring.yml --profile monitoring stop prometheus alertmanager grafana node-exporter cadvisor ovpn-telegram-bot || true; sudo docker compose --env-file .env -f docker-compose.yml -f docker-compose.monitoring.yml --profile monitoring rm -f prometheus alertmanager grafana node-exporter cadvisor ovpn-telegram-bot || true", RemoteDir)
+	return fmt.Sprintf("set -e; cd %s; sudo docker compose --env-file .env -f docker-compose.yml -f docker-compose.monitoring.yml --profile monitoring stop prometheus alertmanager grafana node-exporter cadvisor xraykeeper-telegram-bot || true; sudo docker compose --env-file .env -f docker-compose.yml -f docker-compose.monitoring.yml --profile monitoring rm -f prometheus alertmanager grafana node-exporter cadvisor xraykeeper-telegram-bot || true", RemoteDir)
 }
 
 // buildMonitoringStatusCommand renders the monitoring-stack status command.
 func buildMonitoringStatusCommand() string {
-	return fmt.Sprintf("set -e; cd %s; sudo docker compose --env-file .env -f docker-compose.yml -f docker-compose.monitoring.yml --profile monitoring ps prometheus alertmanager grafana node-exporter cadvisor ovpn-telegram-bot", RemoteDir)
+	return fmt.Sprintf("set -e; cd %s; sudo docker compose --env-file .env -f docker-compose.yml -f docker-compose.monitoring.yml --profile monitoring ps prometheus alertmanager grafana node-exporter cadvisor xraykeeper-telegram-bot", RemoteDir)
 }
 
 // buildCleanupMonitoringCommand renders the command that tears down the monitoring stack during cleanup.
@@ -276,7 +276,7 @@ func buildCleanupRemoveRuntimeDirCommand() string {
 
 // buildCleanupRemoveVolumesCommand renders the command that removes the project's Docker volumes.
 func buildCleanupRemoveVolumesCommand() string {
-	return "set -e; sudo docker volume ls -q --filter label=com.docker.compose.project=ovpn | xargs -r sudo docker volume rm"
+	return "set -e; sudo docker volume ls -q --filter label=com.docker.compose.project=xraykeeper | xargs -r sudo docker volume rm"
 }
 
 // buildCleanupRemoveBackupsCommand renders the command that removes the remote backup directory.
@@ -322,7 +322,7 @@ func DeployRemote(ctx context.Context, runner Runner, cfg ssh.Config) error {
 	if res, err := runner.Exec(xrayCtx, cfg, withRemoteTimeout(deployXrayValidateTimeout, xrayTestCmd)); err != nil {
 		err = WithXrayOutput(err, res)
 		if isXraySelfSNICertificatePermissionError(err.Error()) {
-			return fmt.Errorf("validate xray config in container on %s: %w; hint: rerun the Ansible security playbook with ovpn_camouflage_enabled=true to restore self-SNI certificate permissions (root:%d, directory 0750, private key 0640), then retry init or deploy", cfg.Host, err, XrayRuntimeGID)
+			return fmt.Errorf("validate xray config in container on %s: %w; hint: rerun the Ansible security playbook with xraykeeper_camouflage_enabled=true to restore self-SNI certificate permissions (root:%d, directory 0750, private key 0640), then retry init or deploy", cfg.Host, err, XrayRuntimeGID)
 		}
 		if isXrayGeodataPermissionError(err.Error()) {
 			return fmt.Errorf("validate xray config in container on %s: %w; hint: check geodata read permissions for the Xray runtime user", cfg.Host, err)
@@ -331,7 +331,7 @@ func DeployRemote(ctx context.Context, runner Runner, cfg ssh.Config) error {
 			return fmt.Errorf("validate xray config in container on %s: %w; hint: use xray version without 'v' prefix (example: %s)", cfg.Host, err, defaults.DefaultXrayVersion)
 		}
 		if isLikelyXrayGeositeResourceError(err.Error()) {
-			return fmt.Errorf("validate xray config in container on %s: %w; hint: set OVPN_SECURITY_PROFILE=off and redeploy if this Xray image lacks geosite resources", cfg.Host, err)
+			return fmt.Errorf("validate xray config in container on %s: %w; hint: set XRAYKEEPER_SECURITY_PROFILE=off and redeploy if this Xray image lacks geosite resources", cfg.Host, err)
 		}
 		return fmt.Errorf("validate xray config in container on %s: %w", cfg.Host, err)
 	}
@@ -372,12 +372,12 @@ func UpRemote(ctx context.Context, runner Runner, cfg ssh.Config) error {
 	return nil
 }
 
-// buildRestartCommand renders the command that restarts xray and ovpn-agent.
+// buildRestartCommand renders the command that restarts xray and xraykeeper-agent.
 func buildRestartCommand() string {
-	return fmt.Sprintf("set -e; cd %s; sudo docker compose --env-file .env -f docker-compose.yml restart xray ovpn-agent", RemoteDir)
+	return fmt.Sprintf("set -e; cd %s; sudo docker compose --env-file .env -f docker-compose.yml restart xray xraykeeper-agent", RemoteDir)
 }
 
-// RestartRemote restarts xray and ovpn-agent via docker compose.
+// RestartRemote restarts xray and xraykeeper-agent via docker compose.
 func RestartRemote(ctx context.Context, runner Runner, cfg ssh.Config) error {
 	cmd := buildRestartCommand()
 	_, err := runner.Exec(ctx, cfg, cmd)
@@ -404,15 +404,15 @@ func MonitoringUpRemote(ctx context.Context, runner Runner, cfg ssh.Config) erro
 	return nil
 }
 
-// RestartTelegramBotRemote force-recreates the ovpn-telegram-bot container if it is present,
+// RestartTelegramBotRemote force-recreates the xraykeeper-telegram-bot container if it is present,
 // so that a freshly written token file is picked up without a full monitoring stack restart.
 func RestartTelegramBotRemote(ctx context.Context, runner Runner, cfg ssh.Config) error {
 	cmd := fmt.Sprintf(
-		"set -e; cd %s; if sudo docker ps -a --format '{{.Names}}' | grep -q '^ovpn-telegram-bot$'; then sudo docker compose --env-file .env -f docker-compose.yml -f docker-compose.monitoring.yml --profile monitoring up -d --force-recreate ovpn-telegram-bot; fi",
+		"set -e; cd %s; if sudo docker ps -a --format '{{.Names}}' | grep -q '^xraykeeper-telegram-bot$'; then sudo docker compose --env-file .env -f docker-compose.yml -f docker-compose.monitoring.yml --profile monitoring up -d --force-recreate xraykeeper-telegram-bot; fi",
 		RemoteDir,
 	)
 	if _, err := runner.Exec(ctx, cfg, cmd); err != nil {
-		return fmt.Errorf("restart ovpn-telegram-bot on %s: %w", cfg.Host, err)
+		return fmt.Errorf("restart xraykeeper-telegram-bot on %s: %w", cfg.Host, err)
 	}
 	return nil
 }
@@ -449,7 +449,7 @@ func CleanupRemote(ctx context.Context, runner Runner, cfg ssh.Config, opts Clea
 	}
 	if opts.RemoveVolumes {
 		if _, err := runner.Exec(ctx, cfg, buildCleanupRemoveVolumesCommand()); err != nil {
-			return fmt.Errorf("remove ovpn volumes on %s: %w", cfg.Host, err)
+			return fmt.Errorf("remove xraykeeper volumes on %s: %w", cfg.Host, err)
 		}
 	}
 	if opts.RemoveBackups {

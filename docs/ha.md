@@ -17,7 +17,7 @@ Resulting behavior:
 
 ## What the proxy host is
 
-The proxy host is a normal `ovpn` server record with:
+The proxy host is a normal `xraykeeper` server record with:
 
 - `role=proxy`
 - `proxy_preset=<country-preset>`
@@ -40,7 +40,7 @@ Ansible owns only:
 - SSH hardening
 - firewall / fail2ban / host security
 
-`ovpn` owns:
+`xraykeeper` owns:
 
 - runtime config rendering
 - Xray config
@@ -52,13 +52,13 @@ Recommended order ([commands](#step-by-step-rollout)):
 
 1. Add the proxy host to Ansible inventory under `proxy_servers`.
 2. Run Ansible bootstrap and security playbooks.
-3. Register the host in local `ovpn` state with `--role proxy --proxy-preset <preset>`.
+3. Register the host in local `xraykeeper` state with `--role proxy --proxy-preset <preset>`.
 4. Attach at least one backend and deploy that backend.
 5. Initialize the proxy and validate it.
 
 ## What runs on the proxy host
 
-After `ovpn deploy <proxy>`, the proxy host runs:
+After `xraykeeper deploy <proxy>`, the proxy host runs:
 
 - `xray`
   - public client inbound on `443/tcp`
@@ -68,7 +68,7 @@ After `ovpn deploy <proxy>`, the proxy host runs:
 - `haproxy`
   - local TCP failover layer for foreign backends
   - Prometheus metrics on `:8404/metrics`
-- `ovpn-agent`
+- `xraykeeper-agent`
   - runtime/API health and local metrics
 - optional monitoring stack:
   - `prometheus`
@@ -76,13 +76,13 @@ After `ovpn deploy <proxy>`, the proxy host runs:
   - `grafana`
   - `node-exporter`
   - `cadvisor`
-  - `ovpn-telegram-bot`
+  - `xraykeeper-telegram-bot`
 
 Additional proxy-only runtime files:
 
-- `/opt/ovpn/haproxy/haproxy.cfg`
-- `/opt/ovpn/geodata/geosite.dat`
-- `/opt/ovpn/geodata/geoip.dat`
+- `/opt/xraykeeper/haproxy/haproxy.cfg`
+- `/opt/xraykeeper/geodata/geosite.dat`
+- `/opt/xraykeeper/geodata/geoip.dat`
 
 ## Traffic flow
 
@@ -103,7 +103,7 @@ there waits up to 2 seconds and then goes to another backend. With one backend l
 working, new connections are slower for a few seconds but do not fail.
 Connections that were already open through the lost backend are not moved. If the server vanished
 without closing them, an app can wait up to 2 minutes before it connects again.
-Entry servers installed by OVPN 1.23.0 or older get this with their next `ovpn deploy`.
+Entry servers installed by XrayKeeper 1.23.0 or older get this with their next `xraykeeper deploy`.
 
 If all foreign backends fail, foreign traffic fails closed.
 It is not sent directly from the proxy country.
@@ -111,7 +111,7 @@ It is not sent directly from the proxy country.
 ## Proxy presets
 
 Proxy behavior is selected by `proxy_preset`.
-If it is omitted, `ovpn` defaults proxy nodes to `ru` for backward compatibility with the first HA implementation.
+If it is omitted, `xraykeeper` defaults proxy nodes to `ru` for backward compatibility with the first HA implementation.
 
 Current built-in presets:
 
@@ -181,7 +181,7 @@ ANSIBLE_CONFIG=ansible.cfg ansible-playbook -i inventories/production/hosts.yml 
 Use `--proxy-preset cn` for China-local direct routing.
 
 ```bash
-./ovpn server add \
+./xraykeeper server add \
   --name <proxy> \
   --role proxy \
   --proxy-preset ru \
@@ -194,7 +194,7 @@ Use `--proxy-preset cn` for China-local direct routing.
 3. Attach one backend first:
 
 ```bash
-./ovpn server backend attach --proxy <proxy> --backend <vpn-backend-1>
+./xraykeeper server backend attach --proxy <proxy> --backend <vpn-backend-1>
 ```
 
 The first attach lazily provisions the shared backend relay identity if the backend does not have one yet.
@@ -202,18 +202,18 @@ The first attach lazily provisions the shared backend relay identity if the back
 4. Deploy the attached backend first:
 
 ```bash
-./ovpn config validate --server <vpn-backend-1>
-./ovpn deploy <vpn-backend-1>
-./ovpn doctor <vpn-backend-1>
+./xraykeeper config validate --server <vpn-backend-1>
+./xraykeeper deploy <vpn-backend-1>
+./xraykeeper doctor <vpn-backend-1>
 ```
 
 5. Initialize, validate, and deploy the proxy:
 
 ```bash
-./ovpn server init <proxy>
-./ovpn config validate --server <proxy>
-./ovpn deploy <proxy>
-./ovpn doctor <proxy>
+./xraykeeper server init <proxy>
+./xraykeeper config validate --server <proxy>
+./xraykeeper deploy <proxy>
+./xraykeeper doctor <proxy>
 ```
 
 `server init <proxy>` requires at least one attached backend because proxy rendering needs a backend pool.
@@ -222,18 +222,18 @@ Deploying the backend before the proxy makes the backend relay identity live bef
 6. Start monitoring:
 
 ```bash
-./ovpn server monitor up <proxy>
-./ovpn server monitor status <proxy>
+./xraykeeper server monitor up <proxy>
+./xraykeeper server monitor status <proxy>
 ```
 
-If a fresh host hits public registry pull limits, preload the monitoring images from another ovpn host or redeploy with explicit image overrides before starting monitoring.
+If a fresh host hits public registry pull limits, preload the monitoring images from another xraykeeper host or redeploy with explicit image overrides before starting monitoring.
 The HA design does not require Docker Hub specifically; it only requires that the configured image references are reachable on the proxy host.
 
 7. Verify:
 
 - `haproxy` is running
 - Prometheus scrapes `haproxy`
-- Grafana shows `ovpn Proxy HA Overview`
+- Grafana shows `xraykeeper Proxy HA Overview`
 - Telegram bot shows `haproxy` in Services on the proxy
 - preset-local routes exit directly
 - foreign routes use the attached backend
@@ -241,9 +241,9 @@ The HA design does not require Docker Hub specifically; it only requires that th
 8. Attach additional backends one by one:
 
 ```bash
-./ovpn server backend attach --proxy <proxy> --backend <vpn-backend-2>
-./ovpn server ha-apply <proxy>
-./ovpn doctor <proxy>
+./xraykeeper server backend attach --proxy <proxy> --backend <vpn-backend-2>
+./xraykeeper server ha-apply <proxy>
+./xraykeeper doctor <proxy>
 ```
 
 9. Pilot proxy links with a small user set.
@@ -257,7 +257,7 @@ Proxy monitoring adds:
 - HAProxy scrape target in Prometheus
 - backend pool alerts
 - HAProxy container alerts
-- proxy dashboard: `ovpn Proxy HA Overview`
+- proxy dashboard: `xraykeeper Proxy HA Overview`
 - Telegram bot HAProxy service visibility and restart action
 
 ## Failure model
@@ -280,7 +280,7 @@ Check in this order:
 1. Proxy Xray logs:
 
 ```bash
-./ovpn server logs <proxy> --service xray --tail 200
+./xraykeeper server logs <proxy> --service xray --tail 200
 ```
 
 Expected: `vless-reality -> foreign-pool` for the affected user.
@@ -288,7 +288,7 @@ Expected: `vless-reality -> foreign-pool` for the affected user.
 2. HAProxy counters on the proxy:
 
 ```bash
-./ovpn server logs <proxy> --service haproxy --tail 200
+./xraykeeper server logs <proxy> --service haproxy --tail 200
 ```
 
 And in Grafana / Prometheus:
@@ -301,7 +301,7 @@ Expected: counters increase while the user retries traffic.
 3. Backend Xray logs:
 
 ```bash
-./ovpn server logs <vpn-backend> --service xray --tail 200
+./xraykeeper server logs <vpn-backend> --service xray --tail 200
 ```
 
 Expected: traffic from the proxy is accepted by `proxy-service@cluster`.
@@ -312,7 +312,7 @@ Redeploy the backend first, then redeploy the proxy if needed.
 4. Backend doctor check:
 
 ```bash
-./ovpn doctor <vpn-backend>
+./xraykeeper doctor <vpn-backend>
 ```
 
 The backend doctor verifies that the live runtime config contains `proxy-service@cluster` when that backend is attached to a proxy.
@@ -320,12 +320,12 @@ The backend doctor verifies that the live runtime config contains `proxy-service
 ## Commands you will use most
 
 ```bash
-./ovpn server backend list --proxy <proxy>
-./ovpn config validate --server <proxy>
-./ovpn deploy <proxy>
-./ovpn doctor <proxy> --include-logs
-./ovpn server logs <proxy> --service haproxy --tail 200
-./ovpn server monitor status <proxy>
+./xraykeeper server backend list --proxy <proxy>
+./xraykeeper config validate --server <proxy>
+./xraykeeper deploy <proxy>
+./xraykeeper doctor <proxy> --include-logs
+./xraykeeper server logs <proxy> --service haproxy --tail 200
+./xraykeeper server monitor status <proxy>
 ```
 
 ## Apply and verify the pool
@@ -333,7 +333,7 @@ The backend doctor verifies that the live runtime config contains `proxy-service
 Back up and apply the attached backends and proxy as one reviewed operation:
 
 ```bash
-ovpn server ha-apply <proxy>
+xraykeeper server ha-apply <proxy>
 ```
 
 It backs up and applies attached backends before the proxy, stops on a failed
@@ -345,7 +345,7 @@ first, then the removed backend. A removed backend keeps the pool service user
 until the proxy stops routing to it, so the order of manual deploys does not
 break connections. When no backend is left, `ha-apply` applies the proxy with an
 empty pool: it drops traffic that it would send to the pool and keeps direct
-routes. A plain `ovpn deploy <proxy>` still refuses a proxy without backends.
+routes. A plain `xraykeeper deploy <proxy>` still refuses a proxy without backends.
 
 After upgrading to 1.18.4, run `ha-apply` once for each proxy before deploying a
 detached backend: earlier versions did not record which backends a proxy routes

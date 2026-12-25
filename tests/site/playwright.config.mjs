@@ -5,7 +5,7 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   reporter: process.env.CI ? [["list"], ["github"]] : "list",
-  use: { baseURL: "http://127.0.0.1:4179/ovpn/" },
+  use: { baseURL: "http://127.0.0.1:4179/xraykeeper/" },
   projects: [
     { name: "chromium", use: { browserName: "chromium" } },
     // The engine of Safari on Mac and iPhone.
@@ -14,7 +14,7 @@ export default defineConfig({
   webServer: {
     command: "node serve.mjs",
     env: { PORT: "4179" },
-    url: "http://127.0.0.1:4179/ovpn/",
+    url: "http://127.0.0.1:4179/xraykeeper/",
     reuseExistingServer: false,
   },
 });

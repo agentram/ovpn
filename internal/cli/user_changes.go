@@ -10,11 +10,11 @@ import (
 	"strings"
 	"time"
 
-	"ovpn/internal/model"
-	"ovpn/internal/operations"
-	"ovpn/internal/stats"
-	"ovpn/internal/store/local"
-	"ovpn/internal/telegrambot"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/operations"
+	"xraykeeper/internal/stats"
+	"xraykeeper/internal/store/local"
+	"xraykeeper/internal/telegrambot"
 )
 
 // A user change is saved for all servers first: the local database holds the wanted state,
@@ -249,7 +249,7 @@ func sameUser(a, b model.User) bool {
 		limitOf(a) == limitOf(b) && normalizeTimePtr(a.ExpiryDate) == normalizeTimePtr(b.ExpiryDate)
 }
 
-// codedError keeps a stable code for OVPN Desk and scripts, and the details for a person.
+// codedError keeps a stable code for XrayKeeper Desk and scripts, and the details for a person.
 type codedError struct {
 	code   string
 	detail error
@@ -291,7 +291,7 @@ func assignmentConflict(action, username string, on, missing, waiting []string) 
 func deployCommands(servers []string) string {
 	commands := make([]string, len(servers))
 	for i, name := range servers {
-		commands[i] = "`ovpn deploy " + name + "`"
+		commands[i] = "`xraykeeper deploy " + name + "`"
 	}
 	return strings.Join(commands, " and ")
 }
@@ -483,7 +483,7 @@ func (a *App) notifyUserChange(srv model.Server, change userChange, err error) {
 		// Another command, or a repeat that found nothing to do on this server.
 		return
 	}
-	note := telegrambot.NotifyEvent{Event: event, Status: "success", Severity: "info", Source: "ovpn-cli", Message: fmt.Sprintf("server=%s username=%s", srv.Name, change.username)}
+	note := telegrambot.NotifyEvent{Event: event, Status: "success", Severity: "info", Source: "xraykeeper-cli", Message: fmt.Sprintf("server=%s username=%s", srv.Name, change.username)}
 	if err != nil {
 		note.Status, note.Severity, note.Message = "failure", "error", err.Error()
 	}
@@ -631,7 +631,7 @@ func (a *App) partialUserChange(plan operations.Plan, job operations.Job, cause 
 			text = shortCause(errorDetail(err))
 		}
 		if srv.LastDeployAt == nil {
-			text = fmt.Sprintf("OVPN is not installed there yet; `ovpn server init %s` applies the change", srv.Name)
+			text = fmt.Sprintf("XrayKeeper is not installed there yet; `xraykeeper server init %s` applies the change", srv.Name)
 		} else {
 			waiting = append(waiting, waits...)
 		}
@@ -658,7 +658,7 @@ func (a *App) partialUserChange(plan operations.Plan, job operations.Job, cause 
 		lines = append(lines, "When the server answers, run the same command again or "+deployCommands(waiting)+".")
 	}
 	if plan.Action == createSubscription {
-		lines = append(lines, fmt.Sprintf("Then issue the subscription with `ovpn user subscription issue --username %s`.", username))
+		lines = append(lines, fmt.Sprintf("Then issue the subscription with `xraykeeper user subscription issue --username %s`.", username))
 	}
 	return errors.New(strings.Join(lines, "\n"))
 }
@@ -773,10 +773,10 @@ func (a *App) compareRestoredUsers() string {
 	names, err := a.pendUsersAfterRestore(*srv)
 	if err != nil {
 		a.log().Warn("users not compared after the restore", "server", srv.Name, "error", err)
-		return fmt.Sprintf("warning: the users of the backup could not be compared with the current ones; people removed since then may have access until `ovpn deploy %s`", srv.Name)
+		return fmt.Sprintf("warning: the users of the backup could not be compared with the current ones; people removed since then may have access until `xraykeeper deploy %s`", srv.Name)
 	}
 	if len(names) == 0 {
 		return ""
 	}
-	return fmt.Sprintf("users that changed since this backup: %s; run `ovpn deploy %s` to apply their current state", strings.Join(names, ", "), srv.Name)
+	return fmt.Sprintf("users that changed since this backup: %s; run `xraykeeper deploy %s` to apply their current state", strings.Join(names, ", "), srv.Name)
 }

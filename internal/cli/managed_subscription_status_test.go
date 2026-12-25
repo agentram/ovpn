@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"ovpn/internal/subscription"
+	"xraykeeper/internal/subscription"
 )
 
 const gb = int64(1) << 30

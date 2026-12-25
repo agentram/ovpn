@@ -16,7 +16,7 @@ import (
 	"time"
 	"unicode"
 
-	"ovpn/internal/clientcfg"
+	"xraykeeper/internal/clientcfg"
 )
 
 const (
@@ -65,7 +65,7 @@ type Bundle struct {
 	UpdatedAt  *time.Time `json:"updated_at,omitempty"`
 	Status     *Status    `json:"status,omitempty"`
 	// OmitPlainXHTTP leaves vless-xhttp-plain out of the HTTPS link, which any app can read:
-	// apps on Xray refuse the profile since July 2026. O Tunnel still gets it. Subscriptions
+	// apps on Xray refuse the profile since July 2026. XrayKeeper Tunnel still gets it. Subscriptions
 	// published before this field keep the profile, because someone may use it.
 	OmitPlainXHTTP bool `json:"omit_plain_xhttp,omitempty"`
 }
@@ -223,7 +223,7 @@ func (s *Store) publish(id, owner, title string, entries []Entry, status *Status
 		return "", "", err
 	}
 	defer unlock()
-	bundle := Bundle{Version: 1, ID: id, Owner: owner, Title: "ovpn"}
+	bundle := Bundle{Version: 1, ID: id, Owner: owner, Title: "xraykeeper"}
 	if create {
 		if _, err := s.root.Lstat(id + ".json"); !errors.Is(err, os.ErrNotExist) {
 			return "", "", fmt.Errorf("subscription already exists")

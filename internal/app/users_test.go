@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"ovpn/internal/model"
-	"ovpn/internal/store/local"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/store/local"
 )
 
 func TestUsersInventoryGroupsPoliciesWithoutCredentials(t *testing.T) {

@@ -21,7 +21,7 @@ func TestParseKV(t *testing.T) {
 func TestParseComposePSArray(t *testing.T) {
 	t.Parallel()
 
-	raw := `[{"Service":"xray","Name":"ovpn-xray","State":"running","Status":"Up 5m"},{"Service":"ovpn-agent","Name":"ovpn-agent","State":"exited","Status":"Exited (1)"}]`
+	raw := `[{"Service":"xray","Name":"xraykeeper-xray","State":"running","Status":"Up 5m"},{"Service":"xraykeeper-agent","Name":"xraykeeper-agent","State":"exited","Status":"Exited (1)"}]`
 	got, err := ParseComposePS(raw)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -29,7 +29,7 @@ func TestParseComposePSArray(t *testing.T) {
 	if len(got) != 2 {
 		t.Fatalf("got %d items", len(got))
 	}
-	if got[0].Service != "xray" || got[1].Service != "ovpn-agent" {
+	if got[0].Service != "xray" || got[1].Service != "xraykeeper-agent" {
 		t.Fatalf("unexpected parse result: %#v", got)
 	}
 }
@@ -37,8 +37,8 @@ func TestParseComposePSArray(t *testing.T) {
 func TestParseComposePSJSONLines(t *testing.T) {
 	t.Parallel()
 
-	raw := `{"Service":"xray","Name":"ovpn-xray","State":"running"}
-{"Name":"ovpn-agent","State":"running"}`
+	raw := `{"Service":"xray","Name":"xraykeeper-xray","State":"running"}
+{"Name":"xraykeeper-agent","State":"running"}`
 	got, err := ParseComposePS(raw)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -46,7 +46,7 @@ func TestParseComposePSJSONLines(t *testing.T) {
 	if len(got) != 2 {
 		t.Fatalf("got %d items", len(got))
 	}
-	if got[1].Service != "ovpn-agent" {
+	if got[1].Service != "xraykeeper-agent" {
 		t.Fatalf("expected fallback service name from Name, got: %#v", got[1])
 	}
 }

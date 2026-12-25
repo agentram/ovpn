@@ -9,13 +9,13 @@ import re
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-REPO = "https://github.com/agentram/ovpn"
+REPO = "https://github.com/agentram/xraykeeper"
 FILES = [
-    ("macOS, Apple silicon", "ovpn-macos-arm64.tar.gz"),
-    ("macOS, Intel", "ovpn-macos-amd64.tar.gz"),
-    ("Linux, x86-64", "ovpn-linux-amd64.tar.gz"),
-    ("Linux, ARM64", "ovpn-linux-arm64.tar.gz"),
-    ("Windows, x86-64", "ovpn-windows-amd64.zip"),
+    ("macOS, Apple silicon", "xraykeeper-macos-arm64.tar.gz"),
+    ("macOS, Intel", "xraykeeper-macos-amd64.tar.gz"),
+    ("Linux, x86-64", "xraykeeper-linux-amd64.tar.gz"),
+    ("Linux, ARM64", "xraykeeper-linux-arm64.tar.gz"),
+    ("Windows, x86-64", "xraykeeper-windows-amd64.zip"),
 ]
 
 
@@ -53,7 +53,7 @@ def notes(changelog, version, files=True):
     if files:
         text += "\n\n## Download\n\n| Your computer | File |\n| --- | --- |\n"
         text += "\n".join(f"| {system} | [{name}]({REPO}/releases/download/{version}/{name}) |" for system, name in FILES)
-        text += (f"\n\nUnpack the archive and run `ovpn version`. [Quick start]({REPO}#quick-start) · "
+        text += (f"\n\nUnpack the archive and run `xraykeeper version`. [Quick start]({REPO}#quick-start) · "
                  f"[Update your servers]({REPO}/blob/{version}/docs/upgrades.md). `checksums.txt` has the SHA-256 "
                  "of every file. The programs are not signed by Apple or Microsoft.")
     return absolute(text, version) + "\n"

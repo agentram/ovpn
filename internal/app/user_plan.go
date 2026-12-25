@@ -11,8 +11,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"ovpn/internal/app/dto"
-	"ovpn/internal/model"
+	"xraykeeper/internal/app/dto"
+	"xraykeeper/internal/model"
 )
 
 // PlanUser is shared by the CLI and desktop. Planning neither opens a writable

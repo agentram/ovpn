@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
-	"ovpn/internal/doctor"
-	"ovpn/internal/model"
+	"xraykeeper/internal/doctor"
+	"xraykeeper/internal/model"
 )
 
 // refuseUserLike refuses a new user whose name or email differs from an existing one only in
@@ -55,7 +55,7 @@ func describeUserPairs(pairs []model.UserPair) (problem, fix string) {
 	var names, commands []string
 	for _, pair := range pairs {
 		names = append(names, fmt.Sprintf("%q and %q", pair.Kept.Username, pair.Other.Username))
-		commands = append(commands, "`ovpn user rm --username "+shellWord(pair.Other.Username)+"`")
+		commands = append(commands, "`xraykeeper user rm --username "+shellWord(pair.Other.Username)+"`")
 	}
 	return "Xray ignores letter case in user names and emails, so it takes these for one user and refuses the configuration or drops both: " + strings.Join(names, ", "),
 		"Remove one of the two, for example " + strings.Join(commands, ", ") + ", then add this person again under another name; disabling is not enough."
@@ -105,7 +105,7 @@ func (a *App) startableUsers(srv model.Server, users []model.User) []model.User 
 	skip := map[string]bool{}
 	for _, pair := range model.UserPairs(activeUsers(users), time.Now().UTC()) {
 		skip[pair.Other.Username] = true
-		a.log().Warn("user left out of the saved configuration: Xray takes two users for one; see `ovpn doctor`", "server", srv.Name, "username", pair.Other.Username, "same_as", pair.Kept.Username)
+		a.log().Warn("user left out of the saved configuration: Xray takes two users for one; see `xraykeeper doctor`", "server", srv.Name, "username", pair.Other.Username, "same_as", pair.Kept.Username)
 	}
 	if len(skip) == 0 {
 		return users

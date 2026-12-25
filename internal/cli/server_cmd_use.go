@@ -7,8 +7,8 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"ovpn/internal/doctor"
-	"ovpn/internal/model"
+	"xraykeeper/internal/doctor"
+	"xraykeeper/internal/model"
 )
 
 // newServerDisableCmd builds `server disable`, which takes a server out of use locally.
@@ -30,7 +30,7 @@ func (a *App) newServerDisableCmd() *cobra.Command {
 				return err
 			}
 			if len(deps.Proxies) > 0 {
-				return fmt.Errorf("server %s is a backend of HA proxy %s; detach it first with `ovpn server backend detach`", srv.Name, strings.Join(deps.Proxies, ", "))
+				return fmt.Errorf("server %s is a backend of HA proxy %s; detach it first with `xraykeeper server backend detach`", srv.Name, strings.Join(deps.Proxies, ", "))
 			}
 			if a.dryRun {
 				fmt.Fprintf(a.output(), "dry-run: would take server %s out of use\n", srv.Name)
@@ -42,7 +42,7 @@ func (a *App) newServerDisableCmd() *cobra.Command {
 				return err
 			}
 			fmt.Fprintf(a.output(), "server %s is out of use: user changes and subscriptions skip it\n", srv.Name)
-			fmt.Fprintf(a.output(), "warning: the server was not contacted; while it runs, it keeps serving the users it has, also those you remove later. Stop it with `ovpn server cleanup %s`\n", srv.Name)
+			fmt.Fprintf(a.output(), "warning: the server was not contacted; while it runs, it keeps serving the users it has, also those you remove later. Stop it with `xraykeeper server cleanup %s`\n", srv.Name)
 			return nil
 		},
 	}
@@ -87,9 +87,9 @@ func (a *App) newServerEnableCmd() *cobra.Command {
 			if check, waits := a.checkWaitingUsers(*srv); waits {
 				fmt.Fprintf(a.output(), "%s: %s\n", check.Message, strings.Join(check.Details, "; "))
 			}
-			next := "ovpn deploy "
+			next := "xraykeeper deploy "
 			if srv.LastDeployAt == nil {
-				next = "ovpn server init "
+				next = "xraykeeper server init "
 			}
 			fmt.Fprintf(a.output(), "run `%s%s` to give the server the current users\n", next, srv.Name)
 			return nil
@@ -132,7 +132,7 @@ func (a *App) checkUserLists() (doctor.Check, bool) {
 		Status:  doctor.StatusWarn,
 		Message: "servers in use have different users; a deploy adds the missing ones",
 		Details: details,
-		Hint:    "Remove a user that must not have access with `ovpn user rm --username <name>` before the next deploy.",
+		Hint:    "Remove a user that must not have access with `xraykeeper user rm --username <name>` before the next deploy.",
 	}, true
 }
 
@@ -155,6 +155,6 @@ func (a *App) checkWaitingUsers(srv model.Server) (doctor.Check, bool) {
 		Status:  doctor.StatusWarn,
 		Message: "saved user changes wait for this server",
 		Details: []string{"users: " + strings.Join(names, ", ")},
-		Hint:    fmt.Sprintf("Run `ovpn deploy %s` to apply them.", srv.Name),
+		Hint:    fmt.Sprintf("Run `xraykeeper deploy %s` to apply them.", srv.Name),
 	}, true
 }

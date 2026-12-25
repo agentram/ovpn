@@ -14,13 +14,13 @@ import (
 	"strings"
 	"time"
 
-	"ovpn/internal/deploy"
-	"ovpn/internal/model"
-	"ovpn/internal/progress"
-	"ovpn/internal/telegrambot"
-	"ovpn/internal/util"
-	"ovpn/internal/version"
-	"ovpn/internal/xraycfg"
+	"xraykeeper/internal/deploy"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/progress"
+	"xraykeeper/internal/telegrambot"
+	"xraykeeper/internal/util"
+	"xraykeeper/internal/version"
+	"xraykeeper/internal/xraycfg"
 )
 
 // initOrDeployServer runs the full deploy workflow (optionally bootstrapping the host) and notifies Telegram of the outcome.
@@ -50,7 +50,7 @@ func (a *App) deployServer(srv model.Server, bootstrap bool) (err error) {
 			Event:    event,
 			Status:   status,
 			Severity: severity,
-			Source:   "ovpn-cli",
+			Source:   "xraykeeper-cli",
 			Message:  message,
 		})
 	}()
@@ -114,7 +114,7 @@ func (a *App) deployServer(srv model.Server, bootstrap bool) (err error) {
 					return err
 				}
 			}
-			fmt.Fprintln(a.output(), "warning: subscriptions were not copied to the server; run `ovpn subscription sync` after the deploy")
+			fmt.Fprintln(a.output(), "warning: subscriptions were not copied to the server; run `xraykeeper subscription sync` after the deploy")
 		}
 	}
 	if !a.dryRun && srv.IsProxy() {
@@ -161,7 +161,7 @@ func (a *App) deployServer(srv model.Server, bootstrap bool) (err error) {
 	if bootstrap && !srv.Enabled {
 		// `server cleanup` took the server out of use; a new installation takes it back.
 		if _, err := a.takeServerIntoUse(srv); err != nil {
-			fmt.Fprintf(a.output(), "warning: server %s stays disabled: %v\nrun `ovpn server enable %s` after you fix it\n", srv.Name, err, srv.Name)
+			fmt.Fprintf(a.output(), "warning: server %s stays disabled: %v\nrun `xraykeeper server enable %s` after you fix it\n", srv.Name, err, srv.Name)
 		}
 	}
 	// These may wait for the server; the deploy is recorded already.
@@ -275,14 +275,14 @@ func (a *App) buildDeployInput(
 		}
 	}
 	notifyChatIDs, ownerUserID, err := normalizeTelegramDeployIDs(
-		envOr("OVPN_TELEGRAM_NOTIFY_CHAT_IDS", ""),
-		envOr("OVPN_TELEGRAM_OWNER_USER_ID", ""),
+		envOr("XRAYKEEPER_TELEGRAM_NOTIFY_CHAT_IDS", ""),
+		envOr("XRAYKEEPER_TELEGRAM_OWNER_USER_ID", ""),
 	)
 	if err != nil {
 		return deploy.Input{}, err
 	}
-	if strings.TrimSpace(envOr("OVPN_TELEGRAM_OWNER_USER_ID", "")) == "" && ownerUserID != "" {
-		a.log().Info("OVPN_TELEGRAM_OWNER_USER_ID is empty; using first notify chat id as owner fallback", "owner_user_id", ownerUserID)
+	if strings.TrimSpace(envOr("XRAYKEEPER_TELEGRAM_OWNER_USER_ID", "")) == "" && ownerUserID != "" {
+		a.log().Info("XRAYKEEPER_TELEGRAM_OWNER_USER_ID is empty; using first notify chat id as owner fallback", "owner_user_id", ownerUserID)
 	}
 	agentToken, err := a.agentToken()
 	if err != nil {
@@ -294,7 +294,7 @@ func (a *App) buildDeployInput(
 	}
 	if delivery {
 		if err := validateDeliveryHost(srv); err != nil {
-			return deploy.Input{}, fmt.Errorf("subscription delivery on %s: %w (or run `ovpn server delivery %s --disable`)", srv.Name, err, srv.Name)
+			return deploy.Input{}, fmt.Errorf("subscription delivery on %s: %w (or run `xraykeeper server delivery %s --disable`)", srv.Name, err, srv.Name)
 		}
 	}
 	images := deployImages(srv.XrayVersion)
@@ -308,36 +308,36 @@ func (a *App) buildDeployInput(
 		RealityLimitFallbackDownload: fallbackDownload,
 		AgentBinaryPath:              agentBinary,
 		TelegramBotBinaryPath:        telegramBotBinary,
-		XrayImage:                    images["ovpn-xray"],
-		AgentImage:                   images["ovpn-agent"],
-		TelegramBotImage:             images["ovpn-telegram-bot"],
-		HAProxyImage:                 images["ovpn-haproxy"],
+		XrayImage:                    images["xraykeeper-xray"],
+		AgentImage:                   images["xraykeeper-agent"],
+		TelegramBotImage:             images["xraykeeper-telegram-bot"],
+		HAProxyImage:                 images["xraykeeper-haproxy"],
 		AgentLogLevel:                a.agentLogLevel(),
 		AgentToken:                   agentToken,
 		AgentHostPort:                a.agentHostPort(),
 		TelegramBotHostPort:          a.telegramBotHostPort(),
-		AgentCertFile:                envOr("OVPN_AGENT_CERT_FILE", "/tmp/ovpn-agent-cert.pem"),
-		AgentCertHostPath:            envOr("OVPN_CERT_FULLCHAIN_PATH", "/dev/null"),
+		AgentCertFile:                envOr("XRAYKEEPER_AGENT_CERT_FILE", "/tmp/xraykeeper-agent-cert.pem"),
+		AgentCertHostPath:            envOr("XRAYKEEPER_CERT_FULLCHAIN_PATH", "/dev/null"),
 		XrayLogLevel:                 a.xrayLogLevel(),
-		ConnectionDiagnostics:        envOr("OVPN_CONNECTION_DIAGNOSTICS", "basic"),
-		XrayAccessLogPath:            envOr("OVPN_XRAY_ACCESS_LOG", "/var/log/ovpn/xray-access.log"),
-		XrayAccessLogMaxBytes:        envOr("OVPN_XRAY_ACCESS_LOG_MAX_BYTES", "31457280"),
-		PrometheusImage:              images["ovpn-prometheus"],
-		AlertmanagerImage:            images["ovpn-alertmanager"],
-		GrafanaImage:                 images["ovpn-grafana"],
-		NodeExporterImage:            images["ovpn-node-exporter"],
-		CAdvisorImage:                images["ovpn-cadvisor"],
-		GrafanaAdminUser:             envOr("OVPN_GRAFANA_ADMIN_USER", "ovpn"),
-		GrafanaAdminPassword:         envOr("OVPN_GRAFANA_ADMIN_PASSWORD", "change-me-now"),
-		GrafanaPort:                  envOr("OVPN_GRAFANA_PORT", "3000"),
+		ConnectionDiagnostics:        envOr("XRAYKEEPER_CONNECTION_DIAGNOSTICS", "basic"),
+		XrayAccessLogPath:            envOr("XRAYKEEPER_XRAY_ACCESS_LOG", "/var/log/xraykeeper/xray-access.log"),
+		XrayAccessLogMaxBytes:        envOr("XRAYKEEPER_XRAY_ACCESS_LOG_MAX_BYTES", "31457280"),
+		PrometheusImage:              images["xraykeeper-prometheus"],
+		AlertmanagerImage:            images["xraykeeper-alertmanager"],
+		GrafanaImage:                 images["xraykeeper-grafana"],
+		NodeExporterImage:            images["xraykeeper-node-exporter"],
+		CAdvisorImage:                images["xraykeeper-cadvisor"],
+		GrafanaAdminUser:             envOr("XRAYKEEPER_GRAFANA_ADMIN_USER", "xraykeeper"),
+		GrafanaAdminPassword:         envOr("XRAYKEEPER_GRAFANA_ADMIN_PASSWORD", "change-me-now"),
+		GrafanaPort:                  envOr("XRAYKEEPER_GRAFANA_PORT", "3000"),
 		TelegramNotifyChatIDs:        notifyChatIDs,
 		TelegramOwnerUserID:          ownerUserID,
-		TelegramClientsPDFPath:       envOr("OVPN_TELEGRAM_CLIENTS_PDF_PATH", "/opt/ovpn-telegram-bot/assets/clients.pdf"),
-		TelegramClientsPDFSource:     envOr("OVPN_TELEGRAM_CLIENTS_PDF_SOURCE", "docs/clients.pdf"),
-		TelegramClientsRUPDFPath:     envOr("OVPN_TELEGRAM_CLIENTS_RU_PDF_PATH", "/opt/ovpn-telegram-bot/assets/clients-ru.pdf"),
-		TelegramClientsRUPDFSource:   envOr("OVPN_TELEGRAM_CLIENTS_RU_PDF_SOURCE", "docs/clients-ru.pdf"),
-		TelegramAPIFallbackIPs:       envOr("OVPN_TELEGRAM_API_FALLBACK_IPS", "149.154.167.220"),
-		TelegramAdminToken:           envOr("OVPN_TELEGRAM_ADMIN_TOKEN", ""),
+		TelegramClientsPDFPath:       envOr("XRAYKEEPER_TELEGRAM_CLIENTS_PDF_PATH", "/opt/xraykeeper-telegram-bot/assets/clients.pdf"),
+		TelegramClientsPDFSource:     envOr("XRAYKEEPER_TELEGRAM_CLIENTS_PDF_SOURCE", "docs/clients.pdf"),
+		TelegramClientsRUPDFPath:     envOr("XRAYKEEPER_TELEGRAM_CLIENTS_RU_PDF_PATH", "/opt/xraykeeper-telegram-bot/assets/clients-ru.pdf"),
+		TelegramClientsRUPDFSource:   envOr("XRAYKEEPER_TELEGRAM_CLIENTS_RU_PDF_SOURCE", "docs/clients-ru.pdf"),
+		TelegramAPIFallbackIPs:       envOr("XRAYKEEPER_TELEGRAM_API_FALLBACK_IPS", "149.154.167.220"),
+		TelegramAdminToken:           envOr("XRAYKEEPER_TELEGRAM_ADMIN_TOKEN", ""),
 		TelegramLinkAddress:          firstNonEmpty(srv.Domain, srv.Host),
 		TelegramLinkServerName:       strings.TrimSpace(srv.RealityServerName),
 		TelegramLinkPublicKey:        strings.TrimSpace(srv.RealityPublicKey),
@@ -375,7 +375,7 @@ func normalizeTelegramDeployIDs(notifyChatIDsRaw, ownerRaw string) (string, stri
 	if notifyChatIDs != "" {
 		ids, err := parseTelegramIDsOrdered(notifyChatIDs)
 		if err != nil {
-			return "", "", fmt.Errorf("invalid OVPN_TELEGRAM_NOTIFY_CHAT_IDS: %w", err)
+			return "", "", fmt.Errorf("invalid XRAYKEEPER_TELEGRAM_NOTIFY_CHAT_IDS: %w", err)
 		}
 		normalized := make([]string, 0, len(ids))
 		for _, id := range ids {
@@ -387,10 +387,10 @@ func normalizeTelegramDeployIDs(notifyChatIDsRaw, ownerRaw string) (string, stri
 	if owner != "" {
 		ids, err := parseTelegramIDsOrdered(owner)
 		if err != nil {
-			return "", "", fmt.Errorf("invalid OVPN_TELEGRAM_OWNER_USER_ID: %w", err)
+			return "", "", fmt.Errorf("invalid XRAYKEEPER_TELEGRAM_OWNER_USER_ID: %w", err)
 		}
 		if len(ids) != 1 {
-			return "", "", errors.New("invalid OVPN_TELEGRAM_OWNER_USER_ID: provide exactly one numeric Telegram user ID")
+			return "", "", errors.New("invalid XRAYKEEPER_TELEGRAM_OWNER_USER_ID: provide exactly one numeric Telegram user ID")
 		}
 		owner = strconv.FormatInt(ids[0], 10)
 	}
@@ -433,7 +433,7 @@ func parseTelegramIDsOrdered(raw string) ([]int64, error) {
 	return out, nil
 }
 
-// persistAndSyncPolicies persists config and syncs mirrored user+quota state to ovpn-agent.
+// persistAndSyncPolicies persists config and syncs mirrored user+quota state to xraykeeper-agent.
 func (a *App) persistAndSyncPolicies(srv model.Server) error {
 	if err := a.persistConfigOnly(srv); err != nil {
 		return err
@@ -593,7 +593,7 @@ func (a *App) pushQuotaPolicy(srv model.Server) error {
 	}
 	agentBase := a.agentBaseURL()
 	if strings.Contains(lastErr.Error(), "127.0.0.1 port") {
-		return fmt.Errorf("quota sync failed after retries: %w; hint: ovpn-agent is not reachable on %s, check `ovpn server status %s` and `ovpn server logs %s --service ovpn-agent --tail 200`", lastErr, agentBase, srv.Name, srv.Name)
+		return fmt.Errorf("quota sync failed after retries: %w; hint: xraykeeper-agent is not reachable on %s, check `xraykeeper server status %s` and `xraykeeper server logs %s --service xraykeeper-agent --tail 200`", lastErr, agentBase, srv.Name, srv.Name)
 	}
 	return fmt.Errorf("quota sync failed after retries: %w", lastErr)
 }
@@ -703,8 +703,8 @@ func (a *App) usersForRuntimeConfig(srv model.Server, users []model.User) ([]mod
 			u.Enabled = false
 		}
 		if row, ok := blocked[u.Email]; ok {
-			a.log().Info("excluding quota-blocked user from rendered runtime config", "server", srv.Name, "username", u.Username, "email", u.Email)
-			u.Enabled = false
+			// The file keeps the user: the agent blocks again after every start of Xray, and once
+			// the window moves on, a restart must not take the access away again.
 			u.QuotaBlocked = true
 			u.QuotaBlockedAt = row.BlockedAt
 		}
@@ -810,7 +810,7 @@ func (a *App) recordDirectProxyRoutes(srv model.Server, backends []model.Server)
 	ids := serverIDs(backends)
 	shrinks := slices.ContainsFunc(routed, func(id int64) bool { return !slices.Contains(ids, id) })
 	if shrinks && a.verifyHAEntry(srv, backends) != nil {
-		fmt.Fprintf(a.output(), "warning: %s could not be verified with its new backends; removed backends keep serving it until `ovpn server ha-apply %s` succeeds\n", srv.Name, srv.Name)
+		fmt.Fprintf(a.output(), "warning: %s could not be verified with its new backends; removed backends keep serving it until `xraykeeper server ha-apply %s` succeeds\n", srv.Name, srv.Name)
 		return nil
 	}
 	return a.recordProxyRoutes(srv, backends)

@@ -15,13 +15,13 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"ovpn/internal/logx"
-	"ovpn/internal/model"
-	"ovpn/internal/progress"
-	"ovpn/internal/realitytarget"
-	"ovpn/internal/ssh"
-	"ovpn/internal/store/local"
-	"ovpn/internal/util"
+	"xraykeeper/internal/logx"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/progress"
+	"xraykeeper/internal/realitytarget"
+	"xraykeeper/internal/ssh"
+	"xraykeeper/internal/store/local"
+	"xraykeeper/internal/util"
 )
 
 type App struct {
@@ -98,11 +98,11 @@ type App struct {
 
 // sshMuxAnnotation marks a long-running command whose jobs share SSH connections per job
 // instead of for the whole command.
-const sshMuxAnnotation = "ovpn.ssh-mux"
+const sshMuxAnnotation = "xraykeeper.ssh-mux"
 
 var errRuntimeQuotaBlocked = errors.New("runtime add skipped: user is blocked by quota")
 
-// NewRootCmd builds the root `ovpn` command, wiring global flags and lazily opening local state in PersistentPreRunE.
+// NewRootCmd builds the root `xraykeeper` command, wiring global flags and lazily opening local state in PersistentPreRunE.
 func NewRootCmd() *cobra.Command {
 	return newRootCmd(&App{ctx: context.Background()})
 }
@@ -113,8 +113,8 @@ func newRootCmd(app *App) *cobra.Command {
 		defaultDataDir = util.DefaultDataDir()
 	}
 	cmd := &cobra.Command{
-		Use:   "ovpn",
-		Short: "ovpn manages self-hosted Xray VLESS+REALITY servers over SSH",
+		Use:   "xraykeeper",
+		Short: "xraykeeper manages self-hosted Xray VLESS+REALITY servers over SSH",
 		PersistentPreRunE: func(cmd *cobra.Command, args []string) error {
 			if app.debug || app.verbose {
 				app.logLevel = "debug"
@@ -123,7 +123,7 @@ func newRootCmd(app *App) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			app.logger = logx.NewTextLogger(level).With("component", "ovpn-cli")
+			app.logger = logx.NewTextLogger(level).With("component", "xraykeeper-cli")
 			slog.SetDefault(app.logger)
 			ctx := cmd.Context()
 			if ssh.MuxFrom(ctx) == nil && cmd.Annotations[sshMuxAnnotation] != "per-job" {
@@ -141,7 +141,7 @@ func newRootCmd(app *App) *cobra.Command {
 				// Before any snapshot exists, so an interrupt never leaves one behind.
 				app.removeOnSignal()
 			}
-			if cmd.Annotations["ovpn.local-state"] == "none" {
+			if cmd.Annotations["xraykeeper.local-state"] == "none" {
 				return nil
 			}
 			if app.dataDir == "" {
@@ -185,7 +185,7 @@ func newRootCmd(app *App) *cobra.Command {
 			}
 		},
 	}
-	cmd.PersistentFlags().StringVar(&app.dataDir, "data-dir", defaultDataDir, "ovpn local data directory")
+	cmd.PersistentFlags().StringVar(&app.dataDir, "data-dir", defaultDataDir, "xraykeeper local data directory")
 	cmd.PersistentFlags().BoolVar(&app.dryRun, "dry-run", false, "preview actions without changing remote resources or local state")
 	cmd.PersistentFlags().StringVar(&app.logLevel, "log-level", "info", "Log level: debug|info|warn|error")
 	cmd.PersistentFlags().BoolVar(&app.debug, "debug", false, "Enable debug logs (shorthand for --log-level=debug)")
@@ -318,7 +318,7 @@ func (a *App) tempDir() (string, error) {
 		return "", errors.New("the command is stopping")
 	}
 	if a.scratch == "" {
-		dir, err := os.MkdirTemp("", "ovpn-cmd-")
+		dir, err := os.MkdirTemp("", "xraykeeper-cmd-")
 		if err != nil {
 			return "", err
 		}

@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"ovpn/internal/model"
-	"ovpn/internal/operations"
-	"ovpn/internal/stats"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/operations"
+	"xraykeeper/internal/stats"
 )
 
 // Desk shows issued subscription access as a PNG QR code, so the result text must not repeat it
@@ -50,9 +50,9 @@ func TestDeskSubscriptionAccessTextOmitsTerminalQRCode(t *testing.T) {
 	for _, tc := range []struct {
 		action, username, format, description string
 	}{
-		{createSubscription, "pilot", "code", "Setup code for O Tunnel"},
-		{"user.subscription.issue", "alice", "code", "Setup code for O Tunnel"},
-		{"user.subscription.issue", "alice", "link", "Subscription link for O Tunnel"},
+		{createSubscription, "pilot", "code", "Setup code for XrayKeeper Tunnel"},
+		{"user.subscription.issue", "alice", "code", "Setup code for XrayKeeper Tunnel"},
+		{"user.subscription.issue", "alice", "link", "Subscription link for XrayKeeper Tunnel"},
 	} {
 		t.Run(tc.action+"/"+tc.format, func(t *testing.T) {
 			plan, err := control.Prepare(app.ctx, operations.Request{Action: tc.action,
@@ -75,7 +75,7 @@ func TestDeskSubscriptionAccessTextOmitsTerminalQRCode(t *testing.T) {
 						t.Fatal(err)
 					}
 					user := model.User{ServerID: serverID, Username: tc.username, UUID: plan.Request.Values["uuid"],
-						Email: tc.username + "@ovpn", Enabled: true}
+						Email: tc.username + "@xraykeeper", Enabled: true}
 					if err := app.store.AddUser(app.ctx, &user); err != nil {
 						t.Fatal(err)
 					}

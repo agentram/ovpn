@@ -11,7 +11,7 @@ import (
 	"strconv"
 	"strings"
 
-	"ovpn/internal/model"
+	"xraykeeper/internal/model"
 )
 
 type Spec struct {
@@ -84,7 +84,7 @@ const (
 
 	DefaultTLSSelfSNICertFile     = "/etc/xray/certs/fullchain.pem"
 	DefaultTLSSelfSNIKeyFile      = "/etc/xray/certs/privkey.pem"
-	DefaultTLSSelfSNIFallbackDest = "ovpn-web:8080"
+	DefaultTLSSelfSNIFallbackDest = "xraykeeper-web:8080"
 )
 
 var defaultThreatDNSServers = []string{"9.9.9.9", "149.112.112.112"}
@@ -140,7 +140,7 @@ func RenderServerJSON(spec Spec) ([]byte, error) {
 	if profilesNeedReality(spec.EnabledProfiles) && len(spec.ShortIDs) == 0 {
 		return nil, fmt.Errorf("at least one short ID is required")
 	}
-	// Backward compatibility: older ovpn versions persisted REALITY keys in std-base64.
+	// Backward compatibility: older xraykeeper versions persisted REALITY keys in std-base64.
 	// Normalize to URL-safe raw base64 before rendering, so existing local DB state still deploys.
 	if profilesNeedReality(spec.EnabledProfiles) {
 		spec.RealityPrivateKey = normalizeX25519KeyBase64(spec.RealityPrivateKey)
@@ -215,7 +215,7 @@ func RenderServerJSON(spec Spec) ([]byte, error) {
 		},
 		Inbounds: []any{
 			map[string]any{
-				// API must listen on container network (not localhost) so ovpn-agent sidecar can reach it.
+				// API must listen on container network (not localhost) so xraykeeper-agent sidecar can reach it.
 				"listen":   spec.APIListen,
 				"port":     spec.APIPort,
 				"protocol": "dokodemo-door",
@@ -628,7 +628,7 @@ func ValidateSpec(spec Spec) error {
 			return fmt.Errorf("%s is only supported on vpn servers", model.TransportProfileVLESSEncXHTTP)
 		}
 		if !model.IsValidVLESSEncryptionServerValue(spec.VLESSServerDecryption) {
-			return fmt.Errorf("%s requires a valid ML-KEM-768 native server decryption value; enable the profile with `ovpn server profile enable <server> %s`", model.TransportProfileVLESSEncXHTTP, model.TransportProfileVLESSEncXHTTP)
+			return fmt.Errorf("%s requires a valid ML-KEM-768 native server decryption value; enable the profile with `xraykeeper server profile enable <server> %s`", model.TransportProfileVLESSEncXHTTP, model.TransportProfileVLESSEncXHTTP)
 		}
 	}
 	if spec.Role != "" && spec.Role != model.ServerRoleVPN && spec.Role != model.ServerRoleProxy {
@@ -756,7 +756,7 @@ func BuildVLESSLink(in LinkInput) string {
 	endpoint := net.JoinHostPort(strings.Trim(in.Address, "[]"), strconv.Itoa(in.Port))
 	label := in.Label
 	if strings.TrimSpace(label) == "" {
-		label = "ovpn"
+		label = "xraykeeper"
 	}
 	fingerprint := NormalizeClientFingerprint(in.Fingerprint)
 	if fingerprint == "" {

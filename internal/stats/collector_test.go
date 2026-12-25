@@ -6,12 +6,12 @@ import (
 	"testing"
 	"time"
 
-	"ovpn/internal/store/remote"
+	"xraykeeper/internal/store/remote"
 )
 
 func TestConsumeCounterDetectsReset(t *testing.T) {
 	ctx := context.Background()
-	dir, err := os.MkdirTemp("", "ovpn-stats-test-")
+	dir, err := os.MkdirTemp("", "xraykeeper-stats-test-")
 	if err != nil {
 		t.Fatal(err)
 	}

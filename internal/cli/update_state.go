@@ -13,30 +13,30 @@ import (
 	"sync"
 	"time"
 
-	"ovpn/internal/defaults"
-	"ovpn/internal/doctor"
-	"ovpn/internal/model"
-	"ovpn/internal/ssh"
-	"ovpn/internal/version"
+	"xraykeeper/internal/defaults"
+	"xraykeeper/internal/doctor"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/ssh"
+	"xraykeeper/internal/version"
 )
 
 // latestReleaseURL is the public API of the project's releases; tests replace it.
-var latestReleaseURL = "https://api.github.com/repos/agentram/ovpn/releases/latest"
+var latestReleaseURL = "https://api.github.com/repos/agentram/xraykeeper/releases/latest"
 
 // deployImages are the images a deploy from this workspace uses, by container name.
 func deployImages(xrayVersion string) map[string]string {
 	return map[string]string{
-		"ovpn-xray":          defaults.DefaultXrayImage(normalizeXrayVersionTag(xrayVersion)),
-		"ovpn-agent":         defaults.DefaultAgentImage,
-		"ovpn-delivery":      defaults.DefaultAgentImage,
-		"ovpn-web":           defaults.DefaultWebImage,
-		"ovpn-haproxy":       envOr("OVPN_HAPROXY_IMAGE", defaults.DefaultHAProxyImage),
-		"ovpn-telegram-bot":  envOr("OVPN_TELEGRAM_BOT_IMAGE", defaults.DefaultTelegramBotImage),
-		"ovpn-prometheus":    envOr("OVPN_PROMETHEUS_IMAGE", defaults.DefaultPrometheusImage),
-		"ovpn-alertmanager":  envOr("OVPN_ALERTMANAGER_IMAGE", defaults.DefaultAlertmanagerImage),
-		"ovpn-grafana":       envOr("OVPN_GRAFANA_IMAGE", defaults.DefaultGrafanaImage),
-		"ovpn-node-exporter": envOr("OVPN_NODE_EXPORTER_IMAGE", defaults.DefaultNodeExporterImage),
-		"ovpn-cadvisor":      envOr("OVPN_CADVISOR_IMAGE", defaults.DefaultCAdvisorImage),
+		"xraykeeper-xray":          defaults.DefaultXrayImage(normalizeXrayVersionTag(xrayVersion)),
+		"xraykeeper-agent":         defaults.DefaultAgentImage,
+		"xraykeeper-delivery":      defaults.DefaultAgentImage,
+		"xraykeeper-web":           defaults.DefaultWebImage,
+		"xraykeeper-haproxy":       envOr("XRAYKEEPER_HAPROXY_IMAGE", defaults.DefaultHAProxyImage),
+		"xraykeeper-telegram-bot":  envOr("XRAYKEEPER_TELEGRAM_BOT_IMAGE", defaults.DefaultTelegramBotImage),
+		"xraykeeper-prometheus":    envOr("XRAYKEEPER_PROMETHEUS_IMAGE", defaults.DefaultPrometheusImage),
+		"xraykeeper-alertmanager":  envOr("XRAYKEEPER_ALERTMANAGER_IMAGE", defaults.DefaultAlertmanagerImage),
+		"xraykeeper-grafana":       envOr("XRAYKEEPER_GRAFANA_IMAGE", defaults.DefaultGrafanaImage),
+		"xraykeeper-node-exporter": envOr("XRAYKEEPER_NODE_EXPORTER_IMAGE", defaults.DefaultNodeExporterImage),
+		"xraykeeper-cadvisor":      envOr("XRAYKEEPER_CADVISOR_IMAGE", defaults.DefaultCAdvisorImage),
 	}
 }
 
@@ -51,9 +51,9 @@ type runtimeVersions struct {
 // can be reached from outside count.
 const runtimeVersionsCommand = `set -eu
 names=$(sudo -n docker ps --format 'IMAGE_{{.Names}}={{.Image}}')
-printf '%s\n' "$names" | grep '^IMAGE_ovpn-' || true
+printf '%s\n' "$names" | grep '^IMAGE_xraykeeper-' || true
 if [ -e /var/run/reboot-required ]; then echo RESTART_NEEDED=1; fi
-pid=$(sudo -n docker inspect -f '{{.State.Pid}}' ovpn-xray 2>/dev/null || echo 0)
+pid=$(sudo -n docker inspect -f '{{.State.Pid}}' xraykeeper-xray 2>/dev/null || echo 0)
 if [ "$pid" -gt 0 ] && command -v ss >/dev/null 2>&1; then
   listeners=$(sudo -n nsenter -t "$pid" -n ss -HlMn 2>/dev/null || true)
   if printf '%s\n' "$listeners" | awk 'NF && $4 !~ /^(127\.|\[::1\])/ {found=1} END {exit !found}'; then echo MPTCP=1; fi
@@ -81,11 +81,11 @@ func (v runtimeVersions) securityWarnings() []string {
 	var out []string
 	for _, name := range sortedKeys(v.Images) {
 		reason := defaults.SecurityProblem(v.Images[name])
-		if name == "ovpn-xray" && v.MPTCP {
+		if name == "xraykeeper-xray" && v.MPTCP {
 			reason = "MPTCP is on for the public port; it exposes a Linux kernel bug (CVE-2026-98432)"
 		}
 		if reason != "" {
-			out = append(out, fmt.Sprintf("%s: %s", strings.TrimPrefix(name, "ovpn-"), reason))
+			out = append(out, fmt.Sprintf("%s: %s", strings.TrimPrefix(name, "xraykeeper-"), reason))
 		}
 	}
 	return out
@@ -113,7 +113,7 @@ type serverUpdate struct {
 	targetXray string
 }
 
-// States of a server in `ovpn update`.
+// States of a server in `xraykeeper update`.
 const (
 	updateCurrent     = "current"
 	updateAvailable   = "update"
@@ -167,7 +167,7 @@ func dropsOldClients(srv model.Server, target string) bool {
 
 const oldClientsNote = "old apps connect to it now, and the new Xray refuses them; see docs/upgrades.md#old-client-apps"
 
-// deployedCore returns the OVPN version of the last recorded deploy, or an empty string.
+// deployedCore returns the XrayKeeper version of the last recorded deploy, or an empty string.
 func (a *App) deployedCore(serverID int64) (string, error) {
 	rev, err := a.store.LatestDeployRevision(a.ctx, serverID)
 	if err != nil || rev == nil {
@@ -199,10 +199,10 @@ func (a *App) localUpdateState(srv model.Server) (serverUpdate, error) {
 		if from == "" {
 			from = "unknown"
 		}
-		u.Changes = append(u.Changes, versionChange{"ovpn", from, version.Current()})
+		u.Changes = append(u.Changes, versionChange{"xraykeeper", from, version.Current()})
 	}
 	if order, ok := defaults.CompareVersions(core, version.Current()); ok && order > 0 {
-		u.State, u.Note = updateNewerCLI, fmt.Sprintf("deployed with OVPN %s; upgrade this CLI first", core)
+		u.State, u.Note = updateNewerCLI, fmt.Sprintf("deployed with XrayKeeper %s; upgrade this CLI first", core)
 		return u, nil
 	}
 	state, err := a.store.ServerDeployState(a.ctx, srv.ID)
@@ -210,7 +210,7 @@ func (a *App) localUpdateState(srv model.Server) (serverUpdate, error) {
 		return u, err
 	}
 	if state.Deploy == model.DeployPending {
-		u.State, u.Note = updatePending, fmt.Sprintf("saved settings are not deployed; run `ovpn deploy %s` first", srv.Name)
+		u.State, u.Note = updatePending, fmt.Sprintf("saved settings are not deployed; run `xraykeeper deploy %s` first", srv.Name)
 	}
 	return u, nil
 }
@@ -225,7 +225,7 @@ func (a *App) updateState(srv model.Server) (serverUpdate, error) {
 	// A preview reads the servers too: reading changes nothing.
 	versions, err := a.readRuntimeVersions(&ssh.Runner{DryRun: a.offlineSSH, Logger: a.log()}, sshFromServer(srv))
 	if err != nil {
-		u.State, u.Note = updateUnreachable, fmt.Sprintf("not reachable; see `ovpn doctor %s`", srv.Name)
+		u.State, u.Note = updateUnreachable, fmt.Sprintf("not reachable; see `xraykeeper doctor %s`", srv.Name)
 		return u, nil
 	}
 	want := deployImages(u.targetXray)
@@ -233,14 +233,14 @@ func (a *App) updateState(srv model.Server) (serverUpdate, error) {
 		if have := versions.Images[name]; have != want[name] {
 			_, from := defaults.SplitImage(have)
 			_, to := defaults.SplitImage(want[name])
-			u.Changes = append(u.Changes, versionChange{strings.TrimPrefix(name, "ovpn-"), from, to})
+			u.Changes = append(u.Changes, versionChange{strings.TrimPrefix(name, "xraykeeper-"), from, to})
 		}
 	}
 	u.Security = append(u.Security, versions.securityWarnings()...)
 	u.RestartNeeded = versions.RestartNeeded
 	if u.State == "" {
 		u.State = updateCurrent
-		if len(u.Changes) > 0 || versions.Images["ovpn-xray"] == "" {
+		if len(u.Changes) > 0 || versions.Images["xraykeeper-xray"] == "" {
 			u.State = updateAvailable
 		}
 	}
@@ -278,7 +278,7 @@ func (a *App) updateTargets(names []string, all, dropOldClients bool) ([]model.S
 	}
 	for _, name := range names {
 		if !slices.ContainsFunc(targets, func(srv model.Server) bool { return srv.Name == name }) {
-			return nil, fmt.Errorf("server %q not found; see `ovpn server list`", name)
+			return nil, fmt.Errorf("server %q not found; see `xraykeeper server list`", name)
 		}
 	}
 	if len(targets) == 0 {
@@ -292,10 +292,10 @@ func (a *App) updateTargets(names []string, all, dropOldClients bool) ([]model.S
 		}
 		switch u.State {
 		case updateNotDeployed:
-			problems = append(problems, fmt.Sprintf("%s: not deployed yet; run `ovpn server init %s`", srv.Name, srv.Name))
+			problems = append(problems, fmt.Sprintf("%s: not deployed yet; run `xraykeeper server init %s`", srv.Name, srv.Name))
 		case "":
 			if u.OldClients && !dropOldClients {
-				problems = append(problems, fmt.Sprintf("%s: %s. Repeat with --drop-old-clients when they are updated, or run `ovpn deploy %s` to update everything except Xray", srv.Name, oldClientsNote, srv.Name))
+				problems = append(problems, fmt.Sprintf("%s: %s. Repeat with --drop-old-clients when they are updated, or run `xraykeeper deploy %s` to update everything except Xray", srv.Name, oldClientsNote, srv.Name))
 			}
 		default:
 			problems = append(problems, srv.Name+": "+u.Note)
@@ -320,7 +320,7 @@ func updateTurn(srv model.Server) int {
 	return 2
 }
 
-// latestRelease asks GitHub for the newest OVPN release.
+// latestRelease asks GitHub for the newest XrayKeeper release.
 func latestRelease(ctx context.Context) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
@@ -329,7 +329,7 @@ func latestRelease(ctx context.Context) (string, error) {
 		return "", err
 	}
 	req.Header.Set("Accept", "application/vnd.github+json")
-	req.Header.Set("User-Agent", "ovpn")
+	req.Header.Set("User-Agent", "xraykeeper")
 	res, err := http.DefaultClient.Do(req)
 	if err != nil {
 		return "", err
@@ -359,7 +359,7 @@ func (a *App) checkVersions(runner *ssh.Runner, cfg ssh.Config, srv model.Server
 		return check
 	}
 	for _, name := range sortedKeys(versions.Images) {
-		check.Details = append(check.Details, fmt.Sprintf("%s=%s", strings.TrimPrefix(name, "ovpn-"), versions.Images[name]))
+		check.Details = append(check.Details, fmt.Sprintf("%s=%s", strings.TrimPrefix(name, "xraykeeper-"), versions.Images[name]))
 	}
 	if versions.RestartNeeded {
 		check.Status, check.Message = doctor.StatusWarn, "the host waits for a restart to finish its system updates"
@@ -368,7 +368,7 @@ func (a *App) checkVersions(runner *ssh.Runner, cfg ssh.Config, srv model.Server
 	if warnings := versions.securityWarnings(); len(warnings) > 0 {
 		check.Status, check.Message = doctor.StatusWarn, "running versions have known security problems"
 		check.Details = append(check.Details, warnings...)
-		check.Hint = fmt.Sprintf("Run `ovpn update` to review and `ovpn update apply %s` to update.", srv.Name)
+		check.Hint = fmt.Sprintf("Run `xraykeeper update` to review and `xraykeeper update apply %s` to update.", srv.Name)
 	}
 	return check
 }

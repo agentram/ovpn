@@ -5,7 +5,7 @@ import (
 	"net/url"
 	"testing"
 
-	"ovpn/internal/model"
+	"xraykeeper/internal/model"
 )
 
 func TestRealityMinimumClientVersionOnlyAppliesToServerInbound(t *testing.T) {

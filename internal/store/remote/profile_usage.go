@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"ovpn/internal/model"
-	"ovpn/internal/util"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/util"
 )
 
 // profileUserSaltKey names the random salt that turns a user into an opaque per-profile key.

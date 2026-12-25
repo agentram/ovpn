@@ -2,9 +2,9 @@ package machine
 
 import (
 	"context"
-	"ovpn/internal/app"
-	"ovpn/internal/app/dto"
-	"ovpn/internal/machine/protocol"
+	"xraykeeper/internal/app"
+	"xraykeeper/internal/app/dto"
+	"xraykeeper/internal/machine/protocol"
 )
 
 type deskBackend interface {

@@ -7,9 +7,9 @@ import (
 	"strings"
 	"time"
 
-	"ovpn/internal/model"
-	"ovpn/internal/store/local"
-	"ovpn/internal/util"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/store/local"
+	"xraykeeper/internal/util"
 )
 
 // canonicalGlobalUsers returns canonical users keyed by username.
@@ -69,7 +69,7 @@ func (a *App) canonicalUsersFromServers(servers []model.Server, accepts func(use
 
 	if len(conflicts) > 0 {
 		sort.Strings(conflicts)
-		return nil, fmt.Errorf("users differ between servers:\n- %s\nset the access or the end date of such a user again, or copy the users of one server with `ovpn user reconcile --from-server <server> --all`", strings.Join(conflicts, "\n- "))
+		return nil, fmt.Errorf("users differ between servers:\n- %s\nset the access or the end date of such a user again, or copy the users of one server with `xraykeeper user reconcile --from-server <server> --all`", strings.Join(conflicts, "\n- "))
 	}
 	return canonical, nil
 }
@@ -218,7 +218,7 @@ func (a *App) materializeCanonicalUsersOnServer(target model.Server) error {
 		for _, u := range wanted.changes.Add {
 			names = append(names, u.Username)
 		}
-		fmt.Fprintf(a.output(), "users added to %s, because another server in use has them: %s\nif you removed one of them before, remove it again with `ovpn user rm --username <name>`\n", target.Name, strings.Join(names, ", "))
+		fmt.Fprintf(a.output(), "users added to %s, because another server in use has them: %s\nif you removed one of them before, remove it again with `xraykeeper user rm --username <name>`\n", target.Name, strings.Join(names, ", "))
 	}
 	return a.store.SaveUserChanges(a.ctx, wanted.changes)
 }
@@ -235,7 +235,7 @@ type extraUsersError struct {
 }
 
 func (e *extraUsersError) Error() string {
-	return fmt.Sprintf("server %[1]s is out of use and has users that no server in use has: %[2]s; run `ovpn server enable %[1]s --extra-users keep` to give them access again, on every server after its next deploy, or `--extra-users remove` to delete them", e.server, strings.Join(e.names, ", "))
+	return fmt.Sprintf("server %[1]s is out of use and has users that no server in use has: %[2]s; run `xraykeeper server enable %[1]s --extra-users keep` to give them access again, on every server after its next deploy, or `--extra-users remove` to delete them", e.server, strings.Join(e.names, ", "))
 }
 
 // serverUsers is the user list a deploy gives a server, and how its local rows differ from it.

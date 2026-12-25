@@ -1,6 +1,6 @@
 // Made by scripts/site/translate.mjs. Change scripts/site/ru.json instead.
-window.OVPN_TEXT = {
-  "OVPN Desk with sample data": "OVPN Desk с примером данных",
+window.XRAYKEEPER_TEXT = {
+  "XrayKeeper Desk with sample data": "XrayKeeper Desk с примером данных",
   "Starting…": "Запускаем…",
   "Table": "Таблица",
   "All guides": "Все руководства",
@@ -9,7 +9,7 @@ window.OVPN_TEXT = {
   "Select it": "Выделено",
   "Read the guides on GitHub": "Читать руководства на GitHub",
   "There is no such guide": "Такого руководства нет",
-  "OVPN documentation": "Документация OVPN",
+  "XrayKeeper documentation": "Документация XrayKeeper",
   "The guide did not load": "Не удалось загрузить руководство",
   "Copy address": "Копировать адрес",
   "Selected": "Выделено",
@@ -39,11 +39,11 @@ window.OVPN_TEXT = {
   "Checking the internet…": "Проверяем интернет…",
   "Internet works through the VPN.": "Интернет через VPN работает.",
   "Changing profile…": "Меняем профиль…",
-  "O Tunnel will switch to this profile while the VPN stays on.": "O Tunnel переключится на этот профиль, сохранив VPN включённым.",
+  "XrayKeeper Tunnel will switch to this profile while the VPN stays on.": "XrayKeeper Tunnel переключится на этот профиль, сохранив VPN включённым.",
   "Add subscription": "Добавить подписку",
   "Back": "Назад",
-  "O Tunnel on an iPhone: try it": "O Tunnel на iPhone: попробуйте",
-  "O Tunnel on an Android phone: try it": "O Tunnel на телефоне с Android: попробуйте",
+  "XrayKeeper Tunnel on an iPhone: try it": "XrayKeeper Tunnel на iPhone: попробуйте",
+  "XrayKeeper Tunnel on an Android phone: try it": "XrayKeeper Tunnel на телефоне с Android: попробуйте",
   "Settings": "Настройки",
   "This phone": "Этот телефон",
   "Profile": "Профиль",

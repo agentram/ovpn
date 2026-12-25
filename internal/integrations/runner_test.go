@@ -107,7 +107,7 @@ func TestHashAndEnvironmentBoundary(t *testing.T) {
 	if _, err := Verify(context.Background(), Tool{Engine: "checker", Path: "relative", SHA256: strings.Repeat("0", 64)}); err == nil {
 		t.Fatal("relative executable accepted")
 	}
-	t.Setenv("OVPN_SECRET_KEY", "private-marker")
+	t.Setenv("XRAYKEEPER_SECRET_KEY", "private-marker")
 	t.Setenv("SSH_AUTH_SOCK", "private-marker")
 	t.Setenv("HTTP_PROXY", "private-marker")
 	if strings.Contains(strings.Join(environment(t.TempDir()), "\n"), "private-marker") {

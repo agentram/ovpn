@@ -2,8 +2,8 @@ package probe
 
 import (
 	"context"
-	"ovpn/internal/clientcfg"
-	"ovpn/internal/probequeue"
+	"xraykeeper/internal/clientcfg"
+	"xraykeeper/internal/probequeue"
 
 	"github.com/xtls/xray-core/core"
 )

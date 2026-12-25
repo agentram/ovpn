@@ -7,13 +7,13 @@ import (
 	"encoding/json"
 	"errors"
 
-	"ovpn/internal/app/dto"
-	"ovpn/internal/clientprofile"
-	"ovpn/internal/deskmonitor"
-	"ovpn/internal/integrations"
-	"ovpn/internal/model"
-	"ovpn/internal/observer"
-	"ovpn/internal/operations"
+	"xraykeeper/internal/app/dto"
+	"xraykeeper/internal/clientprofile"
+	"xraykeeper/internal/deskmonitor"
+	"xraykeeper/internal/integrations"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/observer"
+	"xraykeeper/internal/operations"
 )
 
 type DesktopService struct {

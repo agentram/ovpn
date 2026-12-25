@@ -5,8 +5,8 @@ import (
 	"strings"
 	"time"
 
-	"ovpn/internal/model"
-	"ovpn/internal/progress"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/progress"
 )
 
 func userAfterExpiryUpdate(u model.User, expiry *time.Time, now time.Time) (model.User, bool) {

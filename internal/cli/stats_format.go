@@ -6,7 +6,7 @@ import (
 
 	"github.com/jedib0t/go-pretty/v6/table"
 
-	"ovpn/internal/model"
+	"xraykeeper/internal/model"
 )
 
 func renderTrafficTotalsTable(rows []model.UserTraffic) string {
@@ -48,13 +48,13 @@ func renderDailyTrafficTable(rows []model.UserTraffic, day string) string {
 	return tw.Render()
 }
 
-// renderProfileUsage prints the per-profile usage of `ovpn stats`.
+// renderProfileUsage prints the per-profile usage of `xraykeeper stats`.
 func renderProfileUsage(report statsReport, server string) string {
 	if report.Profiles == nil {
 		if report.ProfilesCode == "AGENT_UPDATE_REQUIRED" {
-			return fmt.Sprintf("usage per profile: unavailable; the agent on %s does not report it yet (`ovpn deploy %s` updates it)", server, server)
+			return fmt.Sprintf("usage per profile: unavailable; the agent on %s does not report it yet (`xraykeeper deploy %s` updates it)", server, server)
 		}
-		return fmt.Sprintf("usage per profile: unavailable; the agent on %s did not answer (see `ovpn doctor %s`)", server, server)
+		return fmt.Sprintf("usage per profile: unavailable; the agent on %s did not answer (see `xraykeeper doctor %s`)", server, server)
 	}
 	tw := table.NewWriter()
 	tw.SetStyle(table.StyleRounded)

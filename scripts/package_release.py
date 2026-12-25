@@ -3,7 +3,7 @@
 
 Usage: package_release.py --out DIR [--only macos-arm64 ...]
 
-File names carry no version, so https://github.com/agentram/ovpn/releases/latest/download/<file>
+File names carry no version, so https://github.com/agentram/xraykeeper/releases/latest/download/<file>
 always gives the newest release. The same tree and Go version give the same bytes.
 """
 import argparse
@@ -30,7 +30,7 @@ TARGETS = {
 
 
 def archive_name(target):
-    return f"ovpn-{target}{'.zip' if TARGETS[target][0] == 'windows' else '.tar.gz'}"
+    return f"xraykeeper-{target}{'.zip' if TARGETS[target][0] == 'windows' else '.tar.gz'}"
 
 
 def go(*args, system="linux", arch="amd64"):
@@ -39,7 +39,7 @@ def go(*args, system="linux", arch="amd64"):
 
 
 def build(package, out, version, system, arch, *tags):
-    go("go", "build", *tags, "-trimpath", f"-ldflags=-s -w -X ovpn/internal/version.pinnedVersion={version}",
+    go("go", "build", *tags, "-trimpath", f"-ldflags=-s -w -X xraykeeper/internal/version.pinnedVersion={version}",
        "-o", str(out), package, system=system, arch=arch)
 
 
@@ -75,14 +75,14 @@ def main():
     # The programs that run on a server are embedded into every command line tool.
     shutil.rmtree(ASSETS, ignore_errors=True)
     for arch in ("amd64", "arm64"):
-        for name in ("ovpn-agent", "ovpn-telegram-bot"):
+        for name in ("xraykeeper-agent", "xraykeeper-telegram-bot"):
             build(f"./cmd/{name}", ASSETS / f"linux_{arch}" / name, version, "linux", arch)
 
     sums = []
     for target in args.only:
         system, arch = TARGETS[target]
-        program = "ovpn.exe" if system == "windows" else "ovpn"
-        build("./cmd/ovpn", work / program, version, system, arch, "-tags", "runtimeassets")
+        program = "xraykeeper.exe" if system == "windows" else "xraykeeper"
+        build("./cmd/xraykeeper", work / program, version, system, arch, "-tags", "runtimeassets")
         go(sys.executable, "scripts/third_party_notices.py", "--out", str(work / "THIRD_PARTY_NOTICES.txt"),
            system=system, arch=arch)
         path = out / archive_name(target)

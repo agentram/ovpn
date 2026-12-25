@@ -66,7 +66,7 @@ func TestSanitizeRemoteCmdRedactsJSONHeredoc(t *testing.T) {
 func TestSanitizeRemoteCmdRedactsBatchedPayloads(t *testing.T) {
 	t.Parallel()
 
-	raw := "ovpn_post 'http://127.0.0.1:9090/users/sync' <<'JSON'\n{\"uuid\":\"secret\"}\nJSON"
+	raw := "xraykeeper_post 'http://127.0.0.1:9090/users/sync' <<'JSON'\n{\"uuid\":\"secret\"}\nJSON"
 	if got := sanitizeRemoteCmd(raw); strings.Contains(got, "secret") {
 		t.Fatalf("payload logged: %q", got)
 	}

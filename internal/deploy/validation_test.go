@@ -9,21 +9,21 @@ import (
 	"strings"
 	"testing"
 
-	"ovpn/internal/ssh"
+	"xraykeeper/internal/ssh"
 )
 
 func fakeValidationDocker(t *testing.T, output string) string {
 	t.Helper()
 	dir := t.TempDir()
 	argsFile := filepath.Join(dir, "args")
-	script := "#!/bin/sh\nprintf '%s\\n' \"$@\" > \"$OVPN_TEST_DOCKER_ARGS\"\nprintf '%s\\n' \"$OVPN_TEST_DOCKER_OUTPUT\"\nexit \"$OVPN_TEST_DOCKER_EXIT\"\n"
+	script := "#!/bin/sh\nprintf '%s\\n' \"$@\" > \"$XRAYKEEPER_TEST_DOCKER_ARGS\"\nprintf '%s\\n' \"$XRAYKEEPER_TEST_DOCKER_OUTPUT\"\nexit \"$XRAYKEEPER_TEST_DOCKER_EXIT\"\n"
 	if err := os.WriteFile(filepath.Join(dir, "docker"), []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", dir)
-	t.Setenv("OVPN_TEST_DOCKER_ARGS", argsFile)
-	t.Setenv("OVPN_TEST_DOCKER_OUTPUT", output)
-	t.Setenv("OVPN_TEST_DOCKER_EXIT", "0")
+	t.Setenv("XRAYKEEPER_TEST_DOCKER_ARGS", argsFile)
+	t.Setenv("XRAYKEEPER_TEST_DOCKER_OUTPUT", output)
+	t.Setenv("XRAYKEEPER_TEST_DOCKER_EXIT", "0")
 	return argsFile
 }
 
@@ -49,12 +49,12 @@ func TestValidateConfigWithDockerErrorHints(t *testing.T) {
 	for _, tc := range []struct{ name, output, hint string }{
 		{"geosite permissions", "failed to open geosite.dat: permission denied", "check read permissions"},
 		{"geoip permissions", "open geoip.dat: permission denied", "check read permissions"},
-		{"missing geosite", "failed to open geosite.dat: no such file", "OVPN_SECURITY_PROFILE=off"},
+		{"missing geosite", "failed to open geosite.dat: no such file", "XRAYKEEPER_SECURITY_PROFILE=off"},
 		{"other error", "invalid config", ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			fakeValidationDocker(t, tc.output)
-			t.Setenv("OVPN_TEST_DOCKER_EXIT", "23")
+			t.Setenv("XRAYKEEPER_TEST_DOCKER_EXIT", "23")
 			err := ValidateConfigWithDocker(context.Background(), "test/xray:1", "/config.json")
 			if err == nil || !strings.Contains(err.Error(), tc.output) {
 				t.Fatalf("expected original error, got %v", err)
@@ -65,7 +65,7 @@ func TestValidateConfigWithDockerErrorHints(t *testing.T) {
 			if tc.hint == "" && strings.Contains(err.Error(), "; hint:") {
 				t.Fatalf("unexpected hint: %v", err)
 			}
-			if strings.Contains(tc.name, "permissions") && strings.Contains(err.Error(), "OVPN_SECURITY_PROFILE=off") {
+			if strings.Contains(tc.name, "permissions") && strings.Contains(err.Error(), "XRAYKEEPER_SECURITY_PROFILE=off") {
 				t.Fatalf("permission failure must not suggest disabling security: %v", err)
 			}
 		})
@@ -75,7 +75,7 @@ func TestValidateConfigWithDockerErrorHints(t *testing.T) {
 func TestDeployRemoteGeodataPermissionHint(t *testing.T) {
 	r := &failingRunner{failOn: "run -test -config /etc/xray/config.json", err: fmt.Errorf("open geosite.dat: permission denied")}
 	err := DeployRemote(context.Background(), r, ssh.Config{Host: "example-host"})
-	if err == nil || !strings.Contains(err.Error(), "check geodata read permissions") || strings.Contains(err.Error(), "OVPN_SECURITY_PROFILE=off") {
+	if err == nil || !strings.Contains(err.Error(), "check geodata read permissions") || strings.Contains(err.Error(), "XRAYKEEPER_SECURITY_PROFILE=off") {
 		t.Fatalf("unexpected permission hint: %v", err)
 	}
 }
@@ -95,7 +95,7 @@ func TestDeployRemoteSelfSNICertificatePermissionHint(t *testing.T) {
 			if err == nil {
 				t.Fatal("expected certificate validation failure")
 			}
-			for _, want := range []string{path, "ovpn_camouflage_enabled=true", "root:65532", "0750", "0640", "retry init or deploy"} {
+			for _, want := range []string{path, "xraykeeper_camouflage_enabled=true", "root:65532", "0750", "0640", "retry init or deploy"} {
 				if !strings.Contains(err.Error(), want) {
 					t.Fatalf("missing recovery detail %q: %v", want, err)
 				}
@@ -103,7 +103,7 @@ func TestDeployRemoteSelfSNICertificatePermissionHint(t *testing.T) {
 			if len(r.execCmds) != 5 {
 				t.Fatal("certificate failure must stop before applying or restarting the runtime")
 			}
-			if strings.Contains(err.Error(), "OVPN_SECURITY_PROFILE=off") {
+			if strings.Contains(err.Error(), "XRAYKEEPER_SECURITY_PROFILE=off") {
 				t.Fatal("certificate permissions must not suggest disabling security")
 			}
 		})
@@ -128,10 +128,10 @@ func TestDeployRemoteTellsWhetherTheRuntimeChanged(t *testing.T) {
 		name, failOn string
 		applied      bool
 	}{
-		{"backup", "/opt/ovpn-backups/ovpn-", false},
+		{"backup", "/opt/xraykeeper-backups/xraykeeper-", false},
 		{"image download", "config --images", false},
 		{"xray config", "run -test -config", false},
-		{"apply", "sudo cp -a /opt/ovpn/.incoming/.", true},
+		{"apply", "sudo cp -a /opt/xraykeeper/.incoming/.", true},
 		{"restart", "up -d --force-recreate", true},
 		{"status", "docker compose ps", true},
 	} {

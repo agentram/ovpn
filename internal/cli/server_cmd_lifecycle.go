@@ -11,10 +11,10 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"ovpn/internal/defaults"
-	"ovpn/internal/deploy"
-	"ovpn/internal/model"
-	"ovpn/internal/util"
+	"xraykeeper/internal/defaults"
+	"xraykeeper/internal/deploy"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/util"
 )
 
 // newServerAddCmd builds the `server add` command that registers a server in local state.
