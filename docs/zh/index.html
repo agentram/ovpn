@@ -42,7 +42,7 @@
     <a class="skip" href="#main">跳到正文</a>
 
     <svg width="0" height="0" class="visually-hidden" aria-hidden="true">
-      <symbol id="mark" viewBox="0 0 100 116"><path fill="currentColor" d="M40 114V71.2a28 28 0 1 1 20 0V114h13V81a42 42 0 1 0-46 0v33Z"/></symbol>
+      <symbol id="mark" viewBox="0 0 96 96"><path fill="currentColor" d="M0 34V14A14 14 0 0 1 14 0H34V16H16V34ZM96 34V14A14 14 0 0 0 82 0H62V16H80V34ZM96 62V82A14 14 0 0 1 82 96H62V80H80V62ZM0 62V82A14 14 0 0 0 14 96H34V80H16V62ZM48 23A17 17 0 0 0 39.5 54.7L35 74H61L56.5 54.7A17 17 0 0 0 48 23Z"/></symbol>
       <symbol id="flag-de" viewBox="0 0 24 16"><path fill="#1c1c1c" d="M0 0h24v6H0z"/><path fill="#d8232a" d="M0 5.3h24v5.4H0z"/><path fill="#ffce00" d="M0 10.7h24V16H0z"/></symbol>
       <symbol id="flag-fi" viewBox="0 0 24 16"><path fill="#fff" d="M0 0h24v16H0z"/><path fill="#0b4ea2" d="M6.5 0H11v16H6.5zM0 5.8h24v4.4H0z"/></symbol>
       <symbol id="flag-nl" viewBox="0 0 24 16"><path fill="#fff" d="M0 0h24v16H0z"/><path fill="#c8102e" d="M0 0h24v5.3H0z"/><path fill="#21468b" d="M0 10.7h24V16H0z"/></symbol>
@@ -423,10 +423,10 @@
               <div class="film-note"><button class="film-toggle" type="button" hidden>播放</button><p>使用示例数据录制，&#8203;画面略有加速。二维码不提供任何访问。</p></div>
             </div>
             <ol class="chapters" aria-label="录像章节">
-              <li><button type="button" data-at="1.8"><strong>填写名称</strong><span>设定配额和到期日，&#8203;或保留默认值。</span></button></li>
-              <li><button type="button" data-at="5.8"><strong>确认变更</strong><span>Desk 会列出服务器和对应的命令。</span></button></li>
-              <li><button type="button" data-at="7.8"><strong>跟踪变更</strong><span>锁定、备份、变更、检查：&#8203;每台服务器都会报告进度。</span></button></li>
-              <li><button type="button" data-at="14.3"><strong>分享二维码</strong><span>二维码和链接已经可以发送。</span></button></li>
+              <li><button type="button" data-at="1.5"><strong>填写名称</strong><span>设定配额和到期日，&#8203;或保留默认值。</span></button></li>
+              <li><button type="button" data-at="4.8"><strong>确认变更</strong><span>Desk 会列出服务器和对应的命令。</span></button></li>
+              <li><button type="button" data-at="7.0"><strong>跟踪变更</strong><span>锁定、备份、变更、检查：&#8203;每台服务器都会报告进度。</span></button></li>
+              <li><button type="button" data-at="13.9"><strong>分享二维码</strong><span>二维码和链接已经可以发送。</span></button></li>
             </ol>
           </div>
 
@@ -576,26 +576,12 @@
               <div class="copy"><pre tabindex="0"><code>mkdir -p xraykeeper-cli &amp;&amp; cd xraykeeper-cli
 curl -fL https://github.com/agentram/xraykeeper/releases/latest/download/xraykeeper-macos-arm64.tar.gz | tar -xz
 ./xraykeeper version</code></pre></div>
-              <p>以上命令适用于 Apple 芯片的 Mac。其他电脑请通过按钮下载对应文件并解压。在 Windows 的 PowerShell 中，请把下面的命令写成一行，不要使用 <code>\</code>。也可以<a href="doc.html?doc=upgrades.md#build-from-source">从源代码编译</a>。</p>
+              <p>以上命令适用于 Apple 芯片的 Mac。其他电脑请通过按钮下载对应文件并解压。也可以<a href="doc.html?doc=upgrades.md#build-from-source">从源代码编译</a>。</p>
             </li>
             <li>
-              <h3>安装服务器</h3>
-              <div class="copy"><pre tabindex="0"><code>./xraykeeper server add \
-  --name &lt;server&gt; \
-  --host &lt;server-ip&gt; \
-  --domain &lt;domain&gt; \
-  --ssh-user root \
-  --ssh-port 22 \
-  --ssh-identity &lt;ssh-private-key&gt;
-./xraykeeper server init &lt;server&gt;
-./xraykeeper doctor &lt;server&gt;</code></pre></div>
-            </li>
-            <li>
-              <h3>添加用户</h3>
-              <div class="copy"><pre tabindex="0"><code>./xraykeeper user add --username &lt;user&gt;
-./xraykeeper user link \
-  --server &lt;server&gt; \
-  --username &lt;user&gt;</code></pre></div>
+              <h3>设置服务器</h3>
+              <div class="copy"><pre tabindex="0"><code>./xraykeeper setup</code></pre></div>
+              <p>命令会询问服务器地址和第一个用户的名字。它用 SSH 密钥登录，或只用一次密码，然后安装 VPN、进行测试并显示二维码。每一步也可以<a href="doc.html?doc=first-server.md#step-by-step">单独执行</a>。</p>
             </li>
             <li>
               <h3>连接客户端</h3>

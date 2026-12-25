@@ -124,6 +124,9 @@ func (a *App) newServerSetHostCmd() *cobra.Command {
 		if err := a.verifySSHAccess(candidate); err != nil {
 			return err
 		}
+		if err := a.requireOwnServer(candidate); err != nil {
+			return err
+		}
 		if err := a.store.UpdateServer(a.ctx, &candidate); err != nil {
 			return err
 		}

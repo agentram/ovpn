@@ -30,10 +30,9 @@ func (a *App) newServerRealityCheckCmd() *cobra.Command {
 	var target, serverName string
 	var jsonOutput bool
 	cmd := &cobra.Command{
-		Use:          "check <server>",
-		Short:        "Check a REALITY target from this computer and from the server",
-		Args:         cobra.ExactArgs(1),
-		SilenceUsage: true,
+		Use:   "check <server>",
+		Short: "Check a REALITY target from this computer and from the server",
+		Args:  cobra.ExactArgs(1),
 		RunE: func(_ *cobra.Command, args []string) error {
 			srv, err := a.store.GetServerByName(a.ctx, strings.TrimSpace(args[0]))
 			if err != nil {
@@ -82,10 +81,9 @@ func (a *App) newServerRealityCheckCmd() *cobra.Command {
 func (a *App) newServerRealitySuggestCmd() *cobra.Command {
 	var jsonOutput bool
 	cmd := &cobra.Command{
-		Use:          "suggest <server>",
-		Short:        "Check known sites from both ends and suggest a REALITY target",
-		Args:         cobra.ExactArgs(1),
-		SilenceUsage: true,
+		Use:   "suggest <server>",
+		Short: "Check known sites from both ends and suggest a REALITY target",
+		Args:  cobra.ExactArgs(1),
 		RunE: func(_ *cobra.Command, args []string) error {
 			srv, err := a.store.GetServerByName(a.ctx, strings.TrimSpace(args[0]))
 			if err != nil {

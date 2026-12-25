@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"xraykeeper/internal/doctor"
+	"xraykeeper/internal/errtext"
 	"xraykeeper/internal/model"
 	"xraykeeper/internal/operations"
 	"xraykeeper/internal/preflight"
@@ -37,11 +38,12 @@ func (a *App) preflightServer(srv model.Server) (doctor.Report, error) {
 	res, err := a.execRemote(runner, sshFromServer(srv), preflightTimeout, preflight.Script(target.Ports))
 	facts.Output, facts.After = res.Stdout, time.Now()
 	if err != nil {
+		text, _ := errtext.Lookup(errtext.Code(accessFailure(err)))
 		report.Add(doctor.Check{
 			ID: preflight.CheckSSH, Name: "SSH access", Status: doctor.StatusFail,
-			Message: "the SSH login failed",
+			Message: text.Cause,
 			Details: []string{err.Error()},
-			Hint:    "Check the user, the key and the port, and correct them with `xraykeeper server set-ssh`.",
+			Hint:    text.Next,
 		})
 		report.Finalize()
 		return report, err
@@ -71,9 +73,9 @@ func (a *App) preflightTarget(srv model.Server) preflight.Target {
 	if port, err := strconv.Atoi(a.agentHostPort()); err == nil {
 		target.Ports = append(target.Ports, preflight.Port{Number: port, Loopback: true, Hint: "Or choose another local port for XrayKeeper with `XRAYKEEPER_AGENT_HOST_PORT`."})
 	}
-	// The type of a program that the operator supplies is not known.
-	if strings.TrimSpace(os.Getenv("XRAYKEEPER_AGENT_BINARY")) == "" {
-		if arch, err := normalizedRuntimeGOARCH(strings.TrimSpace(os.Getenv("XRAYKEEPER_AGENT_GOARCH")), "XRAYKEEPER_AGENT_GOARCH"); err == nil {
+	// Without a setting the programs follow the server, and the type of a supplied program is not known.
+	if wanted := strings.TrimSpace(os.Getenv("XRAYKEEPER_AGENT_GOARCH")); wanted != "" && strings.TrimSpace(os.Getenv("XRAYKEEPER_AGENT_BINARY")) == "" {
+		if arch, err := normalizedRuntimeGOARCH(wanted, "XRAYKEEPER_AGENT_GOARCH"); err == nil {
 			target.Arch = arch
 		}
 	}

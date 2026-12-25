@@ -10,8 +10,11 @@ import (
 	"time"
 
 	"xraykeeper/internal/deploy"
+	"xraykeeper/internal/errtext"
 	"xraykeeper/internal/model"
 	"xraykeeper/internal/ssh"
+	"xraykeeper/internal/store/local"
+	"xraykeeper/internal/util"
 )
 
 // reinstalled makes a server of the fixture empty: its agent answers only after a new install.
@@ -208,6 +211,9 @@ func TestReinstalledDeliveryHostGetsItsSubscriptionsAgain(t *testing.T) {
 		if cmd == deploy.PresenceCommand() {
 			return ssh.Result{Stdout: "absent"}, nil
 		}
+		if cmd == deploy.OwnerCommand() {
+			return ssh.Result{Stdout: "none"}, nil
+		}
 		return ssh.Result{}, nil
 	}
 	copied := 0
@@ -239,5 +245,114 @@ func TestChangedHostKeyIsExplained(t *testing.T) {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("error has no %q: %v", want, err)
 		}
+	}
+}
+
+// A lost workspace or a second computer must not replace the keys and users of a running server.
+func TestFirstInstallKeepsTheServerOfAnotherWorkspace(t *testing.T) {
+	app := newTestAppWithServer(t, false)
+	srv, err := app.store.GetServerByName(app.ctx, "main")
+	if err != nil {
+		t.Fatal(err)
+	}
+	token, err := app.agentToken()
+	if err != nil {
+		t.Fatal(err)
+	}
+	hash := func(v string) string { return util.SHA256Bytes([]byte(v)) }
+	for answer, want := range map[string]string{
+		"none": "", hash("priv") + "\n" + hash("x") + "\ninstalled": "", // nothing there, or our own interrupted install
+		hash(token) + "\ninstalled":                      "", // the same without REALITY
+		hash("other") + "\n" + hash("x") + "\ninstalled": "SERVER_IN_USE", "installed": "SERVER_IN_USE", "": "SERVER_IN_USE",
+	} {
+		commands := 0
+		app.remoteExecHook = func(_ ssh.Config, _ time.Duration, cmd string) (ssh.Result, error) {
+			commands++
+			if cmd != deploy.OwnerCommand() {
+				t.Errorf("ran %q", cmd)
+			}
+			return ssh.Result{Stdout: answer + "\n"}, nil
+		}
+		if err := app.refuseOtherInstall(*srv); errtext.Code(err) != want || commands != 1 {
+			t.Errorf("answer %q: %v after %d commands", answer, err, commands)
+		}
+		if want == "" {
+			continue
+		}
+		for _, bootstrap := range []bool{true, false} {
+			if err := app.initOrDeployServer(*srv, bootstrap); errtext.Code(err) != want {
+				t.Errorf("answer %q, bootstrap %v: %v", answer, bootstrap, err)
+			}
+		}
+	}
+	app.remoteExecHook = func(ssh.Config, time.Duration, string) (ssh.Result, error) {
+		return ssh.Result{}, errors.New("connection lost")
+	}
+	if err := app.refuseOtherInstall(*srv); err == nil {
+		t.Error("went on without an answer")
+	}
+	now := time.Now()
+	srv.LastDeployAt = &now
+	if err := app.refuseOtherInstall(*srv); err != nil {
+		t.Errorf("asked about a server of this workspace: %v", err)
+	}
+}
+
+// After a refused install the server stays in the workspace, and user changes go to every server.
+func TestUserChangeKeepsTheServerOfAnotherWorkspace(t *testing.T) {
+	app := newTestAppWithServer(t, false)
+	srv, err := app.store.GetServerByName(app.ctx, "main")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := app.store.SaveUserChanges(app.ctx, local.UserChanges{Pending: []local.PendingUserChange{{ServerID: srv.ID, Username: "bob", UUID: "11111111-1111-4111-8111-111111111111", Email: "bob@global", Access: true}}}); err != nil {
+		t.Fatal(err)
+	}
+	if pending, err := app.store.ListPendingUserChanges(app.ctx, srv.ID); err != nil || len(pending) != 1 {
+		t.Fatalf("waiting changes: %v, %v", pending, err)
+	}
+	app.remoteExecHook = func(_ ssh.Config, _ time.Duration, cmd string) (ssh.Result, error) {
+		if cmd != deploy.OwnerCommand() {
+			t.Errorf("ran %q", cmd)
+		}
+		return ssh.Result{Stdout: "installed\n"}, nil
+	}
+	app.remoteHTTPHook = func(model.Server, string, string, any) ([]byte, error) {
+		t.Error("called the agent of another workspace")
+		return nil, nil
+	}
+	if err := app.applyPendingUsers(*srv); errtext.Code(err) != "SERVER_IN_USE" {
+		t.Errorf("applied: %v", err)
+	}
+	if _, err := app.pendUsersAfterRestore(*srv); errtext.Code(err) != "SERVER_IN_USE" {
+		t.Errorf("compared after a restore: %v", err)
+	}
+	restore := app.newServerRestoreCmd()
+	restore.SetArgs([]string{"main", "--remote-path", "/opt/xraykeeper/backups/x.tgz"})
+	restore.SilenceErrors, restore.SilenceUsage = true, true
+	if err := restore.Execute(); errtext.Code(err) != "SERVER_IN_USE" {
+		t.Errorf("restored: %v", err)
+	}
+	if err := app.store.AddUser(app.ctx, &model.User{ServerID: srv.ID, Username: "bob", UUID: "11111111-1111-4111-8111-111111111111", Email: "bob@global", Enabled: true}); err != nil {
+		t.Fatal(err)
+	}
+	if err := app.resetUserQuotaOnServer(*srv, "bob"); errtext.Code(err) != "SERVER_IN_USE" {
+		t.Errorf("reset the quota: %v", err)
+	}
+	if err := app.store.SetSubscriptionDelivery(app.ctx, srv.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(app.managedBundleDir(), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := app.pushSubscriptionDelivery(); errtext.Code(err) != "SERVER_IN_USE" {
+		t.Errorf("copied subscriptions: %v", err)
+	}
+	// Turning delivery off stays possible, or the server could not be removed from the workspace.
+	if err := app.disableDelivery(*srv, false); err != nil {
+		t.Errorf("disable: %v", err)
+	}
+	if on, err := app.store.SubscriptionDelivery(app.ctx, srv.ID); err != nil || on {
+		t.Errorf("delivery is still on: %v", err)
 	}
 }

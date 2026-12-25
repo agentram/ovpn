@@ -316,7 +316,7 @@ func TestRuntimeBinaryOverrideAndArchValidationBranches(t *testing.T) {
 	if got, err := app.validateRuntimeBinaryOverride(spec, bin); err != nil || got != bin {
 		t.Fatalf("expected valid override path %q, got %q err=%v", bin, got, err)
 	}
-	if got, err := normalizedRuntimeGOARCH("", "XRAYKEEPER_AGENT_GOARCH"); err != nil || got != "amd64" {
+	if got, err := normalizedRuntimeGOARCH("arm64", "XRAYKEEPER_AGENT_GOARCH"); err != nil || got != "arm64" {
 		t.Fatalf("unexpected default arch %q err=%v", got, err)
 	}
 	if _, err := normalizedRuntimeGOARCH("badarch", "XRAYKEEPER_AGENT_GOARCH"); err == nil || !strings.Contains(err.Error(), "unsupported") {

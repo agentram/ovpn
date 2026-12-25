@@ -54,6 +54,12 @@ class WorkspaceTest(unittest.TestCase):
             patch.start()
             self.addCleanup(patch.stop)
 
+    def test_sees_the_programs_that_use_a_workspace(self):
+        mock.patch.stopall()
+        ps = "S /Applications/XrayKeeper Desk.app/Contents/MacOS/xraykeeper-desk\nS xraykeeper-work\nZ ovpn\nS bash\n"
+        with mock.patch.object(move.subprocess, "run", return_value=mock.Mock(stdout=ps)):
+            self.assertEqual(move.running(), ["xraykeeper-desk", "xraykeeper-work"])
+
     def test_moves_and_returns_twice(self):
         for _ in range(2):
             move.move_workspace(self.old, self.new)

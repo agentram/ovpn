@@ -43,7 +43,7 @@
     <a class="skip" href="#main">К содержанию</a>
 
     <svg width="0" height="0" class="visually-hidden" aria-hidden="true">
-      <symbol id="mark" viewBox="0 0 100 116"><path fill="currentColor" d="M40 114V71.2a28 28 0 1 1 20 0V114h13V81a42 42 0 1 0-46 0v33Z"/></symbol>
+      <symbol id="mark" viewBox="0 0 96 96"><path fill="currentColor" d="M0 34V14A14 14 0 0 1 14 0H34V16H16V34ZM96 34V14A14 14 0 0 0 82 0H62V16H80V34ZM96 62V82A14 14 0 0 1 82 96H62V80H80V62ZM0 62V82A14 14 0 0 0 14 96H34V80H16V62ZM48 23A17 17 0 0 0 39.5 54.7L35 74H61L56.5 54.7A17 17 0 0 0 48 23Z"/></symbol>
       <symbol id="flag-de" viewBox="0 0 24 16"><path fill="#1c1c1c" d="M0 0h24v6H0z"/><path fill="#d8232a" d="M0 5.3h24v5.4H0z"/><path fill="#ffce00" d="M0 10.7h24V16H0z"/></symbol>
       <symbol id="flag-fi" viewBox="0 0 24 16"><path fill="#fff" d="M0 0h24v16H0z"/><path fill="#0b4ea2" d="M6.5 0H11v16H6.5zM0 5.8h24v4.4H0z"/></symbol>
       <symbol id="flag-nl" viewBox="0 0 24 16"><path fill="#fff" d="M0 0h24v16H0z"/><path fill="#c8102e" d="M0 0h24v5.3H0z"/><path fill="#21468b" d="M0 10.7h24V16H0z"/></symbol>
@@ -424,10 +424,10 @@
               <div class="film-note"><button class="film-toggle" type="button" hidden>Смотреть</button><p>Записано на вымышленных данных и немного ускорено. Код доступа не даёт.</p></div>
             </div>
             <ol class="chapters" aria-label="Части записи">
-              <li><button type="button" data-at="1.8"><strong>Введите имя</strong><span>Задайте квоту и дату окончания или оставьте как есть.</span></button></li>
-              <li><button type="button" data-at="5.8"><strong>Проверьте изменения</strong><span>Desk покажет серверы и соответствующую команду.</span></button></li>
-              <li><button type="button" data-at="7.8"><strong>Следите за изменением</strong><span>Блокировка, копия, изменение, проверка: каждый сервер сообщает о своём шаге.</span></button></li>
-              <li><button type="button" data-at="14.3"><strong>Поделитесь кодом</strong><span>QR-код и ссылка готовы к отправке.</span></button></li>
+              <li><button type="button" data-at="1.5"><strong>Введите имя</strong><span>Задайте квоту и дату окончания или оставьте как есть.</span></button></li>
+              <li><button type="button" data-at="4.8"><strong>Проверьте изменения</strong><span>Desk покажет серверы и соответствующую команду.</span></button></li>
+              <li><button type="button" data-at="7.0"><strong>Следите за изменением</strong><span>Блокировка, копия, изменение, проверка: каждый сервер сообщает о своём шаге.</span></button></li>
+              <li><button type="button" data-at="13.9"><strong>Поделитесь кодом</strong><span>QR-код и ссылка готовы к отправке.</span></button></li>
             </ol>
           </div>
 
@@ -577,26 +577,12 @@
               <div class="copy"><pre tabindex="0"><code>mkdir -p xraykeeper-cli &amp;&amp; cd xraykeeper-cli
 curl -fL https://github.com/agentram/xraykeeper/releases/latest/download/xraykeeper-macos-arm64.tar.gz | tar -xz
 ./xraykeeper version</code></pre></div>
-              <p>Это команды для Mac с процессором Apple. Для другого компьютера возьмите файл по кнопкам и распакуйте его. В PowerShell на Windows пишите команды ниже в одну строку, без <code>\</code>. Программу можно и <a href="doc.html?doc=upgrades.md#build-from-source">собрать из исходного кода</a>.</p>
+              <p>Это команды для Mac с процессором Apple. Для другого компьютера возьмите файл по кнопкам и распакуйте его. Программу можно и <a href="doc.html?doc=upgrades.md#build-from-source">собрать из исходного кода</a>.</p>
             </li>
             <li>
-              <h3>Установите сервер</h3>
-              <div class="copy"><pre tabindex="0"><code>./xraykeeper server add \
-  --name &lt;server&gt; \
-  --host &lt;server-ip&gt; \
-  --domain &lt;domain&gt; \
-  --ssh-user root \
-  --ssh-port 22 \
-  --ssh-identity &lt;ssh-private-key&gt;
-./xraykeeper server init &lt;server&gt;
-./xraykeeper doctor &lt;server&gt;</code></pre></div>
-            </li>
-            <li>
-              <h3>Добавьте пользователя</h3>
-              <div class="copy"><pre tabindex="0"><code>./xraykeeper user add --username &lt;user&gt;
-./xraykeeper user link \
-  --server &lt;server&gt; \
-  --username &lt;user&gt;</code></pre></div>
+              <h3>Настройте сервер</h3>
+              <div class="copy"><pre tabindex="0"><code>./xraykeeper setup</code></pre></div>
+              <p>Команда спросит адрес сервера и имя первого пользователя. Она войдёт по SSH-ключу или один раз по паролю, установит VPN, проверит его и покажет QR-код. Каждый шаг можно выполнить и <a href="doc.html?doc=first-server.md#step-by-step">отдельной командой</a>.</p>
             </li>
             <li>
               <h3>Подключите клиент</h3>

@@ -62,7 +62,8 @@ const (
 // Target is what the server must be able to run.
 type Target struct {
 	Ports []Port
-	// Arch is the processor type of the agent program that will be installed; empty when unknown.
+	// Arch is the processor type that the operator set for the server programs; empty when they follow
+	// the server.
 	Arch string
 }
 
@@ -249,6 +250,9 @@ var processors = map[string]string{
 	"armv6l": "arm", "armv7l": "arm", "armv8l": "arm", "riscv64": "riscv64", "s390x": "s390x", "ppc64le": "ppc64le", "loongarch64": "loong64",
 }
 
+// GOARCH returns the Go name of a processor that uname reports, or an empty string.
+func GOARCH(machine string) string { return processors[strings.TrimSpace(machine)] }
+
 func (f facts) cpu(want string) doctor.Check {
 	machine := f.one["MACHINE"]
 	check := doctor.Check{ID: CheckCPU, Name: "Processor", Status: doctor.StatusPass, Message: machine}
@@ -260,8 +264,8 @@ func (f facts) cpu(want string) doctor.Check {
 		check.Hint = "Use a server with an x86-64 or ARM64 processor."
 	case want == "":
 	default:
-		check.Status, check.Message = doctor.StatusFail, fmt.Sprintf("the server is %s, but the programs for %s would be installed", machine, want)
-		check.Hint = fmt.Sprintf("Set `XRAYKEEPER_AGENT_GOARCH=%[1]s` and `XRAYKEEPER_TELEGRAM_BOT_GOARCH=%[1]s` for every command that installs or updates this server.", arch)
+		check.Status, check.Message = doctor.StatusFail, fmt.Sprintf("the server is %s, but XRAYKEEPER_AGENT_GOARCH asks for programs for %s", machine, want)
+		check.Hint = "Remove `XRAYKEEPER_AGENT_GOARCH` and `XRAYKEEPER_TELEGRAM_BOT_GOARCH`: the programs then follow the processor of the server."
 	}
 	return check
 }

@@ -1,12 +1,13 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
-	"strings"
 	"time"
 
 	"xraykeeper/internal/model"
 	"xraykeeper/internal/progress"
+	"xraykeeper/internal/store/local"
 )
 
 func userAfterExpiryUpdate(u model.User, expiry *time.Time, now time.Time) (model.User, bool) {
@@ -28,6 +29,9 @@ func (a *App) resetUserQuotaOnServer(srv model.Server, username string) error {
 	if a.dryRun {
 		fmt.Fprintf(a.output(), "dry-run: would clear the quota block of user %s on %s (blocked in local state: %t)\n", u.Username, srv.Name, u.QuotaBlocked)
 		return nil
+	}
+	if err := a.refuseOtherInstall(srv); err != nil {
+		return err
 	}
 	if err := progress.Step(a.ctx, srv.Name, "quota.reset", func() error {
 		_, err := a.fetchRemoteAgent(srv, "POST", a.agentURL("/quota/reset"), map[string]string{"email": u.Email})
@@ -68,10 +72,5 @@ func (a *App) dryRunSummary() {
 	fmt.Fprintln(a.output(), "dry-run: local state and servers unchanged")
 }
 
-// isNotFoundErr reports local-store "not found" shape.
-func isNotFoundErr(err error) bool {
-	if err == nil {
-		return false
-	}
-	return strings.Contains(strings.ToLower(err.Error()), "not found")
-}
+// isNotFoundErr reports that the workspace has no such record.
+func isNotFoundErr(err error) bool { return errors.Is(err, local.ErrNotFound) }

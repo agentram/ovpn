@@ -4,9 +4,9 @@ import (
 	"context"
 	"errors"
 
+	"xraykeeper/internal/app/dto"
 	"xraykeeper/internal/ha"
 	"xraykeeper/internal/operations"
-	"xraykeeper/internal/store/local"
 )
 
 func (s *DesktopService) ControlReady() bool { return s.control != nil }
@@ -25,10 +25,25 @@ func (s *DesktopService) AttachControl(ctx context.Context, backend operations.B
 			s.monitor.InvalidateRoutes(nodes, plan.Request.Values["username"])
 		}
 	}
+	s.access, _ = backend.(accessInstaller)
 	if source, ok := backend.(TelemetrySource); ok {
 		s.telemetry = source
 	}
 }
+
+type accessInstaller interface {
+	InstallAccess(context.Context, dto.AccessRequest) (dto.Access, error)
+}
+
+// InstallAccess stays out of the operations, so the password reaches no journal.
+func (s *DesktopService) InstallAccess(ctx context.Context, r dto.AccessRequest) (dto.Access, error) {
+	if s.access == nil {
+		return dto.Access{}, &Error{Code: "OPERATION_UNAVAILABLE"}
+	}
+	v, err := s.access.InstallAccess(ctx, r)
+	return v, controlError(err)
+}
+
 func controlError(err error) error {
 	if err == nil {
 		return nil
@@ -38,9 +53,10 @@ func controlError(err error) error {
 			return &Error{Code: safe.Error()}
 		}
 	}
-	var newer *local.NewerWorkspaceError
-	if errors.As(err, &newer) {
-		return &Error{Code: newer.Code()}
+	// Such as a workspace of a newer version, or a server that refused the login.
+	var coded interface{ Code() string }
+	if errors.As(err, &coded) {
+		return &Error{Code: coded.Code()}
 	}
 	switch err.Error() {
 	case "HA_BACKENDS_REQUIRED", "NO_ENABLED_SERVERS", "IDENTITY_CONFLICT", "USER_ASSIGNMENT_CONFLICT", "SSH_HOST_UNREACHABLE", "SSH_ACCESS_FAILED", "SSH_HOST_KEY_CHANGED", "DELIVERY_UNAVAILABLE", "DELIVERY_HOST_ACTIVE":

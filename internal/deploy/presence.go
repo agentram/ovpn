@@ -67,3 +67,20 @@ fi
 echo absent`, dir, backups, volume)
 	return "sudo -n sh -c " + shellQuote(script) + " || echo unknown"
 }
+
+// OwnerCommand prints "none" where nothing was installed yet, also when the host preparation (Ansible)
+// left its own files. For an installation it prints the SHA-256 of the REALITY private key and of the
+// agent token, which tell whose it is. The values themselves stay on the server.
+func OwnerCommand() string { return ownerCommand(RemoteDir) }
+
+func ownerCommand(dir string) string {
+	script := fmt.Sprintf(`d=%s
+if [ ! -e "$d/docker-compose.yml" ] || [ ! -e "$d/xray/config.json" ]; then echo none; exit 0; fi
+key=$(sed -n 's/.*"privateKey": *"\([^"]*\)".*/\1/p' "$d/xray/config.json" | head -n 1)
+token=$(sed -n 's/^XRAYKEEPER_AGENT_TOKEN=//p' "$d/.env" 2>/dev/null | head -n 1)
+for v in "$key" "$token"; do
+  if [ -n "$v" ]; then printf %%s "$v" | sha256sum | cut -c 1-64; fi
+done
+echo installed`, dir)
+	return "sudo -n sh -c " + shellQuote(script)
+}

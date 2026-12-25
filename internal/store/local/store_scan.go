@@ -3,7 +3,6 @@ package local
 import (
 	"database/sql"
 	"errors"
-	"fmt"
 	"time"
 
 	"xraykeeper/internal/model"
@@ -23,7 +22,7 @@ func scanServer(row scanner) (*model.Server, error) {
 		&srv.ProxyPreset, &srv.ProxyServiceUUID, &enabled, &created, &updated, &lastDeploy, &srv.Country, &srv.CountryManual,
 	); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return nil, fmt.Errorf("not found")
+			return nil, ErrNotFound
 		}
 		return nil, err
 	}
@@ -72,7 +71,7 @@ func scanUser(row scanner) (*model.User, error) {
 	var quotaBlockedAt sql.NullString
 	if err := row.Scan(&u.ID, &u.ServerID, &u.Username, &u.UUID, &u.Email, &enabled, &expiry, &limit, &quotaEnabled, &quotaBlocked, &quotaBlockedAt, &u.Notes, &u.TagsCSV, &created, &updated); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return nil, fmt.Errorf("not found")
+			return nil, ErrNotFound
 		}
 		return nil, err
 	}

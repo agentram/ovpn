@@ -1,13 +1,18 @@
 package cli
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
 	"xraykeeper/internal/deploy"
+	"xraykeeper/internal/errtext"
 	"xraykeeper/internal/model"
+	"xraykeeper/internal/util"
+	"xraykeeper/internal/xraycfg"
 )
 
 const presenceTimeout = 30 * time.Second
@@ -61,6 +66,36 @@ func (a *App) prepareReinstall(srv *model.Server) (bool, error) {
 	return false, nil
 }
 
+// refuseOtherInstall stops a change on a server that was not installed from here yet and already runs
+// for another workspace: it would end every link of the users there. An install of this workspace that
+// was interrupted may continue.
+func (a *App) refuseOtherInstall(srv model.Server) error {
+	if srv.LastDeployAt != nil || a.dryRun || a.offlineSSH {
+		return nil
+	}
+	return a.requireOwnServer(srv)
+}
+
+// requireOwnServer passes for a server without XrayKeeper and for one with the REALITY key or the agent
+// token of this workspace. Either is enough: a profile set may have no REALITY, and keys can be changed.
+func (a *App) requireOwnServer(srv model.Server) error {
+	res, err := a.execRemote(a.newRunner("server.detect"), sshFromServer(srv), presenceTimeout, deploy.OwnerCommand())
+	if err != nil {
+		return fmt.Errorf("check whether XrayKeeper is installed on %s: %w", srv.Host, err)
+	}
+	token, err := a.agentToken()
+	if err != nil {
+		return err
+	}
+	found := strings.Fields(res.Stdout)
+	for _, own := range []string{"none", util.SHA256Bytes([]byte(xraycfg.NormalizeRealityKey(srv.RealityPrivateKey))), util.SHA256Bytes([]byte(token))} {
+		if slices.Contains(found, own) {
+			return nil
+		}
+	}
+	return &detailedError{code: "SERVER_IN_USE", detail: fmt.Errorf("%s already runs XrayKeeper that this workspace did not install; nothing was changed there. Installing over it would end every link of its users", srv.Host)}
+}
+
 // refuseEmptyServer stops a deploy to a server without XrayKeeper: only `server init` prepares Docker
 // and says what is lost.
 func refuseEmptyServer(srv model.Server) error {
@@ -86,5 +121,5 @@ func explainHostKey(srv model.Server, cause error) error {
 	if srv.SSHPort != 0 && srv.SSHPort != 22 {
 		port = fmt.Sprintf(" --ssh-port %d", srv.SSHPort)
 	}
-	return fmt.Errorf("the SSH host key of %s (%s) is not the trusted one. This is expected only after a reinstall: run `xraykeeper server inspect --host %s%s`, compare the fingerprint with the provider's console, then run `xraykeeper server set-ssh %s --trust-fingerprint <SHA256:...>`", srv.Name, srv.Host, srv.Host, port, srv.Name)
+	return &detailedError{code: cmp.Or(errtext.Code(cause), "SSH_HOST_KEY_CHANGED"), detail: fmt.Errorf("the SSH host key of %s (%s) is not the trusted one. This is expected only after a reinstall: run `xraykeeper server inspect --host %s%s`, compare the fingerprint with the provider's console, then run `xraykeeper server set-ssh %s --trust-fingerprint <SHA256:...>`", srv.Name, srv.Host, srv.Host, port, srv.Name)}
 }

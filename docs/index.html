@@ -40,7 +40,7 @@
     <a class="skip" href="#main">Skip to content</a>
 
     <svg width="0" height="0" class="visually-hidden" aria-hidden="true">
-      <symbol id="mark" viewBox="0 0 100 116"><path fill="currentColor" d="M40 114V71.2a28 28 0 1 1 20 0V114h13V81a42 42 0 1 0-46 0v33Z"/></symbol>
+      <symbol id="mark" viewBox="0 0 96 96"><path fill="currentColor" d="M0 34V14A14 14 0 0 1 14 0H34V16H16V34ZM96 34V14A14 14 0 0 0 82 0H62V16H80V34ZM96 62V82A14 14 0 0 1 82 96H62V80H80V62ZM0 62V82A14 14 0 0 0 14 96H34V80H16V62ZM48 23A17 17 0 0 0 39.5 54.7L35 74H61L56.5 54.7A17 17 0 0 0 48 23Z"/></symbol>
       <symbol id="flag-de" viewBox="0 0 24 16"><path fill="#1c1c1c" d="M0 0h24v6H0z"/><path fill="#d8232a" d="M0 5.3h24v5.4H0z"/><path fill="#ffce00" d="M0 10.7h24V16H0z"/></symbol>
       <symbol id="flag-fi" viewBox="0 0 24 16"><path fill="#fff" d="M0 0h24v16H0z"/><path fill="#0b4ea2" d="M6.5 0H11v16H6.5zM0 5.8h24v4.4H0z"/></symbol>
       <symbol id="flag-nl" viewBox="0 0 24 16"><path fill="#fff" d="M0 0h24v16H0z"/><path fill="#c8102e" d="M0 0h24v5.3H0z"/><path fill="#21468b" d="M0 10.7h24V16H0z"/></symbol>
@@ -421,10 +421,10 @@
               <div class="film-note"><button class="film-toggle" type="button" hidden>Play</button><p>Recorded with sample data and slightly sped up. The code gives no access.</p></div>
             </div>
             <ol class="chapters" aria-label="Parts of the recording">
-              <li><button type="button" data-at="1.8"><strong>Fill in a name</strong><span>Set a quota and an end date, or keep the defaults.</span></button></li>
-              <li><button type="button" data-at="5.8"><strong>Review the change</strong><span>Desk lists the servers and the matching command.</span></button></li>
-              <li><button type="button" data-at="7.8"><strong>Follow the change</strong><span>Lock, backup, change, check: every server reports its step.</span></button></li>
-              <li><button type="button" data-at="14.3"><strong>Share the code</strong><span>The QR code and the link are ready to send.</span></button></li>
+              <li><button type="button" data-at="1.5"><strong>Fill in a name</strong><span>Set a quota and an end date, or keep the defaults.</span></button></li>
+              <li><button type="button" data-at="4.8"><strong>Review the change</strong><span>Desk lists the servers and the matching command.</span></button></li>
+              <li><button type="button" data-at="7.0"><strong>Follow the change</strong><span>Lock, backup, change, check: every server reports its step.</span></button></li>
+              <li><button type="button" data-at="13.9"><strong>Share the code</strong><span>The QR code and the link are ready to send.</span></button></li>
             </ol>
           </div>
 
@@ -574,26 +574,12 @@
               <div class="copy"><pre tabindex="0"><code>mkdir -p xraykeeper-cli &amp;&amp; cd xraykeeper-cli
 curl -fL https://github.com/agentram/xraykeeper/releases/latest/download/xraykeeper-macos-arm64.tar.gz | tar -xz
 ./xraykeeper version</code></pre></div>
-              <p>This is for a Mac with Apple silicon. For another computer take the file from the buttons and unpack it. In PowerShell on Windows, write the commands below on one line without <code>\</code>. You can also <a href="doc.html?doc=upgrades.md#build-from-source">build it from source</a>.</p>
+              <p>This is for a Mac with Apple silicon. For another computer take the file from the buttons and unpack it. You can also <a href="doc.html?doc=upgrades.md#build-from-source">build it from source</a>.</p>
             </li>
             <li>
-              <h3>Install the server</h3>
-              <div class="copy"><pre tabindex="0"><code>./xraykeeper server add \
-  --name &lt;server&gt; \
-  --host &lt;server-ip&gt; \
-  --domain &lt;domain&gt; \
-  --ssh-user root \
-  --ssh-port 22 \
-  --ssh-identity &lt;ssh-private-key&gt;
-./xraykeeper server init &lt;server&gt;
-./xraykeeper doctor &lt;server&gt;</code></pre></div>
-            </li>
-            <li>
-              <h3>Add a user</h3>
-              <div class="copy"><pre tabindex="0"><code>./xraykeeper user add --username &lt;user&gt;
-./xraykeeper user link \
-  --server &lt;server&gt; \
-  --username &lt;user&gt;</code></pre></div>
+              <h3>Set up the server</h3>
+              <div class="copy"><pre tabindex="0"><code>./xraykeeper setup</code></pre></div>
+              <p>It asks for the address of the server and the name of the first person. It logs in with your SSH key, or with the password once, installs the VPN, tests it and shows a QR code. Every step is also <a href="doc.html?doc=first-server.md#step-by-step">a command of its own</a>.</p>
             </li>
             <li>
               <h3>Connect a client</h3>

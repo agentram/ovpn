@@ -10,6 +10,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"xraykeeper/internal/deploy"
 	"xraykeeper/internal/model"
 	"xraykeeper/internal/operations"
 	"xraykeeper/internal/ssh"
@@ -292,6 +293,9 @@ func TestServerSetHostSavesActivationsFromTheOldDeliveryHost(t *testing.T) {
 			enableTestDelivery(t, env, srv)
 			var claimsFrom []string
 			env.app.remoteExecHook = func(cfg ssh.Config, _ time.Duration, script string) (ssh.Result, error) {
+				if script == deploy.OwnerCommand() {
+					return ssh.Result{Stdout: "none"}, nil
+				}
 				env.sshTo = append(env.sshTo, cfg.Host)
 				if !strings.Contains(script, "*.claim") {
 					return ssh.Result{}, nil

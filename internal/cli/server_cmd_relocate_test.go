@@ -12,6 +12,8 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"xraykeeper/internal/deploy"
+	"xraykeeper/internal/errtext"
 	"xraykeeper/internal/model"
 	"xraykeeper/internal/ssh"
 	"xraykeeper/internal/store/local"
@@ -24,6 +26,8 @@ type relocateEnv struct {
 	out     *bytes.Buffer
 	sshTo   []string
 	scanned []string
+	// installed is what the new address answers to the question whose installation it has.
+	installed string
 }
 
 func newRelocateEnv(t *testing.T) *relocateEnv {
@@ -35,12 +39,15 @@ func newRelocateEnv(t *testing.T) *relocateEnv {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = st.Close() })
-	env := &relocateEnv{out: &bytes.Buffer{}}
+	env := &relocateEnv{out: &bytes.Buffer{}, installed: "none"}
 	env.app = &App{ctx: ctx, store: st, dataDir: dir, writer: env.out}
 	env.app.remoteHTTPHook = func(model.Server, string, string, any) ([]byte, error) {
 		return nil, errors.New("remote access is not allowed in this test")
 	}
-	env.app.remoteExecHook = func(cfg ssh.Config, _ time.Duration, _ string) (ssh.Result, error) {
+	env.app.remoteExecHook = func(cfg ssh.Config, _ time.Duration, cmd string) (ssh.Result, error) {
+		if cmd == deploy.OwnerCommand() {
+			return ssh.Result{Stdout: env.installed}, nil
+		}
 		env.sshTo = append(env.sshTo, cfg.Host)
 		return ssh.Result{}, nil
 	}
@@ -110,6 +117,14 @@ func TestServerSetHostKeepsIdentity(t *testing.T) {
 		t.Fatal("SSH was used before the host key was trusted")
 	}
 
+	env.installed = "installed"
+	if err := env.run(env.app.newServerSetHostCmd(), "edge", "--host", "198.51.100.20", "--trust-fingerprint", relocateFingerprint); errtext.Code(err) != "SERVER_IN_USE" {
+		t.Fatalf("moved to the server of another workspace: %v", err)
+	}
+	if kept, err := env.app.store.GetServerByName(env.app.ctx, "edge"); err != nil || kept.Host != "192.0.2.10" {
+		t.Fatalf("saved %+v, %v", kept, err)
+	}
+	env.installed, env.sshTo = "none", nil
 	if err := env.run(env.app.newServerSetHostCmd(), "edge", "--host", "198.51.100.20", "--trust-fingerprint", relocateFingerprint); err != nil {
 		t.Fatalf("set-host: %v\n%s", err, env.out)
 	}
@@ -119,8 +134,8 @@ func TestServerSetHostKeepsIdentity(t *testing.T) {
 	if len(env.sshTo) != 1 || env.sshTo[0] != "198.51.100.20" {
 		t.Fatalf("SSH verified against %v, want the new address", env.sshTo)
 	}
-	// The backup is taken before the host key is pinned, so the rejected attempt made one too.
-	if localBackups(t, env.app.dataDir) != 2 {
+	// The backup is taken before the host key is pinned, so the rejected attempts made one too.
+	if localBackups(t, env.app.dataDir) != 3 {
 		t.Fatal("no local backup before the address change")
 	}
 

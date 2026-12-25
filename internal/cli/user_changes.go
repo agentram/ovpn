@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"xraykeeper/internal/errtext"
 	"xraykeeper/internal/model"
 	"xraykeeper/internal/operations"
 	"xraykeeper/internal/stats"
@@ -258,14 +259,27 @@ type codedError struct {
 func (e *codedError) Error() string { return e.code }
 func (e *codedError) Unwrap() error { return e.detail }
 
-// errorDetail returns the text of a coded error for a person, or err itself.
+// Code names the cause for other programs.
+func (e *codedError) Code() string { return e.code }
+
+// errorDetail returns a coded error with its text for a person, or err itself.
 func errorDetail(err error) error {
 	var coded *codedError
 	if errors.As(err, &coded) && coded.detail != nil {
-		return coded.detail
+		return &detailedError{code: coded.code, detail: coded.detail}
 	}
 	return err
 }
+
+// detailedError prints its detail and keeps the code.
+type detailedError struct {
+	code   string
+	detail error
+}
+
+func (e *detailedError) Error() string { return e.detail.Error() }
+func (e *detailedError) Unwrap() error { return e.detail }
+func (e *detailedError) Code() string  { return e.code }
 
 // assignmentConflict refuses a change that does not fit where the user exists now.
 func assignmentConflict(action, username string, on, missing, waiting []string) error {
@@ -382,6 +396,9 @@ func (a *App) applyPendingUsers(srv model.Server) error {
 	if err != nil || len(pending) == 0 {
 		return err
 	}
+	if err := a.refuseOtherInstall(srv); err != nil {
+		return err
+	}
 	users, err := a.store.ListUsers(a.ctx, srv.ID)
 	if err != nil {
 		return err
@@ -483,6 +500,9 @@ func (a *App) notifyUserChange(srv model.Server, change userChange, err error) {
 		// Another command, or a repeat that found nothing to do on this server.
 		return
 	}
+	if errtext.Code(err) == "SERVER_IN_USE" {
+		return // the bot there belongs to another workspace
+	}
 	note := telegrambot.NotifyEvent{Event: event, Status: "success", Severity: "info", Source: "xraykeeper-cli", Message: fmt.Sprintf("server=%s username=%s", srv.Name, change.username)}
 	if err != nil {
 		note.Status, note.Severity, note.Message = "failure", "error", err.Error()
@@ -494,6 +514,9 @@ func (a *App) notifyUserChange(srv model.Server, change userChange, err error) {
 // who were removed since the backup leave the running Xray at once; the configuration of the
 // backup still has them, so every difference waits for a deploy.
 func (a *App) pendUsersAfterRestore(srv model.Server) ([]string, error) {
+	if err := a.refuseOtherInstall(srv); err != nil {
+		return nil, err
+	}
 	status, err := a.fetchUserStatus(srv)
 	if err != nil {
 		return nil, err

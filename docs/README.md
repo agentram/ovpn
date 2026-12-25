@@ -6,6 +6,7 @@ New here? Follow the [quick start](../README.md#quick-start). It goes from a cle
 
 **Set up**
 
+- [Your first server](first-server.md): choose a server and a profile, step by step, verify the download, move to another computer, uninstall
 - [Host setup with Ansible](../README.ansible.md): firewall, SSH hardening and updates for a production server
 - [Command guide](cli.md): servers, users, statistics and diagnostics
 - [Connection profiles](transports.md): when to add a second one, client support

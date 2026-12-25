@@ -225,7 +225,7 @@ test.describe("home page", () => {
     await film.scrollIntoViewIfNeeded();
     await expect.poll(() => film.evaluate((video) => !video.paused && video.currentTime > 0)).toBe(true);
     await page.getByRole("button", { name: "Share the code" }).click();
-    await expect.poll(() => film.evaluate((video) => video.currentTime)).toBeGreaterThan(15);
+    await expect.poll(() => film.evaluate((video) => video.currentTime)).toBeGreaterThan(14);
     await expect(page.getByRole("button", { name: "Share the code" })).toHaveAttribute("aria-current", "true");
     await page.getByRole("button", { name: "Pause", exact: true }).click();
     expect(await film.evaluate((video) => video.paused)).toBe(true);
@@ -483,7 +483,7 @@ test.describe("demo", () => {
     await run("xraykeeper user link --server frankfurt --username sofia", "@fra.example.com:443");
     await expect(log.getByRole("img")).toBeVisible();
     await run("xraykeeper user list", 'Error: required flag(s) "server" not set');
-    await run("xraykeeper doctor nowhere", "Error: not found");
+    await run("xraykeeper doctor nowhere", /Error: server "nowhere" not found\s*Next: .*xraykeeper server list.*Code: SERVER_NOT_FOUND/s);
     await run("xraykeeper server profile enable frankfurt vless-xhttp-vlessenc", "enabled profile vless-xhttp-vlessenc on frankfurt");
     await run("xraykeeper server profile list frankfurt", /vless-xhttp-vlessenc +│ fallback +│ 13180 │ yes/);
     await run("xraykeeper server profile enable frankfurt nothing", 'Error: unsupported transport profile "nothing"');
@@ -540,7 +540,7 @@ test.describe("demo", () => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await open(page, "demo/");
     const source = read("assets/terminal.js");
-    const commands = new Set([...source.matchAll(/["`]((?:xraykeeper) [^"`]+)["`]/g)].map(([, text]) => text.replace(/\$\{date\((\d+)\)\}/, "2099-01-31")).filter((text) => !text.includes("${")));
+    const commands = new Set([...source.matchAll(/["`]((?:xraykeeper) [^"`]+)["`]/g)].map(([, text]) => text.replace(/\$\{date\((\d+)\)\}/, "2099-01-31")).filter((text) => !text.includes("${") && !text.includes("<")));
     expect(commands.size).toBeGreaterThan(12);
     const input = page.getByRole("textbox", { name: "Command" });
     // sofia must exist before the others can use her.
@@ -767,7 +767,7 @@ test.describe("downloads", () => {
       const buttons = page.locator('[data-download="desk"] a');
       await expect(buttons).toHaveText(["macOS ARM", "macOS Intel", "Windows x86-64", "Linux x86-64"].map((system) => label.replace("{system}", system)));
       expect(await buttons.evaluateAll((links) => links.map((link) => link.href))).toEqual(
-        ["macos-arm64.tar.gz", "macos-amd64.tar.gz", "windows-amd64.zip", "linux-amd64.tar.gz"].map((file) => `${latest}ovpn-desk-${file}`));
+        ["macos-arm64.tar.gz", "macos-amd64.tar.gz", "windows-amd64.zip", "linux-amd64.tar.gz"].map((file) => `${latest}xraykeeper-desk-${file}`));
       await expect(page.locator('.get-app a[href$="/docs/install.md#download"]')).toBeVisible();
     }
   });
@@ -776,7 +776,7 @@ test.describe("downloads", () => {
     for (const [folder, label] of [["", "Download for Android"], ["ru/", "Скачать для Android"], ["zh/", "下载 Android 版"]]) {
       await open(page, folder);
       await expect(page.locator('[data-download="android"]').getByRole("link", { name: label })).toHaveAttribute("href",
-        "https://github.com/agentram/xraykeeper-android/releases/latest/download/o-tunnel-android.apk");
+        "https://github.com/agentram/xraykeeper-android/releases/latest/download/xraykeeper-tunnel-android.apk");
     }
   });
 

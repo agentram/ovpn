@@ -16,6 +16,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"xraykeeper/internal/deploy"
+	"xraykeeper/internal/errtext"
 	"xraykeeper/internal/model"
 	"xraykeeper/internal/ssh"
 )
@@ -80,7 +81,16 @@ func (a *App) newServerDeliveryCmd() *cobra.Command {
 // disableDelivery saves device activations from the host, then removes delivery data there so
 // it stops serving at once. The service itself goes away with the next deploy.
 func (a *App) disableDelivery(srv model.Server, offline bool) error {
+	other := false
 	if !offline {
+		// The subscriptions on a server of another workspace are not ours to remove.
+		if err := a.refuseOtherInstall(srv); errtext.Code(err) == "SERVER_IN_USE" {
+			other = true
+		} else if err != nil {
+			return fmt.Errorf("%w (use --offline if the server is gone)", err)
+		}
+	}
+	if !offline && !other {
 		if err := a.pullDeliveryClaims(srv); err != nil {
 			return fmt.Errorf("save activations from %s (use --offline if the server is gone): %w", srv.Name, err)
 		}
@@ -226,6 +236,10 @@ func (a *App) pushSubscriptionDelivery() error {
 	var failures error
 	var reachable []model.Server
 	for _, srv := range hosts {
+		if err := a.refuseOtherInstall(srv); err != nil {
+			failures = errors.Join(failures, err)
+			continue
+		}
 		if err := a.pullDeliveryClaims(srv); err != nil {
 			failures = errors.Join(failures, fmt.Errorf("read activations from %s: %w", srv.Name, err))
 			continue

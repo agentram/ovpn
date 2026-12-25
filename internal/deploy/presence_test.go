@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"xraykeeper/internal/util"
 )
 
 // TestPresenceCommand runs the real script with a fake sudo and docker on synthetic directories.
@@ -91,6 +93,45 @@ func TestParsePresenceDoesNotGuess(t *testing.T) {
 	for _, out := range []string{"", "DRY-RUN ssh", "absent absent", "motd\nabsent", "Absent"} {
 		if got := ParsePresence(out); got != PresenceUnknown {
 			t.Errorf("ParsePresence(%q) = %s, want unknown", out, got)
+		}
+	}
+}
+
+func TestOwnerCommand(t *testing.T) {
+	bin := t.TempDir()
+	if err := os.WriteFile(filepath.Join(bin, "sudo"), []byte("#!/bin/sh\nshift\nexec \"$@\"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := exec.LookPath("sha256sum"); err != nil {
+		if err := os.WriteFile(filepath.Join(bin, "sha256sum"), []byte("#!/bin/sh\nexec shasum -a 256\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	const config = "{\n  \"realitySettings\": {\n    \"privateKey\": \"secret-key\",\n    \"show\": false\n  }\n}\n"
+	for name, tc := range map[string]struct {
+		files map[string]string
+		want  string
+	}{
+		"empty server":               {nil, "none"},
+		"prepared by Ansible":        {map[string]string{"docker-compose.base.yml": "", "xray/config.json": config}, "none"},
+		"installed":                  {map[string]string{"docker-compose.yml": "", "xray/config.json": config}, util.SHA256Bytes([]byte("secret-key")) + "\ninstalled"},
+		"installed without REALITY":  {map[string]string{"docker-compose.yml": "", "xray/config.json": "{}", ".env": "A=1\nXRAYKEEPER_AGENT_TOKEN=secret-token\n"}, util.SHA256Bytes([]byte("secret-token")) + "\ninstalled"},
+		"installed, nothing to tell": {map[string]string{"docker-compose.yml": "", "xray/config.json": "{}"}, "installed"},
+	} {
+		dir := filepath.Join(t.TempDir(), "a folder")
+		for file, body := range tc.files {
+			path := filepath.Join(dir, file)
+			if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		out, err := exec.Command("sh", "-c", ownerCommand("'"+dir+"'")).CombinedOutput()
+		if err != nil || strings.TrimSpace(string(out)) != tc.want {
+			t.Errorf("%s: %q, %v; want %q", name, out, err, tc.want)
 		}
 	}
 }

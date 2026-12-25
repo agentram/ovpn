@@ -92,6 +92,7 @@ window.XRAYKEEPER_TEXT = {
   "Demo QR code, no access": "演示二维码，不提供访问",
   "Pick a command below or type one. Type help for the list.": "从下方选择命令，或自己输入。输入 help 查看列表。",
   "menu: Set up": "安装配置",
+  "Your first server": "第一台服务器",
   "Host setup with Ansible": "用 Ansible 配置主机",
   "Command guide": "命令指南",
   "Connection profiles": "连接配置",

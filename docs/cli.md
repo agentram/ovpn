@@ -35,6 +35,7 @@ The SSH calls of one command share one connection per server through OpenSSH con
 | Task | Command |
 | --- | --- |
 | Check CLI version | `./xraykeeper version` |
+| Go from an empty server to the first QR code | `./xraykeeper setup` |
 | Register host | `./xraykeeper server add ...` |
 | Check a server before the installation | `./xraykeeper server test <server>` |
 | First deploy | `./xraykeeper server init <server>` |
@@ -42,6 +43,7 @@ The SSH calls of one command share one connection per server through OpenSSH con
 | Check the REALITY target from both ends | `./xraykeeper server reality check <server> [--target <host>]` |
 | Find another REALITY target | `./xraykeeper server reality suggest <server>` |
 | Correct the country flag of client profiles | `./xraykeeper server set-country <server> <auto\|code\|none>` |
+| Give a server a domain, or another one | `./xraykeeper server set-domain <server> <domain>` |
 | Normal deploy | `./xraykeeper deploy <server>` |
 | See which servers are behind this release | `./xraykeeper update` |
 | Update servers, with a backup and automatic rollback | `./xraykeeper update apply <server>` or `--all` |
@@ -63,6 +65,8 @@ The SSH calls of one command share one connection per server through OpenSSH con
 | Remove a server from local state | `./xraykeeper server remove <server> --confirm <server>` |
 
 ## Server lifecycle
+
+`setup` runs the commands below one after another and asks for what it needs. It confirms the host key first, uses an SSH key that works or installs a new one with the password you type once, replaces the default REALITY target if the server cannot reach it, and tests the first person's access. Run it again after an interruption: it skips what is done. [Your first server](first-server.md) shows its flags and the separate steps.
 
 Register a normal VPN host:
 
@@ -101,7 +105,7 @@ First deploy:
 | --- | --- | --- |
 | Administrator rights | | neither `root` nor passwordless `sudo` |
 | Operating system | not Debian 12+ or Ubuntu 22.04+ | no `apt-get` to install Docker with, or not Linux |
-| Processor | | not x86-64 or ARM64, or not the type set in `XRAYKEEPER_AGENT_GOARCH` (default `amd64`) |
+| Processor | | not x86-64 or ARM64, or not the type set in `XRAYKEEPER_AGENT_GOARCH` |
 | Free memory with swap | under 400 MiB | under 150 MiB |
 | Free disk space | under 3 GiB | under 1 GiB, or 500 MiB if Docker is installed |
 | Docker | no compose plugin | installed, but does not run |

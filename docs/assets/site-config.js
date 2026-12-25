@@ -21,13 +21,13 @@ window.XRAYKEEPER_SITE = {
       { system: "Windows x86-64", href: "https://github.com/agentram/xraykeeper/releases/latest/download/xraykeeper-windows-amd64.zip" },
     ],
     desk: [
-      { system: "macOS ARM", href: "https://github.com/agentram/xraykeeper-desk/releases/latest/download/ovpn-desk-macos-arm64.tar.gz" },
-      { system: "macOS Intel", href: "https://github.com/agentram/xraykeeper-desk/releases/latest/download/ovpn-desk-macos-amd64.tar.gz" },
-      { system: "Windows x86-64", href: "https://github.com/agentram/xraykeeper-desk/releases/latest/download/ovpn-desk-windows-amd64.zip" },
-      { system: "Linux x86-64", href: "https://github.com/agentram/xraykeeper-desk/releases/latest/download/ovpn-desk-linux-amd64.tar.gz" },
+      { system: "macOS ARM", href: "https://github.com/agentram/xraykeeper-desk/releases/latest/download/xraykeeper-desk-macos-arm64.tar.gz" },
+      { system: "macOS Intel", href: "https://github.com/agentram/xraykeeper-desk/releases/latest/download/xraykeeper-desk-macos-amd64.tar.gz" },
+      { system: "Windows x86-64", href: "https://github.com/agentram/xraykeeper-desk/releases/latest/download/xraykeeper-desk-windows-amd64.zip" },
+      { system: "Linux x86-64", href: "https://github.com/agentram/xraykeeper-desk/releases/latest/download/xraykeeper-desk-linux-amd64.tar.gz" },
     ],
     android: [
-      { system: "Android", href: "https://github.com/agentram/xraykeeper-android/releases/latest/download/o-tunnel-android.apk" },
+      { system: "Android", href: "https://github.com/agentram/xraykeeper-android/releases/latest/download/xraykeeper-tunnel-android.apk" },
     ],
   },
 };

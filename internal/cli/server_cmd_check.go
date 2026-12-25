@@ -154,7 +154,7 @@ func (a *App) trustServerHost(cmd *cobra.Command, host string, port int, expecte
 }
 func (a *App) newServerTestCmd() *cobra.Command {
 	var jsonOutput bool
-	cmd := &cobra.Command{Use: "test <server>", Short: "Check SSH access and server requirements", Args: cobra.ExactArgs(1), SilenceUsage: true, RunE: func(cmd *cobra.Command, args []string) error {
+	cmd := &cobra.Command{Use: "test <server>", Short: "Check SSH access and server requirements", Args: cobra.ExactArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
 		server, err := a.store.GetServerByName(a.ctx, args[0])
 		if err != nil {
 			return err
@@ -164,7 +164,7 @@ func (a *App) newServerTestCmd() *cobra.Command {
 			return err
 		}
 		if sshErr != nil {
-			return operations.ErrSSHAccessFailed
+			return accessFailure(sshErr)
 		}
 		if err := preflightError(report); err != nil {
 			return err
@@ -243,14 +243,24 @@ func (a *App) newServerSetSSHCmd() *cobra.Command {
 }
 
 func (a *App) verifySSHAccess(server model.Server) error {
+	return a.verifyLogin(sshFromServer(server))
+}
+
+func (a *App) verifyLogin(cfg ssh.Config) error {
 	// Prove access with a new connection: one that authenticated earlier in the same
 	// command or job says nothing about the current key, host key or account.
 	ctx := a.ctx
 	a.ctx = ssh.WithoutSudoHelper(ssh.WithoutMux(ctx))
 	defer func() { a.ctx = ctx }()
-	_, err := a.execRemote(a.newRunner("server.test"), sshFromServer(server), 20*time.Second, "set -e; command -v sh >/dev/null; if [ \"$(id -u)\" != 0 ] || command -v sudo >/dev/null 2>&1; then sudo -n true; fi; test -r /etc/os-release; uname -m")
-	if err != nil {
-		return fmt.Errorf("SSH_ACCESS_FAILED")
+	_, err := a.execRemote(a.newRunner("server.test"), cfg, 20*time.Second, "set -e; command -v sh >/dev/null; if [ \"$(id -u)\" != 0 ] || command -v sudo >/dev/null 2>&1; then sudo -n true; fi; test -r /etc/os-release; uname -m")
+	return accessFailure(err)
+}
+
+// accessFailure keeps the cause that ssh gave and names every other one a failed login.
+func accessFailure(err error) error {
+	var access *ssh.AccessError
+	if err == nil || errors.As(err, &access) {
+		return err
 	}
-	return nil
+	return fmt.Errorf("%w: %w", operations.ErrSSHAccessFailed, err)
 }

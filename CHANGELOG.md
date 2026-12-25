@@ -4,6 +4,24 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog and this repository uses plain semantic versions without a `v` prefix.
 
+## 2.1.0
+
+- `xraykeeper setup` takes you from an empty server to a QR code. It asks for the address and the name
+  of the first person, confirms the host key, checks and installs the server, and opens a site through
+  the new access. It can be stopped and started again, and shows every command that it runs (#146).
+- A server that came with a password needs no SSH key of yours: `setup` asks for the password once,
+  installs a new key and uses only the key afterwards. The password is not saved (#147).
+- Errors say what happened, what to do next and a code for the search, once and without the list of
+  flags. A misspelled command suggests the right one (#144).
+- ARM64 servers need no setting: XrayKeeper asks the server for its processor (#175).
+- `server set-domain` gives a server a domain after the installation.
+- The first installation stops when the server already runs XrayKeeper from another workspace, instead of
+  replacing its keys and ending the links of its users. User changes, `server set-host`, subscription
+  delivery and `server restore` leave such a server alone too.
+- A guide to [the first server](docs/first-server.md): size, ports and profile, verifying the download,
+  another computer, uninstalling. The client guides list the minimum version of each app (#149).
+- `xraykeeper completion` no longer creates an empty workspace.
+
 ## 2.0.0
 
 - OVPN is now XrayKeeper: the command `xraykeeper`, the settings `XRAYKEEPER_*`, the workspace

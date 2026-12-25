@@ -20,7 +20,7 @@ const (
 // Files and folders of a workspace that hold keys, users or history.
 var (
 	privateFiles = []string{"xraykeeper.db", "xraykeeper.db-wal", "xraykeeper.db-shm", "xraykeeper.db-journal", "secret.key", "known_hosts"}
-	privateDirs  = []string{"backups", "operations", "observations", "delivery", "secrets"}
+	privateDirs  = []string{"backups", "operations", "observations", "delivery", "secrets", "ssh"}
 )
 
 var unprotectedWarning sync.Once

@@ -2,7 +2,7 @@
 
 This guide shows how to connect with the personal `vless://` link or QR code that your administrator gave you.
 
-The project also has its own phone app. [Download XrayKeeper Tunnel for Android](https://github.com/agentram/xraykeeper-android/releases/latest/download/o-tunnel-android.apk); the version for iOS is in development. It accepts the same links and QR codes, and setup codes that start with `OT1:`. The steps below are for apps from other projects.
+The project also has its own phone app. [Download XrayKeeper Tunnel for Android](https://github.com/agentram/xraykeeper-android/releases/latest/download/xraykeeper-tunnel-android.apk); the version for iOS is in development. It accepts the same links and QR codes, and setup codes that start with `OT1:`. The steps below are for apps from other projects.
 
 ## Table of contents
 
@@ -44,6 +44,18 @@ Before installing, check:
 1. The link opens App Store, Google Play, or the official project GitHub repository.
 2. The app name and developer match the official source.
 3. You are not using APK/EXE files from third-party download aggregators.
+
+### Which version do you need
+
+Old versions import the link but do not connect. Update the app first if yours is older:
+
+| App | At least |
+| --- | --- |
+| v2rayNG, v2rayN, Streisand, Happ and other apps on Xray | a version with Xray core 26.3.27; the app shows it in the settings or on the About page |
+| Hiddify | 5.9.15 |
+| Apps on sing-box | sing-box 1.14.6 |
+| Apps on Mihomo | Mihomo 1.19.35 |
+| XrayKeeper Tunnel | any |
 
 <a id="en-section-2"></a>
 ## 2. What to ask from the administrator

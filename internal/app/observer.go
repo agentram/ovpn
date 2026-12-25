@@ -20,6 +20,7 @@ type DesktopService struct {
 	ReadService
 	observer  *observer.Controller
 	control   *operations.Service
+	access    accessInstaller
 	monitor   *deskmonitor.Controller
 	telemetry TelemetrySource
 }

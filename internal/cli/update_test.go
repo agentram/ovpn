@@ -15,11 +15,14 @@ import (
 	"time"
 
 	"xraykeeper/internal/defaults"
+	"xraykeeper/internal/deploy"
 	"xraykeeper/internal/doctor"
 	"xraykeeper/internal/model"
 	"xraykeeper/internal/operations"
 	"xraykeeper/internal/ssh"
+	"xraykeeper/internal/util"
 	"xraykeeper/internal/version"
+	"xraykeeper/internal/xraycfg"
 )
 
 // updateFixture is a deployed pool: main (alone), an entry and two pool servers behind it.
@@ -137,6 +140,14 @@ func (f *updateFixture) remoteExec(cfg ssh.Config, _ time.Duration, cmd string) 
 		replaced = replaced || strings.Contains(entry, "root@"+cfg.Host) && strings.Contains(entry, "up -d --force-recreate")
 	}
 	switch {
+	case cmd == deploy.OwnerCommand():
+		// After an upload the server has the configuration of this workspace.
+		for _, entry := range strings.Split(string(raw), "\n-") {
+			if strings.Contains(entry, "root@"+cfg.Host) && strings.Contains(entry, "/opt/xraykeeper/.incoming") {
+				return ssh.Result{Stdout: util.SHA256Bytes([]byte(xraycfg.NormalizeRealityKey(f.main.RealityPrivateKey))) + "\ninstalled\n"}, nil
+			}
+		}
+		return ssh.Result{Stdout: "none\n"}, nil
 	case cmd == runtimeVersionsCommand:
 		image := "ghcr.io/xtls/xray-core:26.7.28"
 		if replaced {
