@@ -38,6 +38,8 @@ The SSH calls of one command share one connection per server through OpenSSH con
 | Register host | `./ovpn server add ...` |
 | First deploy | `./ovpn server init <server>` |
 | Set REALITY client policy | `./ovpn server set-reality-min-client-version <server> <x.y.z\|default>` |
+| Check the REALITY target from both ends | `./ovpn server reality check <server> [--target <host>]` |
+| Find another REALITY target | `./ovpn server reality suggest <server>` |
 | Correct the country flag of client profiles | `./ovpn server set-country <server> <auto\|code\|none>` |
 | Normal deploy | `./ovpn deploy <server>` |
 | See which servers are behind this release | `./ovpn update` |
@@ -142,6 +144,16 @@ Cleanup defaults are conservative:
 `server init` installs the runtime on the new host with the stored keys and users. Add `--ssh-port` to `set-host` when the new host uses another SSH port. If the server delivers subscriptions and they cannot be copied to the new host, `init` stops before it installs the runtime there; repeat it, or add `--allow-empty-delivery`.
 
 If the domain is the old address itself, `--move-domain` is required and every user must refresh the subscription.
+
+### Check the REALITY target
+
+```bash
+./ovpn server reality check <server>
+./ovpn server reality check <server> --target www.example.com
+./ovpn server reality suggest <server>
+```
+
+`check` looks at one site from the server and from this computer, and fails when the site cannot be used. `suggest` compares the current target with known sites and prints the command that would change it. Both change nothing and accept `--json`. `--server-name` checks another SNI than the host of the target. See [how to choose a target](transports.md#check-a-target-and-choose-another-one).
 
 ### Serve subscriptions from a server
 

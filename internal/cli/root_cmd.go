@@ -18,6 +18,7 @@ import (
 	"ovpn/internal/logx"
 	"ovpn/internal/model"
 	"ovpn/internal/progress"
+	"ovpn/internal/realitytarget"
 	"ovpn/internal/ssh"
 	"ovpn/internal/store/local"
 	"ovpn/internal/util"
@@ -69,6 +70,8 @@ type App struct {
 	sleepHook  func(time.Duration)
 	// deliveryCheckHook replaces the HTTPS checks of the subscription service in tests.
 	deliveryCheckHook func(origin, link string) error
+	// realityCheckOptions points the REALITY target checks of this computer to local sites in tests.
+	realityCheckOptions realitytarget.Options
 	// verifiedProxyRoutes holds the backends an ha-apply entry deploy rendered. The entry's
 	// routes shrink to them only after the operation verifies the entry; until then they keep
 	// the union of the old and new backends.
