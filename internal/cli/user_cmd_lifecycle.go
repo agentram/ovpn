@@ -80,6 +80,9 @@ func (a *App) newUserAddCmd() *cobra.Command {
 					return err
 				}
 			}
+			if err := a.refuseUserLike(add.username, email); err != nil {
+				return err
+			}
 
 			for _, srv := range targets {
 				user := template

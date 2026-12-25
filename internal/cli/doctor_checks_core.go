@@ -361,7 +361,7 @@ func (a *App) checkXrayConfig(runner *ssh.Runner, cfg ssh.Config) doctor.Check {
 			Name:    "Xray config validation",
 			Status:  doctor.StatusFail,
 			Message: "xray config test failed",
-			Details: []string{err.Error()},
+			Details: []string{deploy.WithXrayOutput(err, res).Error()},
 			Hint:    "Run `ovpn config validate --server <server>` and fix xray config fields.",
 		}
 	}

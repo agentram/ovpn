@@ -340,6 +340,14 @@ func (d *deskControl) Prepare(ctx context.Context, request operations.Request) (
 				return operations.Plan{}, errors.New("USER_ASSIGNMENT_CONFLICT")
 			}
 		}
+		if action == "user.add" {
+			if e := validationApp.refuseUserLike(username, request.Values["email"]); e != nil {
+				if d.interactive {
+					return operations.Plan{}, errors.New("USER_ASSIGNMENT_CONFLICT")
+				}
+				return operations.Plan{}, e
+			}
+		}
 		if value := request.Values["uuid"]; value != "" {
 			if _, e := uuid.Parse(value); e != nil {
 				return operations.Plan{}, operations.ErrInvalid

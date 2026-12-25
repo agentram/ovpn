@@ -84,6 +84,11 @@ Xray 26.9.8 and later accept a REALITY connection only when the app sends a post
 | sing-box | 1.14.6 and later; Hiddify 5.9.15 and later |
 | Mihomo | with a link or subscription from OVPN 1.22.0 or later; before Mihomo 1.19.35 the link also needs `--fingerprint chrome` |
 
+A REALITY link that was created with `--fingerprint ios`, `android`, `edge`, `360`, `qq` or `randomized`
+stops working too, or works only sometimes. OVPN does not record which links had one, so
+`update apply` cannot warn about them: create a new link for these users. Links without the option and
+subscriptions are not affected.
+
 Most servers already refuse older apps. If yours lets them in, because you lowered
 `set-reality-min-client-version` or it runs an Xray from before July 2026, `update apply` stops
 and tells you. Then choose:

@@ -319,7 +319,8 @@ func DeployRemote(ctx context.Context, runner Runner, cfg ssh.Config) error {
 	xrayTestCmd := buildDeployXrayTestCommand(RemoteStageDir)
 	xrayCtx, cancelXray := ssh.TimeoutCtx(ctx, deployXrayValidateTimeout)
 	defer cancelXray()
-	if _, err := runner.Exec(xrayCtx, cfg, withRemoteTimeout(deployXrayValidateTimeout, xrayTestCmd)); err != nil {
+	if res, err := runner.Exec(xrayCtx, cfg, withRemoteTimeout(deployXrayValidateTimeout, xrayTestCmd)); err != nil {
+		err = WithXrayOutput(err, res)
 		if isXraySelfSNICertificatePermissionError(err.Error()) {
 			return fmt.Errorf("validate xray config in container on %s: %w; hint: rerun the Ansible security playbook with ovpn_camouflage_enabled=true to restore self-SNI certificate permissions (root:%d, directory 0750, private key 0640), then retry init or deploy", cfg.Host, err, XrayRuntimeGID)
 		}

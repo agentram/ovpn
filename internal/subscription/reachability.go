@@ -1,23 +1,26 @@
 package subscription
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 )
 
 // VerifyDelivery checks TLS, routing, and the published snapshot before a setup
-// code is issued. Credentials remain in the worker and redirects are rejected.
-func VerifyDelivery(ctx context.Context, origin, link string, expected []byte) error {
+// code is issued. Credentials remain in the worker and redirects are rejected. Any of the
+// expected answers is accepted: an older delivery service does not leave plain XHTTP out.
+func VerifyDelivery(ctx context.Context, origin, link string, expected ...[]byte) error {
 	if err := ValidateBaseURL(origin); err != nil {
 		return fmt.Errorf("DELIVERY_UNAVAILABLE")
 	}
 	client := deliveryClient()
 	defer client.CloseIdleConnections()
-	return verifyDelivery(ctx, origin, link, expected, client)
+	return verifyDelivery(ctx, origin, link, client, expected...)
 }
 
 func deliveryClient() *http.Client {
@@ -25,11 +28,11 @@ func deliveryClient() *http.Client {
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 }
 
-func verifyDelivery(ctx context.Context, origin, link string, expected []byte, client *http.Client) error {
+func verifyDelivery(ctx context.Context, origin, link string, client *http.Client, expected ...[]byte) error {
 	for _, target := range []struct {
-		url  string
-		body string
-	}{{strings.TrimSuffix(origin, "/") + "/health", "ok"}, {link, strings.TrimSpace(string(expected))}} {
+		url    string
+		bodies [][]byte
+	}{{strings.TrimSuffix(origin, "/") + "/health", [][]byte{[]byte("ok")}}, {link, expected}} {
 		request, err := http.NewRequestWithContext(ctx, http.MethodGet, target.url, nil)
 		if err != nil {
 			return fmt.Errorf("DELIVERY_UNAVAILABLE")
@@ -40,11 +43,17 @@ func verifyDelivery(ctx context.Context, origin, link string, expected []byte, c
 		}
 		body, err := io.ReadAll(io.LimitReader(response.Body, (1<<20)+1))
 		_ = response.Body.Close()
-		if err != nil || response.StatusCode != http.StatusOK || len(body) > (1<<20) || strings.TrimSpace(string(body)) != target.body {
+		if err != nil || response.StatusCode != http.StatusOK || len(body) > (1<<20) || !answers(target.bodies, body) {
 			return fmt.Errorf("DELIVERY_UNAVAILABLE")
 		}
 	}
 	return nil
+}
+
+func answers(expected [][]byte, body []byte) bool {
+	return slices.ContainsFunc(expected, func(want []byte) bool {
+		return bytes.Equal(bytes.TrimSpace(want), bytes.TrimSpace(body))
+	})
 }
 
 // VerifySubscriptionRoute checks the HTTPS subscription handler before publishing.
