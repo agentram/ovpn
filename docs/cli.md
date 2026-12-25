@@ -51,6 +51,7 @@ The SSH calls of one command share one connection per server through OpenSSH con
 | Restart runtime | `./ovpn restart <server>` |
 | Backup runtime | `./ovpn server backup <server>` |
 | Verify and update SSH settings | `./ovpn server set-ssh <server> --ssh-user <user> --ssh-identity <path>` |
+| List backups and their reasons | `./ovpn server backup list <server>` |
 | Restore runtime | `./ovpn server restore <server> --remote-path /opt/ovpn-backups/<archive>.tgz` |
 | Cleanup runtime | `./ovpn server cleanup <server> --confirm CLEANUP` |
 | Move a server to a new address | `./ovpn server set-host <server> --host <new-address> --trust-fingerprint <SHA256:...>` |
@@ -110,7 +111,7 @@ Back up before risky work:
 
 ```bash
 ./ovpn server backup <server>
-ls -lah ~/.ovpn/backups
+./ovpn server backup list <server>
 ```
 
 Cleanup is destructive and requires an explicit token:

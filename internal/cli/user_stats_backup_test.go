@@ -222,7 +222,7 @@ func TestServerBackupRestoreCommandsUseDryRunRunner(t *testing.T) {
 	if err != nil {
 		t.Fatalf("server backup: %v", err)
 	}
-	if !strings.Contains(stdout, "remote backup: /opt/ovpn-backups/main-") || !strings.Contains(stdout, "dry-run: no local backup created or recorded") {
+	if !strings.Contains(stdout, "remote backup: /opt/ovpn-backups/manual.main-") || !strings.Contains(stdout, "dry-run: no local backup created or recorded") {
 		t.Fatalf("unexpected backup output:\n%s", stdout)
 	}
 	remotePath := strings.TrimSpace(strings.SplitN(strings.SplitN(stdout, "remote backup: ", 2)[1], "\n", 2)[0])

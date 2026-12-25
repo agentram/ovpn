@@ -485,12 +485,12 @@ func (d *deskControl) Backup(ctx context.Context, p operations.Plan, target oper
 	}
 	if p.Action == "server.restore" {
 		// The remote restore validates and stages its source before any remote backup.
-		_, _, err := backup.LocalBackup(d.dataDir, filepath.Join(d.dataDir, "backups"))
+		_, _, err := backup.LocalBackup(d.dataDir, filepath.Join(d.dataDir, "backups"), backupReason(p.Action))
 		return err
 	}
 	if !remoteMutation(p.Action) {
 		if p.Action == "user.reconcile" || p.Action == "server.add" || strings.HasPrefix(p.Action, "server.profile.") || strings.HasPrefix(p.Action, "server.backend.") || strings.HasPrefix(p.Action, "server.set-") {
-			_, _, err := backup.LocalBackup(d.dataDir, filepath.Join(d.dataDir, "backups"))
+			_, _, err := backup.LocalBackup(d.dataDir, filepath.Join(d.dataDir, "backups"), backupReason(p.Action))
 			return err
 		}
 		return nil
@@ -516,7 +516,7 @@ func (d *deskControl) Backup(ctx context.Context, p operations.Plan, target oper
 			return e
 		}
 		if strings.TrimSpace(state.Stdout) == "absent" {
-			_, _, e := backup.LocalBackup(d.dataDir, filepath.Join(d.dataDir, "backups"))
+			_, _, e := backup.LocalBackup(d.dataDir, filepath.Join(d.dataDir, "backups"), backupReason(p.Action))
 			return e
 		}
 		if strings.TrimSpace(state.Stdout) != "present" {
@@ -532,19 +532,9 @@ func (d *deskControl) Backup(ctx context.Context, p operations.Plan, target oper
 		a.say(server.Name, "creating a backup")
 	}
 
-	cmd := a.newServerBackupCmd()
-	if err := cmd.RunE(cmd, []string{server.Name}); err != nil {
+	record, err := a.backupServer(server.Name, backupReason(p.Action))
+	if err != nil {
 		return err
-	}
-	records, err := a.store.ListBackupRecords(ctx, server.ID)
-	if err != nil || len(records) == 0 {
-		return errors.New("BACKUP_FAILED")
-	}
-	record := records[len(records)-1]
-	for _, candidate := range records {
-		if candidate.CreatedAt.After(record.CreatedAt) {
-			record = candidate
-		}
 	}
 	sum, err := util.SHA256File(record.Path)
 	if err != nil || sum != record.SHA256 {

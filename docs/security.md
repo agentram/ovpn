@@ -229,8 +229,7 @@ export OVPN_TELEGRAM_BOT_HOST_PORT=19002
 
 ## Capacity and retention defaults
 
-- Remote server backup archives: keep latest `7`.
-- Local backup archives: keep latest `7`.
+- Backup archives: at most `21` on each server and `21` in the workspace; see [which backups are kept](upgrades.md#which-backups-are-kept).
 - Remote pre-deploy snapshots (`ovpn-*`): keep latest `7`.
 - Prometheus data: see [monitoring runtime defaults](monitoring.md#start-and-check), sized for hosts with 1 GB of memory.
 

@@ -179,9 +179,11 @@ The maintenance playbook must not reboot the host. If `/var/run/reboot-required`
 
 ## Rollback runbook
 
-`ovpn update apply` rolls back by itself. To return a server to an earlier backup by hand:
+`ovpn update apply` rolls back by itself. To return a server to an earlier backup by hand, find the
+archive in the list and restore it:
 
 ```bash
+./ovpn server backup list <server>
 ./ovpn server restore <server> --remote-path /opt/ovpn-backups/<archive>.tgz
 ./ovpn doctor <server>
 ```
@@ -193,6 +195,24 @@ Managed subscriptions keep the profiles of the last verified deploy. If the arch
 than that deploy, those profiles and access changes made since the archive apply again only
 after the next deploy. Users disabled, expired or blocked locally stay out of subscriptions.
 A server removed with `server cleanup` returns to subscriptions only after a deploy.
+
+### Which backups are kept
+
+OVPN makes a backup before each change of a server or a user, on the server in `/opt/ovpn-backups` and
+of the workspace in `~/.ovpn/backups`. Each place keeps:
+
+- the last 7 from before user changes, restarts, and changes of monitoring or debug recording;
+- the last 7 of all others: updates, deploys, restores, changes of server settings and backups made by hand;
+- the latest one from before an update;
+- the latest one of each of the last 7 days.
+
+That is at most 21 archives. The reason is the first word of the file name on the server, for example
+`update.<server>-<time>.tgz`, and follows `ovpn-` in the workspace. Backups from before 1.24.0 have no
+reason: the list shows `not recorded`, and they count with the updates. An older OVPN that manages the
+same server does not remove the new archives.
+
+In addition, each deploy copies the previous server files to `/opt/ovpn-backups/ovpn-<time>`; the last
+7 copies stay.
 
 ## Decommission runbook
 

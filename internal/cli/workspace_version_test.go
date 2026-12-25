@@ -44,7 +44,7 @@ func TestNewerWorkspaceIsRefusedByCommandsAndTheWorker(t *testing.T) {
 	if err := a.store.Close(); err != nil {
 		t.Fatal(err)
 	}
-	archive, _, err := backup.LocalBackup(dir, filepath.Join(dir, "backups"))
+	archive, _, err := backup.LocalBackup(dir, filepath.Join(dir, "backups"), backup.ReasonManual)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,7 +57,7 @@ func TestNewerWorkspaceIsRefusedByCommandsAndTheWorker(t *testing.T) {
 	}
 
 	makeWorkspaceNewer(t, dir)
-	if archive, _, err = backup.LocalBackup(dir, filepath.Join(dir, "backups")); err != nil {
+	if archive, _, err = backup.LocalBackup(dir, filepath.Join(dir, "backups"), backup.ReasonManual); err != nil {
 		t.Fatal(err)
 	}
 	restored = filepath.Join(t.TempDir(), "newer")

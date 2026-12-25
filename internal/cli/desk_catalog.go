@@ -14,7 +14,7 @@ import (
 var deskAreas = map[string]string{"user": "users", "subscription": "users", "server": "servers", "deploy": "servers", "restart": "servers", "update": "servers", "config": "servers", "stats": "overview", "doctor": "servers", "observe": "activity", "version": "settings"}
 var deskRead = map[string]bool{
 	"subscription.list": true,
-	"server.inspect":    true, "server.test": true, "server.list": true, "server.status": true, "server.profile.list": true, "server.backend.list": true, "server.logs": true, "server.monitor.status": true,
+	"server.inspect":    true, "server.test": true, "server.backup.list": true, "server.list": true, "server.status": true, "server.profile.list": true, "server.backend.list": true, "server.logs": true, "server.monitor.status": true,
 	"user.list": true, "user.show": true, "user.top": true, "user.link": true, "user.diagnose": true, "user.debug.list": true, "user.debug.show": true, "user.plan": true, "user.probe": true,
 	"stats": true, "stats.user": true, "config.render": true, "config.validate": true, "doctor": true, "update": true, "observe.status": true, "version": true, "subscription.serve": true, "observe.run": true,
 }
@@ -27,7 +27,7 @@ var deskTitles = map[string]string{
 	"user.link": "Show connection link", "user.qr": "Save QR image", "user.export": "Export access", "user.reconcile": "Repair user records", "user.plan": "Review access change", "user.show": "User details", "user.list": "Users", "user.top": "Traffic leaders", "user.probe": "Check connection", "user.diagnose": "Explain connection problem",
 	"user.debug.start": "Start detailed recording", "user.debug.stop": "Stop detailed recording", "user.debug.list": "Active recordings", "user.debug.show": "Connection recording",
 	"user.subscription.export": "Export profile list", "user.subscription.publish": "Publish profile list", "subscription.invite": "Create setup code", "subscription.revoke": "Revoke profile updates", "subscription.serve": "Start profile delivery",
-	"server.ha-apply": "Apply HA configuration", "server.inspect": "Check server address", "server.test": "Check SSH access", "server.add": "Add server", "server.init": "Install OVPN", "server.list": "Servers", "server.status": "Check services", "server.backup": "Create backup", "server.restore": "Restore backup", "server.cleanup": "Remove OVPN from server", "server.logs": "View logs",
+	"server.ha-apply": "Apply HA configuration", "server.inspect": "Check server address", "server.test": "Check SSH access", "server.add": "Add server", "server.init": "Install OVPN", "server.list": "Servers", "server.status": "Check services", "server.backup": "Create backup", "server.backup.list": "Backups", "server.restore": "Restore backup", "server.cleanup": "Remove OVPN from server", "server.logs": "View logs",
 	"server.set-ssh": "Update SSH access", "server.set-host": "Change server address", "server.remove": "Remove server from OVPN", "server.set-xray-version": "Change Xray version", "server.set-reality-target": "Change connection destination", "server.set-reality-min-client-version": "Set client compatibility", "server.set-country": "Set server country",
 	"server.profile.list": "Connection methods", "server.profile.enable": "Enable connection method", "server.profile.disable": "Disable connection method", "server.profile.switch": "Choose default connection method",
 	"server.backend.attach": "Add backend", "server.backend.detach": "Remove backend", "server.backend.list": "Backend pool",
