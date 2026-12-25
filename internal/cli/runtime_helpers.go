@@ -55,6 +55,9 @@ func (a *App) deployServer(srv model.Server, bootstrap bool) (err error) {
 		})
 	}()
 
+	if err := a.checkUserNames(srv); err != nil {
+		return fmt.Errorf("nothing was changed on %s: %w", srv.Name, err)
+	}
 	// Fingerprint the settings this deploy starts from, before anything else can
 	// change them. A concurrent edit then reads as pending, never as applied.
 	settingsHash, hashErr := a.store.DeploySettingsHash(a.ctx, srv)
@@ -475,6 +478,7 @@ func (a *App) persistConfig(srv model.Server) error {
 	if err != nil {
 		return err
 	}
+	users = a.startableUsers(srv, users)
 	spec, err := a.buildXraySpec(srv, users)
 	if err != nil {
 		return err
@@ -735,7 +739,13 @@ func (a *App) applyRuntimeUser(srv model.Server, user model.User, enable bool) e
 func (a *App) applyRuntimeUserNow(srv model.Server, user model.User, enable bool) error {
 	inboundTags := runtimeInboundTagsForServer(srv)
 	path := "/runtime/user/remove"
-	if enable {
+	var pair *model.User
+	if !enable {
+		var err error
+		if pair, err = a.pairOf(srv, user); err != nil {
+			return err
+		}
+	} else {
 		blockedByQuota, err := a.isUserBlockedByQuota(srv, user.Email)
 		if err != nil {
 			return err
@@ -748,6 +758,9 @@ func (a *App) applyRuntimeUserNow(srv model.Server, user model.User, enable bool
 	calls := make([]agentPost, 0, len(inboundTags))
 	for _, inboundTag := range inboundTags {
 		calls = append(calls, agentPost{path, map[string]string{"email": user.Email, "uuid": user.UUID, "inbound_tag": inboundTag}})
+		if pair != nil {
+			calls = append(calls, agentPost{"/runtime/user/add", map[string]string{"email": pair.Email, "uuid": pair.UUID, "inbound_tag": inboundTag}})
+		}
 	}
 	a.log().Debug("applying runtime user operation", "server", srv.Name, "host", srv.Host, "username", user.Username, "email", user.Email, "inbounds", strings.Join(inboundTags, ","), "operation", path)
 	// Runtime operations are a best-effort fast path. If one inbound fails after earlier inbounds changed,

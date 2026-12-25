@@ -183,6 +183,8 @@ Create with expiry and metadata:
 ```
 
 When `--email` is omitted, the stable identity is `username@global`.
+
+Xray ignores letter case, so `alice` and `Alice` are one user for it. `user add` refuses a name or an email that differs from an existing one only in case.
 The email field is used by Xray stats and diagnostics, so keep it stable across servers.
 
 Show and list users on one server:
