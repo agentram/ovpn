@@ -21,6 +21,7 @@ type fakeXray struct {
 	config   map[string][]string
 	live     map[string]map[string]bool
 	uuids    map[string]string
+	adds     int
 	counters map[string]int64
 }
 
@@ -52,6 +53,7 @@ func (x *fakeXray) AddUser(_ context.Context, tag, email, uuid string) error {
 		x.uuids = map[string]string{}
 	}
 	x.uuids[email] = uuid
+	x.adds++
 	return nil
 }
 
@@ -311,6 +313,34 @@ func TestUnblockedUserComesBackAfterXrayRestart(t *testing.T) {
 		t.Fatalf("the old identity is still active: %v", xray.uuids)
 	}
 
+	// The users arrive before the limits: a removed user still has a limit then.
+	if err := store.ReplaceUserPolicies(ctx, []model.UserPolicy{{Username: "bob", Email: bob, UUID: "uuid-b", InboundTag: tag, Enabled: true}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := xray.RemoveUser(ctx, tag, alice); err != nil {
+		t.Fatal(err)
+	}
+	enforce(later)
+	if xray.has(alice) {
+		t.Fatal("a removed user came back before the limits arrived")
+	}
+	setUsers(nil, true)
+	enforce(later)
+
+	// Over the limit again, and then a new identity: it must stay blocked.
+	if err := store.AddDelta(ctx, alice, 100, 0, later); err != nil {
+		t.Fatal(err)
+	}
+	enforce(later.Add(time.Hour))
+	if err := store.ReplaceQuotaPolicies(ctx, policies); err != nil {
+		t.Fatal(err)
+	}
+	adds := xray.adds
+	enforce(later.Add(time.Hour))
+	if xray.has(alice) || xray.adds != adds {
+		t.Fatal("a user over the limit was added with a new identity")
+	}
+
 	if err := store.ReplaceQuotaPolicies(ctx, policies[1:]); err != nil {
 		t.Fatal(err)
 	}
@@ -340,7 +370,10 @@ func TestMissingInboundDoesNotStopTheEnforcement(t *testing.T) {
 		t.Fatal(err)
 	}
 	past := time.Now().Add(-time.Hour)
-	if err := store.ReplaceUserPolicies(ctx, []model.UserPolicy{{Username: "bob", Email: bob, UUID: "uuid-b", InboundTag: tag, Enabled: true, ExpiryAt: &past}}); err != nil {
+	if err := store.ReplaceUserPolicies(ctx, []model.UserPolicy{
+		{Username: "alice", Email: alice, UUID: "uuid-a", InboundTag: tag, Enabled: true},
+		{Username: "bob", Email: bob, UUID: "uuid-b", InboundTag: tag, Enabled: true, ExpiryAt: &past},
+	}); err != nil {
 		t.Fatal(err)
 	}
 	xray := newFakeXray(map[string][]string{tag: {bob}})

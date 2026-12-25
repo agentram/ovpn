@@ -82,9 +82,14 @@ func (q *QuotaEnforcer) Enforce(ctx context.Context, now time.Time) error {
 	if err != nil {
 		return err
 	}
-	inactive := map[string]bool{}
+	active := map[string]bool{}
 	for _, u := range users {
-		inactive[u.Email] = inactive[u.Email] || !model.IsEffectivelyEnabled(u.Enabled, u.ExpiryAt, windowEnd)
+		active[u.Email] = model.IsEffectivelyEnabled(u.Enabled, u.ExpiryAt, windowEnd)
+	}
+	inactive := map[string]bool{}
+	for _, p := range policies {
+		// The CLI sends the users before the limits, so a removed user can still have a limit here.
+		inactive[p.Email] = len(users) > 0 && !active[p.Email]
 	}
 
 	blockedEmails := map[string]bool{}
@@ -246,11 +251,10 @@ func (q *QuotaEnforcer) dropRemoved(ctx context.Context, policies []model.QuotaU
 		if now != "" && !inactive[id.email] {
 			// Records the new UUID.
 			if err := q.runtimeAdd(ctx, id.inboundTag, id.email, now); err != nil {
+				q.kept[id] = uuid // for the next run
 				firstErr = combineFirst(firstErr, fmt.Errorf("replace %s: %w", id.email, err))
 			}
-			continue
 		}
-		delete(q.kept, id)
 	}
 	return firstErr
 }
@@ -268,6 +272,7 @@ func (q *QuotaEnforcer) runtimeRemove(ctx context.Context, inboundTag, email str
 		q.recordEvent("block", "error")
 		return err
 	}
+	delete(q.kept, runtimeIdentity{inboundTag, email})
 	return nil
 }
 

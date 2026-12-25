@@ -156,6 +156,7 @@ back_() {
   [ -e "$kept/stopped" ] || stop_ "OVPN was not stopped by this script; nothing was changed"
   : >"$kept/moving"
   say "stopping XrayKeeper"
+  keep_volume=""
   # An installation that lost its operator can still be creating containers: without its files it stops.
   if [ -e "$new" ]; then
     aside="$kept/unused-$(date +%s)"
@@ -177,6 +178,7 @@ back_() {
         : >"$kept/counted"
       else
         failed "traffic counters"
+        keep_volume=1
       fi
       rm -rf "$to/.back"
     fi
@@ -184,7 +186,7 @@ back_() {
   # A certificate can be renewed after the move.
   if [ -d "$new/certs" ] && [ -d "$old/certs" ]; then cp -au "$new/certs/." "$old/certs/" || failed certificates; fi
   if [ -d "$new/delivery/invites" ] && [ -d "$old/delivery/invites" ]; then
-    cp -a "$new/delivery/invites/." "$old/delivery/invites/" || failed "device activations"
+    cp -au "$new/delivery/invites/." "$old/delivery/invites/" || failed "device activations"
   fi
   say "starting OVPN"
   scale=""
@@ -199,7 +201,7 @@ back_() {
     if tar -xzf "$kept/host-files.tgz" -C /; then host_files xraykeeper | xargs -r rm -f; else failed "host settings"; fi
   fi
   timers on ovpn || failed timers
-  if docker volume inspect xraykeeper_xraykeeper-agent-data >/dev/null 2>&1; then
+  if [ -z "$keep_volume" ] && docker volume inspect xraykeeper_xraykeeper-agent-data >/dev/null 2>&1; then
     docker volume rm xraykeeper_xraykeeper-agent-data || failed "the new volume"
   fi
   if [ -n "$problems" ]; then stop_ "OVPN runs, but this was not finished:$problems. Fix the cause and run --back again"; fi

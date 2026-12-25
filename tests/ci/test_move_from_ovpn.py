@@ -225,6 +225,24 @@ class ServerScriptTest(unittest.TestCase):
         self.assertNotEqual(self.run_script("back")[0], 0)
         self.assertEqual(self.run_script("switch")[0], 0)
 
+    def test_counters_that_could_not_be_copied_are_kept(self):
+        self.assertEqual(self.run_script("switch")[0], 0)
+        self.install()
+        self.run_script("finish")
+        data = self.root / "stub/volumes/xraykeeper_xraykeeper-agent-data/stats.db"
+        data.write_text("more")
+        real = self.script
+        self.script = real.replace('if mkdir "$to/.back" && cp', 'if false && cp')
+        self.assertNotEqual(self.script, real)
+        code, out = self.run_script("back")
+        self.assertNotEqual(code, 0)
+        self.assertIn("traffic counters", out)
+        self.assertIn("ovpn-xray", self.read("stub/running"))
+        self.assertEqual(data.read_text(), "more")
+        self.script = real
+        self.assertEqual(self.run_script("back")[0], 0)
+        self.assertEqual(self.read("stub/volumes/ovpn_ovpn-agent-data/stats.db"), "more")
+
     def test_interrupted_stop_can_be_repaired(self):
         self.assertNotEqual(self.run_script("switch", STOP_FAILS="1")[0], 0)
         self.assertEqual(self.run_script("state"), (0, "interrupted"))
@@ -244,6 +262,7 @@ class ServerScriptTest(unittest.TestCase):
         self.assertIn("the new volume", out)
         self.assertIn("ovpn-xray", self.read("stub/running"))
         self.assertEqual(self.run_script("state"), (0, "interrupted"))
+        self.assertTrue(data.is_file())
         # OVPN counts again since then: a second run must not replace its counters.
         (self.root / "stub/volumes/ovpn_ovpn-agent-data/stats.db").write_text("even more")
         self.assertEqual(self.run_script("back")[0], 0)
