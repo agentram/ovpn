@@ -15,13 +15,20 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-4c7dff" alt="License: Apache-2.0"></a>
 </p>
 
-**Run your own VPN on your own server.** XrayKeeper installs [Xray](https://github.com/XTLS/Xray-core) (VLESS + REALITY) on a Linux host over SSH, gives each person a link or QR code, and helps you check, back up and restore the server.
+**Run your own VPN on your own server.** XrayKeeper installs [Xray](https://github.com/XTLS/Xray-core) (VLESS + REALITY) on a Linux host over SSH, gives each person a link or QR code, and helps you check, back up and restore the server. One command takes you from an empty server to a working QR code.
 
 Xray is the VPN server program. VLESS is its protocol, and REALITY makes the traffic look like a visit to an ordinary HTTPS site.
 
 There is no web panel to expose and no account to create: servers, users and keys are kept on your computer.
 
-[Quick start](#quick-start) · [Documentation](docs/README.md) · [Client setup](docs/clients.md) · [Project site](https://agentram.github.io/xraykeeper/) · [Release 2.0.0](https://github.com/agentram/xraykeeper/releases/tag/2.0.0)
+[Quick start](#quick-start) · [Try it in the browser](https://agentram.github.io/xraykeeper/demo/) · [Documentation](docs/README.md) · [Client setup](docs/clients.md) · [Project site](https://agentram.github.io/xraykeeper/) · [Release 2.1.0](https://github.com/agentram/xraykeeper/releases/tag/2.1.0)
+
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/images/quick-start-light.svg">
+  <img src="docs/images/quick-start-dark.svg" alt="Terminal: one command sets up a server, tests it and shows a QR code for the first person">
+</picture>
+
+*From an empty server to a QR code, with sample names and shortened output.*
 
 ## How it works
 
@@ -35,13 +42,6 @@ flowchart LR
 
 The list of servers, users and keys stays on your computer in `~/.xraykeeper`.
 
-<picture>
-  <source media="(prefers-color-scheme: light)" srcset="docs/images/quick-start-light.svg">
-  <img src="docs/images/quick-start-dark.svg" alt="Terminal: add a server, install it, check it, add a user and get a link with a QR code">
-</picture>
-
-*From an empty server to a QR code, with sample names and shortened output.*
-
 ## Is it for you?
 
 **Choose XrayKeeper if** you want:
@@ -53,6 +53,10 @@ The list of servers, users and keys stays on your computer in `~/.xraykeeper`.
 
 **Limits:** there is no speed limit per person, and the state is on one computer: back up `~/.xraykeeper`.
 
+![XrayKeeper Desk overview with demo servers and users](docs/images/desk-overview.png)
+
+*XrayKeeper Desk with demo data. It uses the same servers and users as the command line.*
+
 ## The XrayKeeper projects
 
 | Project | What it is for |
@@ -63,16 +67,12 @@ The list of servers, users and keys stays on your computer in `~/.xraykeeper`.
 
 You need only Core. Your users can keep their VPN app: XrayKeeper creates standard VLESS links and [subscriptions](docs/subscriptions.md) that any app with VLESS support accepts ([client guide](docs/clients.md)). A subscription is one link for all servers; the app refreshes the list by itself when you add or replace a server.
 
-![XrayKeeper Desk overview with demo servers and users](docs/images/desk-overview.png)
-
-*XrayKeeper Desk with demo data. It uses the same servers and users as the command line.*
-
 ## What you need
 
 - A computer with macOS, Linux or Windows. Docker is not needed on it.
-- A clean server with Debian `12+` or Ubuntu `22.04+` and SSH key access. The user must be `root` or have passwordless `sudo`.
-- Port `443/tcp` free on the server and open in the firewall: allow incoming TCP 443 in the provider's panel, and run `sudo ufw allow 443/tcp` if the server uses `ufw`. If a network blocks this port, [another profile](docs/transports.md) uses its own.
-- A domain name that points to the server. No domain yet? Use the IP address of the server in its place for a first try; [subscriptions](docs/subscriptions.md) and the [TLS profile](docs/transports.md) need a domain.
+- A clean server with Debian `12+` or Ubuntu `22.04+`, x86-64 or ARM64, and its `root` password or SSH key. The smallest plan of most providers is enough: see [choose a server](docs/first-server.md#choose-a-server).
+- Port `443/tcp` open: allow incoming TCP 443 in the provider's panel if it has a firewall.
+- A domain name is optional. [Subscriptions](docs/subscriptions.md) and the [TLS profile](docs/transports.md) need one; you can [add it later](docs/first-server.md#add-a-domain-later).
 
 ## Quick start
 
@@ -103,56 +103,37 @@ tar -xf xraykeeper-windows-amd64.zip
 ./xraykeeper version
 ```
 
-The result is one program that needs nothing else on your computer except `ssh`, which all three systems have. In PowerShell, write the commands below on one line without `\`, and use `$HOME` instead of `~`.
+The result is one program that needs nothing else on your computer except `ssh`, which all three systems have. 
 
 The files are not signed by Apple or Microsoft: if the system refuses to open one, see [the program does not start](docs/troubleshooting.md#the-program-does-not-start). You can also [build it from source](docs/upgrades.md#build-from-source).
 
-### 2. Check that you can reach the server
+The [files can be verified](docs/first-server.md#verify-the-download) before you run them.
+
+### 2. Set up the server
 
 ```bash
-ssh -i <ssh-private-key> root@<server-ip>
+./xraykeeper setup
 ```
 
-No key yet? Run `ssh-keygen -t ed25519` and add the contents of `~/.ssh/id_ed25519.pub` in your provider's console; the private key is `~/.ssh/id_ed25519`. If the key has a passphrase, run `ssh-add ~/.ssh/id_ed25519` first, because XrayKeeper cannot ask for it. On Windows, start the agent first in PowerShell as administrator: `Set-Service ssh-agent -StartupType Automatic; Start-Service ssh-agent`.
+It asks for the address of the server and the name of the first person, then:
 
-On the first connection, compare the fingerprint with the one in your provider's console, accept it and log out. XrayKeeper refuses servers whose key is not known.
+1. shows the fingerprint of the server, so you can compare it with the one in your provider's console;
+2. logs in with your SSH key, or asks for the password once and installs a key;
+3. checks the server, installs Docker if it is missing, and starts the VPN;
+4. creates access for the first person and opens a site through it;
+5. shows a personal `vless://` link and a QR code. Both are secrets: anyone who has them can use the VPN as this person.
 
-### 3. Install the server
+It prints every command that it runs. You can stop it and start it again. Would you rather run each step yourself? See [step by step](docs/first-server.md#step-by-step).
 
-Replace the values in angle brackets, for example `--name home --host 203.0.113.10 --domain vpn.example.com --ssh-identity ~/.ssh/id_ed25519`. The name is yours to choose; use the same one wherever you see `<server>`.
+### 3. Connect
 
-```bash
-./xraykeeper server add \
-  --name <server> \
-  --host <server-ip> \
-  --domain <domain> \
-  --ssh-user root \
-  --ssh-identity <ssh-private-key>
+Scan the QR code or paste the link in a client app, connect and open any website. The [client guide](docs/clients.md) ([Russian](docs/clients-ru.md)) shows each step for iOS, Android, Windows and macOS.
 
-./xraykeeper server test <server>
-./xraykeeper server init <server>
-./xraykeeper doctor <server>
-```
-
-`server add` only saves the server on your computer. `server test` checks that XrayKeeper can be installed there and says what to fix. `server init` installs Docker if it is missing and starts the VPN. `doctor` checks the result: no line should say `FAIL`.
-
-### 4. Create access for a person
+For the next person:
 
 ```bash
 ./xraykeeper user add --username <user>
 ./xraykeeper user link --server <server> --username <user>
-```
-
-You get a personal `vless://` link and a QR code in the terminal. Both are secrets: anyone who has them can use the VPN as this person.
-
-### 5. Connect
-
-Scan the QR code or paste the link in a client app, connect and open any website. The [client guide](docs/clients.md) ([Russian](docs/clients-ru.md)) shows each step for iOS, Android, Windows and macOS.
-
-You can also test the same access from your computer, without a client app:
-
-```bash
-./xraykeeper user probe --server <server> --username <user>
 ```
 
 Something does not work? See [troubleshooting](docs/troubleshooting.md).

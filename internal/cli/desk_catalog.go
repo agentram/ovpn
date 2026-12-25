@@ -28,7 +28,7 @@ var deskTitles = map[string]string{
 	"user.debug.start": "Start detailed recording", "user.debug.stop": "Stop detailed recording", "user.debug.list": "Active recordings", "user.debug.show": "Connection recording",
 	"user.subscription.export": "Export profile list", "user.subscription.publish": "Publish profile list", "subscription.invite": "Create setup code", "subscription.revoke": "Revoke profile updates", "subscription.serve": "Start profile delivery",
 	"server.ha-apply": "Apply HA configuration", "server.inspect": "Check server address", "server.test": "Check SSH access", "server.add": "Add server", "server.init": "Install XrayKeeper", "server.list": "Servers", "server.status": "Check services", "server.backup": "Create backup", "server.backup.list": "Backups", "server.restore": "Restore backup", "server.cleanup": "Remove XrayKeeper from server", "server.logs": "View logs",
-	"server.set-ssh": "Update SSH access", "server.set-host": "Change server address", "server.remove": "Remove server from XrayKeeper", "server.disable": "Take server out of use", "server.enable": "Take server into use", "server.set-xray-version": "Change Xray version", "server.set-reality-target": "Change connection destination", "server.set-reality-min-client-version": "Set client compatibility", "server.reality.check": "Check connection destination", "server.reality.suggest": "Suggest connection destination", "server.set-country": "Set server country",
+	"server.set-ssh": "Update SSH access", "server.set-host": "Change server address", "server.remove": "Remove server from XrayKeeper", "server.disable": "Take server out of use", "server.enable": "Take server into use", "server.set-xray-version": "Change Xray version", "server.set-reality-target": "Change connection destination", "server.set-reality-min-client-version": "Set client compatibility", "server.reality.check": "Check connection destination", "server.reality.suggest": "Suggest connection destination", "server.set-country": "Set server country", "server.set-domain": "Set server domain",
 	"server.profile.list": "Connection methods", "server.profile.enable": "Enable connection method", "server.profile.disable": "Disable connection method", "server.profile.switch": "Choose default connection method",
 	"server.backend.attach": "Add backend", "server.backend.detach": "Remove backend", "server.backend.list": "Backend pool",
 	"server.monitor.up": "Enable server monitoring", "server.monitor.down": "Stop server monitoring", "server.monitor.status": "Monitoring status", "server.monitor.telegram-setup": "Set up Telegram alerts",
@@ -53,7 +53,7 @@ func commandCatalog(root *cobra.Command) []operations.Action {
 	result := []operations.Action{}
 	var walk func(*cobra.Command)
 	walk = func(cmd *cobra.Command) {
-		if cmd.RunE != nil && cmd.Name() != "machine" {
+		if cmd.RunE != nil && cmd.Name() != "machine" && cmd.Name() != "setup" {
 			id := actionID(cmd)
 			title := deskTitles[id]
 			if title == "" {

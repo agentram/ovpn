@@ -576,26 +576,12 @@
               <div class="copy"><pre tabindex="0"><code>mkdir -p xraykeeper-cli &amp;&amp; cd xraykeeper-cli
 curl -fL https://github.com/agentram/xraykeeper/releases/latest/download/xraykeeper-macos-arm64.tar.gz | tar -xz
 ./xraykeeper version</code></pre></div>
-              <p>以上命令适用于 Apple 芯片的 Mac。其他电脑请通过按钮下载对应文件并解压。在 Windows 的 PowerShell 中，请把下面的命令写成一行，不要使用 <code>\</code>。也可以<a href="doc.html?doc=upgrades.md#build-from-source">从源代码编译</a>。</p>
+              <p>以上命令适用于 Apple 芯片的 Mac。其他电脑请通过按钮下载对应文件并解压。也可以<a href="doc.html?doc=upgrades.md#build-from-source">从源代码编译</a>。</p>
             </li>
             <li>
-              <h3>安装服务器</h3>
-              <div class="copy"><pre tabindex="0"><code>./xraykeeper server add \
-  --name &lt;server&gt; \
-  --host &lt;server-ip&gt; \
-  --domain &lt;domain&gt; \
-  --ssh-user root \
-  --ssh-port 22 \
-  --ssh-identity &lt;ssh-private-key&gt;
-./xraykeeper server init &lt;server&gt;
-./xraykeeper doctor &lt;server&gt;</code></pre></div>
-            </li>
-            <li>
-              <h3>添加用户</h3>
-              <div class="copy"><pre tabindex="0"><code>./xraykeeper user add --username &lt;user&gt;
-./xraykeeper user link \
-  --server &lt;server&gt; \
-  --username &lt;user&gt;</code></pre></div>
+              <h3>设置服务器</h3>
+              <div class="copy"><pre tabindex="0"><code>./xraykeeper setup</code></pre></div>
+              <p>命令会询问服务器地址和第一个用户的名字。它用 SSH 密钥登录，或只用一次密码，然后安装 VPN、进行测试并显示二维码。每一步也可以<a href="doc.html?doc=first-server.md#step-by-step">单独执行</a>。</p>
             </li>
             <li>
               <h3>连接客户端</h3>

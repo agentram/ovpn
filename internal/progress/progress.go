@@ -131,7 +131,7 @@ var (
 )
 
 func init() {
-	for _, name := range []string{"backup.remote", "backup.local", "runtime.user.add", "runtime.user.remove", "config.persist", "policy.users", "policy.quota", "quota.reset", "subscriptions.refresh", "server.test", "context.Canceled", "context.DeadlineExceeded"} {
+	for _, name := range []string{"install.docker", "backup.remote", "backup.local", "runtime.user.add", "runtime.user.remove", "config.persist", "policy.users", "policy.quota", "quota.reset", "subscriptions.refresh", "server.test", "context.Canceled", "context.DeadlineExceeded"} {
 		dottedNames[strings.ToLower(name)] = true
 	}
 }

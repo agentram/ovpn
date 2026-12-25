@@ -577,26 +577,12 @@
               <div class="copy"><pre tabindex="0"><code>mkdir -p xraykeeper-cli &amp;&amp; cd xraykeeper-cli
 curl -fL https://github.com/agentram/xraykeeper/releases/latest/download/xraykeeper-macos-arm64.tar.gz | tar -xz
 ./xraykeeper version</code></pre></div>
-              <p>Это команды для Mac с процессором Apple. Для другого компьютера возьмите файл по кнопкам и распакуйте его. В PowerShell на Windows пишите команды ниже в одну строку, без <code>\</code>. Программу можно и <a href="doc.html?doc=upgrades.md#build-from-source">собрать из исходного кода</a>.</p>
+              <p>Это команды для Mac с процессором Apple. Для другого компьютера возьмите файл по кнопкам и распакуйте его. Программу можно и <a href="doc.html?doc=upgrades.md#build-from-source">собрать из исходного кода</a>.</p>
             </li>
             <li>
-              <h3>Установите сервер</h3>
-              <div class="copy"><pre tabindex="0"><code>./xraykeeper server add \
-  --name &lt;server&gt; \
-  --host &lt;server-ip&gt; \
-  --domain &lt;domain&gt; \
-  --ssh-user root \
-  --ssh-port 22 \
-  --ssh-identity &lt;ssh-private-key&gt;
-./xraykeeper server init &lt;server&gt;
-./xraykeeper doctor &lt;server&gt;</code></pre></div>
-            </li>
-            <li>
-              <h3>Добавьте пользователя</h3>
-              <div class="copy"><pre tabindex="0"><code>./xraykeeper user add --username &lt;user&gt;
-./xraykeeper user link \
-  --server &lt;server&gt; \
-  --username &lt;user&gt;</code></pre></div>
+              <h3>Настройте сервер</h3>
+              <div class="copy"><pre tabindex="0"><code>./xraykeeper setup</code></pre></div>
+              <p>Команда спросит адрес сервера и имя первого пользователя. Она войдёт по SSH-ключу или один раз по паролю, установит VPN, проверит его и покажет QR-код. Каждый шаг можно выполнить и <a href="doc.html?doc=first-server.md#step-by-step">отдельной командой</a>.</p>
             </li>
             <li>
               <h3>Подключите клиент</h3>

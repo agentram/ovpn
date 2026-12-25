@@ -574,26 +574,12 @@
               <div class="copy"><pre tabindex="0"><code>mkdir -p xraykeeper-cli &amp;&amp; cd xraykeeper-cli
 curl -fL https://github.com/agentram/xraykeeper/releases/latest/download/xraykeeper-macos-arm64.tar.gz | tar -xz
 ./xraykeeper version</code></pre></div>
-              <p>This is for a Mac with Apple silicon. For another computer take the file from the buttons and unpack it. In PowerShell on Windows, write the commands below on one line without <code>\</code>. You can also <a href="doc.html?doc=upgrades.md#build-from-source">build it from source</a>.</p>
+              <p>This is for a Mac with Apple silicon. For another computer take the file from the buttons and unpack it. You can also <a href="doc.html?doc=upgrades.md#build-from-source">build it from source</a>.</p>
             </li>
             <li>
-              <h3>Install the server</h3>
-              <div class="copy"><pre tabindex="0"><code>./xraykeeper server add \
-  --name &lt;server&gt; \
-  --host &lt;server-ip&gt; \
-  --domain &lt;domain&gt; \
-  --ssh-user root \
-  --ssh-port 22 \
-  --ssh-identity &lt;ssh-private-key&gt;
-./xraykeeper server init &lt;server&gt;
-./xraykeeper doctor &lt;server&gt;</code></pre></div>
-            </li>
-            <li>
-              <h3>Add a user</h3>
-              <div class="copy"><pre tabindex="0"><code>./xraykeeper user add --username &lt;user&gt;
-./xraykeeper user link \
-  --server &lt;server&gt; \
-  --username &lt;user&gt;</code></pre></div>
+              <h3>Set up the server</h3>
+              <div class="copy"><pre tabindex="0"><code>./xraykeeper setup</code></pre></div>
+              <p>It asks for the address of the server and the name of the first person. It logs in with your SSH key, or with the password once, installs the VPN, tests it and shows a QR code. Every step is also <a href="doc.html?doc=first-server.md#step-by-step">a command of its own</a>.</p>
             </li>
             <li>
               <h3>Connect a client</h3>

@@ -86,7 +86,7 @@ func (a *App) deployServer(srv model.Server, bootstrap bool) (err error) {
 		if notEmpty, err = a.prepareReinstall(&srv); err != nil {
 			return err
 		}
-		if err = deploy.BootstrapRemote(a.ctx, runner, sshCfg); err != nil {
+		if err = progress.Step(a.ctx, srv.Name, "install.docker", func() error { return deploy.BootstrapRemote(a.ctx, runner, sshCfg) }); err != nil {
 			return fmt.Errorf("bootstrap remote host %s for server %s: %w", srv.Host, srv.Name, err)
 		}
 	}
@@ -125,11 +125,11 @@ func (a *App) deployServer(srv model.Server, bootstrap bool) (err error) {
 		}
 	}
 	a.log().Info("uploading rendered bundle", "server", srv.Name, "host", srv.Host)
-	if err := deploy.UploadBundle(a.ctx, runner, sshCfg, bundle.Dir); err != nil {
+	if err := progress.Step(a.ctx, srv.Name, "upload", func() error { return deploy.UploadBundle(a.ctx, runner, sshCfg, bundle.Dir) }); err != nil {
 		return fmt.Errorf("upload bundle to %s for server %s: %w", srv.Host, srv.Name, err)
 	}
 	a.log().Info("applying staged bundle on remote host", "server", srv.Name, "host", srv.Host)
-	err = deploy.DeployRemote(a.ctx, runner, sshCfg)
+	err = progress.Step(a.ctx, srv.Name, "start", func() error { return deploy.DeployRemote(a.ctx, runner, sshCfg) })
 	var applied *deploy.AppliedError
 	a.runtimeChanged = a.runtimeChanged || err == nil || errors.As(err, &applied)
 	if err != nil {

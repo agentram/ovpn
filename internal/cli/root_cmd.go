@@ -144,7 +144,7 @@ func newRootCmd(app *App) *cobra.Command {
 				// Before any snapshot exists, so an interrupt never leaves one behind.
 				app.removeOnSignal()
 			}
-			if cmd.Annotations["xraykeeper.local-state"] == "none" {
+			if cmd.Annotations["xraykeeper.local-state"] == "none" || completes(cmd) {
 				return nil
 			}
 			if app.dataDir == "" {
@@ -194,6 +194,7 @@ func newRootCmd(app *App) *cobra.Command {
 	cmd.PersistentFlags().BoolVar(&app.debug, "debug", false, "Enable debug logs (shorthand for --log-level=debug)")
 	cmd.PersistentFlags().BoolVar(&app.verbose, "verbose", false, "Enable debug logs (alias for --debug)")
 
+	cmd.AddCommand(app.setupCmd())
 	cmd.AddCommand(app.serverCmd())
 	cmd.AddCommand(app.doctorCmd())
 	cmd.AddCommand(app.userCmd())
@@ -224,6 +225,11 @@ func newRootCmd(app *App) *cobra.Command {
 	// Execute prints errors, and usage only belongs to a command that was typed wrong.
 	cmd.SilenceErrors, cmd.SilenceUsage = true, true
 	return cmd
+}
+
+// completes reports commands of the shell completion, which need no workspace.
+func completes(cmd *cobra.Command) bool {
+	return cmd.Name() == cobra.ShellCompRequestCmd || cmd.HasParent() && cmd.Parent().Name() == "completion"
 }
 
 // Execute runs the command line and returns its exit status. An error is printed once: what

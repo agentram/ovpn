@@ -8,7 +8,7 @@
   // The menu is read from docs/README.md, so it lists whatever main lists. This copy
   // of the menu is used only when that file cannot be loaded.
   const backup = [
-    ["Set up", [["cli.md", "Command guide"], ["transports.md", "Transport profiles"]]],
+    ["Set up", [["first-server.md", "Your first server"], ["cli.md", "Command guide"], ["transports.md", "Transport profiles"]]],
     ["Share access", [["clients.md", "Client guide"], ["clients-ru.md", "Инструкция по подключению"], ["subscriptions.md", "Subscriptions"]]],
     ["Run", [["troubleshooting.md", "Troubleshooting"], ["upgrades.md", "Upgrades, backup and recovery"], ["monitoring.md", "Monitoring"], ["ha.md", "High availability"], ["probes.md", "Traffic probes"], ["observation.md", "Automatic observation"], ["security.md", "Security model"]]],
     ["For developers", [["github-workflow.md", "GitHub workflow"], ["testing.md", "Testing"], ["ci.md", "CI and releases"]]],
