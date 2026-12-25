@@ -92,6 +92,7 @@ window.XRAYKEEPER_TEXT = {
   "Demo QR code, no access": "Демонстрационный QR-код, доступа не даёт",
   "Pick a command below or type one. Type help for the list.": "Выберите команду ниже или введите свою. Список покажет help.",
   "menu: Set up": "Настройка",
+  "Your first server": "Первый сервер",
   "Host setup with Ansible": "Подготовка сервера с Ansible",
   "Command guide": "Справочник команд",
   "Connection profiles": "Профили подключения",

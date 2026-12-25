@@ -385,7 +385,8 @@
   "There is no speed limit per user.": "Нет ограничения скорости для пользователя.",
   "The state is on one computer. Without a backup of <1>~/.xraykeeper</1> you lose control of the servers, though they keep running.": "Состояние хранится на одном компьютере. Без копии <1>~/.xraykeeper</1> вы потеряете управление серверами, хотя работать они продолжат.",
   "Connect to the server once with <1>ssh</1> first and check its host key: XrayKeeper refuses a server it does not know. For production, prepare the host with the <2>Ansible playbooks</2>.": "Сначала один раз подключитесь к серверу через <1>ssh</1> и сверьте ключ хоста: незнакомый сервер XrayKeeper не примет. Для рабочей среды подготовьте машину <2>плейбуками Ansible</2>.",
-  "Install the server": "Установите сервер",
+  "Set up the server": "Настройте сервер",
+  "It asks for the address of the server and the name of the first person. It logs in with your SSH key, or with the password once, installs the VPN, tests it and shows a QR code. Every step is also <1>a command of its own</1>.": "Команда спросит адрес сервера и имя первого пользователя. Она войдёт по SSH-ключу или один раз по паролю, установит VPN, проверит его и покажет QR-код. Каждый шаг можно выполнить и <1>отдельной командой</1>.",
   "Connect a client": "Подключите клиент",
   "Questions": "Вопросы",
   "No. XrayKeeper runs Xray with the VLESS protocol. OpenVPN clients and <1>.ovpn</1> files do not work with it.": "Нет. XrayKeeper использует Xray с протоколом VLESS. Клиенты OpenVPN и файлы <1>.ovpn</1> с ним не работают.",
@@ -460,7 +461,7 @@
   "The programs are not signed by Apple or Microsoft, so the system may ask before it opens them.": "Программы не подписаны Apple и Microsoft, поэтому система может переспросить перед запуском.",
   "<1>A computer</1> with macOS, Linux or Windows.": "<1>Компьютер</1> с macOS, Linux или Windows.",
   "Get the command line": "Скачайте программу",
-  "This is for a Mac with Apple silicon. For another computer take the file from the buttons and unpack it. In PowerShell on Windows, write the commands below on one line without <1>\\</1>. You can also <2>build it from source</2>.": "Это команды для Mac с процессором Apple. Для другого компьютера возьмите файл по кнопкам и распакуйте его. В PowerShell на Windows пишите команды ниже в одну строку, без <1>\\</1>. Программу можно и <2>собрать из исходного кода</2>.",
+  "This is for a Mac with Apple silicon. For another computer take the file from the buttons and unpack it. You can also <1>build it from source</1>.": "Это команды для Mac с процессором Apple. Для другого компьютера возьмите файл по кнопкам и распакуйте его. Программу можно и <1>собрать из исходного кода</1>.",
   "Any app with VLESS support": "Любое приложение с VLESS",
   "any app with VLESS support": "любое приложение с поддержкой VLESS",
   "XrayKeeper creates standard VLESS links and subscriptions. You can use it only to set up and run servers, and connect with any app that supports VLESS.": "XrayKeeper создаёт обычные ссылки и подписки VLESS. Можно использовать его только для настройки и работы серверов, а подключаться через любое приложение с поддержкой VLESS.",
@@ -471,5 +472,6 @@
   "All servers at once": "Все серверы сразу",
   "One subscription that updates itself": "Одна подписка, которая обновляется сама",
   "A standard VLESS link for one server and one profile. Any app with VLESS support imports it as it is.": "Обычная ссылка VLESS на один сервер и один профиль. Любое приложение с поддержкой VLESS принимает её как есть.",
-  "Scan the QR code in the terminal with a VPN app that supports VLESS. The <1>client guide</1> shows which one to install and how. Connect and open a website. If it does not load, see <2>what to check</2>.": "Отсканируйте QR-код в терминале приложением VPN с поддержкой VLESS. Какое установить и как, показано в <1>инструкции по подключению</1>. Подключитесь и откройте сайт. Если он не загружается, посмотрите, <2>что проверить</2>."
+  "Scan the QR code in the terminal with a VPN app that supports VLESS. The <1>client guide</1> shows which one to install and how. Connect and open a website. If it does not load, see <2>what to check</2>.": "Отсканируйте QR-код в терминале приложением VPN с поддержкой VLESS. Какое установить и как, показано в <1>инструкции по подключению</1>. Подключитесь и откройте сайт. Если он не загружается, посмотрите, <2>что проверить</2>.",
+  "Your first server": "Первый сервер"
 }

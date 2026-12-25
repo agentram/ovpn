@@ -385,7 +385,8 @@
   "There is no speed limit per user.": "不支持按用户限速。",
   "The state is on one computer. Without a backup of <1>~/.xraykeeper</1> you lose control of the servers, though they keep running.": "状态只保存在一台电脑上。如果没有 <1>~/.xraykeeper</1> 的备份，你会失去对服务器的控制，不过它们仍会继续运行。",
   "Connect to the server once with <1>ssh</1> first and check its host key: XrayKeeper refuses a server it does not know. For production, prepare the host with the <2>Ansible playbooks</2>.": "请先用 <1>ssh</1> 连接一次服务器并核对主机密钥：XrayKeeper 会拒绝未知的服务器。用于生产环境时，请用 <2>Ansible playbook</2> 准备主机。",
-  "Install the server": "安装服务器",
+  "Set up the server": "设置服务器",
+  "It asks for the address of the server and the name of the first person. It logs in with your SSH key, or with the password once, installs the VPN, tests it and shows a QR code. Every step is also <1>a command of its own</1>.": "命令会询问服务器地址和第一个用户的名字。它用 SSH 密钥登录，或只用一次密码，然后安装 VPN、进行测试并显示二维码。每一步也可以<1>单独执行</1>。",
   "Connect a client": "连接客户端",
   "Questions": "常见问题",
   "No. XrayKeeper runs Xray with the VLESS protocol. OpenVPN clients and <1>.ovpn</1> files do not work with it.": "不是。XrayKeeper 运行的是采用 VLESS 协议的 Xray。OpenVPN 客户端和 <1>.ovpn</1> 文件都不适用。",
@@ -460,7 +461,7 @@
   "The programs are not signed by Apple or Microsoft, so the system may ask before it opens them.": "程序没有 Apple 或 Microsoft 的签名，系统可能会在打开前询问。",
   "<1>A computer</1> with macOS, Linux or Windows.": "<1>一台电脑</1>，系统为 macOS、Linux 或 Windows。",
   "Get the command line": "获取命令行程序",
-  "This is for a Mac with Apple silicon. For another computer take the file from the buttons and unpack it. In PowerShell on Windows, write the commands below on one line without <1>\\</1>. You can also <2>build it from source</2>.": "以上命令适用于 Apple 芯片的 Mac。其他电脑请通过按钮下载对应文件并解压。在 Windows 的 PowerShell 中，请把下面的命令写成一行，不要使用 <1>\\</1>。也可以<2>从源代码编译</2>。",
+  "This is for a Mac with Apple silicon. For another computer take the file from the buttons and unpack it. You can also <1>build it from source</1>.": "以上命令适用于 Apple 芯片的 Mac。其他电脑请通过按钮下载对应文件并解压。也可以<1>从源代码编译</1>。",
   "Any app with VLESS support": "任何支持 VLESS 的应用",
   "any app with VLESS support": "任何支持 VLESS 的应用",
   "XrayKeeper creates standard VLESS links and subscriptions. You can use it only to set up and run servers, and connect with any app that supports VLESS.": "XrayKeeper 生成标准的 VLESS 链接和订阅。你可以只用它来搭建和管理服务器，再用任何支持 VLESS 的应用连接。",
@@ -471,5 +472,6 @@
   "All servers at once": "一次获得所有服务器",
   "One subscription that updates itself": "一个会自动更新的订阅",
   "A standard VLESS link for one server and one profile. Any app with VLESS support imports it as it is.": "标准 VLESS 链接，对应一台服务器和一个配置。任何支持 VLESS 的应用都可直接导入。",
-  "Scan the QR code in the terminal with a VPN app that supports VLESS. The <1>client guide</1> shows which one to install and how. Connect and open a website. If it does not load, see <2>what to check</2>.": "用支持 VLESS 的 VPN 应用扫描终端里的二维码。安装哪一个、如何安装，见<1>客户端指南</1>。连接后打开一个网站。如果打不开，请看<2>检查事项</2>。"
+  "Scan the QR code in the terminal with a VPN app that supports VLESS. The <1>client guide</1> shows which one to install and how. Connect and open a website. If it does not load, see <2>what to check</2>.": "用支持 VLESS 的 VPN 应用扫描终端里的二维码。安装哪一个、如何安装，见<1>客户端指南</1>。连接后打开一个网站。如果打不开，请看<2>检查事项</2>。",
+  "Your first server": "第一台服务器"
 }
