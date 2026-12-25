@@ -20,7 +20,7 @@ func TestWorkspacePathRoundTrip(t *testing.T) {
 	if err = writer.Close(); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = os.Stat(filepath.Join(directory, "ovpn.db")); err != nil {
+	if _, err = os.Stat(filepath.Join(directory, "xraykeeper.db")); err != nil {
 		t.Fatal("database written outside requested workspace", err)
 	}
 	reader, err := OpenReadOnly(ctx, directory)

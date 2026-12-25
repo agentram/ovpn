@@ -10,7 +10,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/spf13/cobra"
 
-	"ovpn/internal/model"
+	"xraykeeper/internal/model"
 )
 
 // newUserAddCmd builds the `user add` command that provisions a user across enabled servers.

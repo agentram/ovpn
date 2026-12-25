@@ -11,8 +11,8 @@ import (
 	"strings"
 	"testing"
 
-	"ovpn/internal/model"
-	"ovpn/internal/xraycfg"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/xraycfg"
 )
 
 func renderDeliveryBundle(t *testing.T, profiles string, delivery bool) (compose, nginx string, dir string) {
@@ -42,9 +42,9 @@ func renderDeliveryBundle(t *testing.T, profiles string, delivery bool) (compose
 func TestRenderBundleSubscriptionDelivery(t *testing.T) {
 	compose, nginx, dir := renderDeliveryBundle(t, model.TransportProfileTLSSelfSNIWeb, true)
 	for _, want := range []string{
-		"ovpn-delivery:",
+		"xraykeeper-delivery:",
 		`"delivery", "--listen", "127.0.0.1:8088"`,
-		`network_mode: "service:ovpn-web"`,
+		`network_mode: "service:xraykeeper-web"`,
 		"./delivery/bundles:/srv/delivery/bundles:ro",
 		"./delivery/invites:/srv/delivery/invites\n",
 	} {
@@ -70,7 +70,7 @@ func TestRenderBundleSubscriptionDelivery(t *testing.T) {
 
 func TestRenderBundleWithoutSubscriptionDelivery(t *testing.T) {
 	compose, nginx, dir := renderDeliveryBundle(t, model.TransportProfileTLSSelfSNIWeb, false)
-	if strings.Contains(compose, "ovpn-delivery") || strings.Contains(nginx, "/activate") {
+	if strings.Contains(compose, "xraykeeper-delivery") || strings.Contains(nginx, "/activate") {
 		t.Fatal("delivery rendered without being enabled")
 	}
 	if _, err := os.Stat(filepath.Join(dir, "delivery")); !os.IsNotExist(err) {
@@ -157,7 +157,7 @@ func TestBundleModesMatchTheFiles(t *testing.T) {
 
 func TestArchiveMadeOnWindowsHasServerPathsAndModes(t *testing.T) {
 	dir := t.TempDir()
-	want := map[string]int64{"agent": 0o755, "agent/ovpn-agent": 0o755, "xray": 0o755, "xray/config.json": 0o600, "docker-compose.yml": 0o644}
+	want := map[string]int64{"agent": 0o755, "agent/xraykeeper-agent": 0o755, "xray": 0o755, "xray/config.json": 0o600, "docker-compose.yml": 0o644}
 	for name := range want {
 		if path := filepath.Join(dir, filepath.FromSlash(name)); filepath.Ext(name) != "" || strings.Contains(name, "/") {
 			if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {

@@ -101,7 +101,7 @@ func TestRemoveSnapshotsRemovesOpenSnapshots(t *testing.T) {
 	if left := entries(t, scratch); len(left) != 0 {
 		t.Fatalf("snapshot left %v", left)
 	}
-	if _, err := os.Stat(filepath.Join(dir, "ovpn.db")); err != nil {
+	if _, err := os.Stat(filepath.Join(dir, "xraykeeper.db")); err != nil {
 		t.Fatalf("removed the workspace: %v", err)
 	}
 }
@@ -114,7 +114,7 @@ func TestSnapshotNoticesAChangeOfTheSameSizeAndTime(t *testing.T) {
 	if _, err := writer.db.Exec("INSERT INTO snapshot_probe VALUES (7)"); err != nil {
 		t.Fatal(err)
 	}
-	wal := filepath.Join(dir, "ovpn.db-wal")
+	wal := filepath.Join(dir, "xraykeeper.db-wal")
 	flip := func() {
 		info, err := os.Stat(wal)
 		if err != nil {

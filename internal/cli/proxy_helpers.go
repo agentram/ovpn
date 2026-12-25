@@ -12,10 +12,10 @@ import (
 
 	"github.com/google/uuid"
 
-	"ovpn/internal/ha"
-	"ovpn/internal/model"
-	"ovpn/internal/util"
-	"ovpn/internal/xraycfg"
+	"xraykeeper/internal/ha"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/util"
+	"xraykeeper/internal/xraycfg"
 )
 
 const (
@@ -180,7 +180,7 @@ func (a *App) validateAttachedBackendProfiles(srv model.Server, profiles []strin
 	if err != nil {
 		return fmt.Errorf("check proxy attachments for %s: %w", srv.Name, err)
 	}
-	return fmt.Errorf("HA entry %s still routes to vpn backend %s, which requires %s on 443/tcp; run `ovpn server ha-apply %s` first", entry.Name, srv.Name, model.TransportProfileRealityTCPVision, entry.Name)
+	return fmt.Errorf("HA entry %s still routes to vpn backend %s, which requires %s on 443/tcp; run `xraykeeper server ha-apply %s` first", entry.Name, srv.Name, model.TransportProfileRealityTCPVision, entry.Name)
 }
 
 func (a *App) buildProxyRelay(proxy model.Server) (*xraycfg.ProxyRelay, []model.Server, error) {
@@ -192,7 +192,7 @@ func (a *App) buildProxyRelay(proxy model.Server) (*xraycfg.ProxyRelay, []model.
 		if a.haApply {
 			return &xraycfg.ProxyRelay{Closed: true}, nil, nil
 		}
-		return nil, nil, fmt.Errorf("proxy server has no attached backends; to stop routing through %s, run `ovpn server ha-apply %s`", proxy.Name, proxy.Name)
+		return nil, nil, fmt.Errorf("proxy server has no attached backends; to stop routing through %s, run `xraykeeper server ha-apply %s`", proxy.Name, proxy.Name)
 	}
 	if err := a.ensureVPNBackendsCompatible(backends); err != nil {
 		return nil, nil, err
@@ -221,7 +221,7 @@ func (a *App) ensureProxyGeodataAssets(srv model.Server) (string, string, error)
 	if err != nil {
 		return "", "", err
 	}
-	if strings.TrimSpace(envOr("OVPN_PROXY_GEOSITE_PATH", "")) != "" {
+	if strings.TrimSpace(envOr("XRAYKEEPER_PROXY_GEOSITE_PATH", "")) != "" {
 		return geositePath, geoipPath, nil
 	}
 	if a.dryRun {
@@ -240,20 +240,20 @@ func (a *App) ensureProxyGeodataAssets(srv model.Server) (string, string, error)
 	if err := util.EnsureDir(cacheDir); err != nil {
 		return "", "", err
 	}
-	if err := a.ensureDownloadedAsset(a.ctx, envOr("OVPN_PROXY_GEOSITE_URL", preset.GeoSiteURL), geositePath, proxyGeodataRefreshInterval); err != nil {
+	if err := a.ensureDownloadedAsset(a.ctx, envOr("XRAYKEEPER_PROXY_GEOSITE_URL", preset.GeoSiteURL), geositePath, proxyGeodataRefreshInterval); err != nil {
 		return "", "", err
 	}
-	if err := a.ensureDownloadedAsset(a.ctx, envOr("OVPN_PROXY_GEOIP_URL", preset.GeoIPURL), geoipPath, proxyGeodataRefreshInterval); err != nil {
+	if err := a.ensureDownloadedAsset(a.ctx, envOr("XRAYKEEPER_PROXY_GEOIP_URL", preset.GeoIPURL), geoipPath, proxyGeodataRefreshInterval); err != nil {
 		return "", "", err
 	}
 	return geositePath, geoipPath, nil
 }
 
 func (a *App) proxyGeodataPaths(srv model.Server) (string, string, error) {
-	if geosite := strings.TrimSpace(envOr("OVPN_PROXY_GEOSITE_PATH", "")); geosite != "" {
-		geoip := strings.TrimSpace(envOr("OVPN_PROXY_GEOIP_PATH", ""))
+	if geosite := strings.TrimSpace(envOr("XRAYKEEPER_PROXY_GEOSITE_PATH", "")); geosite != "" {
+		geoip := strings.TrimSpace(envOr("XRAYKEEPER_PROXY_GEOIP_PATH", ""))
 		if geoip == "" {
-			return "", "", fmt.Errorf("OVPN_PROXY_GEOIP_PATH is required when OVPN_PROXY_GEOSITE_PATH is set")
+			return "", "", fmt.Errorf("XRAYKEEPER_PROXY_GEOIP_PATH is required when XRAYKEEPER_PROXY_GEOSITE_PATH is set")
 		}
 		if err := ensureReadableFile(geosite); err != nil {
 			return "", "", err

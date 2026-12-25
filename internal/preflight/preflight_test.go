@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"ovpn/internal/doctor"
+	"xraykeeper/internal/doctor"
 )
 
 var now = time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
@@ -67,7 +67,7 @@ func TestChecksPassOnACleanServer(t *testing.T) {
 }
 
 func TestChecksJudgeOneProblem(t *testing.T) {
-	const ours = "DOCKER=1\nCOMPOSE=1\nDAEMON=1\nCONTAINER=ovpn-xray|ovpn|0.0.0.0:443->443/tcp, [::]:443->443/tcp, 0.0.0.0:13179-13180->13179-13180/tcp\nCONTAINER=ovpn-agent|ovpn|127.0.0.1:19000->9090/tcp"
+	const ours = "DOCKER=1\nCOMPOSE=1\nDAEMON=1\nCONTAINER=xraykeeper-xray|xraykeeper|0.0.0.0:443->443/tcp, [::]:443->443/tcp, 0.0.0.0:13179-13180->13179-13180/tcp\nCONTAINER=xraykeeper-agent|xraykeeper|127.0.0.1:19000->9090/tcp"
 	const listen443 = "LISTEN=00000000:01BB 500"
 	for name, tc := range map[string]struct {
 		output, id string
@@ -90,19 +90,19 @@ func TestChecksJudgeOneProblem(t *testing.T) {
 		"ARM server, x86 programs": {server(map[string]string{"MACHINE": "aarch64"}), CheckCPU, doctor.StatusFail, "amd64"},
 		"unsupported processor":    {server(map[string]string{"MACHINE": "mips"}), CheckCPU, doctor.StatusFail, "not supported"},
 
-		"memory for a while":     {server(map[string]string{"MemAvailable": "300000"}), CheckMemory, doctor.StatusWarn, "is little"},
-		"no memory":              {server(map[string]string{"MemAvailable": "100000"}), CheckMemory, doctor.StatusFail, "needs 150 MiB"},
-		"swap helps":             {server(map[string]string{"MemAvailable": "100000", "SwapFree": "900000"}), CheckMemory, doctor.StatusPass, ""},
-		"memory used by OVPN":    {server(map[string]string{"MemAvailable": "120000"}, ours), CheckMemory, doctor.StatusPass, ""},
-		"unknown memory":         {server(map[string]string{"MemAvailable": ""}), CheckMemory, doctor.StatusSkip, ""},
-		"no disk":                {server(map[string]string{"DISK": "/var/lib|900000"}), CheckDisk, doctor.StatusFail, "878 MiB free in /var/lib; at least 1.0 GiB"},
-		"Docker is there":        {server(map[string]string{"DISK": "/opt|900000", "DOCKER": "1"}), CheckDisk, doctor.StatusWarn, "3.0 GiB"},
-		"disk used by OVPN":      {server(map[string]string{"DISK": "/opt|1100000"}, ours), CheckDisk, doctor.StatusPass, ""},
-		"disk filled by OVPN":    {server(map[string]string{"DISK": "/opt|100000"}, ours), CheckDisk, doctor.StatusFail, "150 MiB"},
-		"smallest disk decides":  {server(map[string]string{"DISK": "/opt|1000"}, "DISK=/var/lib|9000000"), CheckDisk, doctor.StatusFail, "/opt"},
-		"Docker does not answer": {server(map[string]string{"DOCKER": "1", "COMPOSE": "1"}), CheckDocker, doctor.StatusFail, "does not answer"},
-		"no compose":             {server(map[string]string{"DOCKER": "1", "DAEMON": "1"}), CheckDocker, doctor.StatusWarn, "compose"},
-		"Docker not visible":     {server(map[string]string{"DOCKER": "1", "ACCESS": "no_sudo"}), CheckDocker, doctor.StatusSkip, ""},
+		"memory for a while":        {server(map[string]string{"MemAvailable": "300000"}), CheckMemory, doctor.StatusWarn, "is little"},
+		"no memory":                 {server(map[string]string{"MemAvailable": "100000"}), CheckMemory, doctor.StatusFail, "needs 150 MiB"},
+		"swap helps":                {server(map[string]string{"MemAvailable": "100000", "SwapFree": "900000"}), CheckMemory, doctor.StatusPass, ""},
+		"memory used by XrayKeeper": {server(map[string]string{"MemAvailable": "120000"}, ours), CheckMemory, doctor.StatusPass, ""},
+		"unknown memory":            {server(map[string]string{"MemAvailable": ""}), CheckMemory, doctor.StatusSkip, ""},
+		"no disk":                   {server(map[string]string{"DISK": "/var/lib|900000"}), CheckDisk, doctor.StatusFail, "878 MiB free in /var/lib; at least 1.0 GiB"},
+		"Docker is there":           {server(map[string]string{"DISK": "/opt|900000", "DOCKER": "1"}), CheckDisk, doctor.StatusWarn, "3.0 GiB"},
+		"disk used by XrayKeeper":   {server(map[string]string{"DISK": "/opt|1100000"}, ours), CheckDisk, doctor.StatusPass, ""},
+		"disk filled by XrayKeeper": {server(map[string]string{"DISK": "/opt|100000"}, ours), CheckDisk, doctor.StatusFail, "150 MiB"},
+		"smallest disk decides":     {server(map[string]string{"DISK": "/opt|1000"}, "DISK=/var/lib|9000000"), CheckDisk, doctor.StatusFail, "/opt"},
+		"Docker does not answer":    {server(map[string]string{"DOCKER": "1", "COMPOSE": "1"}), CheckDocker, doctor.StatusFail, "does not answer"},
+		"no compose":                {server(map[string]string{"DOCKER": "1", "DAEMON": "1"}), CheckDocker, doctor.StatusWarn, "compose"},
+		"Docker not visible":        {server(map[string]string{"DOCKER": "1", "ACCESS": "no_sudo"}), CheckDocker, doctor.StatusSkip, ""},
 
 		"curl with Docker": {server(nil, ours), CheckTools, doctor.StatusFail, "missing: curl"},
 		"no flock":         {server(nil, "MISSING=flock"), CheckTools, doctor.StatusFail, "missing: flock"},
@@ -111,8 +111,8 @@ func TestChecksJudgeOneProblem(t *testing.T) {
 		"program on IPv6":    {server(nil, "LISTEN=00000000000000000000000001000000:01BB 7", "OWNER=7 9 caddy"), "port_443", doctor.StatusFail, "caddy"},
 		"unknown program":    {server(nil, listen443), "port_443", doctor.StatusFail, "another program"},
 		"other container":    {server(nil, listen443, "OWNER=500 9 docker-proxy", "CONTAINER=web|site|0.0.0.0:443->8443/tcp"), "port_443", doctor.StatusFail, "container web"},
-		"our container":      {server(nil, listen443, "OWNER=500 9 docker-proxy", ours), "port_443", doctor.StatusPass, "OVPN itself"},
-		"our range":          {server(nil, "LISTEN=00000000:337C 5", ours), "port_13180", doctor.StatusPass, "OVPN itself"},
+		"our container":      {server(nil, listen443, "OWNER=500 9 docker-proxy", ours), "port_443", doctor.StatusPass, "XrayKeeper itself"},
+		"our range":          {server(nil, "LISTEN=00000000:337C 5", ours), "port_13180", doctor.StatusPass, "XrayKeeper itself"},
 		"container port":     {server(nil, listen443, "CONTAINER=web|site|0.0.0.0:8443->443/tcp"), "port_443", doctor.StatusFail, "another program"},
 		"owner not readable": {server(map[string]string{"ACCESS": "no_sudo"}, listen443), "port_443", doctor.StatusSkip, "in use"},
 		"local port, same":   {server(nil, "LISTEN=0100007F:4A38 5", "OWNER=5 6 node"), "port_19000", doctor.StatusFail, "node"},

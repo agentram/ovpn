@@ -19,7 +19,7 @@ CHANGELOG = """# Changelog
 
 ## 2.1.0
 
-- `ovpn update` is new. It has details that nobody needs here.
+- `xraykeeper update` is new. It has details that nobody needs here.
 - A point about Xray 26.12.22 and e.g. `a.b. C` stays whole
   over two lines (#7).
 - See the [guide](docs/upgrades.md#later). More.
@@ -33,10 +33,10 @@ CHANGELOG = """# Changelog
 class ReleaseNotesTest(unittest.TestCase):
     def test_first_sentences_of_one_version(self):
         text = release_notes.notes(CHANGELOG, "2.1.0")
-        self.assertIn("- `ovpn update` is new.\n", text)
+        self.assertIn("- `xraykeeper update` is new.\n", text)
         self.assertNotIn("nobody needs", text)
         self.assertIn("- A point about Xray 26.12.22 and e.g. `a.b. C` stays whole over two lines (#7).\n", text)
-        self.assertIn("[guide](https://github.com/agentram/ovpn/blob/2.1.0/docs/upgrades.md#later).", text)
+        self.assertIn("[guide](https://github.com/agentram/xraykeeper/blob/2.1.0/docs/upgrades.md#later).", text)
         self.assertNotIn("Old.", text)
 
     def test_every_archive_is_offered(self):
@@ -61,7 +61,7 @@ class ReleaseNotesTest(unittest.TestCase):
 
 
 class PackTest(unittest.TestCase):
-    FILES = [("ovpn", b"program", 0o755), ("LICENSE", b"text", 0o644)]
+    FILES = [("xraykeeper", b"program", 0o755), ("LICENSE", b"text", 0o644)]
 
     def test_archives_are_reproducible_and_keep_modes(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -73,10 +73,10 @@ class PackTest(unittest.TestCase):
                 self.assertEqual(len(sums), 1, name)
             with tarfile.open(Path(folder, "a.tar.gz")) as archive:
                 self.assertEqual([(m.name, m.mode, m.uid, m.uname) for m in archive],
-                                 [("ovpn", 0o755, 0, ""), ("LICENSE", 0o644, 0, "")])
+                                 [("xraykeeper", 0o755, 0, ""), ("LICENSE", 0o644, 0, "")])
             with zipfile.ZipFile(Path(folder, "a.zip")) as archive:
-                self.assertEqual(archive.read("ovpn"), b"program")
-                self.assertEqual(archive.getinfo("ovpn").external_attr >> 16, 0o755)
+                self.assertEqual(archive.read("xraykeeper"), b"program")
+                self.assertEqual(archive.getinfo("xraykeeper").external_attr >> 16, 0o755)
 
 
 class LicenseTest(unittest.TestCase):

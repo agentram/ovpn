@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"slices"
 
-	"ovpn/internal/ha"
-	"ovpn/internal/model"
+	"xraykeeper/internal/ha"
+	"xraykeeper/internal/model"
 
 	"github.com/spf13/cobra"
 )

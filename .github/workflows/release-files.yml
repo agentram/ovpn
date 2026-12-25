@@ -99,11 +99,11 @@ jobs:
           set -euo pipefail
           tar=tar
           if [ "$RUNNER_OS" = "Windows" ]; then tar=/c/Windows/System32/tar.exe; fi
-          mkdir "ovpn folder" && "$tar" -xf ovpn-"$TARGET".* -C "ovpn folder" && cd "ovpn folder"
+          mkdir "xraykeeper folder" && "$tar" -xf xraykeeper-"$TARGET".* -C "xraykeeper folder" && cd "xraykeeper folder"
           test -s LICENSE && test -s NOTICE && test -s THIRD_PARTY_NOTICES.txt
-          ./ovpn version
+          ./xraykeeper version
           # No Go and no source here: the programs for the server must come from the archive.
-          run() { env -u GOROOT PATH="/usr/bin:/bin:/c/Windows/System32/OpenSSH" ./ovpn --data-dir "$PWD/data" "$@"; }
+          run() { env -u GOROOT PATH="/usr/bin:/bin:/c/Windows/System32/OpenSSH" ./xraykeeper --data-dir "$PWD/data" "$@"; }
           run server add --name home --host 192.0.2.10 --domain vpn.example.test --ssh-user root
           run --dry-run deploy home
           run server list

@@ -39,7 +39,7 @@ func (b Bundle) LinkEntries() []Entry {
 	return entries
 }
 
-// OmitsPlainXHTTP reports whether the link delivers less than O Tunnel gets.
+// OmitsPlainXHTTP reports whether the link delivers less than XrayKeeper Tunnel gets.
 func (b Bundle) OmitsPlainXHTTP() bool { return len(b.LinkEntries()) < len(b.Entries) }
 
 // OfferPlainXHTTP saves whether the HTTPS link of a subscription lists plain XHTTP.

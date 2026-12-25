@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"ovpn/internal/model"
-	"ovpn/internal/store/local"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/store/local"
 )
 
 func TestResolveUserMutationServersDefaultsToAllEnabled(t *testing.T) {

@@ -11,7 +11,7 @@ The [GitHub workflow](docs/github-workflow.md) describes Issues, pull requests a
 ## Local setup
 
 ```bash
-go build -o ovpn ./cmd/ovpn
+go build -o xraykeeper ./cmd/xraykeeper
 go test ./...
 golangci-lint run --timeout=5m
 ```

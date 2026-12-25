@@ -1,0 +1,11 @@
+[Unit]
+Description=Refresh XrayKeeper conntrack metrics for node-exporter
+
+[Timer]
+OnBootSec=30s
+OnUnitActiveSec={{ xraykeeper_conntrack_metrics_interval | default('60s') }}
+AccuracySec=5s
+Unit=xraykeeper-conntrack-metrics.service
+
+[Install]
+WantedBy=timers.target

@@ -30,7 +30,7 @@ class ArtifactCheckTest(unittest.TestCase):
         return path
 
     def test_clean_files_pass(self):
-        self.write("coverage.out", b"mode: atomic\novpn/internal/cli/stats_cmd.go:20.1,22.2 1 1\n")
+        self.write("coverage.out", b"mode: atomic\nxraykeeper/internal/cli/stats_cmd.go:20.1,22.2 1 1\n")
         self.write("summary.txt", b"server 192.0.2.10 via 127.0.0.1 and 203.0.113.5; version 1.19.0\n")
         result = run([self.dir.name])
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -38,8 +38,8 @@ class ArtifactCheckTest(unittest.TestCase):
     def test_environment_paths_and_addresses_fail(self):
         for name, data in {
             "workspace.txt": b"open /srv/work/project/project/internal/cli/x.go\n",
-            "home.txt": b"config in /home/builder-account/.ovpn\n",
-            "mac.txt": b"panic in /Users/someone/git/ovpn\n",
+            "home.txt": b"config in /home/builder-account/.xraykeeper\n",
+            "mac.txt": b"panic in /Users/someone/git/xraykeeper\n",
             "address.txt": b"connected to 10.20.30.40:22\n",
         }.items():
             with self.subTest(name=name):
@@ -51,27 +51,27 @@ class ArtifactCheckTest(unittest.TestCase):
     def test_files_inside_zip_are_checked(self):
         path = os.path.join(self.dir.name, "release.zip")
         with zipfile.ZipFile(path, "w") as archive:
-            archive.writestr("ovpn.exe", b"\0built in /Users/someone/git/ovpn\0")
+            archive.writestr("xraykeeper.exe", b"\0built in /Users/someone/git/xraykeeper\0")
         result = run([path])
         self.assertEqual(result.returncode, 1, result.stdout)
-        self.assertIn("release.zip!ovpn.exe", result.stderr)
+        self.assertIn("release.zip!xraykeeper.exe", result.stderr)
 
     def test_binaries_are_checked_for_paths_but_not_addresses(self):
-        clean = self.write("clean.bin", b"\0\x01ELF dns 1.1.1.1 /opt/ovpn /tmp/ovpn-delivery-\0")
+        clean = self.write("clean.bin", b"\0\x01ELF dns 1.1.1.1 /opt/xraykeeper /tmp/xraykeeper-delivery-\0")
         self.assertEqual(run([clean]).returncode, 0)
-        dirty = self.write("dirty.bin", b"\0\x01ELF /srv/work/project/project/cmd/ovpn\0")
+        dirty = self.write("dirty.bin", b"\0\x01ELF /srv/work/project/project/cmd/xraykeeper\0")
         self.assertEqual(run([dirty]).returncode, 1)
 
     def test_archive_members_are_checked(self):
         path = os.path.join(self.dir.name, "release.tar.gz")
         with tarfile.open(path, "w:gz") as archive:
             data = b"\0built in /home/builder-account/go\0"
-            info = tarfile.TarInfo("ovpn")
+            info = tarfile.TarInfo("xraykeeper")
             info.size = len(data)
             archive.addfile(info, io.BytesIO(data))
         result = run([path])
         self.assertEqual(result.returncode, 1)
-        self.assertIn("release.tar.gz!ovpn", result.stderr)
+        self.assertIn("release.tar.gz!xraykeeper", result.stderr)
 
     def test_empty_directory_fails(self):
         empty = os.path.join(self.dir.name, "empty")

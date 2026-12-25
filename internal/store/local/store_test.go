@@ -11,11 +11,11 @@ import (
 	"testing"
 	"time"
 
-	"ovpn/internal/model"
+	"xraykeeper/internal/model"
 )
 
 func TestSQLiteDSNUsesBusyTimeout(t *testing.T) {
-	got := sqliteDSN("/tmp/ovpn.db")
+	got := sqliteDSN("/tmp/xraykeeper.db")
 	parsed, err := url.Parse(got)
 	if err != nil {
 		t.Fatalf("parse dsn: %v", err)
@@ -48,7 +48,7 @@ func TestOpenWithRelativeDataDirCreatesDBUnderWorkingDirectory(t *testing.T) {
 	}
 	defer store.Close()
 
-	if _, err := os.Stat(filepath.Join(cwd, "state", "ovpn.db")); err != nil {
+	if _, err := os.Stat(filepath.Join(cwd, "state", "xraykeeper.db")); err != nil {
 		t.Fatalf("expected db under working directory: %v", err)
 	}
 }
@@ -268,7 +268,7 @@ func TestDeleteServerByNameRemovesDependentState(t *testing.T) {
 		Path:       "/tmp/backup.tgz",
 		SHA256:     "abc",
 		CreatedBy:  "tester",
-		RemotePath: "/opt/ovpn-backups/backup.tgz",
+		RemotePath: "/opt/xraykeeper-backups/backup.tgz",
 	}); err != nil {
 		t.Fatalf("add backup record: %v", err)
 	}
@@ -411,7 +411,7 @@ func TestRealityPrivateKeyStoredEncryptedWhenSecretKeyConfigured(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 
 	key := strings.Repeat("k", 32)
-	t.Setenv("OVPN_SECRET_KEY", base64.RawStdEncoding.EncodeToString([]byte(key)))
+	t.Setenv("XRAYKEEPER_SECRET_KEY", base64.RawStdEncoding.EncodeToString([]byte(key)))
 
 	ctx := context.Background()
 	store, err := Open(ctx, filepath.Join(t.TempDir(), "data"))
@@ -461,7 +461,7 @@ func TestRealityPrivateKeyStoredEncryptedWhenSecretKeyConfigured(t *testing.T) {
 func TestVLESSEncryptionValuesStoredEncryptedAndUpdatedAtomically(t *testing.T) {
 	resetSecretKeyCacheForTests()
 	t.Setenv("HOME", t.TempDir())
-	t.Setenv("OVPN_SECRET_KEY", base64.RawStdEncoding.EncodeToString([]byte(strings.Repeat("v", 32))))
+	t.Setenv("XRAYKEEPER_SECRET_KEY", base64.RawStdEncoding.EncodeToString([]byte(strings.Repeat("v", 32))))
 
 	ctx := context.Background()
 	store, err := Open(ctx, filepath.Join(t.TempDir(), "data"))
@@ -544,7 +544,7 @@ func TestEncryptedPrivateKeyRequiresKeyOnRead(t *testing.T) {
 	t.Setenv("HOME", homeDir)
 
 	// First write with key configured.
-	t.Setenv("OVPN_SECRET_KEY", strings.Repeat("k", 32))
+	t.Setenv("XRAYKEEPER_SECRET_KEY", strings.Repeat("k", 32))
 	ctx := context.Background()
 	dataDir := filepath.Join(t.TempDir(), "data")
 	store, err := Open(ctx, dataDir)
@@ -574,7 +574,7 @@ func TestEncryptedPrivateKeyRequiresKeyOnRead(t *testing.T) {
 	}
 
 	// Then clear key and ensure read fails with explicit error.
-	t.Setenv("OVPN_SECRET_KEY", "")
+	t.Setenv("XRAYKEEPER_SECRET_KEY", "")
 	resetSecretKeyCacheForTests()
 	storeNoKey, err := Open(ctx, dataDir)
 	if err != nil {
@@ -590,7 +590,7 @@ func TestEncryptedPrivateKeyRequiresKeyOnRead(t *testing.T) {
 	}
 
 	// Ensure no fallback key file exists in HOME that would hide failure.
-	if _, statErr := os.Stat(filepath.Join(homeDir, ".ovpn", "secret.key")); statErr == nil {
+	if _, statErr := os.Stat(filepath.Join(homeDir, ".xraykeeper", "secret.key")); statErr == nil {
 		t.Fatalf("unexpected secret key file in test home")
 	}
 }
@@ -598,7 +598,7 @@ func TestEncryptedPrivateKeyRequiresKeyOnRead(t *testing.T) {
 func TestMigrateBackfillsProxyPresetForLegacyProxyRows(t *testing.T) {
 	ctx := context.Background()
 	dataDir := t.TempDir()
-	dbPath := filepath.Join(dataDir, "ovpn.db")
+	dbPath := filepath.Join(dataDir, "xraykeeper.db")
 
 	db, err := sql.Open(sqliteDriver, dbPath)
 	if err != nil {

@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"ovpn/internal/progress"
-	"ovpn/internal/ssh"
-	"ovpn/internal/ssh/sshtest"
+	"xraykeeper/internal/progress"
+	"xraykeeper/internal/ssh"
+	"xraykeeper/internal/ssh/sshtest"
 )
 
 // installLocalHost makes ssh run commands in a local shell, and curl append its URL and
@@ -29,7 +29,7 @@ printf '%s %s\n' "$last" "$(cat)" >> '` + log + `'
 n=$(grep -c . '` + log + `')
 status=$(printf '%s' '` + statuses + `' | cut -d' ' -f"$n")
 if [ "$status" = down ]; then echo 'curl: (7) Failed to connect to 127.0.0.1 port 19000' >&2; exit 7; fi
-printf '{"n":%s}\nOVPN_HTTP_STATUS:%s' "$n" "${status:-200}"
+printf '{"n":%s}\nXRAYKEEPER_HTTP_STATUS:%s' "$n" "${status:-200}"
 `,
 	} {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o755); err != nil {
@@ -54,7 +54,7 @@ func TestAgentCallsRunInOrderAndStopAtTheFirstFailure(t *testing.T) {
 	}{
 		{"all", "200 204 200", 3, 3, ""},
 		{"refused", "200 500 200", 1, 2, "/b on 203.0.113.5 returned 500"},
-		{"token", "401 200 200", 0, 1, "re-sync OVPN_AGENT_TOKEN"},
+		{"token", "401 200 200", 0, 1, "re-sync XRAYKEEPER_AGENT_TOKEN"},
 		{"unreachable", "200 down 200", 1, 2, "127.0.0.1 port 19000"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

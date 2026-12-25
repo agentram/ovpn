@@ -9,8 +9,8 @@ import (
 	"path/filepath"
 	"time"
 
-	"ovpn/internal/app/dto"
-	"ovpn/internal/util"
+	"xraykeeper/internal/app/dto"
+	"xraykeeper/internal/util"
 
 	_ "modernc.org/sqlite"
 )

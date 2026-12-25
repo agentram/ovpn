@@ -11,12 +11,12 @@ import (
 	"testing"
 	"time"
 
-	"ovpn/internal/doctor"
-	"ovpn/internal/model"
-	"ovpn/internal/operations"
-	"ovpn/internal/preflight"
-	"ovpn/internal/ssh"
-	"ovpn/internal/ssh/sshtest"
+	"xraykeeper/internal/doctor"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/operations"
+	"xraykeeper/internal/preflight"
+	"xraykeeper/internal/ssh"
+	"xraykeeper/internal/ssh/sshtest"
 )
 
 // preflightOutput is what the check prints on a clean server, with more lines at the end.
@@ -28,7 +28,7 @@ func preflightOutput(extra ...string) string {
 func newPreflightApp(t *testing.T, output string, err error) (*App, *bytes.Buffer) {
 	t.Helper()
 	clearTelegramSetupEnv(t)
-	for _, name := range []string{"OVPN_AGENT_HOST_PORT", "OVPN_AGENT_GOARCH", "OVPN_AGENT_BINARY"} {
+	for _, name := range []string{"XRAYKEEPER_AGENT_HOST_PORT", "XRAYKEEPER_AGENT_GOARCH", "XRAYKEEPER_AGENT_BINARY"} {
 		t.Setenv(name, "")
 	}
 	app := newTestAppWithServer(t, false)
@@ -141,7 +141,7 @@ func TestServerInitStopsBeforeItChangesAnything(t *testing.T) {
 func TestServerInitContinuesAfterAWarning(t *testing.T) {
 	sshtest.Install(t)
 	app, out := newPreflightApp(t, strings.Replace(preflightOutput(), "OS_VERSION=12", "OS_VERSION=11", 1), nil)
-	for _, name := range []string{"OVPN_AGENT_BINARY", "OVPN_TELEGRAM_BOT_BINARY"} {
+	for _, name := range []string{"XRAYKEEPER_AGENT_BINARY", "XRAYKEEPER_TELEGRAM_BOT_BINARY"} {
 		// The installation starts and stops at the first local file it needs.
 		t.Setenv(name, filepath.Join(t.TempDir(), "missing"))
 	}
@@ -166,13 +166,13 @@ func TestPreflightTargetFollowsTheServer(t *testing.T) {
 	if got := fmt.Sprint(numbers()); got != "[443 13180 19000]" {
 		t.Fatal(got)
 	}
-	t.Setenv("OVPN_AGENT_HOST_PORT", "19555")
-	t.Setenv("OVPN_AGENT_GOARCH", "arm64")
+	t.Setenv("XRAYKEEPER_AGENT_HOST_PORT", "19555")
+	t.Setenv("XRAYKEEPER_AGENT_GOARCH", "arm64")
 	srv.EnabledProfiles = model.TransportProfilePlainXHTTP
 	if got := fmt.Sprint(numbers()); got != "[443 13179 19555]" || app.preflightTarget(srv).Arch != "arm64" {
 		t.Fatal(got, app.preflightTarget(srv).Arch)
 	}
-	t.Setenv("OVPN_AGENT_BINARY", "/opt/fixture/ovpn-agent")
+	t.Setenv("XRAYKEEPER_AGENT_BINARY", "/opt/fixture/xraykeeper-agent")
 	if arch := app.preflightTarget(srv).Arch; arch != "" {
 		t.Fatalf("the type of a supplied program was guessed: %s", arch)
 	}
@@ -197,7 +197,7 @@ func TestPreflightSendsOnlyItsScript(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n := sshtest.Count(t, log, "session"); n != 2 || strings.Contains(string(raw), "/usr/local/lib/ovpn") || !strings.Contains(string(raw), preflight.Script(app.preflightTarget(*srv).Ports)) {
+	if n := sshtest.Count(t, log, "session"); n != 2 || strings.Contains(string(raw), "/usr/local/lib/xraykeeper") || !strings.Contains(string(raw), preflight.Script(app.preflightTarget(*srv).Ports)) {
 		t.Fatalf("%d sessions:\n%s", n, raw)
 	}
 }

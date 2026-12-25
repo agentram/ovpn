@@ -9,8 +9,8 @@ import (
 
 	_ "modernc.org/sqlite"
 
-	"ovpn/internal/model"
-	"ovpn/internal/util"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/util"
 )
 
 const sqliteDriver = "sqlite"

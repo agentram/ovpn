@@ -31,5 +31,5 @@ Security fixes are expected on:
 Older versions may receive guidance only.
 
 A security problem on a public port gets a release out of turn. Other updates are collected about once
-a month. `ovpn update` and `ovpn doctor` name the servers that run a version with a known problem;
+a month. `xraykeeper update` and `xraykeeper doctor` name the servers that run a version with a known problem;
 see [how to update](docs/upgrades.md#update-your-servers).

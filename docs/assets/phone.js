@@ -1,4 +1,4 @@
-// Interactive O Tunnel phones. Words and layout follow the real apps; servers are made up.
+// Interactive XrayKeeper Tunnel phones. Words and layout follow the real apps; servers are made up.
 // Every <div data-phone="ios|android"> holds a picture, which stays when scripts are off.
 (() => {
   const still = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -14,7 +14,7 @@
 
   const systems = {
     ios: {
-      brand: `<span class="p-brand">${icons.mark}O TUNNEL</span>`,
+      brand: `<span class="p-brand">${icons.mark}XRAYKEEPER TUNNEL</span>`,
       menu: icons.gear,
       profiles: [["de", "Frankfurt · TLS"], ["fi", "Helsinki · REALITY"]],
       extra: ["nl", "Amsterdam · REALITY"],
@@ -27,7 +27,7 @@
       close: t("Done"),
     },
     android: {
-      brand: '<span class="p-brand">O Tunnel</span>',
+      brand: '<span class="p-brand">XrayKeeper Tunnel</span>',
       menu: icons.sliders,
       profiles: [["de", "Frankfurt · REALITY"], ["fi", "Helsinki · TLS"]],
       extra: ["nl", "Amsterdam · REALITY"],
@@ -35,7 +35,7 @@
       connecting: [t("Connecting…"), t("Reaching the server. This takes up to 25 seconds.")],
       checking: [t("Checking the internet…"), t("Reaching the server. This takes up to 25 seconds.")],
       on: [t("VPN is on"), t("Internet works through the VPN.")],
-      switching: () => [t("Changing profile…"), t("O Tunnel will switch to this profile while the VPN stays on.")],
+      switching: () => [t("Changing profile…"), t("XrayKeeper Tunnel will switch to this profile while the VPN stays on.")],
       add: t("Add subscription"),
       close: t("Back"),
     },
@@ -53,7 +53,7 @@
 
     root.dataset.theme ||= "dark";
     root.setAttribute("role", "group");
-    root.setAttribute("aria-label", kind === "ios" ? t("O Tunnel on an iPhone: try it") : t("O Tunnel on an Android phone: try it"));
+    root.setAttribute("aria-label", kind === "ios" ? t("XrayKeeper Tunnel on an iPhone: try it") : t("XrayKeeper Tunnel on an Android phone: try it"));
     root.innerHTML = `
       <div class="p-body"><div class="p-screen">
         <div class="p-bar" aria-hidden="true"><span>9:41</span><i></i>${icons.bars}</div>

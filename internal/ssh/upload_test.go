@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"ovpn/internal/util"
+	"xraykeeper/internal/util"
 )
 
 // runUpload runs the wrapped script with input as the host's shell would.
@@ -32,7 +32,7 @@ func TestUploadScriptRunsWithTheWholeFileAndRemovesIt(t *testing.T) {
 		t.Fatalf("output %q, %v", out, err)
 	}
 	path, err := os.ReadFile(seen)
-	if err != nil || !strings.HasPrefix(string(path), "/tmp/ovpn-upload.") {
+	if err != nil || !strings.HasPrefix(string(path), "/tmp/xraykeeper-upload.") {
 		t.Fatalf("upload path %q, %v", path, err)
 	}
 	if _, err := os.Stat(string(path)); !os.IsNotExist(err) {

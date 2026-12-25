@@ -7,7 +7,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"ovpn/internal/model"
+	"xraykeeper/internal/model"
 )
 
 func (a *App) newServerProfileCmd() *cobra.Command {
@@ -73,7 +73,7 @@ func (a *App) newServerProfileEnableCmd() *cobra.Command {
 				}
 			}
 			if profileConflictsOn443(srv.NormalizedEnabledProfiles(), profile) {
-				return fmt.Errorf("profile %s conflicts with an enabled 443/tcp profile on %s; use `ovpn server profile switch %s %s` to make it primary and replace the conflicting profile, then redeploy", profile, srv.Name, srv.Name, profile)
+				return fmt.Errorf("profile %s conflicts with an enabled 443/tcp profile on %s; use `xraykeeper server profile switch %s %s` to make it primary and replace the conflicting profile, then redeploy", profile, srv.Name, srv.Name, profile)
 			}
 			profiles := append(srv.NormalizedEnabledProfiles(), profile)
 			srv.EnabledProfiles = model.EnabledProfilesCSV(srv.NormalizedPrimaryProfile(), strings.Join(profiles, ","))
@@ -104,7 +104,7 @@ func (a *App) newServerProfileDisableCmd() *cobra.Command {
 			}
 			primary := srv.NormalizedPrimaryProfile()
 			if profile == primary {
-				return fmt.Errorf("cannot disable primary profile %s on %s; switch primary first with `ovpn server profile switch %s <other-profile>`, then redeploy", profile, srv.Name, srv.Name)
+				return fmt.Errorf("cannot disable primary profile %s on %s; switch primary first with `xraykeeper server profile switch %s <other-profile>`, then redeploy", profile, srv.Name, srv.Name)
 			}
 			current := srv.NormalizedEnabledProfiles()
 			next := make([]string, 0, len(current))

@@ -7,8 +7,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"ovpn/internal/app"
-	"ovpn/internal/model"
+	"xraykeeper/internal/app"
+	"xraykeeper/internal/model"
 )
 
 func TestSuccessfulDeployRecordsTheDeployedSettings(t *testing.T) {
@@ -29,7 +29,7 @@ func TestSuccessfulDeployRecordsTheDeployedSettings(t *testing.T) {
 	if err != nil || state.Deploy != model.DeployCurrent {
 		t.Fatalf("deploy state after a successful deploy = %q, %v", state.Deploy, err)
 	}
-	db, err := sql.Open("sqlite", filepath.Join(a.dataDir, "data", "ovpn.db"))
+	db, err := sql.Open("sqlite", filepath.Join(a.dataDir, "data", "xraykeeper.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -54,7 +54,7 @@ func TestReadServicePreviewsAnOldWorkspaceWithoutMigratingIt(t *testing.T) {
 		t.Fatal(err)
 	}
 	dir := t.TempDir()
-	path := filepath.Join(dir, "ovpn.db")
+	path := filepath.Join(dir, "xraykeeper.db")
 	db, err := sql.Open("sqlite", path)
 	if err != nil {
 		t.Fatal(err)

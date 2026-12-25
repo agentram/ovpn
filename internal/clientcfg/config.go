@@ -17,7 +17,7 @@ type Config struct {
 	Outbounds []map[string]any `json:"outbounds"`
 }
 
-// FromLink translates an ovpn VLESS link into the Xray JSON accepted by checker.
+// FromLink translates an xraykeeper VLESS link into the Xray JSON accepted by checker.
 func FromLink(link string) (Config, error) {
 	u, err := url.Parse(link)
 	if err != nil || u.Scheme != "vless" || u.Hostname() == "" || u.User == nil {

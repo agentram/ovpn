@@ -69,13 +69,13 @@
       },
       "targets": [
         {
-          "expr": "max(ovpn_agent_xray_api_reachable) or vector(0)",
+          "expr": "max(xraykeeper_agent_xray_api_reachable) or vector(0)",
           "refId": "A"
         }
       ],
       "title": "Xray API Reachable",
       "type": "stat",
-      "description": "1 means ovpn-agent can reach the Xray API endpoint. 0 means runtime stats and user enforcement may be stale."
+      "description": "1 means xraykeeper-agent can reach the Xray API endpoint. 0 means runtime stats and user enforcement may be stale."
     },
     {
       "datasource": {
@@ -129,13 +129,13 @@
       },
       "targets": [
         {
-          "expr": "clamp_min(time() - max(ovpn_agent_collector_last_success_timestamp_seconds), 0)",
+          "expr": "clamp_min(time() - max(xraykeeper_agent_collector_last_success_timestamp_seconds), 0)",
           "refId": "A"
         }
       ],
       "title": "Collector Last Success Age",
       "type": "stat",
-      "description": "Seconds since the last successful ovpn-agent collector run. Lower is better; sustained growth means collection is stuck."
+      "description": "Seconds since the last successful xraykeeper-agent collector run. Lower is better; sustained growth means collection is stuck."
     },
     {
       "datasource": {
@@ -172,7 +172,7 @@
       },
       "targets": [
         {
-          "expr": "max(ovpn_agent_users_active)",
+          "expr": "max(xraykeeper_agent_users_active)",
           "refId": "A"
         }
       ],
@@ -215,7 +215,7 @@
       },
       "targets": [
         {
-          "expr": "max(ovpn_agent_quota_blocked_users)",
+          "expr": "max(xraykeeper_agent_quota_blocked_users)",
           "refId": "A"
         }
       ],
@@ -275,7 +275,7 @@
       },
       "targets": [
         {
-          "expr": "min(ovpn_agent_cert_days_until_expiry > -365)",
+          "expr": "min(xraykeeper_agent_cert_days_until_expiry > -365)",
           "refId": "A"
         }
       ],
@@ -335,7 +335,7 @@
       },
       "targets": [
         {
-          "expr": "sum(increase(ovpn_agent_collector_runs_total{result=\"error\"}[1h]))",
+          "expr": "sum(increase(xraykeeper_agent_collector_runs_total{result=\"error\"}[1h]))",
           "refId": "A"
         }
       ],
@@ -378,7 +378,7 @@
       },
       "targets": [
         {
-          "expr": "max(ovpn_agent_quota_users_over_80)",
+          "expr": "max(xraykeeper_agent_quota_users_over_80)",
           "refId": "A"
         }
       ],
@@ -421,7 +421,7 @@
       },
       "targets": [
         {
-          "expr": "max(ovpn_agent_quota_users_over_95)",
+          "expr": "max(xraykeeper_agent_quota_users_over_95)",
           "refId": "A"
         }
       ],
@@ -456,7 +456,7 @@
       },
       "targets": [
         {
-          "expr": "sum by(result) (increase(ovpn_agent_collector_runs_total[15m]))",
+          "expr": "sum by(result) (increase(xraykeeper_agent_collector_runs_total[15m]))",
           "legendFormat": "{{result}}",
           "refId": "A"
         }
@@ -492,12 +492,12 @@
       },
       "targets": [
         {
-          "expr": "histogram_quantile(0.95, sum(rate(ovpn_agent_collector_duration_seconds_bucket[15m])) by (le))",
+          "expr": "histogram_quantile(0.95, sum(rate(xraykeeper_agent_collector_duration_seconds_bucket[15m])) by (le))",
           "legendFormat": "p95",
           "refId": "A"
         },
         {
-          "expr": "sum(rate(ovpn_agent_collector_duration_seconds_sum[15m])) / sum(rate(ovpn_agent_collector_duration_seconds_count[15m]))",
+          "expr": "sum(rate(xraykeeper_agent_collector_duration_seconds_sum[15m])) / sum(rate(xraykeeper_agent_collector_duration_seconds_count[15m]))",
           "legendFormat": "avg",
           "refId": "B"
         }
@@ -533,14 +533,14 @@
       },
       "targets": [
         {
-          "expr": "clamp_min(time() - ovpn_agent_collector_last_success_timestamp_seconds, 0)",
+          "expr": "clamp_min(time() - xraykeeper_agent_collector_last_success_timestamp_seconds, 0)",
           "legendFormat": "last success age",
           "refId": "A"
         }
       ],
       "title": "Collector Last Success Age",
       "type": "timeseries",
-      "description": "Seconds since the last successful ovpn-agent collector run. Lower is better; sustained growth means collection is stuck."
+      "description": "Seconds since the last successful xraykeeper-agent collector run. Lower is better; sustained growth means collection is stuck."
     },
     {
       "datasource": {
@@ -569,7 +569,7 @@
       },
       "targets": [
         {
-          "expr": "sum(increase(ovpn_agent_db_write_errors_total[1h])) or vector(0)",
+          "expr": "sum(increase(xraykeeper_agent_db_write_errors_total[1h])) or vector(0)",
           "legendFormat": "db errors",
           "refId": "A"
         }
@@ -605,7 +605,7 @@
       },
       "targets": [
         {
-          "expr": "sum(increase(ovpn_agent_runtime_operations_total[1h])) or vector(0)",
+          "expr": "sum(increase(xraykeeper_agent_runtime_operations_total[1h])) or vector(0)",
           "legendFormat": "operations",
           "refId": "A"
         }
@@ -641,7 +641,7 @@
       },
       "targets": [
         {
-          "expr": "sum(increase(ovpn_agent_quota_events_total[24h])) or vector(0)",
+          "expr": "sum(increase(xraykeeper_agent_quota_events_total[24h])) or vector(0)",
           "legendFormat": "quota events",
           "refId": "A"
         }
@@ -677,12 +677,12 @@
       },
       "targets": [
         {
-          "expr": "sum(increase(ovpn_agent_collector_counter_resets_total[24h])) or vector(0)",
+          "expr": "sum(increase(xraykeeper_agent_collector_counter_resets_total[24h])) or vector(0)",
           "legendFormat": "counter resets",
           "refId": "A"
         },
         {
-          "expr": "sum(increase(ovpn_agent_user_spike_events_total[24h])) or vector(0)",
+          "expr": "sum(increase(xraykeeper_agent_user_spike_events_total[24h])) or vector(0)",
           "legendFormat": "spike events",
           "refId": "B"
         }
@@ -718,17 +718,17 @@
       },
       "targets": [
         {
-          "expr": "sum by(result) (increase(ovpn_agent_health_checks_total[15m]))",
+          "expr": "sum by(result) (increase(xraykeeper_agent_health_checks_total[15m]))",
           "legendFormat": "{{result}}",
           "refId": "A"
         },
         {
-          "expr": "max(ovpn_agent_collector_users_seen)",
+          "expr": "max(xraykeeper_agent_collector_users_seen)",
           "legendFormat": "users seen",
           "refId": "B"
         },
         {
-          "expr": "max(ovpn_agent_users_active)",
+          "expr": "max(xraykeeper_agent_users_active)",
           "legendFormat": "users active",
           "refId": "C"
         }
@@ -764,17 +764,17 @@
       },
       "targets": [
         {
-          "expr": "max(ovpn_agent_quota_users_over_80)",
+          "expr": "max(xraykeeper_agent_quota_users_over_80)",
           "legendFormat": "users >=80%",
           "refId": "A"
         },
         {
-          "expr": "max(ovpn_agent_quota_users_over_95)",
+          "expr": "max(xraykeeper_agent_quota_users_over_95)",
           "legendFormat": "users >=95%",
           "refId": "B"
         },
         {
-          "expr": "max(ovpn_agent_quota_blocked_users)",
+          "expr": "max(xraykeeper_agent_quota_blocked_users)",
           "legendFormat": "blocked users",
           "refId": "C"
         }
@@ -835,7 +835,7 @@
       },
       "targets": [
         {
-          "expr": "max(ovpn_agent_users_expiring_2d)",
+          "expr": "max(xraykeeper_agent_users_expiring_2d)",
           "refId": "A"
         }
       ],
@@ -895,7 +895,7 @@
       },
       "targets": [
         {
-          "expr": "max(ovpn_agent_users_expired)",
+          "expr": "max(xraykeeper_agent_users_expired)",
           "refId": "A"
         }
       ],
@@ -931,12 +931,12 @@
       },
       "targets": [
         {
-          "expr": "max(ovpn_agent_users_expiring_2d)",
+          "expr": "max(xraykeeper_agent_users_expiring_2d)",
           "legendFormat": "expiring <=2d",
           "refId": "A"
         },
         {
-          "expr": "max(ovpn_agent_users_expired)",
+          "expr": "max(xraykeeper_agent_users_expired)",
           "legendFormat": "expired",
           "refId": "B"
         }
@@ -949,7 +949,7 @@
   "schemaVersion": 39,
   "style": "dark",
   "tags": [
-    "ovpn",
+    "xraykeeper",
     "agent"
   ],
   "templating": {
@@ -961,8 +961,8 @@
   },
   "timepicker": {},
   "timezone": "browser",
-  "title": "ovpn Agent Overview",
-  "uid": "ovpn-agent",
+  "title": "xraykeeper Agent Overview",
+  "uid": "xraykeeper-agent",
   "version": 4,
   "weekStart": ""
 }

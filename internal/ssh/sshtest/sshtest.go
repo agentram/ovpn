@@ -29,12 +29,12 @@ fi
 echo "session" >> "$FAKE_SSH_LOG"
 sleep "${FAKE_SSH_RTT:-0}"
 case "$prev" in
-  *flock*) printf 'OVPN_LOCKED\n'; cat > /dev/null;;
-  *ovpn_post*)
-    printf '%s\n' "$prev" | grep '^ovpn_post ' | while read -r _; do printf '{}\nOVPN_HTTP_STATUS:200\n'; done;;
-  *OVPN_HTTP_STATUS*)
+  *flock*) printf 'XRAYKEEPER_LOCKED\n'; cat > /dev/null;;
+  *xraykeeper_post*)
+    printf '%s\n' "$prev" | grep '^xraykeeper_post ' | while read -r _; do printf '{}\nXRAYKEEPER_HTTP_STATUS:200\n'; done;;
+  *XRAYKEEPER_HTTP_STATUS*)
     case "$prev" in *quota/status*) printf '{"users":[]}';; *) printf '{}';; esac
-    printf '\nOVPN_HTTP_STATUS:200';;
+    printf '\nXRAYKEEPER_HTTP_STATUS:200';;
   *'cat > '*) cat > "${FAKE_SSH_STDIN:-/dev/null}";;
 esac
 exit 0
@@ -50,7 +50,7 @@ func Install(t *testing.T) string {
 	log := filepath.Join(dir, "calls.log")
 	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
 	t.Setenv("FAKE_SSH_LOG", log)
-	t.Setenv("OVPN_SSH_MULTIPLEX", "")
+	t.Setenv("XRAYKEEPER_SSH_MULTIPLEX", "")
 	return log
 }
 

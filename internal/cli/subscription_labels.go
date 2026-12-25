@@ -10,8 +10,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"ovpn/internal/clientprofile"
-	"ovpn/internal/model"
+	"xraykeeper/internal/clientprofile"
+	"xraykeeper/internal/model"
 )
 
 const subscriptionLabelsFile = "profile-labels.json"

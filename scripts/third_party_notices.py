@@ -56,8 +56,8 @@ def texts(name, root, packages):
 
 
 def modules():
-    raw = output("go", "list", "-deps", "-tags", "runtimeassets", "-json=Module,Dir", "./cmd/ovpn")
-    raw += output("go", "list", "-deps", "-json=Module,Dir", "./cmd/ovpn-agent", "./cmd/ovpn-telegram-bot", GOOS="linux")
+    raw = output("go", "list", "-deps", "-tags", "runtimeassets", "-json=Module,Dir", "./cmd/xraykeeper")
+    raw += output("go", "list", "-deps", "-json=Module,Dir", "./cmd/xraykeeper-agent", "./cmd/xraykeeper-telegram-bot", GOOS="linux")
     decoder, position, found = json.JSONDecoder(), 0, {}
     while raw[position:].strip():
         while raw[position].isspace():
@@ -89,9 +89,9 @@ def main():
     if any("GNU" in text for text in grouped):
         # The modules carry only the Lesser GPL, which refers to the GPL; both must come with the program.
         grouped[GPL.read_text().strip()] = ["GNU General Public License, version 3"]
-    lines = ["Third-party software in OVPN", "",
+    lines = ["Third-party software in XrayKeeper", "",
              "Source code of every Go module: https://proxy.golang.org/<module>/@v/<version>.zip",
-             "Source code of OVPN itself: https://github.com/agentram/ovpn", ""]
+             "Source code of XrayKeeper itself: https://github.com/agentram/xraykeeper", ""]
     lines += [f"- {name}" for name in sorted(parts, key=str.lower)]
     for text, names in grouped.items():
         lines += ["", "=" * 78, *names, "=" * 78, "", text]

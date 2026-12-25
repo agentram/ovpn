@@ -12,7 +12,7 @@ import { dirname, posix } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const docs = fileURLToPath(new URL("../../docs/", import.meta.url));
-const site = "https://agentram.github.io/ovpn/";
+const site = "https://agentram.github.io/xraykeeper/";
 const languages = {
   en: { dir: "", tag: "en", locale: "en_US" },
   ru: { dir: "ru/", tag: "ru", locale: "ru_RU", font: "overpass-cyrillic-wght-normal.woff2" },
@@ -24,7 +24,7 @@ const spoken = /\s(?:alt|aria-label|placeholder|title)="([^"]*)"/g;
 const metas = /<meta (?:name|property)="(?:description|og:title|og:description|og:image:alt)" content="([^"]*)">/;
 const tidy = (text) => text.replace(/\s+/g, " ").trim();
 const names = new Set(["amsterdam", "iPhone", "Android",
-  "OVPN", "OVPN Desk", "O Tunnel", "GitHub", "SSH", "frankfurt", "helsinki", "emma"]);
+  "XrayKeeper", "XrayKeeper Desk", "XrayKeeper Tunnel", "GitHub", "SSH", "frankfurt", "helsinki", "emma"]);
 const wordy = (text) => !names.has(tidy(text)) && /\p{L}{2}|\d s\b/u.test(text.replace(/<[^>]*>|&\w+;|\{\w+\}/g, ""));
 
 // Splits a page into tags, comments and text, and hands every run of text with its inline
@@ -151,7 +151,7 @@ function dictionary(language) {
   const file = fileURLToPath(new URL(`${language}.json`, import.meta.url));
   const words = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {};
   const marks = (text) => [...text.matchAll(/<\/?\d+>|\{\w+\}/g)].map(String).sort().join();
-  const codes = (text) => [...text.matchAll(/ovpn [a-z][\w -]*|--[a-z-]+|&lt;\w+&gt;/g)].map(String).sort().join();
+  const codes = (text) => [...text.matchAll(/xraykeeper [a-z][\w -]*|--[a-z-]+|&lt;\w+&gt;/g)].map(String).sort().join();
   for (const text of new Set([...pageTexts, ...scriptTexts])) {
     if (!words[text]) problems.push(`${language}.json has no translation of: ${JSON.stringify(text)}`);
     else if (marks(text) !== marks(words[text])) problems.push(`${language}.json lost or added a tag or {name} in: ${JSON.stringify(text)}`);
@@ -189,7 +189,7 @@ function build(language, page, words) {
   };
   // A dash does not begin a line, and a name does not break.
   const whole = (text) => {
-    const joined = text.replace(/ – /g, "&nbsp;– ").replaceAll("O Tunnel", "O&nbsp;Tunnel");
+    const joined = text.replace(/ – /g, "&nbsp;– ").replaceAll("XrayKeeper Tunnel", "XrayKeeper&nbsp;Tunnel");
     // Chinese headings break only between words; Safari does not count the comma as such a place.
     return language === "zh" && text.length < 40 ? joined.replace(/([，：])(?=[^\s&<])/g, "$1&#8203;") : joined;
   };
@@ -198,7 +198,7 @@ function build(language, page, words) {
     .replace(/\ssrcset="([^"]*)"/g, (_, list) => ` srcset="${list.split(", ").map((item) => item.replace(/^\S+/, move)).join(", ")}"`)
     .replace(switcher, () => languageLinks(language, page, words))
     .replace('<html lang="en">', `<!-- Made by scripts/site/translate.mjs from docs/${page}. Change that file or scripts/site/${language}.json. -->\n<html lang="${tag}">`)
-    .replace(/(<link rel="canonical" href="|<meta property="og:url" content=")https:\/\/agentram\.github\.io\/ovpn\//g, `$1${site}${dir}`)
+    .replace(/(<link rel="canonical" href="|<meta property="og:url" content=")https:\/\/agentram\.github\.io\/xraykeeper\//g, `$1${site}${dir}`)
     .replace('content="en_US"', `content="${locale}"`)
     .replace(/^( *)(<script src="[^"]*assets\/)/m, `$1$2lang/${language}.js" defer></script>\n$1$2`);
   if (font) html = html.replace(/^( *<link rel="preload" href="[^"]*)overpass-latin-wght-normal\.woff2(".*)$/m, `$&\n$1${font}$2`);
@@ -210,7 +210,7 @@ for (const language of ["ru", "zh"]) {
   const words = dictionary(language);
   for (const page of pages) files.set(languages[language].dir + page, build(language, page, words));
   const texts = Object.fromEntries([...scriptTexts].map((text) => [text, words[text] || text]));
-  files.set(`assets/lang/${language}.js`, `// Made by scripts/site/translate.mjs. Change scripts/site/${language}.json instead.\nwindow.OVPN_TEXT = ${JSON.stringify(texts, null, 2)};\n`);
+  files.set(`assets/lang/${language}.js`, `// Made by scripts/site/translate.mjs. Change scripts/site/${language}.json instead.\nwindow.XRAYKEEPER_TEXT = ${JSON.stringify(texts, null, 2)};\n`);
 }
 const listed = pages.filter((page) => !source[page].includes('content="noindex"')).map((page) => page.replace(/index\.html$/, ""));
 files.set("sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>

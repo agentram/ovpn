@@ -10,10 +10,10 @@ import (
 	"testing"
 	"time"
 
-	"ovpn/internal/defaults"
-	"ovpn/internal/model"
-	"ovpn/internal/ssh"
-	"ovpn/internal/xraycfg"
+	"xraykeeper/internal/defaults"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/ssh"
+	"xraykeeper/internal/xraycfg"
 )
 
 // TestRootComposeMirrorsEmbeddedTemplates guards against the duplicate-template drift that used to
@@ -59,7 +59,7 @@ func TestAnsibleCamouflageCertsReadableByXrayRuntimeGroup(t *testing.T) {
 		}
 	}
 
-	hookRaw, err := os.ReadFile("../../ansible/roles/security/templates/ovpn-camouflage-cert-deploy.sh.j2")
+	hookRaw, err := os.ReadFile("../../ansible/roles/security/templates/xraykeeper-camouflage-cert-deploy.sh.j2")
 	if err != nil {
 		t.Fatalf("read camouflage cert deploy hook: %v", err)
 	}
@@ -134,11 +134,11 @@ func (b *blockingRunner) ExecFile(ctx context.Context, cfg ssh.Config, localPath
 func TestRenderBundleWithOverride(t *testing.T) {
 	t.Parallel()
 
-	tmpAgent := filepath.Join(t.TempDir(), "ovpn-agent")
+	tmpAgent := filepath.Join(t.TempDir(), "xraykeeper-agent")
 	if err := os.WriteFile(tmpAgent, []byte("fake-agent"), 0o755); err != nil {
 		t.Fatalf("write agent: %v", err)
 	}
-	tmpBot := filepath.Join(t.TempDir(), "ovpn-telegram-bot")
+	tmpBot := filepath.Join(t.TempDir(), "xraykeeper-telegram-bot")
 	if err := os.WriteFile(tmpBot, []byte("fake-bot"), 0o755); err != nil {
 		t.Fatalf("write bot: %v", err)
 	}
@@ -203,21 +203,21 @@ func TestRenderBundleWithOverride(t *testing.T) {
 	if !strings.Contains(string(gotEnv), "XRAY_IMAGE=ghcr.io/xtls/xray-core:26.3.27") {
 		t.Fatalf("missing xray image in env: %q", string(gotEnv))
 	}
-	if !strings.Contains(string(gotEnv), "OVPN_AGENT_LOG_LEVEL=info") {
+	if !strings.Contains(string(gotEnv), "XRAYKEEPER_AGENT_LOG_LEVEL=info") {
 		t.Fatalf("missing agent log level in env: %q", string(gotEnv))
 	}
-	if !strings.Contains(string(gotEnv), "OVPN_AGENT_HOST_PORT=19000") {
+	if !strings.Contains(string(gotEnv), "XRAYKEEPER_AGENT_HOST_PORT=19000") {
 		t.Fatalf("missing default agent host port in env: %q", string(gotEnv))
 	}
-	if !strings.Contains(string(gotEnv), "OVPN_AGENT_CERT_FILE=/tmp/ovpn-agent-cert.pem") {
+	if !strings.Contains(string(gotEnv), "XRAYKEEPER_AGENT_CERT_FILE=/tmp/xraykeeper-agent-cert.pem") {
 		t.Fatalf("missing agent cert file in env: %q", string(gotEnv))
 	}
-	if !strings.Contains(string(gotEnv), "OVPN_CERT_FULLCHAIN_PATH=/dev/null") {
+	if !strings.Contains(string(gotEnv), "XRAYKEEPER_CERT_FULLCHAIN_PATH=/dev/null") {
 		t.Fatalf("missing cert host path in env: %q", string(gotEnv))
 	}
-	if !strings.Contains(string(gotEnv), "OVPN_CONNECTION_DIAGNOSTICS=basic") ||
-		!strings.Contains(string(gotEnv), "OVPN_XRAY_ACCESS_LOG=/var/log/ovpn/xray-access.log") ||
-		!strings.Contains(string(gotEnv), "OVPN_XRAY_ACCESS_LOG_MAX_BYTES=31457280") {
+	if !strings.Contains(string(gotEnv), "XRAYKEEPER_CONNECTION_DIAGNOSTICS=basic") ||
+		!strings.Contains(string(gotEnv), "XRAYKEEPER_XRAY_ACCESS_LOG=/var/log/xraykeeper/xray-access.log") ||
+		!strings.Contains(string(gotEnv), "XRAYKEEPER_XRAY_ACCESS_LOG_MAX_BYTES=31457280") {
 		t.Fatalf("missing connection diagnostics env in %q", string(gotEnv))
 	}
 	gotCompose, err := os.ReadFile(filepath.Join(bundle.Dir, "docker-compose.yml"))
@@ -230,10 +230,10 @@ func TestRenderBundleWithOverride(t *testing.T) {
 	if strings.Contains(string(gotCompose), `command: ["xray", "run", "-config", "/etc/xray/config.json"]`) {
 		t.Fatalf("unexpected duplicate xray command in compose")
 	}
-	if !strings.Contains(string(gotCompose), `- "127.0.0.1:${OVPN_AGENT_HOST_PORT:-19000}:9090"`) {
-		t.Fatalf("expected ovpn-agent host port mapping variable for host-local control plane access, got:\n%s", string(gotCompose))
+	if !strings.Contains(string(gotCompose), `- "127.0.0.1:${XRAYKEEPER_AGENT_HOST_PORT:-19000}:9090"`) {
+		t.Fatalf("expected xraykeeper-agent host port mapping variable for host-local control plane access, got:\n%s", string(gotCompose))
 	}
-	if !strings.Contains(string(gotCompose), `- ./logs:/var/log/ovpn`) ||
+	if !strings.Contains(string(gotCompose), `- ./logs:/var/log/xraykeeper`) ||
 		!strings.Contains(string(gotCompose), `--connection-diagnostics`) {
 		t.Fatalf("expected diagnostics log mount and agent flags, got:\n%s", string(gotCompose))
 	}
@@ -246,18 +246,18 @@ func TestRenderBundleWithOverride(t *testing.T) {
 	for _, p := range []string{
 		"docker-compose.monitoring.yml",
 		"monitoring/prometheus/prometheus.yml",
-		"monitoring/prometheus/rules/ovpn-alerts.yml",
+		"monitoring/prometheus/rules/xraykeeper-alerts.yml",
 		"monitoring/alertmanager/alertmanager.yml",
 		"monitoring/telegram-bot",
 		"monitoring/grafana/provisioning/alerting",
 		"monitoring/grafana/provisioning/datasources/prometheus.yml",
 		"monitoring/grafana/provisioning/dashboards/dashboards.yml",
 		"monitoring/grafana/provisioning/plugins",
-		"monitoring/grafana/dashboards/ovpn-host.json",
-		"monitoring/grafana/dashboards/ovpn-containers.json",
-		"monitoring/grafana/dashboards/ovpn-agent.json",
-		"monitoring/grafana/dashboards/ovpn-users.json",
-		"monitoring/grafana/dashboards/ovpn-proxy.json",
+		"monitoring/grafana/dashboards/xraykeeper-host.json",
+		"monitoring/grafana/dashboards/xraykeeper-containers.json",
+		"monitoring/grafana/dashboards/xraykeeper-agent.json",
+		"monitoring/grafana/dashboards/xraykeeper-users.json",
+		"monitoring/grafana/dashboards/xraykeeper-proxy.json",
 		"monitoring/secrets/telegram_bot_token",
 		"monitoring/secrets/telegram_admin_token",
 	} {
@@ -265,7 +265,7 @@ func TestRenderBundleWithOverride(t *testing.T) {
 			t.Fatalf("expected monitoring asset %s: %v", p, err)
 		}
 	}
-	if _, err := os.Stat(filepath.Join(bundle.Dir, "monitoring/telegram-bot/ovpn-telegram-bot")); err != nil {
+	if _, err := os.Stat(filepath.Join(bundle.Dir, "monitoring/telegram-bot/xraykeeper-telegram-bot")); err != nil {
 		t.Fatalf("expected bundled telegram bot binary: %v", err)
 	}
 	for _, p := range []string{
@@ -280,7 +280,7 @@ func TestRenderBundleWithOverride(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read alertmanager config: %v", err)
 	}
-	if !strings.Contains(string(alertCfg), "http://ovpn-telegram-bot:8080/alertmanager") {
+	if !strings.Contains(string(alertCfg), "http://xraykeeper-telegram-bot:8080/alertmanager") {
 		t.Fatalf("expected alertmanager webhook receiver, got:\n%s", string(alertCfg))
 	}
 	for _, want := range []string{
@@ -307,31 +307,31 @@ func TestRenderBundleWithOverride(t *testing.T) {
 			t.Fatalf("expected prometheus config to contain %q, got:\n%s", want, string(gotPrometheus))
 		}
 	}
-	gotRules, err := os.ReadFile(filepath.Join(bundle.Dir, "monitoring", "prometheus", "rules", "ovpn-alerts.yml"))
+	gotRules, err := os.ReadFile(filepath.Join(bundle.Dir, "monitoring", "prometheus", "rules", "xraykeeper-alerts.yml"))
 	if err != nil {
 		t.Fatalf("read alert rules: %v", err)
 	}
 	for _, want := range []string{
-		"OVPNConntrackMetricsMissing",
-		"OVPNConntrackTableHigh",
-		"OVPNConntrackTableCritical",
+		"XrayKeeperConntrackMetricsMissing",
+		"XrayKeeperConntrackTableHigh",
+		"XrayKeeperConntrackTableCritical",
 		"expr: (1 - (node_memory_MemAvailable_bytes{job=\"node_exporter\"} / node_memory_MemTotal_bytes{job=\"node_exporter\"})) * 100 > 94",
 		"for: 20m",
 		"description: \"Memory usage is above 94% for 20 minutes.\"",
 		"expr: (1 - (node_memory_MemAvailable_bytes{job=\"node_exporter\"} / node_memory_MemTotal_bytes{job=\"node_exporter\"})) * 100 > 97",
 		"description: \"Memory usage is above 97% for 5 minutes.\"",
-		"OVPNHostMemoryImminentOOM",
+		"XrayKeeperHostMemoryImminentOOM",
 		"expr: node_memory_MemAvailable_bytes{job=\"node_exporter\"} < 67108864",
 		"description: \"MemAvailable is below 64 MiB for 2 minutes.\"",
 		"expr: node_memory_MemAvailable_bytes{job=\"node_exporter\"} < 104857600",
 		"description: \"MemAvailable is below 100 MiB for 20 minutes.\"",
-		"expr: increase(ovpn_agent_collector_runs_total{result=\"error\"}[15m]) >= 5",
-		"description: \"ovpn-agent collector reported at least 5 errors in the last 15 minutes.\"",
-		"expr: increase(ovpn_agent_runtime_operations_total{result=\"error\"}[15m]) >= 2",
-		"description: \"ovpn-agent runtime add/remove operations had at least 2 errors in the last 15 minutes.\"",
-		"OVPNContainerOOMKilled",
-		"expr: increase(container_oom_events_total{job=\"cadvisor\",container_label_com_docker_compose_service=~\"xray|ovpn-agent|prometheus|alertmanager|grafana|node-exporter|cadvisor|ovpn-telegram-bot\"}[10m]) > 0",
-		"description: \"An ovpn container reported at least one OOM event in the last 10 minutes.\"",
+		"expr: increase(xraykeeper_agent_collector_runs_total{result=\"error\"}[15m]) >= 5",
+		"description: \"xraykeeper-agent collector reported at least 5 errors in the last 15 minutes.\"",
+		"expr: increase(xraykeeper_agent_runtime_operations_total{result=\"error\"}[15m]) >= 2",
+		"description: \"xraykeeper-agent runtime add/remove operations had at least 2 errors in the last 15 minutes.\"",
+		"XrayKeeperContainerOOMKilled",
+		"expr: increase(container_oom_events_total{job=\"cadvisor\",container_label_com_docker_compose_service=~\"xray|xraykeeper-agent|prometheus|alertmanager|grafana|node-exporter|cadvisor|xraykeeper-telegram-bot\"}[10m]) > 0",
+		"description: \"An xraykeeper container reported at least one OOM event in the last 10 minutes.\"",
 	} {
 		if !strings.Contains(string(gotRules), want) {
 			t.Fatalf("expected conntrack alert %q, got:\n%s", want, string(gotRules))
@@ -350,7 +350,7 @@ func TestRenderBundleWithOverride(t *testing.T) {
 		"--housekeeping_interval=60s",
 		"--max_housekeeping_interval=5m",
 		"--collector.textfile.directory=/var/lib/node-exporter/textfile",
-		"/var/lib/ovpn-node-exporter-textfile:/var/lib/node-exporter/textfile:ro",
+		"/var/lib/xraykeeper-node-exporter-textfile:/var/lib/node-exporter/textfile:ro",
 		"GF_ANALYTICS_REPORTING_ENABLED: \"false\"",
 		"GF_ANALYTICS_CHECK_FOR_UPDATES: \"false\"",
 		"GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: \"false\"",
@@ -386,7 +386,7 @@ func TestRenderBundleConnectionDiagnosticsModeControlsAccessLog(t *testing.T) {
 		t.Fatalf("render diagnostics on bundle: %v", err)
 	}
 	defer CleanupBundle(onBundle)
-	if !strings.Contains(string(onBundle.ConfigRaw), `"access": "/var/log/ovpn/xray-access.log"`) {
+	if !strings.Contains(string(onBundle.ConfigRaw), `"access": "/var/log/xraykeeper/xray-access.log"`) {
 		t.Fatalf("expected access log in default config:\n%s", string(onBundle.ConfigRaw))
 	}
 	base.ConnectionDiagnostics = "off"
@@ -430,7 +430,7 @@ func TestRenderBundleIncludesTLSSelfSNIWebSidecar(t *testing.T) {
 		`"certificateFile": "/etc/xray/certs/fullchain.pem"`,
 		`"keyFile": "/etc/xray/certs/privkey.pem"`,
 		`"fallbacks"`,
-		`"dest": "ovpn-web:8080"`,
+		`"dest": "xraykeeper-web:8080"`,
 	} {
 		if !strings.Contains(cfg, want) {
 			t.Fatalf("expected TLS self-SNI config to contain %q, got:\n%s", want, cfg)
@@ -446,11 +446,11 @@ func TestRenderBundleIncludesTLSSelfSNIWebSidecar(t *testing.T) {
 	}
 	compose := string(composeRaw)
 	for _, want := range []string{
-		"ovpn-web:",
-		"image: ${OVPN_WEB_IMAGE}",
-		"depends_on:\n      - ovpn-web",
-		"${OVPN_TLS_SELFSNI_CERT_DIR:-/opt/ovpn/certs}:/etc/xray/certs:ro",
-		"${OVPN_CAMOUFLAGE_SITE_DIR:-/opt/ovpn/camouflage-site}:/usr/share/nginx/html:ro",
+		"xraykeeper-web:",
+		"image: ${XRAYKEEPER_WEB_IMAGE}",
+		"depends_on:\n      - xraykeeper-web",
+		"${XRAYKEEPER_TLS_SELFSNI_CERT_DIR:-/opt/xraykeeper/certs}:/etc/xray/certs:ro",
+		"${XRAYKEEPER_CAMOUFLAGE_SITE_DIR:-/opt/xraykeeper/camouflage-site}:/usr/share/nginx/html:ro",
 		"./web/nginx.conf:/etc/nginx/conf.d/default.conf:ro",
 	} {
 		if !strings.Contains(compose, want) {
@@ -477,9 +477,9 @@ func TestRenderBundleIncludesTLSSelfSNIWebSidecar(t *testing.T) {
 	}
 	env := string(envRaw)
 	for _, want := range []string{
-		"OVPN_WEB_IMAGE=" + defaults.DefaultWebImage,
-		"OVPN_TLS_SELFSNI_CERT_DIR=/opt/ovpn/certs",
-		"OVPN_CAMOUFLAGE_SITE_DIR=/opt/ovpn/camouflage-site",
+		"XRAYKEEPER_WEB_IMAGE=" + defaults.DefaultWebImage,
+		"XRAYKEEPER_TLS_SELFSNI_CERT_DIR=/opt/xraykeeper/certs",
+		"XRAYKEEPER_CAMOUFLAGE_SITE_DIR=/opt/xraykeeper/camouflage-site",
 	} {
 		if !strings.Contains(env, want) {
 			t.Fatalf("expected TLS self-SNI env to contain %q, got:\n%s", want, env)
@@ -512,10 +512,10 @@ func TestRenderBundleDefaultOmitsTLSSelfSNIWebSidecar(t *testing.T) {
 	}
 	compose := string(composeRaw)
 	for _, forbidden := range []string{
-		"ovpn-web:",
-		"depends_on:\n      - ovpn-web",
-		"${OVPN_TLS_SELFSNI_CERT_DIR:-/opt/ovpn/certs}:/etc/xray/certs:ro",
-		"${OVPN_CAMOUFLAGE_SITE_DIR:-/opt/ovpn/camouflage-site}:/usr/share/nginx/html:ro",
+		"xraykeeper-web:",
+		"depends_on:\n      - xraykeeper-web",
+		"${XRAYKEEPER_TLS_SELFSNI_CERT_DIR:-/opt/xraykeeper/certs}:/etc/xray/certs:ro",
+		"${XRAYKEEPER_CAMOUFLAGE_SITE_DIR:-/opt/xraykeeper/camouflage-site}:/usr/share/nginx/html:ro",
 	} {
 		if strings.Contains(compose, forbidden) {
 			t.Fatalf("default bundle should not render TLS self-SNI sidecar data %q, got:\n%s", forbidden, compose)
@@ -530,7 +530,7 @@ func TestRenderBundleDefaultOmitsTLSSelfSNIWebSidecar(t *testing.T) {
 func TestInjectXrayProfilePortsAddsOnlyEnabledExtraPorts(t *testing.T) {
 	t.Parallel()
 
-	base := []byte("ports:\n      - \"443:443/tcp\"\n      # OVPN_XRAY_PROFILE_PORTS\n")
+	base := []byte("ports:\n      - \"443:443/tcp\"\n      # XRAYKEEPER_XRAY_PROFILE_PORTS\n")
 	got := string(injectXrayProfilePorts(base, []string{
 		model.TransportProfileRealityTCPVision,
 		model.TransportProfilePlainXHTTP,
@@ -542,7 +542,7 @@ func TestInjectXrayProfilePortsAddsOnlyEnabledExtraPorts(t *testing.T) {
 	if !strings.Contains(got, `- "13180:13180/tcp"`) {
 		t.Fatalf("expected VLESS Encryption XHTTP port mapping, got:\n%s", got)
 	}
-	if !strings.Contains(got, "# OVPN_XRAY_PROFILE_PORTS") {
+	if !strings.Contains(got, "# XRAYKEEPER_XRAY_PROFILE_PORTS") {
 		t.Fatalf("profile port marker should stay in the rendered compose for future insertions, got:\n%s", got)
 	}
 
@@ -582,11 +582,11 @@ func TestRenderBundleAppliesMonitoringAndTelegramDefaults(t *testing.T) {
 		"PROMETHEUS_IMAGE=" + defaults.DefaultPrometheusImage,
 		"ALERTMANAGER_IMAGE=" + defaults.DefaultAlertmanagerImage,
 		"GRAFANA_IMAGE=" + defaults.DefaultGrafanaImage,
-		"OVPN_AGENT_HOST_PORT=19000",
-		"OVPN_TELEGRAM_BOT_IMAGE=" + defaults.DefaultTelegramBotImage,
-		"OVPN_TELEGRAM_BOT_HOST_PORT=19001",
-		"OVPN_TELEGRAM_CLIENTS_PDF_PATH=/opt/ovpn-telegram-bot/assets/clients.pdf",
-		"OVPN_TELEGRAM_CLIENTS_RU_PDF_PATH=/opt/ovpn-telegram-bot/assets/clients-ru.pdf",
+		"XRAYKEEPER_AGENT_HOST_PORT=19000",
+		"XRAYKEEPER_TELEGRAM_BOT_IMAGE=" + defaults.DefaultTelegramBotImage,
+		"XRAYKEEPER_TELEGRAM_BOT_HOST_PORT=19001",
+		"XRAYKEEPER_TELEGRAM_CLIENTS_PDF_PATH=/opt/xraykeeper-telegram-bot/assets/clients.pdf",
+		"XRAYKEEPER_TELEGRAM_CLIENTS_RU_PDF_PATH=/opt/xraykeeper-telegram-bot/assets/clients-ru.pdf",
 	} {
 		if !strings.Contains(env, want) {
 			t.Fatalf("missing expected default in .env: %q", want)
@@ -675,7 +675,7 @@ func TestRenderBundleProxyIncludesHAProxyAndGeodata(t *testing.T) {
 	if !strings.Contains(string(gotEnv), "HAPROXY_IMAGE="+defaults.DefaultHAProxyImage) {
 		t.Fatalf("expected haproxy image in env, got:\n%s", string(gotEnv))
 	}
-	if !strings.Contains(string(gotEnv), "OVPN_TELEGRAM_HAPROXY_URL=http://haproxy:8404/metrics") {
+	if !strings.Contains(string(gotEnv), "XRAYKEEPER_TELEGRAM_HAPROXY_URL=http://haproxy:8404/metrics") {
 		t.Fatalf("expected telegram haproxy url in env, got:\n%s", string(gotEnv))
 	}
 
@@ -706,37 +706,37 @@ func TestRenderBundleProxyIncludesHAProxyAndGeodata(t *testing.T) {
 		}
 	}
 
-	gotRules, err := os.ReadFile(filepath.Join(bundle.Dir, "monitoring", "prometheus", "rules", "ovpn-alerts.yml"))
+	gotRules, err := os.ReadFile(filepath.Join(bundle.Dir, "monitoring", "prometheus", "rules", "xraykeeper-alerts.yml"))
 	if err != nil {
 		t.Fatalf("read proxy alert rules: %v", err)
 	}
 	for _, want := range []string{
-		"OVPNHAProxyMetricsDown",
-		"OVPNForeignBackendPoolDown",
-		"OVPNHAProxyContainerMissing",
+		"XrayKeeperHAProxyMetricsDown",
+		"XrayKeeperForeignBackendPoolDown",
+		"XrayKeeperHAProxyContainerMissing",
 		"expr: (1 - (node_memory_MemAvailable_bytes{job=\"node_exporter\"} / node_memory_MemTotal_bytes{job=\"node_exporter\"})) * 100 > 94",
 		"for: 20m",
 		"description: \"Memory usage is above 94% for 20 minutes.\"",
 		"expr: (1 - (node_memory_MemAvailable_bytes{job=\"node_exporter\"} / node_memory_MemTotal_bytes{job=\"node_exporter\"})) * 100 > 97",
 		"description: \"Memory usage is above 97% for 5 minutes.\"",
-		"OVPNHostMemoryImminentOOM",
+		"XrayKeeperHostMemoryImminentOOM",
 		"expr: node_memory_MemAvailable_bytes{job=\"node_exporter\"} < 67108864",
 		"description: \"MemAvailable is below 64 MiB for 2 minutes.\"",
 		"expr: node_memory_MemAvailable_bytes{job=\"node_exporter\"} < 104857600",
 		"description: \"MemAvailable is below 100 MiB for 20 minutes.\"",
-		"expr: increase(ovpn_agent_collector_runs_total{result=\"error\"}[15m]) >= 5",
-		"description: \"ovpn-agent collector reported at least 5 errors in the last 15 minutes.\"",
-		"expr: increase(ovpn_agent_runtime_operations_total{result=\"error\"}[15m]) >= 2",
-		"description: \"ovpn-agent runtime add/remove operations had at least 2 errors in the last 15 minutes.\"",
-		"OVPNContainerOOMKilled",
-		"expr: increase(container_oom_events_total{job=\"cadvisor\",container_label_com_docker_compose_service=~\"xray|haproxy|ovpn-agent|prometheus|alertmanager|grafana|node-exporter|cadvisor|ovpn-telegram-bot\"}[10m]) > 0",
-		"description: \"An ovpn container reported at least one OOM event in the last 10 minutes.\"",
+		"expr: increase(xraykeeper_agent_collector_runs_total{result=\"error\"}[15m]) >= 5",
+		"description: \"xraykeeper-agent collector reported at least 5 errors in the last 15 minutes.\"",
+		"expr: increase(xraykeeper_agent_runtime_operations_total{result=\"error\"}[15m]) >= 2",
+		"description: \"xraykeeper-agent runtime add/remove operations had at least 2 errors in the last 15 minutes.\"",
+		"XrayKeeperContainerOOMKilled",
+		"expr: increase(container_oom_events_total{job=\"cadvisor\",container_label_com_docker_compose_service=~\"xray|haproxy|xraykeeper-agent|prometheus|alertmanager|grafana|node-exporter|cadvisor|xraykeeper-telegram-bot\"}[10m]) > 0",
+		"description: \"An xraykeeper container reported at least one OOM event in the last 10 minutes.\"",
 	} {
 		if !strings.Contains(string(gotRules), want) {
 			t.Fatalf("expected proxy alert rule %q, got:\n%s", want, string(gotRules))
 		}
 	}
-	if _, err := os.Stat(filepath.Join(bundle.Dir, "monitoring", "grafana", "dashboards", "ovpn-proxy.json")); err != nil {
+	if _, err := os.Stat(filepath.Join(bundle.Dir, "monitoring", "grafana", "dashboards", "xraykeeper-proxy.json")); err != nil {
 		t.Fatalf("expected proxy dashboard asset in proxy bundle: %v", err)
 	}
 
@@ -830,7 +830,7 @@ func TestBootstrapRemoteExecutesExpectedCommand(t *testing.T) {
 		t.Fatalf("expected exactly one command, got %d", len(r.execCmds))
 	}
 	cmd := r.execCmds[0]
-	for _, want := range []string{"get.docker.com", "docker-compose-plugin", "/opt/ovpn"} {
+	for _, want := range []string{"get.docker.com", "docker-compose-plugin", "/opt/xraykeeper"} {
 		if !strings.Contains(cmd, want) {
 			t.Fatalf("expected bootstrap command to contain %q, got %q", want, cmd)
 		}
@@ -847,48 +847,48 @@ func TestDeployRemoteCommandSequence(t *testing.T) {
 	if len(r.execCmds) != 8 {
 		t.Fatalf("expected 8 commands, got %d", len(r.execCmds))
 	}
-	if !strings.Contains(r.execCmds[0], "/opt/ovpn-backups/ovpn-") {
+	if !strings.Contains(r.execCmds[0], "/opt/xraykeeper-backups/xraykeeper-") {
 		t.Fatalf("first command should backup stack, got %q", r.execCmds[0])
 	}
 	if !strings.Contains(r.execCmds[0], "timeout 30 sh -c") {
 		t.Fatalf("first command should use bounded remote timeout, got %q", r.execCmds[0])
 	}
-	if !strings.Contains(r.execCmds[0], "find /opt/ovpn-backups -mindepth 1 -maxdepth 1") || !strings.Contains(r.execCmds[0], "ovpn-*") {
+	if !strings.Contains(r.execCmds[0], "find /opt/xraykeeper-backups -mindepth 1 -maxdepth 1") || !strings.Contains(r.execCmds[0], "xraykeeper-*") {
 		t.Fatalf("first command should prune old pre-deploy snapshots, got %q", r.execCmds[0])
 	}
 	if !strings.Contains(r.execCmds[0], "NR>7") {
 		t.Fatalf("first command should keep only latest snapshots, got %q", r.execCmds[0])
 	}
-	if !strings.Contains(r.execCmds[1], "/opt/ovpn/.incoming") {
+	if !strings.Contains(r.execCmds[1], "/opt/xraykeeper/.incoming") {
 		t.Fatalf("second command should validate staged bundle, got %q", r.execCmds[1])
 	}
 	if !strings.Contains(r.execCmds[2], "missing TLS self-SNI certificate files") ||
-		!strings.Contains(r.execCmds[2], "ovpn_camouflage_enabled=true") {
+		!strings.Contains(r.execCmds[2], "xraykeeper_camouflage_enabled=true") {
 		t.Fatalf("third command should preflight TLS self-SNI certificate files with a clear hint, got %q", r.execCmds[2])
 	}
-	if pull := r.execCmds[3]; !strings.Contains(pull, "cd /opt/ovpn/.incoming") || !strings.Contains(pull, "config --images") ||
+	if pull := r.execCmds[3]; !strings.Contains(pull, "cd /opt/xraykeeper/.incoming") || !strings.Contains(pull, "config --images") ||
 		!strings.Contains(pull, "docker image inspect") || !strings.Contains(pull, "docker pull") {
 		t.Fatalf("fourth command should download missing images before anything changes, got %q", pull)
 	}
-	if !strings.Contains(r.execCmds[5], "rm -f /opt/ovpn/agent/ovpn-agent") {
+	if !strings.Contains(r.execCmds[5], "rm -f /opt/xraykeeper/agent/xraykeeper-agent") {
 		t.Fatalf("sixth command should unlink agent binary before copy, got %q", r.execCmds[5])
 	}
-	if !strings.Contains(r.execCmds[5], "rm -f /opt/ovpn/agent/ovpn-agent /opt/ovpn/monitoring/telegram-bot/ovpn-telegram-bot") {
+	if !strings.Contains(r.execCmds[5], "rm -f /opt/xraykeeper/agent/xraykeeper-agent /opt/xraykeeper/monitoring/telegram-bot/xraykeeper-telegram-bot") {
 		t.Fatalf("sixth command should unlink agent+telegram bot binaries before copy, got %q", r.execCmds[5])
 	}
-	if !strings.Contains(r.execCmds[5], "sudo cp -a /opt/ovpn/.incoming/. /opt/ovpn/") {
+	if !strings.Contains(r.execCmds[5], "sudo cp -a /opt/xraykeeper/.incoming/. /opt/xraykeeper/") {
 		t.Fatalf("sixth command should apply validated staged bundle under sudo (to read root-owned config.json), got %q", r.execCmds[5])
 	}
-	if !strings.Contains(r.execCmds[5], "chmod 600 /opt/ovpn/.env") {
+	if !strings.Contains(r.execCmds[5], "chmod 600 /opt/xraykeeper/.env") {
 		t.Fatalf("sixth command should lock down .env after copy, got %q", r.execCmds[5])
 	}
-	if strings.Contains(r.execCmds[5], "chown root:root /opt/ovpn/.env") {
+	if strings.Contains(r.execCmds[5], "chown root:root /opt/xraykeeper/.env") {
 		t.Fatalf("sixth command must not force .env to root ownership (breaks non-root deployers), got %q", r.execCmds[5])
 	}
-	if !strings.Contains(r.execCmds[5], "sudo chown 0:65532 /opt/ovpn/xray/config.json") || !strings.Contains(r.execCmds[5], "sudo chmod 640 /opt/ovpn/xray/config.json") {
+	if !strings.Contains(r.execCmds[5], "sudo chown 0:65532 /opt/xraykeeper/xray/config.json") || !strings.Contains(r.execCmds[5], "sudo chmod 640 /opt/xraykeeper/xray/config.json") {
 		t.Fatalf("sixth command should lock down xray config to the xray runtime group, got %q", r.execCmds[5])
 	}
-	if !strings.Contains(r.execCmds[5], "sudo chown 65532:65532 /opt/ovpn/logs") || !strings.Contains(r.execCmds[5], "sudo chmod 770 /opt/ovpn/logs") {
+	if !strings.Contains(r.execCmds[5], "sudo chown 65532:65532 /opt/xraykeeper/logs") || !strings.Contains(r.execCmds[5], "sudo chmod 770 /opt/xraykeeper/logs") {
 		t.Fatalf("sixth command should make access log directory writable by xray runtime, got %q", r.execCmds[5])
 	}
 	if !strings.Contains(r.execCmds[6], "docker compose --env-file .env -f docker-compose.yml") || !strings.Contains(r.execCmds[6], "up -d --force-recreate --remove-orphans") {
@@ -900,7 +900,7 @@ func TestDeployRemoteCommandSequence(t *testing.T) {
 	if !strings.Contains(r.execCmds[6], "docker ps -a --format") || !strings.Contains(r.execCmds[6], "docker-compose.monitoring.yml") || !strings.Contains(r.execCmds[6], "--profile monitoring") {
 		t.Fatalf("expected compose up command to preserve active monitoring stack, got %q", r.execCmds[6])
 	}
-	if !strings.Contains(r.execCmds[6], "--scale ovpn-telegram-bot=0") {
+	if !strings.Contains(r.execCmds[6], "--scale xraykeeper-telegram-bot=0") {
 		t.Fatalf("expected compose up command to guard empty telegram token when monitoring is active, got %q", r.execCmds[6])
 	}
 	if !strings.Contains(r.execCmds[6], "--remove-orphans") {
@@ -915,12 +915,12 @@ func TestDeployRemoteCommandSequence(t *testing.T) {
 	if !strings.Contains(r.execCmds[4], "$XRAY_IMAGE run -test -config /etc/xray/config.json") {
 		t.Fatalf("fourth command should validate xray config with image entrypoint-aware syntax, got %q", r.execCmds[4])
 	}
-	if !strings.Contains(r.execCmds[4], "-v /opt/ovpn/.incoming/logs:/var/log/ovpn") ||
-		!strings.Contains(r.execCmds[4], "sudo chown 65532:65532 /opt/ovpn/.incoming/logs") {
+	if !strings.Contains(r.execCmds[4], "-v /opt/xraykeeper/.incoming/logs:/var/log/xraykeeper") ||
+		!strings.Contains(r.execCmds[4], "sudo chown 65532:65532 /opt/xraykeeper/.incoming/logs") {
 		t.Fatalf("fourth command should mount a writable access log directory for xray validation, got %q", r.execCmds[4])
 	}
 	for _, want := range []string{
-		"OVPN_TLS_SELFSNI_CERT_DIR",
+		"XRAYKEEPER_TLS_SELFSNI_CERT_DIR",
 		":/etc/xray/certs:ro",
 	} {
 		if !strings.Contains(r.execCmds[4], want) {
@@ -937,8 +937,8 @@ func TestBuildDeployBackupCommandIncludesRetentionPrune(t *testing.T) {
 
 	cmd := buildDeployBackupCommand("20260412T010203")
 	for _, want := range []string{
-		"sudo cp -a /opt/ovpn /opt/ovpn-backups/ovpn-20260412T010203",
-		"find /opt/ovpn-backups -mindepth 1 -maxdepth 1 -type d -name 'ovpn-*'",
+		"sudo cp -a /opt/xraykeeper /opt/xraykeeper-backups/xraykeeper-20260412T010203",
+		"find /opt/xraykeeper-backups -mindepth 1 -maxdepth 1 -type d -name 'xraykeeper-*'",
 		"NR>7",
 		"xargs -r sudo rm -rf",
 	} {
@@ -969,7 +969,7 @@ func TestDeployRemoteReturnsTLSSelfSNIPreflightHint(t *testing.T) {
 
 	r := &failingRunner{
 		failOn: "missing TLS self-SNI certificate files",
-		err:    errors.New("missing TLS self-SNI certificate files in /opt/ovpn/certs; run the Ansible security playbook with ovpn_camouflage_enabled=true before deploying vless-tcp-tls-selfsni-web"),
+		err:    errors.New("missing TLS self-SNI certificate files in /opt/xraykeeper/certs; run the Ansible security playbook with xraykeeper_camouflage_enabled=true before deploying vless-tcp-tls-selfsni-web"),
 	}
 	err := DeployRemote(context.Background(), r, ssh.Config{Host: "example-host"})
 	if err == nil {
@@ -977,7 +977,7 @@ func TestDeployRemoteReturnsTLSSelfSNIPreflightHint(t *testing.T) {
 	}
 	for _, want := range []string{
 		"validate TLS self-SNI prerequisites",
-		"ovpn_camouflage_enabled=true",
+		"xraykeeper_camouflage_enabled=true",
 	} {
 		if !strings.Contains(err.Error(), want) {
 			t.Fatalf("expected TLS self-SNI preflight hint %q, got %v", want, err)
@@ -1021,23 +1021,23 @@ func TestUploadBundleCopiesAndExtracts(t *testing.T) {
 	if len(r.execCmds) != 1 || !strings.Contains(r.execCmds[0], "tar --no-same-owner -xzf") {
 		t.Fatalf("expected extract command, got %#v", r.execCmds)
 	}
-	if !strings.Contains(r.execCmds[0], "sudo rm -rf /opt/ovpn/.incoming") ||
-		!strings.Contains(r.execCmds[0], "sudo install -d -m 755 -o \"$USER\" -g \"$(id -gn)\" /opt/ovpn/.incoming") {
+	if !strings.Contains(r.execCmds[0], "sudo rm -rf /opt/xraykeeper/.incoming") ||
+		!strings.Contains(r.execCmds[0], "sudo install -d -m 755 -o \"$USER\" -g \"$(id -gn)\" /opt/xraykeeper/.incoming") {
 		t.Fatalf("extract command should recreate staged dir with sudo before extracting, got %#v", r.execCmds)
 	}
 	if !strings.Contains(r.execCmds[0], "timeout 30 sh -c") {
 		t.Fatalf("expected extract command to use bounded remote timeout, got %#v", r.execCmds)
 	}
-	if !strings.Contains(r.execCmds[0], "chmod 600 /opt/ovpn/.incoming/.env") {
+	if !strings.Contains(r.execCmds[0], "chmod 600 /opt/xraykeeper/.incoming/.env") {
 		t.Fatalf("extract command should lock down staged .env before validation, got %#v", r.execCmds)
 	}
-	if strings.Contains(r.execCmds[0], "chown root:root /opt/ovpn/.incoming/.env") {
+	if strings.Contains(r.execCmds[0], "chown root:root /opt/xraykeeper/.incoming/.env") {
 		t.Fatalf("extract command must not force staged .env to root ownership (breaks non-root deployers), got %#v", r.execCmds)
 	}
-	if !strings.Contains(r.execCmds[0], "sudo chown 0:65532 /opt/ovpn/.incoming/xray/config.json") || !strings.Contains(r.execCmds[0], "sudo chmod 640 /opt/ovpn/.incoming/xray/config.json") {
+	if !strings.Contains(r.execCmds[0], "sudo chown 0:65532 /opt/xraykeeper/.incoming/xray/config.json") || !strings.Contains(r.execCmds[0], "sudo chmod 640 /opt/xraykeeper/.incoming/xray/config.json") {
 		t.Fatalf("extract command should lock down staged xray config to the xray runtime group before validation, got %#v", r.execCmds)
 	}
-	if !strings.Contains(r.execCmds[0], "sudo chown 65532:65532 /opt/ovpn/.incoming/logs") || !strings.Contains(r.execCmds[0], "sudo chmod 770 /opt/ovpn/.incoming/logs") {
+	if !strings.Contains(r.execCmds[0], "sudo chown 65532:65532 /opt/xraykeeper/.incoming/logs") || !strings.Contains(r.execCmds[0], "sudo chmod 770 /opt/xraykeeper/.incoming/logs") {
 		t.Fatalf("extract command should prepare staged logs dir for xray access logging, got %#v", r.execCmds)
 	}
 }
@@ -1089,7 +1089,7 @@ func TestRestartAndStatusCommands(t *testing.T) {
 	if err := RestartRemote(context.Background(), r, ssh.Config{}); err != nil {
 		t.Fatalf("restart: %v", err)
 	}
-	if !strings.Contains(r.execCmds[0], "restart xray ovpn-agent") {
+	if !strings.Contains(r.execCmds[0], "restart xray xraykeeper-agent") {
 		t.Fatalf("unexpected restart command: %q", r.execCmds[0])
 	}
 	out, err := RemoteStatus(context.Background(), r, ssh.Config{})
@@ -1111,13 +1111,13 @@ func TestMonitoringCommands(t *testing.T) {
 	if !strings.Contains(r.execCmds[0], "-f docker-compose.monitoring.yml --profile monitoring up -d") {
 		t.Fatalf("unexpected monitoring up command: %q", r.execCmds[0])
 	}
-	if !strings.Contains(r.execCmds[0], "--scale ovpn-telegram-bot=0") {
+	if !strings.Contains(r.execCmds[0], "--scale xraykeeper-telegram-bot=0") {
 		t.Fatalf("monitoring up command should include empty-token bot scale-down guard: %q", r.execCmds[0])
 	}
 	if err := MonitoringDownRemote(context.Background(), r, ssh.Config{}); err != nil {
 		t.Fatalf("monitoring down: %v", err)
 	}
-	if !strings.Contains(r.execCmds[1], "--profile monitoring stop prometheus alertmanager grafana node-exporter cadvisor ovpn-telegram-bot") ||
+	if !strings.Contains(r.execCmds[1], "--profile monitoring stop prometheus alertmanager grafana node-exporter cadvisor xraykeeper-telegram-bot") ||
 		!strings.Contains(r.execCmds[1], "--profile monitoring rm -f prometheus") {
 		t.Fatalf("monitoring down must activate the monitoring profile: %q", r.execCmds[1])
 	}
@@ -1130,7 +1130,7 @@ func TestMonitoringCommands(t *testing.T) {
 	}
 	// Every monitoring service is profile-gated; without the profile some Compose
 	// versions answer "no such service".
-	if !strings.Contains(r.execCmds[2], "-f docker-compose.monitoring.yml --profile monitoring ps prometheus alertmanager grafana node-exporter cadvisor ovpn-telegram-bot") {
+	if !strings.Contains(r.execCmds[2], "-f docker-compose.monitoring.yml --profile monitoring ps prometheus alertmanager grafana node-exporter cadvisor xraykeeper-telegram-bot") {
 		t.Fatalf("monitoring status must activate the monitoring profile: %q", r.execCmds[2])
 	}
 }
@@ -1156,10 +1156,10 @@ func TestCleanupRemoteDefaultSequence(t *testing.T) {
 	if !strings.Contains(r.execCmds[1], "docker compose --env-file .env -f docker-compose.yml down --remove-orphans") {
 		t.Fatalf("unexpected runtime down command: %q", r.execCmds[1])
 	}
-	if !strings.Contains(r.execCmds[2], "rm -rf /opt/ovpn") {
+	if !strings.Contains(r.execCmds[2], "rm -rf /opt/xraykeeper") {
 		t.Fatalf("unexpected runtime dir cleanup command: %q", r.execCmds[2])
 	}
-	if !strings.Contains(r.execCmds[3], "docker volume ls -q --filter label=com.docker.compose.project=ovpn") {
+	if !strings.Contains(r.execCmds[3], "docker volume ls -q --filter label=com.docker.compose.project=xraykeeper") {
 		t.Fatalf("unexpected volume cleanup command: %q", r.execCmds[3])
 	}
 }
@@ -1182,10 +1182,10 @@ func TestCleanupRemoteOptions(t *testing.T) {
 	if strings.Contains(r.execCmds[0], "monitoring") {
 		t.Fatalf("monitoring cleanup should be skipped when disabled: %q", r.execCmds[0])
 	}
-	if strings.Contains(strings.Join(r.execCmds, "\n"), "label=com.docker.compose.project=ovpn") {
+	if strings.Contains(strings.Join(r.execCmds, "\n"), "label=com.docker.compose.project=xraykeeper") {
 		t.Fatalf("volume cleanup should be skipped when disabled: %#v", r.execCmds)
 	}
-	if !strings.Contains(r.execCmds[2], "rm -rf /opt/ovpn-backups") {
+	if !strings.Contains(r.execCmds[2], "rm -rf /opt/xraykeeper-backups") {
 		t.Fatalf("expected remote backup cleanup command, got %q", r.execCmds[2])
 	}
 }
@@ -1198,7 +1198,7 @@ func TestCleanupRemoteRemovesTheSudoHelperOfRoot(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Anything that still needs sudo would write the helper again, so this must be the end.
-	if last := r.execCmds[len(r.execCmds)-1]; last != "rm -rf /usr/local/lib/ovpn" {
+	if last := r.execCmds[len(r.execCmds)-1]; last != "rm -rf /usr/local/lib/xraykeeper" {
 		t.Fatalf("last cleanup command: %q", last)
 	}
 }

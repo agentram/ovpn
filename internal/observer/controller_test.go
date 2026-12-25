@@ -4,13 +4,13 @@ import (
 	"context"
 	"errors"
 	"os"
-	"ovpn/internal/app/dto"
-	"ovpn/internal/integrations"
 	"path/filepath"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
+	"xraykeeper/internal/app/dto"
+	"xraykeeper/internal/integrations"
 )
 
 func fixture(t *testing.T) (*Controller, *atomic.Int64) {

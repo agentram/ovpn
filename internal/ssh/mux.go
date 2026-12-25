@@ -14,7 +14,7 @@ import (
 )
 
 // MultiplexEnv turns connection reuse off when set to 0, false or off.
-const MultiplexEnv = "OVPN_SSH_MULTIPLEX"
+const MultiplexEnv = "XRAYKEEPER_SSH_MULTIPLEX"
 
 // muxPersist bounds how long an idle master outlives a command that could not close it.
 const muxPersist = "60"
@@ -84,7 +84,7 @@ func (m *Mux) options(cfg Config) []string {
 		return nil
 	}
 	if m.dir == "" {
-		dir, err := os.MkdirTemp(socketRoot(), "ovpn-ssh-")
+		dir, err := os.MkdirTemp(socketRoot(), "xraykeeper-ssh-")
 		if err != nil {
 			return nil
 		}

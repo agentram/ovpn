@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"ovpn/internal/model"
+	"xraykeeper/internal/model"
 )
 
 func TestServerCountry(t *testing.T) {

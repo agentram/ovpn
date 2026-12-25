@@ -7,16 +7,16 @@ import (
 	"strings"
 	"testing"
 
-	"ovpn/internal/operations"
+	"xraykeeper/internal/operations"
 )
 
 func TestEnsureRuntimeBinaryUsesOverride(t *testing.T) {
-	bin := filepath.Join(t.TempDir(), "ovpn-agent")
+	bin := filepath.Join(t.TempDir(), "xraykeeper-agent")
 	if err := os.WriteFile(bin, []byte("agent"), 0o755); err != nil {
 		t.Fatalf("write override binary: %v", err)
 	}
-	t.Setenv("OVPN_AGENT_BINARY", bin)
-	t.Setenv("OVPN_AGENT_GOARCH", "bad-arch")
+	t.Setenv("XRAYKEEPER_AGENT_BINARY", bin)
+	t.Setenv("XRAYKEEPER_AGENT_GOARCH", "bad-arch")
 
 	got, err := (&App{repoRoot: t.TempDir()}).ensureAgentBinary()
 	if err != nil {
@@ -28,12 +28,12 @@ func TestEnsureRuntimeBinaryUsesOverride(t *testing.T) {
 }
 
 func TestEnsureRuntimeBinaryUsesTelegramBotOverride(t *testing.T) {
-	bin := filepath.Join(t.TempDir(), "ovpn-telegram-bot")
+	bin := filepath.Join(t.TempDir(), "xraykeeper-telegram-bot")
 	if err := os.WriteFile(bin, []byte("bot"), 0o755); err != nil {
 		t.Fatalf("write override binary: %v", err)
 	}
-	t.Setenv("OVPN_TELEGRAM_BOT_BINARY", bin)
-	t.Setenv("OVPN_TELEGRAM_BOT_GOARCH", "bad-arch")
+	t.Setenv("XRAYKEEPER_TELEGRAM_BOT_BINARY", bin)
+	t.Setenv("XRAYKEEPER_TELEGRAM_BOT_GOARCH", "bad-arch")
 
 	got, err := (&App{repoRoot: t.TempDir()}).ensureTelegramBotBinary()
 	if err != nil {
@@ -45,31 +45,31 @@ func TestEnsureRuntimeBinaryUsesTelegramBotOverride(t *testing.T) {
 }
 
 func TestEnsureRuntimeBinaryRejectsRelativeOverride(t *testing.T) {
-	t.Setenv("OVPN_AGENT_BINARY", "relative/ovpn-agent")
+	t.Setenv("XRAYKEEPER_AGENT_BINARY", "relative/xraykeeper-agent")
 
 	_, err := (&App{repoRoot: t.TempDir()}).ensureAgentBinary()
-	if err == nil || !strings.Contains(err.Error(), "OVPN_AGENT_BINARY must be an absolute path") {
+	if err == nil || !strings.Contains(err.Error(), "XRAYKEEPER_AGENT_BINARY must be an absolute path") {
 		t.Fatalf("expected absolute override error, got %v", err)
 	}
 }
 
 func TestEnsureRuntimeBinaryRejectsUnsupportedArch(t *testing.T) {
-	t.Setenv("OVPN_AGENT_GOARCH", "bad-arch")
+	t.Setenv("XRAYKEEPER_AGENT_GOARCH", "bad-arch")
 
 	_, err := (&App{repoRoot: t.TempDir()}).ensureAgentBinary()
-	if err == nil || !strings.Contains(err.Error(), `unsupported OVPN_AGENT_GOARCH: "bad-arch"`) {
+	if err == nil || !strings.Contains(err.Error(), `unsupported XRAYKEEPER_AGENT_GOARCH: "bad-arch"`) {
 		t.Fatalf("expected unsupported arch error, got %v", err)
 	}
 }
 
 func TestEnsureRuntimeBinaryExplainsMissingEmbeddedAndSource(t *testing.T) {
-	t.Setenv("OVPN_AGENT_GOARCH", "ppc64")
+	t.Setenv("XRAYKEEPER_AGENT_GOARCH", "ppc64")
 
 	_, err := (&App{repoRoot: t.TempDir()}).ensureAgentBinary()
 	if !errors.Is(err, operations.ErrRuntimeAssetUnavailable) {
 		t.Fatal("expected missing runtime binary error", err)
 	}
-	for _, want := range []string{"no embedded asset", "OVPN_AGENT_BINARY", "OVPN_REPO_ROOT"} {
+	for _, want := range []string{"no embedded asset", "XRAYKEEPER_AGENT_BINARY", "XRAYKEEPER_REPO_ROOT"} {
 		if !strings.Contains(err.Error(), want) {
 			t.Fatalf("expected error to contain %q, got %v", want, err)
 		}
@@ -100,7 +100,7 @@ printf 'runtime-binary' > "$out"
 		t.Fatalf("write fake go: %v", err)
 	}
 	t.Setenv("PATH", fakeBin)
-	t.Setenv("OVPN_AGENT_GOARCH", "riscv64")
+	t.Setenv("XRAYKEEPER_AGENT_GOARCH", "riscv64")
 
 	got, err := (&App{repoRoot: root}).ensureAgentBinary()
 	if err != nil {

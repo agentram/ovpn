@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"ovpn/internal/clientcfg"
-	"ovpn/internal/model"
+	"xraykeeper/internal/clientcfg"
+	"xraykeeper/internal/model"
 )
 
 func TestCheckerExportUsesPrivateFilesAndClientCredentialsOnly(t *testing.T) {

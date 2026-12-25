@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"ovpn/internal/model"
+	"xraykeeper/internal/model"
 )
 
 func TestDiagnosticsTablesUsePrettyTableFormatting(t *testing.T) {

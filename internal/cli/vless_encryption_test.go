@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"ovpn/internal/model"
-	"ovpn/internal/ssh"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/ssh"
 )
 
 const (

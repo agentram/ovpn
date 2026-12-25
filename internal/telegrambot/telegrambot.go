@@ -108,7 +108,7 @@ func ParseCommand(text string) (string, []string, error) {
 // RenderHelp returns the bot's command help text.
 func RenderHelp() string {
 	return strings.Join([]string{
-		"ovpn telegram commands:",
+		"xraykeeper telegram commands:",
 		"/start, /menu - open main menu",
 		"/help - show this message",
 		"/status - compact status summary",
@@ -128,7 +128,7 @@ func RenderHelp() string {
 func RenderNotifyMessage(ev NotifyEvent) string {
 	event := defaultText(ev.Event, "event")
 	status := strings.ToUpper(defaultText(ev.Status, "info"))
-	source := defaultText(ev.Source, "ovpn")
+	source := defaultText(ev.Source, "xraykeeper")
 	severity := defaultText(ev.Severity, "info")
 	msg := strings.TrimSpace(ev.Message)
 	lines := []string{
@@ -173,7 +173,7 @@ func RenderAlertmanagerMessage(in AlertmanagerWebhook) string {
 
 func renderFriendlyAlertmanagerMessage(name, status string, in AlertmanagerWebhook) (string, bool) {
 	switch name {
-	case "OVPNUserExpirySoon":
+	case "XrayKeeperUserExpirySoon":
 		email := firstNonEmpty(in.CommonLabels["email"], firstAlertLabel(in, "email"))
 		expiryDate := firstNonEmpty(in.CommonLabels["expiry_date"], firstAlertLabel(in, "expiry_date"))
 		username, server := splitUserIdentity(email)

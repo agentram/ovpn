@@ -7,9 +7,9 @@ import (
 	"sync"
 	"time"
 
-	"ovpn/internal/app/dto"
-	"ovpn/internal/observation"
-	"ovpn/internal/observer"
+	"xraykeeper/internal/app/dto"
+	"xraykeeper/internal/observation"
+	"xraykeeper/internal/observer"
 )
 
 const CheckInterval = 15 * time.Minute

@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"ovpn/internal/model"
-	"ovpn/internal/subscription"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/subscription"
 )
 
 // subscriptionLab drives managed subscriptions through installation changes the way the

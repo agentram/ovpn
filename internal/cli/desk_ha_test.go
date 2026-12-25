@@ -5,15 +5,15 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"ovpn/internal/haproxy"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+	"xraykeeper/internal/haproxy"
 
-	"ovpn/internal/ha"
-	"ovpn/internal/model"
-	"ovpn/internal/operations"
+	"xraykeeper/internal/ha"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/operations"
 )
 
 func TestHAPlanOrdersReviewedBackendsBeforeProxyAndRejectsIncompatibleChanges(t *testing.T) {

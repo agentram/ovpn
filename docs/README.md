@@ -1,4 +1,4 @@
-# OVPN documentation
+# XrayKeeper documentation
 
 New here? Follow the [quick start](../README.md#quick-start). It goes from a clean server to a connected client.
 
@@ -35,5 +35,5 @@ New here? Follow the [quick start](../README.md#quick-start). It goes from a cle
 
 ## Related projects
 
-- [OVPN Desk](https://github.com/agentram/ovpn-desktop-manager): desktop app for operators, [with a demo in the browser](https://agentram.github.io/ovpn/demo/)
-- [O Tunnel](https://github.com/agentram/ovpn-android-client): phone app for Android, [with a demo](https://agentram.github.io/ovpn/demo/#phones)
+- [XrayKeeper Desk](https://github.com/agentram/xraykeeper-desk): desktop app for operators, [with a demo in the browser](https://agentram.github.io/xraykeeper/demo/)
+- [XrayKeeper Tunnel](https://github.com/agentram/xraykeeper-android): phone app for Android, [with a demo](https://agentram.github.io/xraykeeper/demo/#phones)

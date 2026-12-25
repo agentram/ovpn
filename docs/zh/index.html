@@ -5,24 +5,24 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'none'; media-src 'self'; base-uri 'none'; form-action 'none'">
-    <title>OVPN：&#8203;通过 SSH 管理 Xray 服务器</title>
+    <title>XrayKeeper：&#8203;通过 SSH 管理 Xray 服务器</title>
     <meta name="description" content="开源命令行和桌面应用，通过 SSH 安装、检查和更新 Xray（VLESS + REALITY）服务器。本地数据库、故障切换、监控、备份，无网页面板。">
-    <link rel="canonical" href="https://agentram.github.io/ovpn/zh/">
-    <link rel="alternate" hreflang="en" href="https://agentram.github.io/ovpn/">
-    <link rel="alternate" hreflang="ru" href="https://agentram.github.io/ovpn/ru/">
-    <link rel="alternate" hreflang="zh-Hans" href="https://agentram.github.io/ovpn/zh/">
-    <link rel="alternate" hreflang="x-default" href="https://agentram.github.io/ovpn/">
+    <link rel="canonical" href="https://agentram.github.io/xraykeeper/zh/">
+    <link rel="alternate" hreflang="en" href="https://agentram.github.io/xraykeeper/">
+    <link rel="alternate" hreflang="ru" href="https://agentram.github.io/xraykeeper/ru/">
+    <link rel="alternate" hreflang="zh-Hans" href="https://agentram.github.io/xraykeeper/zh/">
+    <link rel="alternate" hreflang="x-default" href="https://agentram.github.io/xraykeeper/">
     <meta name="theme-color" content="#0c1222">
     <link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
     <link rel="icon" href="../assets/icon-48.png" sizes="48x48" type="image/png">
     <link rel="apple-touch-icon" href="../assets/icon-180.png">
     <meta property="og:type" content="website">
-    <meta property="og:site_name" content="OVPN">
-    <meta property="og:url" content="https://agentram.github.io/ovpn/zh/">
+    <meta property="og:site_name" content="XrayKeeper">
+    <meta property="og:url" content="https://agentram.github.io/xraykeeper/zh/">
     <meta property="og:locale" content="zh_CN">
     <meta property="og:title" content="通过 SSH 管理 Xray 服务器">
     <meta property="og:description" content="用命令行或桌面应用安装、检查和更新你自己的 VPN 服务器。本地数据库、故障切换、无网页面板。开源。">
-    <meta property="og:image" content="https://agentram.github.io/ovpn/assets/social.png">
+    <meta property="og:image" content="https://agentram.github.io/xraykeeper/assets/social.png">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
     <meta property="og:image:alt" content="一条细细的绿线从手机经过服务器，&#8203;通向三个网站。">
@@ -53,7 +53,7 @@
 
     <header class="site-header">
       <div class="wrap">
-        <a class="brand" href="./" aria-label="OVPN，&#8203;首页"><svg aria-hidden="true"><use href="#mark"/></svg><span>OVPN</span></a>
+        <a class="brand" href="./" aria-label="XrayKeeper，&#8203;首页"><svg aria-hidden="true"><use href="#mark"/></svg><span>XrayKeeper</span></a>
         <nav class="languages" aria-label="语言"><a href="../" lang="en" hreflang="en" aria-label="EN – English">EN</a><a href="../ru/" lang="ru" hreflang="ru" aria-label="Рус – Русский">Рус</a><a href="./" lang="zh-Hans" hreflang="zh-Hans" aria-label="中文 – 简体中文" aria-current="true">中文</a></nav>
         <button class="menu-button" type="button" aria-expanded="false" aria-controls="site-nav">菜单</button>
         <nav class="site-nav" id="site-nav" aria-label="主导航">
@@ -62,7 +62,7 @@
           <a href="doc.html">文档</a>
           <a href="support/">支持</a>
           <a href="donate/">捐助</a>
-          <a href="https://github.com/agentram/ovpn">GitHub</a>
+          <a href="https://github.com/agentram/xraykeeper">GitHub</a>
         </nav>
       </div>
     </header>
@@ -74,7 +74,7 @@
         <div class="wrap hero-copy">
           <h1>通过 SSH 管理 Xray 服务器</h1>
           <div class="hero-lede">
-            <p>OVPN 从你的电脑安装、检查和更新你自己的 VPN 服务器。服务器、用户和密钥保存在本地数据库中，没有网页面板，也没有中控服务器。</p>
+            <p>XrayKeeper 从你的电脑安装、检查和更新你自己的 VPN 服务器。服务器、用户和密钥保存在本地数据库中，没有网页面板，也没有中控服务器。</p>
             <p class="actions">
               <a class="button primary" href="#quick-start">快速开始</a>
               <a class="button" href="demo/">试用演示</a>
@@ -86,7 +86,7 @@
           <fieldset class="vpn-switch">
             <legend class="visually-hidden">图示内容</legend>
             <label><input type="radio" name="vpn" id="vpn-off" value="off" autocomplete="off" checked><span>不用 VPN</span></label>
-            <label><input type="radio" name="vpn" id="vpn-on" value="on" autocomplete="off"><span>使用 OVPN</span></label>
+            <label><input type="radio" name="vpn" id="vpn-on" value="on" autocomplete="off"><span>使用 XrayKeeper</span></label>
           </fieldset>
 
           <div class="route" id="route">
@@ -98,7 +98,7 @@
 
             <div class="phone">
               <i class="island" aria-hidden="true"></i>
-              <p class="phone-title">O Tunnel</p>
+              <p class="phone-title">XrayKeeper Tunnel</p>
               <button class="orb" id="orb" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8M7.4 6.6a7.5 7.5 0 1 0 9.2 0"/></svg><span class="both"><span data-off>连接</span><span data-on>断开连接</span></span></button>
               <p class="phone-status both"><strong data-off>未连接</strong><strong data-on>VPN 已开启</strong></p>
             </div>
@@ -149,9 +149,9 @@
               <svg class="tier-icon" aria-hidden="true"><use href="#i-laptop"/></svg>
               <h3>你的电脑</h3>
               <dl>
-                <div><dt><code>~/.ovpn/ovpn.db</code></dt><dd>SQLite：&#8203;服务器、用户、密钥、配额、到期日</dd></div>
-                <div><dt><code>ovpn</code></dt><dd>命令行</dd></div>
-                <div><dt>OVPN Desk</dt><dd>桌面应用，&#8203;使用同一个数据库</dd></div>
+                <div><dt><code>~/.xraykeeper/xraykeeper.db</code></dt><dd>SQLite：&#8203;服务器、用户、密钥、配额、到期日</dd></div>
+                <div><dt><code>xraykeeper</code></dt><dd>命令行</dd></div>
+                <div><dt>XrayKeeper Desk</dt><dd>桌面应用，&#8203;使用同一个数据库</dd></div>
               </dl>
             </article>
             <p class="wire"><span>SSH，&#8203;仅限已知主机密钥</span></p>
@@ -160,7 +160,7 @@
               <h3>你的服务器</h3>
               <dl>
                 <div><dt><code>xray</code></dt><dd>VPN，&#8203;在 443 端口对公网开放</dd></div>
-                <div><dt><code>ovpn-agent</code></dt><dd>不对外开放；在运行中的 Xray 里增删用户，&#8203;统计流量，&#8203;执行配额</dd></div>
+                <div><dt><code>xraykeeper-agent</code></dt><dd>不对外开放；在运行中的 Xray 里增删用户，&#8203;统计流量，&#8203;执行配额</dd></div>
                 <div><dt>可选</dt><dd>HAProxy、订阅、Prometheus、Grafana、Telegram 机器人</dd></div>
               </dl>
             </article>
@@ -170,11 +170,11 @@
               <h3>你的用户</h3>
               <dl>
                 <div><dt>VLESS 客户端</dt><dd>任何支持 VLESS 的应用</dd></div>
-                <div><dt>O Tunnel</dt><dd>本项目的 Android 和 iOS 应用</dd></div>
+                <div><dt>XrayKeeper Tunnel</dt><dd>本项目的 Android 和 iOS 应用</dd></div>
               </dl>
             </article>
           </div>
-          <p class="fine">各项服务通过 Docker Compose 运行在 <code>/opt/ovpn</code> 下。开放端口为 22 和 443；XHTTP 配置会增加自己的端口，TLS 配置申请证书时需要 80 端口。请设置密钥以加密数据库中的敏感字段，并备份 <code>~/.ovpn</code>。<a href="doc.html?doc=security.md">安全模型</a></p>
+          <p class="fine">各项服务通过 Docker Compose 运行在 <code>/opt/xraykeeper</code> 下。开放端口为 22 和 443；XHTTP 配置会增加自己的端口，TLS 配置申请证书时需要 80 端口。请设置密钥以加密数据库中的敏感字段，并备份 <code>~/.xraykeeper</code>。<a href="doc.html?doc=security.md">安全模型</a></p>
         </div>
       </section>
 
@@ -182,15 +182,16 @@
         <div class="wrap">
           <div class="section-head">
             <h2>命令行、桌面、手机</h2>
-            <p>命令行和 OVPN Desk 内置同一套核心，&#8203;使用同一个数据库，&#8203;随时可以切换。</p>
+            <p>命令行和 XrayKeeper Desk 内置同一套核心，使用同一个数据库，随时可以切换。</p>
           </div>
           <div class="trio">
             <article class="way-cli">
-              <div class="way-picture"><pre class="term" tabindex="0" aria-label="终端：&#8203;命令行示例"><code><span class="cmd">ovpn doctor frankfurt</span>
+              <div class="way-picture"><pre class="term" tabindex="0" aria-label="终端：&#8203;命令行示例"><code><span class="cmd">xraykeeper doctor frankfurt</span>
 <span class="out ok">Overall: PASS</span>
-<span class="cmd">ovpn user add --username emma</span>
+<span class="cmd">xraykeeper user add \
+    --username emma</span>
 <span class="out ok">user added: emma</span>
-<span class="cmd">ovpn user link \
+<span class="cmd">xraykeeper user link \
     --server frankfurt \
     --username emma</span></code></pre></div>
               <h3>命令行</h3>
@@ -198,18 +199,18 @@
               <p><a href="demo/#cli">试用终端</a></p>
             </article>
             <article class="way-desk">
-              <div class="way-picture"><img src="../assets/desk/overview-960.webp" width="960" height="600" alt="OVPN Desk。画面显示 Access works，以及从用户到四台演示服务器的示意图。"></div>
-              <h3>OVPN Desk</h3>
+              <div class="way-picture"><img src="../assets/desk/overview-960.webp" width="960" height="600" alt="XrayKeeper Desk。画面显示 Access works，以及从用户到四台演示服务器的示意图。"></div>
+              <h3>XrayKeeper Desk</h3>
               <p>同样的操作，做成 macOS、Windows 和 Linux 桌面应用。变更之前，它会显示计划、涉及的服务器和对应的命令。</p>
-              <p><a href="demo/#desk">试用 OVPN Desk</a></p>
+              <p><a href="demo/#desk">试用 XrayKeeper Desk</a></p>
             </article>
             <article class="way-phone">
-              <div class="way-picture"><img src="../assets/phone/ios.webp" width="600" height="1245" alt="iPhone 上的 O&nbsp;Tunnel，&#8203;显示 VPN 已开启。"><img src="../assets/phone/android.webp" width="600" height="1231" alt="Android 手机上的 O&nbsp;Tunnel，&#8203;显示 VPN 已开启。"></div>
-              <h3>O Tunnel</h3>
+              <div class="way-picture"><img src="../assets/phone/ios.webp" width="600" height="1245" alt="iPhone 上的 XrayKeeper&nbsp;Tunnel，&#8203;显示 VPN 已开启。"><img src="../assets/phone/android.webp" width="600" height="1231" alt="Android 手机上的 XrayKeeper&nbsp;Tunnel，显示 VPN 已开启。"></div>
+              <h3>XrayKeeper Tunnel</h3>
               <p>iPhone 和 Android 客户端。支持二维码、链接或一次性设置码，只有确实通过它加载了网页之后，才会显示 VPN 已开启。其他 VLESS 客户端同样可用。</p>
               <p><a href="demo/#phones">试用手机应用</a></p>
               <p class="actions downloads" data-download="android" hidden></p>
-              <p><a data-app="android" hidden>在 GitHub 上查看 O&nbsp;Tunnel Android 版</a></p>
+              <p><a data-app="android" hidden>在 GitHub 上查看 XrayKeeper&nbsp;Tunnel Android 版</a></p>
             </article>
           </div>
         </div>
@@ -247,14 +248,14 @@
           <div class="any-client">
             <div>
               <h3>用户可以继续使用自己的 VPN 应用</h3>
-              <p>OVPN 生成标准的 VLESS 链接和订阅。你可以只用它来搭建和管理服务器，再用任何支持 VLESS 的应用连接。</p>
+              <p>XrayKeeper 生成标准的 VLESS 链接和订阅。你可以只用它来搭建和管理服务器，再用任何支持 VLESS 的应用连接。</p>
               <p><a href="doc.html?doc=clients.md">客户端指南</a></p>
             </div>
             <dl>
               <div><dt>在手机上</dt><dd>扫描二维码或打开链接</dd></div>
               <div><dt>在电脑上</dt><dd>粘贴链接或订阅</dd></div>
               <div><dt>一次获得所有服务器</dt><dd>一个会自动更新的订阅</dd></div>
-              <div><dt>O Tunnel</dt><dd>Android 和 iPhone，&#8203;本项目自己的应用</dd></div>
+              <div><dt>XrayKeeper Tunnel</dt><dd>Android 和 iPhone，&#8203;本项目自己的应用</dd></div>
             </dl>
           </div>
         </div>
@@ -278,13 +279,13 @@
                 <div class="map" data-step="1" aria-hidden="true">
                   <span class="node"><svg><use href="#i-laptop"/></svg>你的电脑</span><i class="link">SSH</i><span class="node rack-node"><svg><use href="#i-rack"/></svg><b><svg class="flag"><use href="#flag-de"/></svg>frankfurt</b></span><i class="link"></i><span class="node"><svg><use href="#i-phone"/></svg>emma</span>
                 </div>
-                <pre class="term" tabindex="0" aria-label="终端：&#8203;添加并安装服务器"><code><span class="cmd">ovpn server add --name frankfurt \
+                <pre class="term" tabindex="0" aria-label="终端：&#8203;添加并安装服务器"><code><span class="cmd">xraykeeper server add --name frankfurt \
     --host 203.0.113.10 \
     --domain fra.example.com \
     --ssh-user root \
     --ssh-identity ~/.ssh/id_ed25519</span>
 <span class="out">server added: frankfurt (id=1 role=vpn)</span>
-<span class="cmd">ovpn server init frankfurt</span>
+<span class="cmd">xraykeeper server init frankfurt</span>
 <span class="out">country of frankfurt: DE</span>
 <span class="out ok">deploy complete</span></code></pre>
               </figure>
@@ -298,7 +299,7 @@
                 <div class="map" data-step="2" aria-hidden="true">
                   <span class="node"><svg><use href="#i-laptop"/></svg>你的电脑</span><i class="link">SSH</i><span class="node rack-node"><svg><use href="#i-rack"/></svg><b><svg class="flag"><use href="#flag-de"/></svg>frankfurt</b></span><i class="link"></i><span class="node"><svg><use href="#i-phone"/></svg>emma</span>
                 </div>
-                <pre class="term" tabindex="0" aria-label="终端：&#8203;检查服务器"><code><span class="cmd">ovpn doctor frankfurt</span>
+                <pre class="term" tabindex="0" aria-label="终端：&#8203;检查服务器"><code><span class="cmd">xraykeeper doctor frankfurt</span>
 <span class="out">Server: frankfurt</span>
 <span class="out ok">Overall: PASS</span>
 <span class="out"> </span>
@@ -306,7 +307,7 @@
 <span class="out">[PASS] Docker and Compose availability</span>
 <span class="out">[PASS] Compose stack state</span>
 <span class="out">[PASS] Xray config validation</span>
-<span class="out">[PASS] Xray API and ovpn-agent health</span>
+<span class="out">[PASS] Xray API and xraykeeper-agent health</span>
 <span class="out">[PASS] Disk and filesystem health</span></code></pre>
                 <figcaption>已精简：&#8203;实际报告的每一行都带有说明。</figcaption>
               </figure>
@@ -320,7 +321,7 @@
                 <div class="map" data-step="3" aria-hidden="true">
                   <span class="node"><svg><use href="#i-laptop"/></svg>你的电脑</span><i class="link">SSH</i><span class="node rack-node"><svg><use href="#i-rack"/></svg><b><svg class="flag"><use href="#flag-de"/></svg>frankfurt</b></span><i class="link"></i><span class="node"><svg><use href="#i-phone"/></svg>emma</span>
                 </div>
-                <pre class="term" tabindex="0" aria-label="终端：&#8203;添加用户"><code><span class="cmd">ovpn user add --username emma \
+                <pre class="term" tabindex="0" aria-label="终端：&#8203;添加用户"><code><span class="cmd">xraykeeper user add --username emma \
     --expiry 2027-06-30</span>
 <span class="out ok">user added: emma</span></code></pre>
               </figure>
@@ -334,8 +335,8 @@
                 <div class="map" data-step="4" aria-hidden="true">
                   <span class="node"><svg><use href="#i-laptop"/></svg>你的电脑</span><i class="link">SSH</i><span class="node rack-node"><svg><use href="#i-rack"/></svg><b><svg class="flag"><use href="#flag-de"/></svg>frankfurt</b></span><i class="link"></i><span class="node"><svg><use href="#i-phone"/></svg>emma</span>
                 </div>
-                <div class="term" translate="no" role="group" aria-label="终端：&#8203;获取链接和二维码">
-                  <code><span class="cmd">ovpn user link --server frankfurt \
+                <div class="term" translate="no" role="group" tabindex="0" aria-label="终端：&#8203;获取链接和二维码">
+                  <code><span class="cmd">xraykeeper user link --server frankfurt \
     --username emma</span>
 <span class="out clip">vless://c041496d-8e1f-4dcb-a057-052e449003fd@fra.example.com:443</span></code>
                   <img class="out" src="../assets/qr-demo.svg" width="190" height="209" loading="lazy" alt="演示二维码，&#8203;不提供访问">
@@ -370,7 +371,7 @@
         <div class="wrap">
           <div class="section-head">
             <h2>主要命令</h2>
-            <p>所有命令都以 <code>ovpn</code> 开头。全部参数见<a href="doc.html?doc=cli.md">命令指南</a>。</p>
+            <p>所有命令都以 <code>xraykeeper</code> 开头。全部参数见<a href="doc.html?doc=cli.md">命令指南</a>。</p>
           </div>
           <div class="groups">
             <div><h3>服务器</h3><dl>
@@ -381,7 +382,7 @@
               <div><dt><code>update apply</code></dt><dd>逐台更新服务器，&#8203;失败时自动恢复</dd></div>
               <div><dt><code>server backup</code></dt><dd>在远端和本地各存一份备份</dd></div>
               <div><dt><code>server set-host</code></dt><dd>迁移到新地址，&#8203;保留用户和密钥</dd></div>
-              <div><dt><code>server cleanup</code></dt><dd>从服务器移除 OVPN，&#8203;保留其备份</dd></div>
+              <div><dt><code>server cleanup</code></dt><dd>从服务器移除 XrayKeeper，&#8203;保留其备份</dd></div>
             </dl></div>
             <div><h3>用户</h3><dl>
               <div><dt><code>user add</code></dt><dd>在每台服务器上创建用户</dd></div>
@@ -409,13 +410,13 @@
       <section class="desk" id="desk">
         <div class="wrap">
           <div class="section-head">
-            <h2>OVPN Desk</h2>
+            <h2>XrayKeeper Desk</h2>
             <p>桌面应用涵盖日常工作：服务器、用户、访问、备份和检查。它运行在你的电脑上，服务器上无需额外安装任何东西。</p>
           </div>
 
           <div class="film">
             <div class="film-frame">
-              <video id="film" muted playsinline preload="none" width="1440" height="900" poster="../assets/desk/add-person.webp" aria-label="OVPN Desk 屏幕录像：在四台演示服务器上添加用户，随后显示其二维码。无声音。">
+              <video id="film" muted playsinline preload="none" width="1440" height="900" poster="../assets/desk/add-person.webp" aria-label="XrayKeeper Desk 屏幕录像：在四台演示服务器上添加用户，随后显示其二维码。无声音。">
                 <source src="../assets/desk/add-person.mp4" type="video/mp4">
                 <source src="../assets/desk/add-person.webm" type="video/webm">
               </video>
@@ -431,8 +432,8 @@
 
           <div class="get-app">
             <p class="actions downloads" data-download="desk" hidden></p>
-            <p class="fine">安装包未经签名，也未经 Apple 公证，因此系统会显示警告。<a href="https://github.com/agentram/ovpn-desktop-manager/blob/main/docs/install.md#download">如何校验并打开</a></p>
-            <p class="actions"><a class="button primary" href="demo/#desk">在浏览器中试用 OVPN Desk</a><a class="button" data-app="desk" hidden>OVPN Desk 源代码</a></p>
+            <p class="fine">安装包未经签名，也未经 Apple 公证，因此系统会显示警告。<a href="https://github.com/agentram/xraykeeper-desk/blob/main/docs/install.md#download">如何校验并打开</a></p>
+            <p class="actions"><a class="button primary" href="demo/#desk">在浏览器中试用 XrayKeeper Desk</a><a class="button" data-app="desk" hidden>XrayKeeper Desk 源代码</a></p>
           </div>
         </div>
       </section>
@@ -471,17 +472,17 @@
             <p>默认使用 443 端口上的 REALITY。如果运营商封锁了它，就启用另一种配置：XHTTP 使用自己的端口，与 REALITY 并行运行；TLS 则取代 REALITY。</p>
           </div>
           <div class="profile-how">
-            <pre class="term" tabindex="0" aria-label="终端：&#8203;启用另一种配置"><code><span class="cmd">ovpn server profile enable \
+            <pre class="term" tabindex="0" aria-label="终端：&#8203;启用另一种配置"><code><span class="cmd">xraykeeper server profile enable \
     frankfurt vless-xhttp-vlessenc</span>
 <span class="out">enabled profile vless-xhttp-vlessenc</span>
-<span class="cmd">ovpn deploy frankfurt</span>
+<span class="cmd">xraykeeper deploy frankfurt</span>
 <span class="out">deploy complete</span></code></pre>
             <p>防火墙开放端口后，只需两条命令。订阅会自动获得新配置，其他用户仍可继续使用 REALITY。请先让少数用户测试：没有任何配置能通过所有过滤。</p>
           </div>
           <ul class="profile-list">
             <li><h3>REALITY</h3><p class="profile-id"><code>vless-reality-tcp-vision</code> <span>443/tcp</span></p><p>VLESS over TCP，搭配 Vision。借用普通网站的 TLS 握手，支持的客户端最多。</p><p class="tested">已用 Xray、sing-box 和 Mihomo 测试</p></li>
             <li><h3>使用你自己域名的 TLS</h3><p class="profile-id"><code>vless-tcp-tls-selfsni-web</code> <span>443/tcp</span></p><p>为你的域名使用真实证书，其他访客看到的是普通网页。它会取代 443 端口上的 REALITY。</p><p class="tested">已用 Xray、sing-box 和 Mihomo 测试</p></li>
-            <li><h3>XHTTP，&#8203;加密</h3><p class="profile-id"><code>vless-xhttp-vlessenc</code> <span>13180/tcp</span></p><p>VLESS Encryption，采用 ML-KEM-768 和 X25519，这种密钥交换也能抵御量子计算机。</p><p class="tested">已用 Xray 测试；可用于 O&nbsp;Tunnel 和 Mihomo</p></li>
+            <li><h3>XHTTP，&#8203;加密</h3><p class="profile-id"><code>vless-xhttp-vlessenc</code> <span>13180/tcp</span></p><p>VLESS Encryption，采用 ML-KEM-768 和 X25519，这种密钥交换也能抵御量子计算机。</p><p class="tested">已用 Xray 测试；可用于 XrayKeeper&nbsp;Tunnel 和 Mihomo</p></li>
             <li><h3>XHTTP，&#8203;明文</h3><p class="profile-id"><code>vless-xhttp-plain</code> <span>13179/tcp</span></p><p>传输层不加密，&#8203;内容仅靠内部的 HTTPS 保护。困难网络中的最后手段。</p><p class="tested">已用 Xray 测试；其他客户端情况不一</p></li>
           </ul>
           <p class="fine">每台服务器可单独设置 Xray 版本、REALITY 目标和名称，以及允许的最低客户端版本。<a href="doc.html?doc=transports.md">连接配置</a></p>
@@ -497,13 +498,13 @@
               <button role="tab" id="way-qr" aria-controls="panel-qr" aria-selected="true" type="button"><strong>二维码</strong><span>一个配置，&#8203;从屏幕扫描</span></button>
               <button role="tab" id="way-link" aria-controls="panel-link" aria-selected="false" tabindex="-1" type="button"><strong>链接</strong><span>同一配置的文本形式</span></button>
               <button role="tab" id="way-sub" aria-controls="panel-sub" aria-selected="false" tabindex="-1" type="button"><strong>订阅</strong><span>包含所有服务器，&#8203;自动更新</span></button>
-              <button role="tab" id="way-code" aria-controls="panel-code" aria-selected="false" tabindex="-1" type="button"><strong>设置码</strong><span>用于一部手机，&#8203;配合 O&nbsp;Tunnel</span></button>
+              <button role="tab" id="way-code" aria-controls="panel-code" aria-selected="false" tabindex="-1" type="button"><strong>设置码</strong><span>用于一部手机，&#8203;配合 XrayKeeper&nbsp;Tunnel</span></button>
             </div>
           </div>
           <div class="handover">
             <div role="tabpanel" id="panel-qr" aria-labelledby="way-qr" tabindex="0">
               <img src="../assets/qr-demo.svg" width="300" height="329" loading="lazy" alt="演示二维码，&#8203;不提供访问">
-              <p><code>ovpn user link</code> 会在终端里显示它，Desk 会在窗口中显示。这里的是演示码，扫描后只会打开一段简短说明。</p>
+              <p><code>xraykeeper user link</code> 会在终端里显示它，Desk 会在窗口中显示。这里的是演示码，扫描后只会打开一段简短说明。</p>
             </div>
             <div role="tabpanel" id="panel-link" aria-labelledby="way-link" tabindex="0" hidden>
               <div class="chat"><p class="mono" translate="no">vless://c041496d-8e1f…@fra.example.com:443</p></div>
@@ -520,7 +521,7 @@
             </div>
             <div role="tabpanel" id="panel-code" aria-labelledby="way-code" tabindex="0" hidden>
               <div class="chat"><p class="mono" translate="no">OT1:…</p></div>
-              <p>一个码只设置一部手机，30 分钟后失效，也可以设得更长。仅适用于 O&nbsp;Tunnel。之后的变更会自动同步到手机。</p>
+              <p>一个码只设置一部手机，30 分钟后失效，也可以设得更长。仅适用于 XrayKeeper&nbsp;Tunnel。之后的变更会自动同步到手机。</p>
             </div>
           </div>
         </div>
@@ -530,12 +531,12 @@
         <div class="wrap">
           <h2>日常运维</h2>
           <dl class="duties">
-            <div><dt><b class="lamp" aria-hidden="true"></b>主机准备</dt><dd>Ansible playbook 用于准备 Debian 或 Ubuntu：Docker、仅限密钥的 SSH、ufw、fail2ban、系统自动安全更新、日志限制。默认不自动重启。<a href="https://github.com/agentram/ovpn/blob/main/README.ansible.md">Ansible 指南</a></dd></div>
+            <div><dt><b class="lamp" aria-hidden="true"></b>主机准备</dt><dd>Ansible playbook 用于准备 Debian 或 Ubuntu：Docker、仅限密钥的 SSH、ufw、fail2ban、系统自动安全更新、日志限制。默认不自动重启。<a href="https://github.com/agentram/xraykeeper/blob/main/README.ansible.md">Ansible 指南</a></dd></div>
             <div><dt><b class="lamp" aria-hidden="true"></b>配额</dt><dd>默认每个用户在每台服务器上任意 30 天内 300 GB，可改为其他数值。超限用户会被代理程序阻止。到了到期日，访问会自动关闭。</dd></div>
             <div><dt><b class="lamp" aria-hidden="true"></b>检查</dt><dd><code>user probe</code> 通过用户的 REALITY 或 TLS 访问发送 HTTPS 请求，方式与客户端相同。自动检查会从你的电脑定期重复。<a href="doc.html?doc=probes.md">流量探测</a></dd></div>
             <div><dt><b class="lamp" aria-hidden="true"></b>监控</dt><dd>Prometheus、Grafana 和 Alertmanager，告警发送到 Telegram。可选安装，不对公网开放，并针对 1 GB 内存的主机做了调整。<a href="doc.html?doc=monitoring.md">监控指南</a></dd></div>
             <div><dt><b class="lamp" aria-hidden="true"></b>备份</dt><dd><code>server backup</code> 把服务器备份到服务器本身和你的电脑。保留最近的备份、一周内每天一份，以及上次更新前的一份。<code>server restore</code> 可恢复其中一份。Desk 在更改服务器之前会先备份。</dd></div>
-            <div><dt><b class="lamp" aria-hidden="true"></b>更新</dt><dd>大约每月发布一次新版本，包含最新的 Xray、容器镜像和库。开放端口上的安全问题会更早修复。<code>ovpn update</code> 显示哪些服务器版本落后。只有在你执行 <code>update apply</code> 或 <code>deploy</code> 时服务器才会改变：服务器逐台更新，更新失败时会恢复到备份。每次代码变更都经过 govulncheck、Trivy 和 gitleaks 扫描。<a href="https://github.com/agentram/ovpn/releases">版本发布</a></dd></div>
+            <div><dt><b class="lamp" aria-hidden="true"></b>更新</dt><dd>大约每月发布一次新版本，包含最新的 Xray、容器镜像和库。开放端口上的安全问题会更早修复。<code>xraykeeper update</code> 显示哪些服务器版本落后。只有在你执行 <code>update apply</code> 或 <code>deploy</code> 时服务器才会改变：服务器逐台更新，更新失败时会恢复到备份。每次代码变更都经过 govulncheck、Trivy 和 gitleaks 扫描。<a href="https://github.com/agentram/xraykeeper/releases">版本发布</a></dd></div>
             <div><dt><b class="lamp" aria-hidden="true"></b>测试</dt><dd>超过 700 个 Go 测试。Docker 测试会连接真实的客户端核心，并让池中的服务器下线再恢复。<a href="doc.html?doc=testing.md">测试</a></dd></div>
           </dl>
         </div>
@@ -550,7 +551,7 @@
               <li>程序没有 Apple 或 Microsoft 的签名，&#8203;系统可能会在打开前询问。</li>
               <li>服务器池的入口服务器没有备用机。</li>
               <li>不支持按用户限速。</li>
-              <li>状态只保存在一台电脑上。如果没有 <code>~/.ovpn</code> 的备份，你会失去对服务器的控制，不过它们仍会继续运行。</li>
+              <li>状态只保存在一台电脑上。如果没有 <code>~/.xraykeeper</code> 的备份，你会失去对服务器的控制，不过它们仍会继续运行。</li>
             </ul></dd></div>
           </dl>
         </div>
@@ -566,33 +567,33 @@
               <li><strong>一个域名</strong>，指向这台服务器。还没有域名？初次试用时可以用服务器的 IP 地址代替。</li>
               <li><strong>一台电脑</strong>，&#8203;系统为 macOS、Linux 或 Windows。</li>
             </ul>
-            <p>请先用 <code>ssh</code> 连接一次服务器并核对主机密钥：OVPN 会拒绝未知的服务器。用于生产环境时，请用 <a href="https://github.com/agentram/ovpn/blob/main/README.ansible.md">Ansible playbook</a> 准备主机。</p>
+            <p>请先用 <code>ssh</code> 连接一次服务器并核对主机密钥：XrayKeeper 会拒绝未知的服务器。用于生产环境时，请用 <a href="https://github.com/agentram/xraykeeper/blob/main/README.ansible.md">Ansible playbook</a> 准备主机。</p>
             <p class="actions downloads" data-download="core" hidden></p>
           </div>
           <ol class="commands">
             <li>
               <h3>获取命令行程序</h3>
-              <div class="copy"><pre tabindex="0"><code>mkdir -p ovpn-cli &amp;&amp; cd ovpn-cli
-curl -fL https://github.com/agentram/ovpn/releases/latest/download/ovpn-macos-arm64.tar.gz | tar -xz
-./ovpn version</code></pre></div>
+              <div class="copy"><pre tabindex="0"><code>mkdir -p xraykeeper-cli &amp;&amp; cd xraykeeper-cli
+curl -fL https://github.com/agentram/xraykeeper/releases/latest/download/xraykeeper-macos-arm64.tar.gz | tar -xz
+./xraykeeper version</code></pre></div>
               <p>以上命令适用于 Apple 芯片的 Mac。其他电脑请通过按钮下载对应文件并解压。在 Windows 的 PowerShell 中，请把下面的命令写成一行，不要使用 <code>\</code>。也可以<a href="doc.html?doc=upgrades.md#build-from-source">从源代码编译</a>。</p>
             </li>
             <li>
               <h3>安装服务器</h3>
-              <div class="copy"><pre tabindex="0"><code>./ovpn server add \
+              <div class="copy"><pre tabindex="0"><code>./xraykeeper server add \
   --name &lt;server&gt; \
   --host &lt;server-ip&gt; \
   --domain &lt;domain&gt; \
   --ssh-user root \
   --ssh-port 22 \
   --ssh-identity &lt;ssh-private-key&gt;
-./ovpn server init &lt;server&gt;
-./ovpn doctor &lt;server&gt;</code></pre></div>
+./xraykeeper server init &lt;server&gt;
+./xraykeeper doctor &lt;server&gt;</code></pre></div>
             </li>
             <li>
               <h3>添加用户</h3>
-              <div class="copy"><pre tabindex="0"><code>./ovpn user add --username &lt;user&gt;
-./ovpn user link \
+              <div class="copy"><pre tabindex="0"><code>./xraykeeper user add --username &lt;user&gt;
+./xraykeeper user link \
   --server &lt;server&gt; \
   --username &lt;user&gt;</code></pre></div>
             </li>
@@ -608,7 +609,7 @@ curl -fL https://github.com/agentram/ovpn/releases/latest/download/ovpn-macos-ar
         <div class="wrap">
           <h2>常见问题</h2>
           <div class="answers">
-            <details><summary>这是 OpenVPN 吗？</summary><p>不是，只是名字相近。OVPN 运行的是采用 VLESS 协议的 Xray。OpenVPN 客户端和 <code>.ovpn</code> 文件都不适用。</p></details>
+            <details><summary>这是 OpenVPN 吗？</summary><p>不是。XrayKeeper 运行的是采用 VLESS 协议的 Xray。OpenVPN 客户端和 <code>.ovpn</code> 文件都不适用。</p></details>
             <details><summary>服务器会记录用户的哪些信息？</summary><p>流量总量、谁在线，以及用于排查问题的连接计数。统计中不保存网页地址或内容，计数也可以关闭。<a href="doc.html?doc=monitoring.md#connection-diagnostics">监控指南</a>列出了保存的内容。</p></details>
             <details><summary>默认屏蔽什么？</summary><p>BitTorrent、公共 tracker，以及直接连接 IPv6 地址。<a href="doc.html?doc=security.md">安全模型</a>说明了原因和修改方法。</p></details>
             <details><summary>它会连接本项目的任何服务吗？</summary><p>不会。没有账号，也没有遥测。服务器会向公共服务查询自己地址所在的国家，以便显示国旗；用 <code>server set-country</code> 可以关闭。</p></details>
@@ -622,7 +623,7 @@ curl -fL https://github.com/agentram/ovpn/releases/latest/download/ovpn-macos-ar
         <div class="wrap">
           <h2>支持本项目</h2>
           <div>
-            <p>OVPN 是一个小型开源项目，没有付费方案，本站也不会跟踪你。捐款有助于项目的维护。</p>
+            <p>XrayKeeper 是一个小型开源项目，没有付费方案，本站也不会跟踪你。捐款有助于项目的维护。</p>
             <p class="actions"><a class="button" href="donate/">用加密货币捐助</a><a class="button" href="https://x.com/OVPN_project">在 X 上关注</a></p>
           </div>
         </div>
@@ -650,10 +651,10 @@ curl -fL https://github.com/agentram/ovpn/releases/latest/download/ovpn-macos-ar
               <li><a href="doc.html?doc=security.md">安全模型</a></li>
             </ul></div>
             <div><h3>给贡献者</h3><ul>
-              <li><a href="https://github.com/agentram/ovpn/blob/main/CONTRIBUTING.md">参与贡献</a></li>
+              <li><a href="https://github.com/agentram/xraykeeper/blob/main/CONTRIBUTING.md">参与贡献</a></li>
               <li><a href="doc.html?doc=testing.md">测试</a></li>
               <li><a href="doc.html?doc=ci.md">构建与发布</a></li>
-              <li><a href="https://github.com/agentram/ovpn/releases">版本发布</a></li>
+              <li><a href="https://github.com/agentram/xraykeeper/releases">版本发布</a></li>
             </ul></div>
           </div>
         </div>
@@ -662,8 +663,8 @@ curl -fL https://github.com/agentram/ovpn/releases/latest/download/ovpn-macos-ar
 
     <footer class="site-footer">
       <div class="wrap">
-        <p>OVPN 是开源项目，采用 <a href="https://github.com/agentram/ovpn/blob/main/LICENSE">Apache License 2.0</a>。</p>
-        <nav aria-label="页脚"><a href="demo/">演示</a><a href="doc.html">文档</a><a href="support/">支持</a><a href="donate/">捐助</a><a href="https://github.com/agentram/ovpn">GitHub</a><a href="https://x.com/OVPN_project">X</a></nav>
+        <p>XrayKeeper 是开源项目，采用 <a href="https://github.com/agentram/xraykeeper/blob/main/LICENSE">Apache License 2.0</a>。</p>
+        <nav aria-label="页脚"><a href="demo/">演示</a><a href="doc.html">文档</a><a href="support/">支持</a><a href="donate/">捐助</a><a href="https://github.com/agentram/xraykeeper">GitHub</a><a href="https://x.com/OVPN_project">X</a></nav>
       </div>
     </footer>
   </body>

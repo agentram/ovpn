@@ -1,7 +1,7 @@
 services:
   xray:
     image: ${XRAY_IMAGE}
-    container_name: ovpn-xray
+    container_name: xraykeeper-xray
     restart: unless-stopped
     command: ["run", "-config", "/etc/xray/config.json"]
     environment:
@@ -9,31 +9,31 @@ services:
       - GODEBUG=multipathtcp=0
     ports:
       - "443:443/tcp"
-      # OVPN_XRAY_PROFILE_PORTS
+      # XRAYKEEPER_XRAY_PROFILE_PORTS
     expose:
       - "10085"
     volumes:
       - ./xray/config.json:/etc/xray/config.json:ro
-      - ./logs:/var/log/ovpn
+      - ./logs:/var/log/xraykeeper
       - ./geodata/geosite.dat:/usr/local/share/xray/geosite.dat:ro
       - ./geodata/geoip.dat:/usr/local/share/xray/geoip.dat:ro
-      # OVPN_XRAY_TLS_SELFSNI_VOLUMES
+      # XRAYKEEPER_XRAY_TLS_SELFSNI_VOLUMES
     depends_on:
       - haproxy
-      # OVPN_XRAY_TLS_SELFSNI_EXTRA_DEPENDS_ON
+      # XRAYKEEPER_XRAY_TLS_SELFSNI_EXTRA_DEPENDS_ON
     logging:
       driver: json-file
       options:
         max-size: "10m"
         max-file: "5"
     networks:
-      - ovpn-net
+      - xraykeeper-net
 
-  # OVPN_CAMOUFLAGE_WEB_SERVICE
+  # XRAYKEEPER_CAMOUFLAGE_WEB_SERVICE
 
   haproxy:
     image: ${HAPROXY_IMAGE}
-    container_name: ovpn-haproxy
+    container_name: xraykeeper-haproxy
     restart: unless-stopped
     command: ["haproxy", "-W", "-db", "-f", "/usr/local/etc/haproxy/haproxy.cfg"]
     expose:
@@ -47,23 +47,23 @@ services:
         max-size: "10m"
         max-file: "5"
     networks:
-      - ovpn-net
+      - xraykeeper-net
 
-  ovpn-agent:
-    image: ${OVPN_AGENT_IMAGE}
-    container_name: ovpn-agent
+  xraykeeper-agent:
+    image: ${XRAYKEEPER_AGENT_IMAGE}
+    container_name: xraykeeper-agent
     restart: unless-stopped
-    command: ["/usr/local/bin/ovpn-agent", "--listen", ":9090", "--xray-api", "xray:10085", "--db-path", "/var/lib/ovpn-agent", "--poll-interval", "30s", "--log-level", "${OVPN_AGENT_LOG_LEVEL:-info}", "--cert-file", "${OVPN_AGENT_CERT_FILE:-}", "--connection-diagnostics", "${OVPN_CONNECTION_DIAGNOSTICS:-basic}", "--xray-access-log", "${OVPN_XRAY_ACCESS_LOG:-/var/log/ovpn/xray-access.log}", "--access-log-max-bytes", "${OVPN_XRAY_ACCESS_LOG_MAX_BYTES:-31457280}"]
+    command: ["/usr/local/bin/xraykeeper-agent", "--listen", ":9090", "--xray-api", "xray:10085", "--db-path", "/var/lib/xraykeeper-agent", "--poll-interval", "30s", "--log-level", "${XRAYKEEPER_AGENT_LOG_LEVEL:-info}", "--cert-file", "${XRAYKEEPER_AGENT_CERT_FILE:-}", "--connection-diagnostics", "${XRAYKEEPER_CONNECTION_DIAGNOSTICS:-basic}", "--xray-access-log", "${XRAYKEEPER_XRAY_ACCESS_LOG:-/var/log/xraykeeper/xray-access.log}", "--access-log-max-bytes", "${XRAYKEEPER_XRAY_ACCESS_LOG_MAX_BYTES:-31457280}"]
     environment:
-      - OVPN_AGENT_TOKEN=${OVPN_AGENT_TOKEN:-}
-      - OVPN_HAPROXY_METRICS_URL=http://haproxy:8404/metrics
+      - XRAYKEEPER_AGENT_TOKEN=${XRAYKEEPER_AGENT_TOKEN:-}
+      - XRAYKEEPER_HAPROXY_METRICS_URL=http://haproxy:8404/metrics
     ports:
-      - "127.0.0.1:${OVPN_AGENT_HOST_PORT:-19000}:9090"
+      - "127.0.0.1:${XRAYKEEPER_AGENT_HOST_PORT:-19000}:9090"
     volumes:
-      - ./agent/ovpn-agent:/usr/local/bin/ovpn-agent:ro
-      - ovpn-agent-data:/var/lib/ovpn-agent
-      - ${OVPN_CERT_FULLCHAIN_PATH:-/dev/null}:${OVPN_AGENT_CERT_FILE:-/tmp/ovpn-agent-cert.pem}:ro
-      - ./logs:/var/log/ovpn
+      - ./agent/xraykeeper-agent:/usr/local/bin/xraykeeper-agent:ro
+      - xraykeeper-agent-data:/var/lib/xraykeeper-agent
+      - ${XRAYKEEPER_CERT_FULLCHAIN_PATH:-/dev/null}:${XRAYKEEPER_AGENT_CERT_FILE:-/tmp/xraykeeper-agent-cert.pem}:ro
+      - ./logs:/var/log/xraykeeper
     depends_on:
       - xray
     logging:
@@ -72,11 +72,11 @@ services:
         max-size: "10m"
         max-file: "5"
     networks:
-      - ovpn-net
+      - xraykeeper-net
 
 volumes:
-  ovpn-agent-data:
+  xraykeeper-agent-data:
 
 networks:
-  ovpn-net:
+  xraykeeper-net:
     driver: bridge

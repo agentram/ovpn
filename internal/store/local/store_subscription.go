@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 
-	"ovpn/internal/model"
+	"xraykeeper/internal/model"
 )
 
 // SetSubscriptionNode opts a server into publication. Its applied configuration

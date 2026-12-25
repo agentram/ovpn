@@ -36,7 +36,7 @@ func TestFormatHuman(t *testing.T) {
 
 	r := NewReport("main")
 	r.Add(Check{Name: "SSH", Status: StatusPass, Message: "ok", Details: []string{"hostname=vps"}})
-	r.Add(Check{Name: "Xray", Status: StatusFail, Message: "config invalid", Hint: "run ovpn deploy main"})
+	r.Add(Check{Name: "Xray", Status: StatusFail, Message: "config invalid", Hint: "run xraykeeper deploy main"})
 	r.Finalize()
 	out := FormatHuman(r, false)
 	if !strings.Contains(out, "[PASS] SSH: ok") {
@@ -45,7 +45,7 @@ func TestFormatHuman(t *testing.T) {
 	if !strings.Contains(out, "[FAIL] Xray: config invalid") {
 		t.Fatalf("expected fail line in output, got: %s", out)
 	}
-	if !strings.Contains(out, "hint: run ovpn deploy main") {
+	if !strings.Contains(out, "hint: run xraykeeper deploy main") {
 		t.Fatalf("expected hint in output, got: %s", out)
 	}
 }

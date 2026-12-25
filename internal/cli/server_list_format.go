@@ -3,7 +3,7 @@ package cli
 import (
 	"github.com/jedib0t/go-pretty/v6/table"
 
-	"ovpn/internal/model"
+	"xraykeeper/internal/model"
 )
 
 func renderServerListTable(servers []model.Server) string {

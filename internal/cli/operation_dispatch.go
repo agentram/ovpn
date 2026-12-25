@@ -9,7 +9,7 @@ import (
 	"syscall"
 	"time"
 
-	"ovpn/internal/operations"
+	"xraykeeper/internal/operations"
 
 	"github.com/google/uuid"
 	"github.com/spf13/cobra"
@@ -48,7 +48,7 @@ func attachOperationHandlers(root *cobra.Command, a *App) {
 					}
 				})
 				journalDir := a.dataDir
-				if command.Annotations["ovpn.local-state"] == "none" {
+				if command.Annotations["xraykeeper.local-state"] == "none" {
 					if dir := request.Values["bundle-dir"]; dir != "" {
 						journalDir = dir
 					} else {
@@ -130,7 +130,7 @@ func attachOperationHandlers(root *cobra.Command, a *App) {
 								return errorDetail(original)
 							}
 							if interrupted {
-								return errors.New("the update was interrupted; run `ovpn update` to see the servers")
+								return errors.New("the update was interrupted; run `xraykeeper update` to see the servers")
 							}
 							return fmt.Errorf("operation %s: %s (%s)", row.ID, row.State, row.Code)
 						}

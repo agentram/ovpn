@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"ovpn/internal/model"
+	"xraykeeper/internal/model"
 )
 
 func deployState(t *testing.T, ctx context.Context, s *Store, id int64) model.ServerDeployState {

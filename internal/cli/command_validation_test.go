@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"ovpn/internal/model"
-	"ovpn/internal/store/local"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/store/local"
 )
 
 func TestDeployCommandRequiresServerArg(t *testing.T) {
@@ -89,7 +89,7 @@ func TestServerMonitorTelegramSetupRequiresTokenBeforeStoreLookup(t *testing.T) 
 
 func TestServerMonitorTelegramSetupRequiresOwnerBeforeStoreLookup(t *testing.T) {
 	clearTelegramSetupEnv(t)
-	t.Setenv("OVPN_TELEGRAM_BOT_TOKEN", "token")
+	t.Setenv("XRAYKEEPER_TELEGRAM_BOT_TOKEN", "token")
 	cmd := (&App{}).serverCmd()
 	cmd.SetArgs([]string{"monitor", "telegram-setup", "main"})
 	err := cmd.Execute()
@@ -100,8 +100,8 @@ func TestServerMonitorTelegramSetupRequiresOwnerBeforeStoreLookup(t *testing.T) 
 
 func TestServerMonitorTelegramSetupUsesNotifyChatIDsAsOwnerFallback(t *testing.T) {
 	clearTelegramSetupEnv(t)
-	t.Setenv("OVPN_TELEGRAM_BOT_TOKEN", "token")
-	t.Setenv("OVPN_TELEGRAM_NOTIFY_CHAT_IDS", "123")
+	t.Setenv("XRAYKEEPER_TELEGRAM_BOT_TOKEN", "token")
+	t.Setenv("XRAYKEEPER_TELEGRAM_NOTIFY_CHAT_IDS", "123")
 	app := newTestAppWithoutServers(t, true)
 	cmd := app.serverCmd()
 	cmd.SetArgs([]string{"monitor", "telegram-setup", "main"})
@@ -177,8 +177,8 @@ func TestStatsCommandsRejectBadInputBeforeStoreLookup(t *testing.T) {
 
 func TestServerMonitorTelegramSetupRejectsInvalidNotifyChatIDsBeforeStoreLookup(t *testing.T) {
 	clearTelegramSetupEnv(t)
-	t.Setenv("OVPN_TELEGRAM_BOT_TOKEN", "token")
-	t.Setenv("OVPN_TELEGRAM_OWNER_USER_ID", "123")
+	t.Setenv("XRAYKEEPER_TELEGRAM_BOT_TOKEN", "token")
+	t.Setenv("XRAYKEEPER_TELEGRAM_OWNER_USER_ID", "123")
 	cmd := (&App{}).serverCmd()
 	cmd.SetArgs([]string{"monitor", "telegram-setup", "main", "--notify-chat-ids", "bad"})
 	err := cmd.Execute()
@@ -189,7 +189,7 @@ func TestServerMonitorTelegramSetupRejectsInvalidNotifyChatIDsBeforeStoreLookup(
 
 func TestServerMonitorTelegramSetupRejectsInvalidOwnerIDBeforeStoreLookup(t *testing.T) {
 	clearTelegramSetupEnv(t)
-	t.Setenv("OVPN_TELEGRAM_BOT_TOKEN", "token")
+	t.Setenv("XRAYKEEPER_TELEGRAM_BOT_TOKEN", "token")
 	cmd := (&App{}).serverCmd()
 	cmd.SetArgs([]string{"monitor", "telegram-setup", "main", "--owner-user-id", "abc"})
 	err := cmd.Execute()
@@ -200,7 +200,7 @@ func TestServerMonitorTelegramSetupRejectsInvalidOwnerIDBeforeStoreLookup(t *tes
 
 func TestServerMonitorTelegramSetupRejectsMultipleOwnerIDsBeforeStoreLookup(t *testing.T) {
 	clearTelegramSetupEnv(t)
-	t.Setenv("OVPN_TELEGRAM_BOT_TOKEN", "token")
+	t.Setenv("XRAYKEEPER_TELEGRAM_BOT_TOKEN", "token")
 	cmd := (&App{}).serverCmd()
 	cmd.SetArgs([]string{"monitor", "telegram-setup", "main", "--owner-user-id", "1,2"})
 	err := cmd.Execute()
@@ -331,8 +331,8 @@ func newTestAppWithoutServers(t *testing.T, dryRun bool) *App {
 
 func clearTelegramSetupEnv(t *testing.T) {
 	t.Helper()
-	t.Setenv("OVPN_TELEGRAM_BOT_TOKEN", "")
-	t.Setenv("OVPN_TELEGRAM_BOT_TOKEN_FILE", "")
-	t.Setenv("OVPN_TELEGRAM_NOTIFY_CHAT_IDS", "")
-	t.Setenv("OVPN_TELEGRAM_OWNER_USER_ID", "")
+	t.Setenv("XRAYKEEPER_TELEGRAM_BOT_TOKEN", "")
+	t.Setenv("XRAYKEEPER_TELEGRAM_BOT_TOKEN_FILE", "")
+	t.Setenv("XRAYKEEPER_TELEGRAM_NOTIFY_CHAT_IDS", "")
+	t.Setenv("XRAYKEEPER_TELEGRAM_OWNER_USER_ID", "")
 }

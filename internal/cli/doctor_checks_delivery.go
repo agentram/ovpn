@@ -5,9 +5,9 @@ import (
 	"strings"
 	"time"
 
-	"ovpn/internal/doctor"
-	"ovpn/internal/model"
-	"ovpn/internal/ssh"
+	"xraykeeper/internal/doctor"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/ssh"
 )
 
 const deliveryCheckName = "Subscription delivery"
@@ -45,7 +45,7 @@ func (a *App) checkSubscriptionDelivery(runner *ssh.Runner, cfg ssh.Config, srv 
 		check.Status = doctor.StatusFail
 		check.Message = "subscription delivery is enabled but this server cannot host it"
 		check.Details = []string{err.Error()}
-		check.Hint = fmt.Sprintf("Enable the self-SNI profile and a server domain, or run `ovpn server delivery %s --disable`.", srv.Name)
+		check.Hint = fmt.Sprintf("Enable the self-SNI profile and a server domain, or run `xraykeeper server delivery %s --disable`.", srv.Name)
 		return check
 	}
 	res, err := a.execRemote(runner, cfg, 25*time.Second, buildDeliveryProbeCommand(strings.TrimSpace(srv.Domain)))
@@ -53,7 +53,7 @@ func (a *App) checkSubscriptionDelivery(runner *ssh.Runner, cfg ssh.Config, srv 
 		check.Status = doctor.StatusWarn
 		check.Message = "could not probe subscription delivery on the server"
 		check.Details = []string{err.Error()}
-		check.Hint = "Verify that curl is installed on the server, then rerun `ovpn doctor`."
+		check.Hint = "Verify that curl is installed on the server, then rerun `xraykeeper doctor`."
 		return check
 	}
 	kv := doctor.ParseKV(res.Stdout)
@@ -79,6 +79,6 @@ func (a *App) checkSubscriptionDelivery(runner *ssh.Runner, cfg ssh.Config, srv 
 	default:
 		check.Message = "the delivery health route answers, but subscription paths are not served by delivery"
 	}
-	check.Hint = fmt.Sprintf("Run `ovpn deploy %s` to recreate the web and delivery containers (a restarted web container can leave delivery detached), then rerun `ovpn doctor %s`.", srv.Name, srv.Name)
+	check.Hint = fmt.Sprintf("Run `xraykeeper deploy %s` to recreate the web and delivery containers (a restarted web container can leave delivery detached), then rerun `xraykeeper doctor %s`.", srv.Name, srv.Name)
 	return check
 }

@@ -8,10 +8,10 @@ import (
 	"io"
 	"strings"
 
-	"ovpn/internal/app"
-	"ovpn/internal/app/dto"
-	"ovpn/internal/machine/protocol"
-	"ovpn/internal/version"
+	"xraykeeper/internal/app"
+	"xraykeeper/internal/app/dto"
+	"xraykeeper/internal/machine/protocol"
+	"xraykeeper/internal/version"
 )
 
 type Backend interface {

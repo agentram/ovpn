@@ -10,8 +10,8 @@ import (
 	"syscall"
 	"time"
 
-	"ovpn/internal/app"
-	"ovpn/internal/app/dto"
+	"xraykeeper/internal/app"
+	"xraykeeper/internal/app/dto"
 
 	"github.com/spf13/cobra"
 )
@@ -19,7 +19,7 @@ import (
 func (a *App) observeCmd() *cobra.Command {
 	root := &cobra.Command{Use: "observe", Short: "Run opt-in traffic observation without changing server state"}
 	command := func(use, short string, fn func(*cobra.Command, *app.DesktopService, []string) error) *cobra.Command {
-		return &cobra.Command{Use: use, Short: short, Annotations: map[string]string{"ovpn.local-state": "none"}, RunE: func(cmd *cobra.Command, args []string) error {
+		return &cobra.Command{Use: use, Short: short, Annotations: map[string]string{"xraykeeper.local-state": "none"}, RunE: func(cmd *cobra.Command, args []string) error {
 			if a.dryRun {
 				return fmt.Errorf("observe does not support --dry-run; status reads without starting checks")
 			}

@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"ovpn/internal/model"
+	"xraykeeper/internal/model"
 )
 
 // countryLookupTimeout bounds the whole lookup, which tries every source in turn.
@@ -82,7 +82,7 @@ func (a *App) detectServerCountry(srv model.Server, install bool) {
 			}
 		}
 		a.log().Debug("server country not detected", "server", srv.Name, "error", err)
-		fmt.Fprintf(a.output(), "country of %s: not detected, so client profiles may show no flag; set it with `ovpn server set-country %s <code>`\n", srv.Name, srv.Name)
+		fmt.Fprintf(a.output(), "country of %s: not detected, so client profiles may show no flag; set it with `xraykeeper server set-country %s <code>`\n", srv.Name, srv.Name)
 		return
 	}
 	fmt.Fprintf(a.output(), "country of %s: %s\n", srv.Name, countryText(code))

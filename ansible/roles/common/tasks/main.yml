@@ -1,12 +1,12 @@
 ---
 - name: Install common packages
   ansible.builtin.apt:
-    name: "{{ ovpn_common_packages }}"
+    name: "{{ xraykeeper_common_packages }}"
     state: present
     update_cache: true
 
 - name: Configure timezone
-  ansible.builtin.command: "timedatectl set-timezone {{ ovpn_timezone }}"
+  ansible.builtin.command: "timedatectl set-timezone {{ xraykeeper_timezone }}"
   changed_when: false
 
 - name: Ensure local hostname resolves for sudo
@@ -26,13 +26,13 @@
     mode: "0644"
     content: |
       ENABLED=0
-  when: ovpn_disable_motd_news | default(true) | bool
+  when: xraykeeper_disable_motd_news | default(true) | bool
 
-- name: Install OVPN MOTD script
+- name: Install XrayKeeper MOTD script
   ansible.builtin.template:
-    src: ovpn-motd.sh.j2
-    dest: /etc/update-motd.d/99-ovpn
+    src: xraykeeper-motd.sh.j2
+    dest: /etc/update-motd.d/99-xraykeeper
     owner: root
     group: root
     mode: "0755"
-  when: ovpn_manage_motd | default(true) | bool
+  when: xraykeeper_manage_motd | default(true) | bool

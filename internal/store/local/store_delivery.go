@@ -4,8 +4,8 @@ import (
 	"context"
 	"time"
 
-	"ovpn/internal/model"
-	"ovpn/internal/util"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/util"
 )
 
 // SetSubscriptionDelivery marks or unmarks a server as a subscription delivery host.

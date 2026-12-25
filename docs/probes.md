@@ -5,8 +5,8 @@
 ## One-shot check
 
 ```bash
-./ovpn user probe --server <server> --username <probe-user>
-./ovpn user probe --server <server> --username <probe-user> \
+./xraykeeper user probe --server <server> --username <probe-user>
+./xraykeeper user probe --server <server> --username <probe-user> \
   --profile vless-reality-tcp-vision \
   --url https://example.com/ --expect-status 200 \
   --timeout 20s --max-bytes 1048576 --json
@@ -28,7 +28,7 @@ Use a dedicated monitoring user. Creating or removing users applies to all enabl
 
 ```bash
 mkdir -m 700 checker-configs
-./ovpn user export --server <server> --username <probe-user> \
+./xraykeeper user export --server <server> --username <probe-user> \
   --format xray-checker --out ./checker-configs
 ```
 
@@ -37,7 +37,7 @@ Add `--all-profiles` to export every enabled profile, or `--profile <profile>` t
 Run [Xray Checker](https://github.com/kutovoys/xray-checker) separately, using its [configuration folder input](https://xray-checker.kutovoy.dev/configuration/subscription/):
 
 ```bash
-docker run --rm --name ovpn-checker \
+docker run --rm --name xraykeeper-checker \
   -p 127.0.0.1:2112:2112 \
   -v "$PWD/checker-configs:/configs:ro" \
   -e SUBSCRIPTION_URL=folder:///configs \
@@ -48,4 +48,4 @@ docker run --rm --name ovpn-checker \
 
 Scrape `/metrics` on port `2112` from the monitoring system. Checker's `xray_proxy_status` reports availability and `xray_proxy_latency_ms` reports response timing. Keep its API and metrics private: labels can reveal endpoint metadata. For deployment outside the local machine, configure network access and authentication according to the [checker documentation](https://xray-checker.kutovoy.dev/).
 
-Give checker only the exported directory; it does not need SSH access, the local ovpn database, or agent tokens. The checker core is independent of the CLI core, so validate the chosen checker release with each exported profile before relying on its alerts. User removal or credential rotation revokes the access contained in existing export files.
+Give checker only the exported directory; it does not need SSH access, the local xraykeeper database, or agent tokens. The checker core is independent of the CLI core, so validate the chosen checker release with each exported profile before relying on its alerts. User removal or credential rotation revokes the access contained in existing export files.

@@ -7,8 +7,8 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"ovpn/internal/app"
-	"ovpn/internal/probe"
+	"xraykeeper/internal/app"
+	"xraykeeper/internal/probe"
 )
 
 func (a *App) newUserProbeCmd() *cobra.Command {

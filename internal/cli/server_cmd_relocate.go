@@ -9,9 +9,9 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"ovpn/internal/backup"
-	"ovpn/internal/model"
-	"ovpn/internal/store/local"
+	"xraykeeper/internal/backup"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/store/local"
 )
 
 // newServerSetHostCmd moves a server record to a new address and keeps its identity:
@@ -94,7 +94,7 @@ func (a *App) newServerSetHostCmd() *cobra.Command {
 			return nil
 		}
 		if strings.TrimSpace(fingerprint) == "" {
-			return fmt.Errorf("--trust-fingerprint is required; get it with `ovpn server inspect --host %s`", host)
+			return fmt.Errorf("--trust-fingerprint is required; get it with `xraykeeper server inspect --host %s`", host)
 		}
 
 		if cmd.Flags().Changed("ssh-port") {
@@ -145,17 +145,17 @@ func (a *App) newServerSetHostCmd() *cobra.Command {
 func printSetHostNextSteps(out io.Writer, srv model.Server, deps local.ServerDependents, linksChange, deliveryStops, delivers bool) {
 	fmt.Fprintln(out, "next steps:")
 	if deliveryStops {
-		fmt.Fprintf(out, "- the install is refused while delivery is enabled; disable it first: `ovpn server delivery %s --disable`\n", srv.Name)
+		fmt.Fprintf(out, "- the install is refused while delivery is enabled; disable it first: `xraykeeper server delivery %s --disable`\n", srv.Name)
 	}
-	fmt.Fprintf(out, "- install the runtime on the new address with the stored keys and users: `ovpn server init %s`\n", srv.Name)
+	fmt.Fprintf(out, "- install the runtime on the new address with the stored keys and users: `xraykeeper server init %s`\n", srv.Name)
 	if delivers && !deliveryStops && !linksChange {
 		fmt.Fprintf(out, "- point the DNS record of %s at the new address right after the install: activations made on the old address after this change are not copied\n", srv.Domain)
 	}
 	for _, proxy := range deps.Proxies {
-		fmt.Fprintf(out, "- HA proxy %s still points at the old address: `ovpn server ha-apply %s`\n", proxy, proxy)
+		fmt.Fprintf(out, "- HA proxy %s still points at the old address: `xraykeeper server ha-apply %s`\n", proxy, proxy)
 	}
 	if deps.SubscriptionNode && linksChange {
-		fmt.Fprintf(out, "- republish the server in subscriptions after the deploy: `ovpn server subscription %s`\n", srv.Name)
+		fmt.Fprintf(out, "- republish the server in subscriptions after the deploy: `xraykeeper server subscription %s`\n", srv.Name)
 	}
 }
 
@@ -223,12 +223,12 @@ func (a *App) newServerRemoveCmd() *cobra.Command {
 		fmt.Fprintf(out, "server %s removed from local state\n", srv.Name)
 		fmt.Fprintln(out, "next steps:")
 		for _, proxy := range deps.Proxies {
-			fmt.Fprintf(out, "- update HA proxy %s: `ovpn server ha-apply %s`\n", proxy, proxy)
+			fmt.Fprintf(out, "- update HA proxy %s: `xraykeeper server ha-apply %s`\n", proxy, proxy)
 		}
 		if deps.SubscriptionNode {
-			fmt.Fprintln(out, "- refresh subscriptions: `ovpn subscription sync`")
+			fmt.Fprintln(out, "- refresh subscriptions: `xraykeeper subscription sync`")
 		}
-		fmt.Fprintln(out, "- if the old host is still reachable, stop its runtime there; `ovpn server cleanup` needs the server record, so run it before removal")
+		fmt.Fprintln(out, "- if the old host is still reachable, stop its runtime there; `xraykeeper server cleanup` needs the server record, so run it before removal")
 		return nil
 	}
 	cmd.Flags().StringVar(&confirm, "confirm", "", "Server name, typed to confirm the removal")

@@ -8,9 +8,9 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"ovpn/internal/clientprofile"
-	"ovpn/internal/model"
-	"ovpn/internal/subscription"
+	"xraykeeper/internal/clientprofile"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/subscription"
 )
 
 type subscriptionSelection struct {
@@ -67,7 +67,7 @@ func (a *App) subscriptionEntries(opts subscriptionSelection) ([]subscription.En
 			if err != nil {
 				return nil, fmt.Errorf("invalid subscription client link")
 			}
-			parsed.Fragment = clientprofile.WithFlag(srv, "ovpn-"+username+"-"+srv.Name+"-"+profile)
+			parsed.Fragment = clientprofile.WithFlag(srv, "xraykeeper-"+username+"-"+srv.Name+"-"+profile)
 			entries = append(entries, subscription.Entry{Link: parsed.String(), ExpiresAt: user.ExpiryDate})
 		}
 	}
@@ -167,7 +167,7 @@ func (a *App) newUserSubscriptionPublishCmd() *cobra.Command {
 	cmd.Flags().StringVar(&dir, "bundle-dir", "", "Private directory for prepared delivery bundles")
 	cmd.Flags().StringVar(&id, "id", "", "Existing subscription id to refresh")
 	cmd.Flags().StringVar(&origin, "base-url", "", "Delivery HTTPS origin (required when creating or rotating a URL)")
-	cmd.Flags().StringVar(&title, "title", "", "Client subscription title (default: ovpn, or existing title)")
+	cmd.Flags().StringVar(&title, "title", "", "Client subscription title (default: xraykeeper, or existing title)")
 	cmd.Flags().BoolVar(&rotate, "rotate-token", false, "Replace the delivery token and print the new URL")
 	_ = cmd.MarkFlagRequired("bundle-dir")
 	return cmd

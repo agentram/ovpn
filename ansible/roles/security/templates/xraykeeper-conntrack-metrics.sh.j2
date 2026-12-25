@@ -1,0 +1,23 @@
+#!/bin/sh
+set -eu
+
+out_dir="{{ xraykeeper_node_exporter_textfile_dir | default('/var/lib/xraykeeper-node-exporter-textfile') }}"
+out_file="${out_dir}/conntrack.prom"
+tmp_file="${out_file}.$$"
+
+mkdir -p "$out_dir"
+
+entries="$(cat /proc/sys/net/netfilter/nf_conntrack_count 2>/dev/null || printf '0')"
+limit="$(cat /proc/sys/net/netfilter/nf_conntrack_max 2>/dev/null || printf '0')"
+
+cat > "$tmp_file" <<EOF
+# HELP xraykeeper_host_conntrack_entries Host nf_conntrack entries currently in use.
+# TYPE xraykeeper_host_conntrack_entries gauge
+xraykeeper_host_conntrack_entries ${entries}
+# HELP xraykeeper_host_conntrack_entries_limit Host nf_conntrack table limit.
+# TYPE xraykeeper_host_conntrack_entries_limit gauge
+xraykeeper_host_conntrack_entries_limit ${limit}
+EOF
+
+chmod 0644 "$tmp_file"
+mv -f "$tmp_file" "$out_file"

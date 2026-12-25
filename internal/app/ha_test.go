@@ -4,9 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"ovpn/internal/model"
 	"strings"
 	"testing"
+	"xraykeeper/internal/model"
 )
 
 func TestHATopologyIsRedactedAndInvalidatesAccessChecksAfterPoolChanges(t *testing.T) {

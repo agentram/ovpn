@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"ovpn/internal/store/local"
+	"xraykeeper/internal/store/local"
 )
 
 func TestInterruptedDryRunRemovesItsCopies(t *testing.T) {

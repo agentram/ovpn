@@ -15,9 +15,9 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"ovpn/internal/deploy"
-	"ovpn/internal/model"
-	"ovpn/internal/ssh"
+	"xraykeeper/internal/deploy"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/ssh"
 )
 
 // Delivery hosts receive only published bundles, invitations and device claims.
@@ -67,7 +67,7 @@ func (a *App) newServerDeliveryCmd() *cobra.Command {
 			if err := a.store.SetSubscriptionDelivery(a.ctx, srv.ID, true); err != nil {
 				return err
 			}
-			fmt.Fprintf(a.output(), "subscription delivery enabled for %s at https://%s\nnext: ovpn deploy %s\n", srv.Name, srv.Domain, srv.Name)
+			fmt.Fprintf(a.output(), "subscription delivery enabled for %s at https://%s\nnext: xraykeeper deploy %s\n", srv.Name, srv.Domain, srv.Name)
 			return nil
 		},
 	}
@@ -91,7 +91,7 @@ func (a *App) disableDelivery(srv model.Server, offline bool) error {
 	if err := a.store.SetSubscriptionDelivery(a.ctx, srv.ID, false); err != nil {
 		return err
 	}
-	fmt.Fprintf(a.output(), "subscription delivery disabled for %s\nnext: ovpn deploy %s\n", srv.Name, srv.Name)
+	fmt.Fprintf(a.output(), "subscription delivery disabled for %s\nnext: xraykeeper deploy %s\n", srv.Name, srv.Name)
 	if offline {
 		fmt.Fprintf(a.output(), "activations recorded on %s since the last sync are lost; remove %s there if it comes back\n", srv.Name, deploy.RemoteDeliveryDir)
 	}
@@ -129,7 +129,7 @@ func (a *App) deliveryHostGuard(srv model.Server, action string) error {
 }
 
 func deliveryHostError(server, action string) error {
-	return fmt.Errorf("%w: server %s delivers subscriptions; before %s, save its device activations and stop delivery with `ovpn server delivery %s --disable` (add --offline if the server is gone)", errDeliveryHostActive, server, action, server)
+	return fmt.Errorf("%w: server %s delivers subscriptions; before %s, save its device activations and stop delivery with `xraykeeper server delivery %s --disable` (add --offline if the server is gone)", errDeliveryHostActive, server, action, server)
 }
 
 // deliveryWarning describes what a change of the server record does to the subscription
@@ -148,13 +148,13 @@ func (a *App) deliveryWarning(before, after model.Server) (string, bool, error) 
 func deliveryChange(before, after model.Server) (string, bool) {
 	current := "https://" + strings.TrimSpace(before.Domain)
 	if err := validateDeliveryHost(after); err != nil {
-		return fmt.Sprintf("subscription delivery at %s stops: %v; the next deploy of %s is refused until the self-SNI profile and a domain are restored, or delivery is disabled with `ovpn server delivery %s --disable`", current, err, after.Name, after.Name), true
+		return fmt.Sprintf("subscription delivery at %s stops: %v; the next deploy of %s is refused until the self-SNI profile and a domain are restored, or delivery is disabled with `xraykeeper server delivery %s --disable`", current, err, after.Name, after.Name), true
 	}
 	next := "https://" + strings.TrimSpace(after.Domain)
 	if strings.EqualFold(current, next) {
 		return "", false
 	}
-	return fmt.Sprintf("subscription delivery moves from %s to %s after the next deploy; subscription URLs and setup codes issued for %s stop working, so users must import new ones (`ovpn user invite`)", current, next, current), false
+	return fmt.Sprintf("subscription delivery moves from %s to %s after the next deploy; subscription URLs and setup codes issued for %s stop working, so users must import new ones (`xraykeeper user invite`)", current, next, current), false
 }
 
 func usesSelfSNIProfile(srv model.Server) bool {
@@ -232,7 +232,7 @@ func (a *App) pushSubscriptionDelivery() error {
 		}
 		reachable = append(reachable, srv)
 	}
-	tmp, err := os.MkdirTemp("", "ovpn-delivery-")
+	tmp, err := os.MkdirTemp("", "xraykeeper-delivery-")
 	if err != nil {
 		return errors.Join(failures, err)
 	}
@@ -268,7 +268,7 @@ func (a *App) requireDeliveredSubscriptions(srv model.Server, cause error) error
 	if err == nil && strings.TrimSpace(res.Stdout) == "present" {
 		return nil
 	}
-	return fmt.Errorf("subscriptions were not copied to %s, which has none yet: %w; the runtime was not installed, run `ovpn server init %s` again, or add --allow-empty-delivery to install without them and run `ovpn subscription sync` later", srv.Name, cause, srv.Name)
+	return fmt.Errorf("subscriptions were not copied to %s, which has none yet: %w; the runtime was not installed, run `xraykeeper server init %s` again, or add --allow-empty-delivery to install without them and run `xraykeeper subscription sync` later", srv.Name, cause, srv.Name)
 }
 
 // deliveryPresentScript prints "present" when the host has a published subscription.

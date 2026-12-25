@@ -79,7 +79,7 @@
         "decryption": "none",
         "fallbacks": [
           {
-            "dest": "ovpn-web:8080"
+            "dest": "xraykeeper-web:8080"
           }
         ]
       },
@@ -149,7 +149,7 @@
     }
   ],
   "log": {
-    "access": "/var/log/ovpn/xray-access.log",
+    "access": "/var/log/xraykeeper/xray-access.log",
     "loglevel": "warning"
   },
   "outbounds": [

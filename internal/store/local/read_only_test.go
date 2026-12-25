@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"ovpn/internal/model"
+	"xraykeeper/internal/model"
 )
 
 func TestReadOnlyDoesNotCreateOrMigrate(t *testing.T) {
@@ -31,7 +31,7 @@ func TestReadOnlyDoesNotCreateOrMigrate(t *testing.T) {
 	if err := writer.Close(); err != nil {
 		t.Fatal(err)
 	}
-	before, err := os.ReadFile(filepath.Join(dir, "ovpn.db"))
+	before, err := os.ReadFile(filepath.Join(dir, "xraykeeper.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,7 +57,7 @@ func TestReadOnlyDoesNotCreateOrMigrate(t *testing.T) {
 	if _, err := reader.db.Exec(`CREATE TABLE unexpected (id INTEGER)`); err == nil {
 		t.Fatal("read-only connection migrated schema")
 	}
-	after, err := os.ReadFile(filepath.Join(dir, "ovpn.db"))
+	after, err := os.ReadFile(filepath.Join(dir, "xraykeeper.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

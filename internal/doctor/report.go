@@ -26,7 +26,7 @@ type Check struct {
 	Hint    string   `json:"hint,omitempty"`
 }
 
-// Report is the aggregated output of `ovpn doctor`.
+// Report is the aggregated output of `xraykeeper doctor`.
 type Report struct {
 	Server        string            `json:"server"`
 	Timestamp     time.Time         `json:"timestamp"`

@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"ovpn/internal/app/dto"
-	"ovpn/internal/machine/protocol"
+	"xraykeeper/internal/app/dto"
+	"xraykeeper/internal/machine/protocol"
 )
 
 type fakeBackend struct {

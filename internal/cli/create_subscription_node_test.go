@@ -6,7 +6,7 @@ import (
 	"slices"
 	"testing"
 
-	"ovpn/internal/operations"
+	"xraykeeper/internal/operations"
 )
 
 // The node steps of a subscription create run `user add`; values meant only for delivering or

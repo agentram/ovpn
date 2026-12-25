@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"ovpn/internal/version"
+	"xraykeeper/internal/version"
 )
 
 func userVersion(t *testing.T, s *Store) int {
@@ -82,9 +82,9 @@ func TestNewerDatabaseIsRefused(t *testing.T) {
 	for name, test := range map[string]struct {
 		spoil, want string
 	}{
-		"names the release":      {"", "needs ovpn 9.8.7 or later"},
-		"release is not known":   {`DROP TABLE workspace_meta`, "needs a newer ovpn"},
-		"release is not a value": {`UPDATE workspace_meta SET value='x; rm'`, "needs a newer ovpn"},
+		"names the release":      {"", "needs xraykeeper 9.8.7 or later"},
+		"release is not known":   {`DROP TABLE workspace_meta`, "needs a newer xraykeeper"},
+		"release is not a value": {`UPDATE workspace_meta SET value='x; rm'`, "needs a newer xraykeeper"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			dir := filepath.Join(t.TempDir(), "data")
@@ -109,7 +109,7 @@ func TestNewerDatabaseIsRefused(t *testing.T) {
 				}
 			}
 			// No migration ran before the refusal.
-			db, err := sql.Open(sqliteDriver, sqliteDSN(filepath.Join(dir, "ovpn.db")))
+			db, err := sql.Open(sqliteDriver, sqliteDSN(filepath.Join(dir, "xraykeeper.db")))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -148,7 +148,7 @@ func TestConcurrentFirstOpen(t *testing.T) {
 			t.Error(err)
 		}
 	}
-	if _, err := os.Stat(filepath.Join(dir, "ovpn.db")); err != nil {
+	if _, err := os.Stat(filepath.Join(dir, "xraykeeper.db")); err != nil {
 		t.Fatal(err)
 	}
 }

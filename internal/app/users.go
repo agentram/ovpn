@@ -8,7 +8,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"ovpn/internal/app/dto"
+	"xraykeeper/internal/app/dto"
 )
 
 func (s ReadService) CheckUsers(ctx context.Context, server, cursor string, limit int) (dto.CheckUserPage, error) {

@@ -11,7 +11,7 @@ import (
 	"time"
 	"unicode"
 
-	"ovpn/internal/doctor"
+	"xraykeeper/internal/doctor"
 )
 
 // IDs of the checks. A port check is PortID.
@@ -123,7 +123,7 @@ func parse(output string) (facts, bool) {
 			f.missing = append(f.missing, value)
 		case "CONTAINER":
 			if p := strings.SplitN(value, "|", 3); len(p) == 3 {
-				f.containers = append(f.containers, container{name: p[0], ours: p[1] == "ovpn", ports: p[2]})
+				f.containers = append(f.containers, container{name: p[0], ours: p[1] == "xraykeeper", ports: p[2]})
 			}
 		case "DISK":
 			dir, free, _ := strings.Cut(value, "|")
@@ -191,7 +191,7 @@ func (f facts) hasRoot() bool { return f.one["ACCESS"] == "root" || f.one["ACCES
 
 func (f facts) access() doctor.Check {
 	check := doctor.Check{ID: CheckAccess, Name: "Administrator rights", Status: doctor.StatusFail}
-	const useRoot = "or log in as root: `ovpn server set-ssh <server> --ssh-user root`."
+	const useRoot = "or log in as root: `xraykeeper server set-ssh <server> --ssh-user root`."
 	switch f.one["ACCESS"] {
 	case "root":
 		check.Status, check.Message = doctor.StatusPass, "logged in as root"
@@ -205,7 +205,7 @@ func (f facts) access() doctor.Check {
 		check.Hint = "Add the line `root ALL=(ALL:ALL) ALL` with `visudo`, or remove the sudo package."
 	default:
 		check.Message = "sudo asks this user for a password or refuses it"
-		check.Hint = "Run `sudo visudo -f /etc/sudoers.d/ovpn` on the server and add the line `<user> ALL=(ALL) NOPASSWD:ALL`, " + useRoot
+		check.Hint = "Run `sudo visudo -f /etc/sudoers.d/xraykeeper` on the server and add the line `<user> ALL=(ALL) NOPASSWD:ALL`, " + useRoot
 	}
 	return check
 }
@@ -238,7 +238,7 @@ func (f facts) system() doctor.Check {
 		check.Hint = "Reinstall the server: " + supported + " Another system works only with Docker and its compose plugin already installed."
 		return check
 	}
-	check.Status, check.Message = doctor.StatusWarn, name+" is not tested with OVPN"
+	check.Status, check.Message = doctor.StatusWarn, name+" is not tested with XrayKeeper"
 	check.Hint = supported + " The installation may still work."
 	return check
 }
@@ -261,7 +261,7 @@ func (f facts) cpu(want string) doctor.Check {
 	case want == "":
 	default:
 		check.Status, check.Message = doctor.StatusFail, fmt.Sprintf("the server is %s, but the programs for %s would be installed", machine, want)
-		check.Hint = fmt.Sprintf("Set `OVPN_AGENT_GOARCH=%[1]s` and `OVPN_TELEGRAM_BOT_GOARCH=%[1]s` for every command that installs or updates this server.", arch)
+		check.Hint = fmt.Sprintf("Set `XRAYKEEPER_AGENT_GOARCH=%[1]s` and `XRAYKEEPER_TELEGRAM_BOT_GOARCH=%[1]s` for every command that installs or updates this server.", arch)
 	}
 	return check
 }
@@ -337,7 +337,7 @@ func (f facts) docker() doctor.Check {
 	check := doctor.Check{ID: CheckDocker, Name: "Docker", Status: doctor.StatusPass}
 	switch {
 	case f.one["DOCKER"] != "1" && f.one["APT"] == "1":
-		check.Message = "not installed yet; `ovpn server init` installs it"
+		check.Message = "not installed yet; `xraykeeper server init` installs it"
 	case f.one["DOCKER"] != "1":
 		check.Status, check.Message = doctor.StatusFail, "not installed, and there is no apt-get to install it"
 		check.Hint = "Install Docker Engine and its compose plugin on the server."
@@ -350,8 +350,8 @@ func (f facts) docker() doctor.Check {
 		check.Status, check.Message = doctor.StatusFail, "the compose plugin is missing, and there is no apt-get to install it"
 		check.Hint = "Install the Docker compose plugin on the server."
 	case f.one["COMPOSE"] != "1":
-		check.Status, check.Message = doctor.StatusWarn, "the compose plugin is missing; `ovpn server init` tries to install it"
-		check.Hint = "The package `docker-compose-plugin` comes from Docker's own repository. If the installation stops at it, remove the Docker packages of the system and let `ovpn server init` install Docker."
+		check.Status, check.Message = doctor.StatusWarn, "the compose plugin is missing; `xraykeeper server init` tries to install it"
+		check.Hint = "The package `docker-compose-plugin` comes from Docker's own repository. If the installation stops at it, remove the Docker packages of the system and let `xraykeeper server init` install Docker."
 	default:
 		check.Message = "installed and running"
 	}
@@ -407,7 +407,7 @@ func (f facts) port(port Port) doctor.Check {
 			continue
 		}
 		if c.ours {
-			check.Message = "used by OVPN itself"
+			check.Message = "used by XrayKeeper itself"
 			return check
 		}
 		check.Status, check.Message = doctor.StatusFail, "used by the Docker container "+c.name

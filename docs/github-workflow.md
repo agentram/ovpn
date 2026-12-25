@@ -1,6 +1,6 @@
 # GitHub workflow
 
-These rules apply to all OVPN repositories: Core, Desk, and O Tunnel for Android and iOS. Write Issues, pull requests and reviews in English.
+These rules apply to all XrayKeeper repositories: Core, Desk, and XrayKeeper Tunnel for Android and iOS. Write Issues, pull requests and reviews in English.
 
 ## Start with an Issue
 

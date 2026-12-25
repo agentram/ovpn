@@ -25,22 +25,22 @@ if [ -n "$tracked_forbidden" ]; then
   printf '%s\n' "$tracked_forbidden" >&2
 fi
 
-if git grep -n -I -E '-----BEGIN ([A-Z ]+ )?PRIVATE KEY-----' -- . ':!scripts/repo_hygiene_check.sh' >/tmp/ovpn-hygiene-private-keys.txt 2>/dev/null; then
+if git grep -n -I -E '-----BEGIN ([A-Z ]+ )?PRIVATE KEY-----' -- . ':!scripts/repo_hygiene_check.sh' >/tmp/xraykeeper-hygiene-private-keys.txt 2>/dev/null; then
   report_blocker "private key material detected in tracked text files"
-  cat /tmp/ovpn-hygiene-private-keys.txt >&2
+  cat /tmp/xraykeeper-hygiene-private-keys.txt >&2
 fi
 
-if git grep -n -I -E 'AKIA[0-9A-Z]{16}|ghp_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{20,}|xox[baprs]-[A-Za-z0-9-]{10,}' -- . ':!scripts/repo_hygiene_check.sh' >/tmp/ovpn-hygiene-token-patterns.txt 2>/dev/null; then
+if git grep -n -I -E 'AKIA[0-9A-Z]{16}|ghp_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{20,}|xox[baprs]-[A-Za-z0-9-]{10,}' -- . ':!scripts/repo_hygiene_check.sh' >/tmp/xraykeeper-hygiene-token-patterns.txt 2>/dev/null; then
   report_blocker "token-like patterns detected in tracked text files"
-  cat /tmp/ovpn-hygiene-token-patterns.txt >&2
+  cat /tmp/xraykeeper-hygiene-token-patterns.txt >&2
 fi
 
-if git grep -n -I -E '/Users/|C:\\\\Users\\\\' -- . ':!scripts/repo_hygiene_check.sh' ':!scripts/check_artifacts.py' ':!tests/ci/test_check_artifacts.py' >/tmp/ovpn-hygiene-local-paths.txt 2>/dev/null; then
+if git grep -n -I -E '/Users/|C:\\\\Users\\\\' -- . ':!scripts/repo_hygiene_check.sh' ':!scripts/check_artifacts.py' ':!tests/ci/test_check_artifacts.py' >/tmp/xraykeeper-hygiene-local-paths.txt 2>/dev/null; then
   report_blocker "local workstation paths detected in tracked text files"
-  cat /tmp/ovpn-hygiene-local-paths.txt >&2
+  cat /tmp/xraykeeper-hygiene-local-paths.txt >&2
 fi
 
-rm -f /tmp/ovpn-hygiene-private-keys.txt /tmp/ovpn-hygiene-token-patterns.txt /tmp/ovpn-hygiene-local-paths.txt
+rm -f /tmp/xraykeeper-hygiene-private-keys.txt /tmp/xraykeeper-hygiene-token-patterns.txt /tmp/xraykeeper-hygiene-local-paths.txt
 
 if [ "$fail" -ne 0 ]; then
   exit 1

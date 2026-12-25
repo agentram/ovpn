@@ -6,8 +6,8 @@ import (
 	"errors"
 	"time"
 
-	"ovpn/internal/model"
-	"ovpn/internal/util"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/util"
 )
 
 // execer runs statements on the database or inside a transaction.

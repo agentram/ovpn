@@ -9,7 +9,7 @@ import (
 )
 
 func TestEnsureRuntimeBinaryUsesEmbeddedAssetWithoutSource(t *testing.T) {
-	t.Setenv("OVPN_AGENT_GOARCH", "amd64")
+	t.Setenv("XRAYKEEPER_AGENT_GOARCH", "amd64")
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("XDG_CACHE_HOME", home)
@@ -34,7 +34,7 @@ func TestEnsureRuntimeBinaryUsesEmbeddedAssetWithoutSource(t *testing.T) {
 }
 
 func TestEnsureTelegramBotBinaryUsesEmbeddedAssetWithoutSource(t *testing.T) {
-	t.Setenv("OVPN_TELEGRAM_BOT_GOARCH", "arm64")
+	t.Setenv("XRAYKEEPER_TELEGRAM_BOT_GOARCH", "arm64")
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("XDG_CACHE_HOME", home)

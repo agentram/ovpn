@@ -66,7 +66,7 @@ func TestIsAllowed(t *testing.T) {
 func TestParseCommand(t *testing.T) {
 	t.Parallel()
 
-	cmd, args, err := ParseCommand("/STATUS@OvPn_Bot extra")
+	cmd, args, err := ParseCommand("/STATUS@XrayKeeper_Bot extra")
 	if err != nil {
 		t.Fatalf("parse command: %v", err)
 	}
@@ -93,13 +93,13 @@ func TestRenderNotifyMessage(t *testing.T) {
 		Event:    "deploy",
 		Status:   "success",
 		Severity: "info",
-		Source:   "ovpn-cli",
+		Source:   "xraykeeper-cli",
 		Message:  "done",
 	})
 	if !strings.Contains(text, "[SUCCESS] deploy") {
 		t.Fatalf("missing header: %q", text)
 	}
-	if !strings.Contains(text, "source: ovpn-cli | severity: info") {
+	if !strings.Contains(text, "source: xraykeeper-cli | severity: info") {
 		t.Fatalf("missing source/severity: %q", text)
 	}
 }
@@ -110,7 +110,7 @@ func TestRenderAlertmanagerMessage(t *testing.T) {
 	raw := `{
 		"status":"firing",
 		"groupLabels":{"alertname":"HighUsage"},
-		"alerts":[{"labels":{"job":"ovpn_agent","instance":"ovpn-agent:9090"}}],
+		"alerts":[{"labels":{"job":"xraykeeper_agent","instance":"xraykeeper-agent:9090"}}],
 		"commonLabels":{"severity":"warning"},
 		"commonAnnotations":{"summary":"summary text"},
 		"externalURL":"http://eebcaa8aac9c:9093"
@@ -126,7 +126,7 @@ func TestRenderAlertmanagerMessage(t *testing.T) {
 	if !strings.Contains(text, "severity: warning") {
 		t.Fatalf("missing severity: %q", text)
 	}
-	if !strings.Contains(text, "source: ovpn_agent (ovpn-agent:9090)") {
+	if !strings.Contains(text, "source: xraykeeper_agent (xraykeeper-agent:9090)") {
 		t.Fatalf("missing source: %q", text)
 	}
 	if !strings.Contains(text, "summary: summary text") {
@@ -142,9 +142,9 @@ func TestRenderAlertmanagerMessageExpirySoonFriendly(t *testing.T) {
 
 	raw := `{
 		"status":"firing",
-		"groupLabels":{"alertname":"OVPNUserExpirySoon"},
-		"alerts":[{"labels":{"job":"ovpn_agent","instance":"ovpn-agent:9090","email":"sample-user@node-a","expiry_date":"2026-04-23"}}],
-		"commonLabels":{"severity":"warning","alertname":"OVPNUserExpirySoon","email":"sample-user@node-a","expiry_date":"2026-04-23"},
+		"groupLabels":{"alertname":"XrayKeeperUserExpirySoon"},
+		"alerts":[{"labels":{"job":"xraykeeper_agent","instance":"xraykeeper-agent:9090","email":"sample-user@node-a","expiry_date":"2026-04-23"}}],
+		"commonLabels":{"severity":"warning","alertname":"XrayKeeperUserExpirySoon","email":"sample-user@node-a","expiry_date":"2026-04-23"},
 		"commonAnnotations":{"summary":"User access expires soon","description":"sample-user@node-a expires on 2026-04-23 UTC. Access remains active until the end of that day."},
 		"externalURL":"http://alertmanager:9093"
 	}`

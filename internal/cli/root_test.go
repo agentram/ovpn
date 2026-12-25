@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"ovpn/internal/model"
-	"ovpn/internal/store/local"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/store/local"
 )
 
 func TestNewRootCmdRegistersTopLevelCommands(t *testing.T) {
@@ -40,14 +40,14 @@ func TestNewRootCmdPersistentSetupAndTeardown(t *testing.T) {
 	if strings.TrimSpace(stdout) == "" {
 		t.Fatalf("unexpected server inventory output: %q", stdout)
 	}
-	if _, err := os.Stat(filepath.Join(dataDir, "ovpn.db")); err != nil {
+	if _, err := os.Stat(filepath.Join(dataDir, "xraykeeper.db")); err != nil {
 		t.Fatalf("expected local store to be initialized: %v", err)
 	}
 }
 
 func TestResolveRepoRootUsesExplicitEnv(t *testing.T) {
 	root := testRepoRoot(t)
-	t.Setenv("OVPN_REPO_ROOT", root)
+	t.Setenv("XRAYKEEPER_REPO_ROOT", root)
 
 	got, err := resolveRepoRoot(t.TempDir())
 	if err != nil {
@@ -59,20 +59,20 @@ func TestResolveRepoRootUsesExplicitEnv(t *testing.T) {
 }
 
 func TestResolveRepoRootRejectsRelativeEnv(t *testing.T) {
-	t.Setenv("OVPN_REPO_ROOT", "relative/path")
+	t.Setenv("XRAYKEEPER_REPO_ROOT", "relative/path")
 
 	_, err := resolveRepoRoot(t.TempDir())
-	if err == nil || !strings.Contains(err.Error(), "OVPN_REPO_ROOT must be an absolute path") {
+	if err == nil || !strings.Contains(err.Error(), "XRAYKEEPER_REPO_ROOT must be an absolute path") {
 		t.Fatalf("expected absolute path error, got %v", err)
 	}
 }
 
 func TestResolveRepoRootRejectsInvalidAbsoluteEnv(t *testing.T) {
 	root := t.TempDir()
-	t.Setenv("OVPN_REPO_ROOT", root)
+	t.Setenv("XRAYKEEPER_REPO_ROOT", root)
 
 	_, err := resolveRepoRoot(t.TempDir())
-	if err == nil || !strings.Contains(err.Error(), "is not an ovpn source root") {
+	if err == nil || !strings.Contains(err.Error(), "is not an xraykeeper source root") {
 		t.Fatalf("expected source root error, got %v", err)
 	}
 }
@@ -96,7 +96,7 @@ func TestFindRepoRootWalksParents(t *testing.T) {
 }
 
 func TestResolveRepoRootFallsBackToCompiledSourceRoot(t *testing.T) {
-	t.Setenv("OVPN_REPO_ROOT", "")
+	t.Setenv("XRAYKEEPER_REPO_ROOT", "")
 	expected, ok := compiledRepoRoot()
 	if !ok {
 		t.Skip("compiled source root is not available")
@@ -116,7 +116,7 @@ func TestIsRepoRootRequiresAllRuntimeSourceDirs(t *testing.T) {
 	if !isRepoRoot(root) {
 		t.Fatal("expected complete test repo root")
 	}
-	if err := os.RemoveAll(filepath.Join(root, "cmd", "ovpn-telegram-bot")); err != nil {
+	if err := os.RemoveAll(filepath.Join(root, "cmd", "xraykeeper-telegram-bot")); err != nil {
 		t.Fatalf("remove telegram bot dir: %v", err)
 	}
 	if isRepoRoot(root) {
@@ -143,14 +143,14 @@ func testRepoRoot(t *testing.T) string {
 	t.Helper()
 
 	root := t.TempDir()
-	if err := os.WriteFile(filepath.Join(root, "go.mod"), []byte("module ovpn\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(root, "go.mod"), []byte("module xraykeeper\n"), 0o644); err != nil {
 		t.Fatalf("write go.mod: %v", err)
 	}
-	if err := os.MkdirAll(filepath.Join(root, "cmd", "ovpn-agent"), 0o755); err != nil {
-		t.Fatalf("make ovpn-agent dir: %v", err)
+	if err := os.MkdirAll(filepath.Join(root, "cmd", "xraykeeper-agent"), 0o755); err != nil {
+		t.Fatalf("make xraykeeper-agent dir: %v", err)
 	}
-	if err := os.MkdirAll(filepath.Join(root, "cmd", "ovpn-telegram-bot"), 0o755); err != nil {
-		t.Fatalf("make ovpn-telegram-bot dir: %v", err)
+	if err := os.MkdirAll(filepath.Join(root, "cmd", "xraykeeper-telegram-bot"), 0o755); err != nil {
+		t.Fatalf("make xraykeeper-telegram-bot dir: %v", err)
 	}
 	return root
 }
@@ -317,11 +317,11 @@ func TestValidateComposeService(t *testing.T) {
 	if got != " xray" {
 		t.Fatalf("unexpected service arg: %q", got)
 	}
-	got, err = validateComposeService("ovpn-telegram-bot")
+	got, err = validateComposeService("xraykeeper-telegram-bot")
 	if err != nil {
-		t.Fatalf("unexpected error for ovpn-telegram-bot: %v", err)
+		t.Fatalf("unexpected error for xraykeeper-telegram-bot: %v", err)
 	}
-	if got != " ovpn-telegram-bot" {
+	if got != " xraykeeper-telegram-bot" {
 		t.Fatalf("unexpected telegram bot service arg: %q", got)
 	}
 	got, err = validateComposeService("haproxy")
@@ -356,38 +356,38 @@ func TestEnvOrPrefersFileOverride(t *testing.T) {
 	if err := os.WriteFile(secretFile, []byte("from-file\n"), 0o600); err != nil {
 		t.Fatalf("write secret file: %v", err)
 	}
-	t.Setenv("OVPN_TEST_SECRET", "from-env")
-	t.Setenv("OVPN_TEST_SECRET_FILE", secretFile)
+	t.Setenv("XRAYKEEPER_TEST_SECRET", "from-env")
+	t.Setenv("XRAYKEEPER_TEST_SECRET_FILE", secretFile)
 
-	if got := envOr("OVPN_TEST_SECRET", "fallback"); got != "from-file" {
+	if got := envOr("XRAYKEEPER_TEST_SECRET", "fallback"); got != "from-file" {
 		t.Fatalf("expected file override value, got %q", got)
 	}
 }
 
 func TestEnvOrFallsBackWhenFileMissing(t *testing.T) {
-	t.Setenv("OVPN_TEST_SECRET", "from-env")
-	t.Setenv("OVPN_TEST_SECRET_FILE", filepath.Join(t.TempDir(), "missing.txt"))
+	t.Setenv("XRAYKEEPER_TEST_SECRET", "from-env")
+	t.Setenv("XRAYKEEPER_TEST_SECRET_FILE", filepath.Join(t.TempDir(), "missing.txt"))
 
-	if got := envOr("OVPN_TEST_SECRET", "fallback"); got != "from-env" {
+	if got := envOr("XRAYKEEPER_TEST_SECRET", "fallback"); got != "from-env" {
 		t.Fatalf("expected env fallback value, got %q", got)
 	}
 }
 
 func TestEnvOrUsesFallbackWhenUnset(t *testing.T) {
-	t.Setenv("OVPN_TEST_SECRET", "")
-	t.Setenv("OVPN_TEST_SECRET_FILE", "")
+	t.Setenv("XRAYKEEPER_TEST_SECRET", "")
+	t.Setenv("XRAYKEEPER_TEST_SECRET_FILE", "")
 
-	if got := envOr("OVPN_TEST_SECRET", "fallback"); got != "fallback" {
+	if got := envOr("XRAYKEEPER_TEST_SECRET", "fallback"); got != "fallback" {
 		t.Fatalf("expected fallback value, got %q", got)
 	}
 }
 
 func TestParseFallbackRateLimitFromEnv(t *testing.T) {
-	t.Setenv("OVPN_REALITY_LIMIT_FALLBACK_UPLOAD_AFTER_BYTES", "4096")
-	t.Setenv("OVPN_REALITY_LIMIT_FALLBACK_UPLOAD_BYTES_PER_SEC", "2048")
-	t.Setenv("OVPN_REALITY_LIMIT_FALLBACK_UPLOAD_BURST_BYTES_PER_SEC", "4096")
+	t.Setenv("XRAYKEEPER_REALITY_LIMIT_FALLBACK_UPLOAD_AFTER_BYTES", "4096")
+	t.Setenv("XRAYKEEPER_REALITY_LIMIT_FALLBACK_UPLOAD_BYTES_PER_SEC", "2048")
+	t.Setenv("XRAYKEEPER_REALITY_LIMIT_FALLBACK_UPLOAD_BURST_BYTES_PER_SEC", "4096")
 
-	got, err := parseFallbackRateLimitFromEnv("OVPN_REALITY_LIMIT_FALLBACK_UPLOAD")
+	got, err := parseFallbackRateLimitFromEnv("XRAYKEEPER_REALITY_LIMIT_FALLBACK_UPLOAD")
 	if err != nil {
 		t.Fatalf("parseFallbackRateLimitFromEnv: %v", err)
 	}
@@ -401,14 +401,14 @@ func TestParseFallbackRateLimitFromEnv(t *testing.T) {
 }
 
 func TestParseFallbackRateLimitFromEnvRejectsNegative(t *testing.T) {
-	t.Setenv("OVPN_REALITY_LIMIT_FALLBACK_UPLOAD_BYTES_PER_SEC", "-1")
-	if _, err := parseFallbackRateLimitFromEnv("OVPN_REALITY_LIMIT_FALLBACK_UPLOAD"); err == nil {
+	t.Setenv("XRAYKEEPER_REALITY_LIMIT_FALLBACK_UPLOAD_BYTES_PER_SEC", "-1")
+	if _, err := parseFallbackRateLimitFromEnv("XRAYKEEPER_REALITY_LIMIT_FALLBACK_UPLOAD"); err == nil {
 		t.Fatalf("expected validation error for negative value")
 	}
 }
 
 func TestParseSecurityProfileFromEnv(t *testing.T) {
-	t.Setenv("OVPN_SECURITY_PROFILE", "")
+	t.Setenv("XRAYKEEPER_SECURITY_PROFILE", "")
 	got, err := parseSecurityProfileFromEnv()
 	if err != nil {
 		t.Fatalf("parseSecurityProfileFromEnv: %v", err)
@@ -417,7 +417,7 @@ func TestParseSecurityProfileFromEnv(t *testing.T) {
 		t.Fatalf("expected default minimal profile, got %q", got)
 	}
 
-	t.Setenv("OVPN_SECURITY_PROFILE", "off")
+	t.Setenv("XRAYKEEPER_SECURITY_PROFILE", "off")
 	got, err = parseSecurityProfileFromEnv()
 	if err != nil {
 		t.Fatalf("parseSecurityProfileFromEnv(off): %v", err)
@@ -426,7 +426,7 @@ func TestParseSecurityProfileFromEnv(t *testing.T) {
 		t.Fatalf("expected off profile, got %q", got)
 	}
 
-	t.Setenv("OVPN_SECURITY_PROFILE", "invalid")
+	t.Setenv("XRAYKEEPER_SECURITY_PROFILE", "invalid")
 	if _, err := parseSecurityProfileFromEnv(); err == nil {
 		t.Fatalf("expected error for invalid security profile")
 	}
@@ -485,7 +485,7 @@ func TestDefaultUserEmail(t *testing.T) {
 }
 
 func TestParseThreatDNSServersFromEnv(t *testing.T) {
-	t.Setenv("OVPN_THREAT_DNS_SERVERS", "")
+	t.Setenv("XRAYKEEPER_THREAT_DNS_SERVERS", "")
 	servers, err := parseThreatDNSServersFromEnv()
 	if err != nil {
 		t.Fatalf("parseThreatDNSServersFromEnv default: %v", err)
@@ -494,7 +494,7 @@ func TestParseThreatDNSServersFromEnv(t *testing.T) {
 		t.Fatalf("expected default DNS servers")
 	}
 
-	t.Setenv("OVPN_THREAT_DNS_SERVERS", "9.9.9.9,1.1.1.2")
+	t.Setenv("XRAYKEEPER_THREAT_DNS_SERVERS", "9.9.9.9,1.1.1.2")
 	servers, err = parseThreatDNSServersFromEnv()
 	if err != nil {
 		t.Fatalf("parseThreatDNSServersFromEnv custom: %v", err)
@@ -503,7 +503,7 @@ func TestParseThreatDNSServersFromEnv(t *testing.T) {
 		t.Fatalf("unexpected parsed DNS servers: %+v", servers)
 	}
 
-	t.Setenv("OVPN_THREAT_DNS_SERVERS", "https://9.9.9.9")
+	t.Setenv("XRAYKEEPER_THREAT_DNS_SERVERS", "https://9.9.9.9")
 	if _, err := parseThreatDNSServersFromEnv(); err == nil {
 		t.Fatalf("expected validation error for URI scheme")
 	}
@@ -622,7 +622,7 @@ func TestEnsureRecentBackupForCleanup(t *testing.T) {
 		Path:       "/tmp/old.tgz",
 		SHA256:     "old",
 		CreatedBy:  "tester",
-		RemotePath: "/opt/ovpn-backups/old.tgz",
+		RemotePath: "/opt/xraykeeper-backups/old.tgz",
 		CreatedAt:  time.Now().UTC().Add(-40 * 24 * time.Hour),
 	}
 	if err := store.AddBackupRecord(ctx, oldBackup); err != nil {
@@ -638,7 +638,7 @@ func TestEnsureRecentBackupForCleanup(t *testing.T) {
 		Path:       "/tmp/new.tgz",
 		SHA256:     "new",
 		CreatedBy:  "tester",
-		RemotePath: "/opt/ovpn-backups/new.tgz",
+		RemotePath: "/opt/xraykeeper-backups/new.tgz",
 		CreatedAt:  time.Now().UTC().Add(-2 * time.Hour),
 	}
 	if err := store.AddBackupRecord(ctx, recent); err != nil {

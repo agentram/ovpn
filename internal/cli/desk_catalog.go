@@ -4,8 +4,8 @@ import (
 	"sort"
 	"strings"
 
-	"ovpn/internal/model"
-	"ovpn/internal/operations"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/operations"
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
@@ -27,8 +27,8 @@ var deskTitles = map[string]string{
 	"user.link": "Show connection link", "user.qr": "Save QR image", "user.export": "Export access", "user.reconcile": "Repair user records", "user.plan": "Review access change", "user.show": "User details", "user.list": "Users", "user.top": "Traffic leaders", "user.probe": "Check connection", "user.diagnose": "Explain connection problem",
 	"user.debug.start": "Start detailed recording", "user.debug.stop": "Stop detailed recording", "user.debug.list": "Active recordings", "user.debug.show": "Connection recording",
 	"user.subscription.export": "Export profile list", "user.subscription.publish": "Publish profile list", "subscription.invite": "Create setup code", "subscription.revoke": "Revoke profile updates", "subscription.serve": "Start profile delivery",
-	"server.ha-apply": "Apply HA configuration", "server.inspect": "Check server address", "server.test": "Check SSH access", "server.add": "Add server", "server.init": "Install OVPN", "server.list": "Servers", "server.status": "Check services", "server.backup": "Create backup", "server.backup.list": "Backups", "server.restore": "Restore backup", "server.cleanup": "Remove OVPN from server", "server.logs": "View logs",
-	"server.set-ssh": "Update SSH access", "server.set-host": "Change server address", "server.remove": "Remove server from OVPN", "server.disable": "Take server out of use", "server.enable": "Take server into use", "server.set-xray-version": "Change Xray version", "server.set-reality-target": "Change connection destination", "server.set-reality-min-client-version": "Set client compatibility", "server.reality.check": "Check connection destination", "server.reality.suggest": "Suggest connection destination", "server.set-country": "Set server country",
+	"server.ha-apply": "Apply HA configuration", "server.inspect": "Check server address", "server.test": "Check SSH access", "server.add": "Add server", "server.init": "Install XrayKeeper", "server.list": "Servers", "server.status": "Check services", "server.backup": "Create backup", "server.backup.list": "Backups", "server.restore": "Restore backup", "server.cleanup": "Remove XrayKeeper from server", "server.logs": "View logs",
+	"server.set-ssh": "Update SSH access", "server.set-host": "Change server address", "server.remove": "Remove server from XrayKeeper", "server.disable": "Take server out of use", "server.enable": "Take server into use", "server.set-xray-version": "Change Xray version", "server.set-reality-target": "Change connection destination", "server.set-reality-min-client-version": "Set client compatibility", "server.reality.check": "Check connection destination", "server.reality.suggest": "Suggest connection destination", "server.set-country": "Set server country",
 	"server.profile.list": "Connection methods", "server.profile.enable": "Enable connection method", "server.profile.disable": "Disable connection method", "server.profile.switch": "Choose default connection method",
 	"server.backend.attach": "Add backend", "server.backend.detach": "Remove backend", "server.backend.list": "Backend pool",
 	"server.monitor.up": "Enable server monitoring", "server.monitor.down": "Stop server monitoring", "server.monitor.status": "Monitoring status", "server.monitor.telegram-setup": "Set up Telegram alerts",
@@ -37,7 +37,7 @@ var deskTitles = map[string]string{
 }
 
 func actionID(command *cobra.Command) string {
-	return strings.ReplaceAll(strings.TrimPrefix(command.CommandPath(), "ovpn "), " ", ".")
+	return strings.ReplaceAll(strings.TrimPrefix(command.CommandPath(), "xraykeeper "), " ", ".")
 }
 func secretField(name string) bool {
 	for _, word := range []string{"password", "token", "private-key", "encryption", "uuid", "email"} {

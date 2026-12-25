@@ -1,4 +1,4 @@
-/* Interactive O Tunnel phones: sizes follow the width of the phone. */
+/* Interactive XrayKeeper Tunnel phones: sizes follow the width of the phone. */
 .phones { display: grid; grid-template-columns: repeat(2, minmax(0, 300px)); justify-content: center; gap: 36px; align-items: center; }
 .phone-picker { display: none; }
 [data-phone] { container-type: inline-size; min-width: 0; }

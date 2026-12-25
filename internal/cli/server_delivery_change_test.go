@@ -10,9 +10,9 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"ovpn/internal/model"
-	"ovpn/internal/operations"
-	"ovpn/internal/ssh"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/operations"
+	"xraykeeper/internal/ssh"
 )
 
 func enableTestDelivery(t *testing.T, env *relocateEnv, srv *model.Server) {
@@ -75,7 +75,7 @@ func TestServerSetHostWarnsWhenDeliveryChanges(t *testing.T) {
 			if on, err := env.app.store.SubscriptionDelivery(env.app.ctx, srv.ID); err != nil || !on {
 				t.Fatalf("delivery = %v, %v; the warning must not change delivery state", on, err)
 			}
-			disableFirst := strings.Contains(preview, "disable it first: `ovpn server delivery edge --disable`")
+			disableFirst := strings.Contains(preview, "disable it first: `xraykeeper server delivery edge --disable`")
 			if stops := strings.Contains(tc.want, " stops: "); disableFirst != stops {
 				t.Fatalf("next steps ask to disable delivery = %v, want %v:\n%s", disableFirst, stops, preview)
 			}
@@ -200,7 +200,7 @@ func TestServerRemoveAndCleanupRefuseTheDeliveryHost(t *testing.T) {
 				env.app.dryRun = dryRun
 				env.sshTo = nil
 				err := env.run(tc.cmd(env.app), tc.args...)
-				if err == nil || !strings.Contains(err.Error(), "`ovpn server delivery edge --disable`") {
+				if err == nil || !strings.Contains(err.Error(), "`xraykeeper server delivery edge --disable`") {
 					t.Fatalf("dry-run=%v: %s of the delivery host was not refused: %v", dryRun, tc.name, err)
 				}
 				if !strings.Contains(env.out.String(), "- subscription delivery: https://edge.example.test") {

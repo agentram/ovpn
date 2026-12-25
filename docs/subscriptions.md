@@ -4,19 +4,19 @@ A subscription groups a user's active server profiles behind one URL. Publish a 
 
 ## Managed subscriptions
 
-In Desk, open **Users** and select **Create and share** to create a VPN user and issue either a one-time setup code or a personal HTTPS link. The user scans it or enters it in O Tunnel. The same link works in clients that accept a Base64 list of VLESS links. Subscriptions use the existing per-server traffic quotas.
+In Desk, open **Users** and select **Create and share** to create a VPN user and issue either a one-time setup code or a personal HTTPS link. The user scans it or enters it in XrayKeeper Tunnel. The same link works in clients that accept a Base64 list of VLESS links. Subscriptions use the existing per-server traffic quotas.
 
-1. Choose where subscriptions are served. On a server with the self-SNI TLS profile and a domain, run `ovpn server delivery <server> --enable` and deploy it: the server then answers `/sub/`, `/activate` and `/device/` on its own HTTPS origin. Otherwise run the delivery service with access to the workspace's `delivery/bundles` and `delivery/invites` directories behind HTTPS.
-2. Opt in each public entrypoint with `ovpn server subscription <server>`, then deploy it. Pass `--publish=false` to remove a server from managed subscriptions. For HA, opt in to the proxy and any backends you intend to offer as separate direct connections.
-3. Create a subscription with `ovpn user subscription create --username <user>`. With a delivery server the base URL defaults to its domain; otherwise add `--base-url https://subscriptions.example.net`. Add `--format link` for a reusable HTTPS link. The command prints a QR code to scan in O Tunnel; when copying text instead, copy the whole line including `OT1:`.
+1. Choose where subscriptions are served. On a server with the self-SNI TLS profile and a domain, run `xraykeeper server delivery <server> --enable` and deploy it: the server then answers `/sub/`, `/activate` and `/device/` on its own HTTPS origin. Otherwise run the delivery service with access to the workspace's `delivery/bundles` and `delivery/invites` directories behind HTTPS.
+2. Opt in each public entrypoint with `xraykeeper server subscription <server>`, then deploy it. Pass `--publish=false` to remove a server from managed subscriptions. For HA, opt in to the proxy and any backends you intend to offer as separate direct connections.
+3. Create a subscription with `xraykeeper user subscription create --username <user>`. With a delivery server the base URL defaults to its domain; otherwise add `--base-url https://subscriptions.example.net`. Add `--format link` for a reusable HTTPS link. The command prints a QR code to scan in XrayKeeper Tunnel; when copying text instead, copy the whole line including `OT1:`.
 
-The HTTPS link of a new subscription leaves out `vless-xhttp-plain` when the server offers another profile, because [newer apps refuse it](transports.md#plain-xhttp). O Tunnel gets it with a setup code. Add `--plain-xhttp` to list it in the link; `user subscription issue --plain-xhttp` does the same for an existing subscription. Subscriptions created by earlier versions keep listing it. A delivery server follows this after it is deployed with the new version.
+The HTTPS link of a new subscription leaves out `vless-xhttp-plain` when the server offers another profile, because [newer apps refuse it](transports.md#plain-xhttp). XrayKeeper Tunnel gets it with a setup code. Add `--plain-xhttp` to list it in the link; `user subscription issue --plain-xhttp` does the same for an existing subscription. Subscriptions created by earlier versions keep listing it. A delivery server follows this after it is deployed with the new version.
 
-With a delivery server, OVPN copies changed bundles and new setup codes to it over SSH after each change and before its deploy. App activations are recorded on the server and copied back to the workspace on every sync, so activated devices keep working when the delivery domain moves to another server. Links and codes contain the delivery domain, so a new domain needs new access. A failed copy is reported and retried by the next `ovpn subscription sync` (Desk runs it every five minutes).
+With a delivery server, XrayKeeper copies changed bundles and new setup codes to it over SSH after each change and before its deploy. App activations are recorded on the server and copied back to the workspace on every sync, so activated devices keep working when the delivery domain moves to another server. Links and codes contain the delivery domain, so a new domain needs new access. A failed copy is reported and retried by the next `xraykeeper subscription sync` (Desk runs it every five minutes).
 
-`ovpn server delivery <server> --disable` saves the server's activations, removes subscription files from it at once and stops the service with the next deploy. Use `--offline` only when the server is gone. Disable delivery before `server remove` or `server cleanup` of its server; both refuse until then. Enable delivery on one server at a time. An HA entry server and its backends cannot deliver: backends keep REALITY on `443/tcp`, so use another server with self-SNI TLS or an external delivery service. A delivery server answers subscription and activation paths with OVPN version headers, so active probing of its web origin can identify it as an OVPN delivery server.
+`xraykeeper server delivery <server> --disable` saves the server's activations, removes subscription files from it at once and stops the service with the next deploy. Use `--offline` only when the server is gone. Disable delivery before `server remove` or `server cleanup` of its server; both refuse until then. Enable delivery on one server at a time. An HA entry server and its backends cannot deliver: backends keep REALITY on `443/tcp`, so use another server with self-SNI TLS or an external delivery service. A delivery server answers subscription and activation paths with XrayKeeper version headers, so active probing of its web origin can identify it as an XrayKeeper delivery server.
 
-OVPN publishes profiles from the most recent verified deploy. `server restore` keeps them published; `server cleanup` withdraws the server until it is deployed again. A new or changed provider endpoint is published after deployment, and O Tunnel refreshes when it opens and the saved list is stale. Its background schedule is subject to the operating system. Desk retries transient failures and reconciles quota state every five minutes while open. To keep reconciliation running on a headless control host, schedule `ovpn subscription sync` every five minutes in that workspace. The HTTP delivery service can continue serving existing files while the publisher is offline.
+XrayKeeper publishes profiles from the most recent verified deploy. `server restore` keeps them published; `server cleanup` withdraws the server until it is deployed again. A new or changed provider endpoint is published after deployment, and XrayKeeper Tunnel refreshes when it opens and the saved list is stale. Its background schedule is subject to the operating system. Desk retries transient failures and reconciles quota state every five minutes while open. To keep reconciliation running on a headless control host, schedule `xraykeeper subscription sync` every five minutes in that workspace. The HTTP delivery service can continue serving existing files while the publisher is offline.
 
 ### Access status
 
@@ -27,9 +27,9 @@ Managed answers on `/sub/` and `/device/` carry the user's access status:
 
 Expiry, quota and state changes, and usage reaching 80 % or 100 % of the quota, are published at the next sync. Other usage changes, and a switch to the quota of another server, are published together, at most every 30 minutes. An unreachable server keeps its last published usage. Bundles published by earlier versions have no status and keep their answers until the next sync.
 
-A delivery server sends the status after it is deployed with 1.18.0 or later. Use the same Core version in Desk and in a scheduled `ovpn subscription sync` on one workspace: an earlier publisher removes the status and lists quota-blocked servers again.
+A delivery server sends the status after it is deployed with 1.18.0 or later. Use the same Core version in Desk and in a scheduled `xraykeeper subscription sync` on one workspace: an earlier publisher removes the status and lists quota-blocked servers again.
 
-Use `ovpn subscription list --username <user>` to compare the support ID and profile revision in a problem report with the published list. Use `ovpn user subscription issue` to give another phone a code. With `--format link`, issuing a new link also stops updates for earlier device codes. Use `ovpn user subscription disable --username <user>` to stop both delivery and VPN access. Check the operation's per-node results and retry any failed step. Keep the bundles and invitation directory private and exclude them from backups that are shared publicly.
+Use `xraykeeper subscription list --username <user>` to compare the support ID and profile revision in a problem report with the published list. Use `xraykeeper user subscription issue` to give another phone a code. With `--format link`, issuing a new link also stops updates for earlier device codes. Use `xraykeeper user subscription disable --username <user>` to stop both delivery and VPN access. Check the operation's per-node results and retry any failed step. Keep the bundles and invitation directory private and exclude them from backups that are shared publicly.
 
 ### Profile names
 
@@ -50,7 +50,7 @@ for profile names:
 }
 ```
 
-Issuing access or running `ovpn --data-dir <data-dir> subscription sync` applies
+Issuing access or running `xraykeeper --data-dir <data-dir> subscription sync` applies
 the names to the VLESS labels after checking the node. Missing overrides use
 the default names `REALITY`, `TLS`, `Encrypted XHTTP` and `Plain XHTTP`.
 Subscriptions list profiles in that order, so plain XHTTP is the last fallback;
@@ -63,15 +63,15 @@ Names start with the flag of the server's country, for example
 `🇩🇪 example-node · REALITY`. A deploy of a server whose country is unknown
 detects it: the server asks a public service (Cloudflare, ipinfo.io or
 country.is) where its own address is. An HA entry shows its own country.
-Correct it with `ovpn server set-country <server> <code>`, or use `none` for no
-flag and no lookup, then run `ovpn subscription sync`; no deploy is needed and
+Correct it with `xraykeeper server set-country <server> <code>`, or use `none` for no
+flag and no lookup, then run `xraykeeper subscription sync`; no deploy is needed and
 links stay valid. A custom server name that already starts with a flag is kept
 as it is.
 
 ## Export a file
 
 ```bash
-./ovpn user subscription export --username alice --out ./alice-subscription.txt
+./xraykeeper user subscription export --username alice --out ./alice-subscription.txt
 ```
 
 The default format is a Base64-encoded list of VLESS links, one primary profile per enabled server. Use `--server <server>` to select one node, `--all-profiles` to include all enabled profiles on the selected nodes, also `vless-xhttp-plain`, or `--format links` for plain text. A bundle supports up to 256 profiles. Missing, disabled, expired and locally quota-blocked users are excluded. Profiles retain their existing transport compatibility limits; including a profile does not add support to a client.
@@ -84,7 +84,7 @@ Prepare a private directory and create a subscription:
 
 ```bash
 mkdir -m 700 subscription-bundles
-./ovpn user subscription publish --username alice \
+./xraykeeper user subscription publish --username alice \
   --bundle-dir ./subscription-bundles \
   --base-url https://subscriptions.example.net
 ```
@@ -94,7 +94,7 @@ The command prints a subscription ID and a secret URL once. Save the ID for upda
 After deploying a replacement node or changing access, refresh the same ID:
 
 ```bash
-./ovpn user subscription publish --username alice \
+./xraykeeper user subscription publish --username alice \
   --bundle-dir ./subscription-bundles --id <subscription-id>
 ```
 
@@ -105,13 +105,13 @@ The URL stays unchanged. Repeat the intended `--server` or `--all-profiles` sele
 Run the delivery service on a separate account or host with only the prepared directory, CLI executable and optional TLS files:
 
 ```bash
-./ovpn subscription serve --bundle-dir ./subscription-bundles
+./xraykeeper subscription serve --bundle-dir ./subscription-bundles
 ```
 
 The default listener is `127.0.0.1:8088`, suitable for a local TLS reverse proxy. Preserve the `/sub/` path when proxying. For direct HTTPS delivery:
 
 ```bash
-./ovpn subscription serve --bundle-dir ./subscription-bundles \
+./xraykeeper subscription serve --bundle-dir ./subscription-bundles \
   --listen 0.0.0.0:8443 --tls-cert <fullchain.pem> --tls-key <private-key.pem>
 ```
 
@@ -119,13 +119,13 @@ Use a base URL matching the public HTTPS origin and port. Plain HTTP is permitte
 
 Unexpired profiles are selected at request time. Other state changes require republishing or revocation; the service has no connection to the control database. Responses disable caching and advertise a six-hour refresh interval; client behavior can differ. Published subscriptions advertise no quota or traffic header; managed subscriptions report [access status](#access-status).
 
-## Activate O Tunnel
+## Activate XrayKeeper Tunnel
 
 To issue a one-time code for a published subscription, create a separate private invitation directory and pass it to `subscription serve --invite-dir ./invites` in addition to the bundle directory. The service needs write access to the invitation directory and read access to the bundles.
 
 ```sh
 mkdir -m 700 invites
-ovpn subscription invite --bundle-dir ./subscription-bundles --invite-dir ./invites \
+xraykeeper subscription invite --bundle-dir ./subscription-bundles --invite-dir ./invites \
   --id <subscription-id> --base-url https://subscriptions.example.net
 ```
 
@@ -138,7 +138,7 @@ The installation follows the same published profile list. Rotating or revoking t
 Rotate a lost or disclosed URL without changing the VPN user's UUID:
 
 ```bash
-./ovpn user subscription publish --username alice \
+./xraykeeper user subscription publish --username alice \
   --bundle-dir ./subscription-bundles --id <subscription-id> \
   --rotate-token --base-url https://subscriptions.example.net
 ```
@@ -146,7 +146,7 @@ Rotate a lost or disclosed URL without changing the VPN user's UUID:
 The old token stops working and the command prints a new URL. To stop delivery entirely:
 
 ```bash
-./ovpn subscription revoke --bundle-dir ./subscription-bundles --id <subscription-id>
+./xraykeeper subscription revoke --bundle-dir ./subscription-bundles --id <subscription-id>
 ```
 
 Revoking or rotating a subscription token stops future downloads. Already imported VPN credentials remain usable until the VPN user is disabled, removed or its credentials are changed. Use `user disable --username alice` or `user rm --username alice` to revoke VPN access across enabled servers. If the command names a server that still waits, [finish the change there](cli.md#when-a-server-does-not-answer). Then refresh or revoke its published subscriptions.

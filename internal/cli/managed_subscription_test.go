@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
-	"ovpn/internal/model"
-	"ovpn/internal/operations"
-	"ovpn/internal/subscription"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/operations"
+	"xraykeeper/internal/subscription"
 )
 
 func TestManagedSubscriptionUsesOnlyAppliedClientNodes(t *testing.T) {
@@ -358,7 +358,7 @@ func TestCreateSubscriptionResumeAcceptsItsOwnPartialAssignment(t *testing.T) {
 		t.Fatal(err)
 	}
 	user := model.User{ServerID: server.ID, Username: "pilot", UUID: plan.Request.Values["uuid"],
-		Email: "pilot@ovpn", Enabled: true}
+		Email: "pilot@xraykeeper", Enabled: true}
 	if err := app.store.AddUser(app.ctx, &user); err != nil {
 		t.Fatal(err)
 	}

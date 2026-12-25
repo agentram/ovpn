@@ -8,7 +8,7 @@ import (
 	"sync"
 	"time"
 
-	"ovpn/internal/clientcfg"
+	"xraykeeper/internal/clientcfg"
 )
 
 type Gate struct {

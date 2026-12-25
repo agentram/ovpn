@@ -9,14 +9,14 @@ import (
 	"testing"
 	"time"
 
-	"ovpn/internal/backup"
-	"ovpn/internal/operations"
+	"xraykeeper/internal/backup"
+	"xraykeeper/internal/operations"
 )
 
 // makeWorkspaceNewer leaves the database as a later release would after an incompatible change.
 func makeWorkspaceNewer(t *testing.T, dir string) {
 	t.Helper()
-	db, err := sql.Open("sqlite", filepath.Join(dir, "ovpn.db"))
+	db, err := sql.Open("sqlite", filepath.Join(dir, "xraykeeper.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -67,7 +67,7 @@ func TestNewerWorkspaceIsRefusedByCommandsAndTheWorker(t *testing.T) {
 	for _, workspace := range []string{dir, restored} {
 		for _, args := range [][]string{{"server", "list"}, {"--dry-run", "server", "list"}, {"user", "disable", "--username", "alice"}} {
 			_, err := runWorkspaceCommand(t, workspace, "", args...)
-			if err == nil || !strings.Contains(err.Error(), "needs ovpn 9.8.7 or later") {
+			if err == nil || !strings.Contains(err.Error(), "needs xraykeeper 9.8.7 or later") {
 				t.Errorf("%v: %v", args, err)
 			}
 		}

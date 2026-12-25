@@ -7,11 +7,11 @@ import (
 	"sync"
 	"time"
 
-	"ovpn/internal/app/dto"
-	"ovpn/internal/haproxy"
-	"ovpn/internal/model"
-	"ovpn/internal/operations"
-	"ovpn/internal/probequeue"
+	"xraykeeper/internal/app/dto"
+	"xraykeeper/internal/haproxy"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/operations"
+	"xraykeeper/internal/probequeue"
 )
 
 // telemetryNodeTimeout covers one SSH connection on a slow link and the agent's answers.

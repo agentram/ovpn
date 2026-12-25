@@ -1,0 +1,67 @@
+---
+- name: Ensure xraykeeper directories exist
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - path: "{{ xraykeeper_deploy_root }}"
+      mode: "0750"
+    - path: "{{ xraykeeper_backup_root }}"
+      mode: "0750"
+    - path: "{{ xraykeeper_deploy_root }}/xray"
+      mode: "0750"
+    - path: "{{ xraykeeper_deploy_root }}/agent"
+      mode: "0750"
+
+- name: Deploy base .env scaffold
+  ansible.builtin.template:
+    src: env.j2
+    dest: "{{ xraykeeper_deploy_root }}/.env"
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0640"
+
+- name: Deploy placeholder Xray config scaffold
+  ansible.builtin.template:
+    src: xray-config.placeholder.json.j2
+    dest: "{{ xraykeeper_xray_config_path }}"
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0640"
+
+- name: Deploy base docker compose scaffold
+  ansible.builtin.template:
+    src: docker-compose.base.yml.j2
+    dest: "{{ xraykeeper_deploy_root }}/{{ xraykeeper_base_stack_compose_filename }}"
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0644"
+
+- name: Optionally copy external xraykeeper bundle into deploy root
+  ansible.builtin.copy:
+    src: "{{ xraykeeper_base_bundle_src }}/"
+    dest: "{{ xraykeeper_deploy_root }}/"
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: preserve
+  when: xraykeeper_base_bundle_src | length > 0
+
+- name: Validate REALITY private key before optional base stack deploy
+  ansible.builtin.assert:
+    that:
+      - xraykeeper_reality_private_key | length > 0
+    fail_msg: "xraykeeper_reality_private_key is required when xraykeeper_prepare_base_stack=true"
+  when: xraykeeper_prepare_base_stack | bool
+
+- name: Optionally deploy base stack scaffold
+  ansible.builtin.command: >-
+    docker compose
+    --project-name {{ xraykeeper_compose_project_name }}-base
+    --env-file {{ xraykeeper_deploy_root }}/.env
+    -f {{ xraykeeper_deploy_root }}/{{ xraykeeper_base_stack_compose_filename }}
+    up -d
+  when: xraykeeper_prepare_base_stack | bool
+  changed_when: true

@@ -1,5 +1,5 @@
 name: Bug report
-description: Report a reproducible defect in ovpn.
+description: Report a reproducible defect in xraykeeper.
 title: "[Bug]: "
 labels: [bug]
 body:
@@ -10,8 +10,8 @@ body:
   - type: input
     id: version
     attributes:
-      label: ovpn version
-      description: Output of `./ovpn version` or the release version.
+      label: xraykeeper version
+      description: Output of `./xraykeeper version` or the release version.
       placeholder: 1.1.0
     validations:
       required: true

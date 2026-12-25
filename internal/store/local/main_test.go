@@ -4,7 +4,7 @@ import (
 	"os"
 	"testing"
 
-	"ovpn/internal/testenv"
+	"xraykeeper/internal/testenv"
 )
 
 func TestMain(m *testing.M) {

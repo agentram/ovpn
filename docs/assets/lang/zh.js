@@ -1,6 +1,6 @@
 // Made by scripts/site/translate.mjs. Change scripts/site/zh.json instead.
-window.OVPN_TEXT = {
-  "OVPN Desk with sample data": "OVPN Desk（示例数据）",
+window.XRAYKEEPER_TEXT = {
+  "XrayKeeper Desk with sample data": "XrayKeeper Desk（示例数据）",
   "Starting…": "正在启动…",
   "Table": "表格",
   "All guides": "全部指南",
@@ -9,7 +9,7 @@ window.OVPN_TEXT = {
   "Select it": "已选中",
   "Read the guides on GitHub": "在 GitHub 上阅读指南",
   "There is no such guide": "没有这篇指南",
-  "OVPN documentation": "OVPN 文档",
+  "XrayKeeper documentation": "XrayKeeper 文档",
   "The guide did not load": "指南加载失败",
   "Copy address": "复制地址",
   "Selected": "已选中",
@@ -39,11 +39,11 @@ window.OVPN_TEXT = {
   "Checking the internet…": "正在检查网络…",
   "Internet works through the VPN.": "已通过 VPN 正常上网。",
   "Changing profile…": "正在切换线路…",
-  "O Tunnel will switch to this profile while the VPN stays on.": "VPN 将保持开启，O Tunnel 会切换到此配置。",
+  "XrayKeeper Tunnel will switch to this profile while the VPN stays on.": "VPN 将保持开启，XrayKeeper Tunnel 会切换到此配置。",
   "Add subscription": "添加订阅",
   "Back": "返回",
-  "O Tunnel on an iPhone: try it": "iPhone 上的 O Tunnel：试一试",
-  "O Tunnel on an Android phone: try it": "Android 手机上的 O Tunnel：试一试",
+  "XrayKeeper Tunnel on an iPhone: try it": "iPhone 上的 XrayKeeper Tunnel：试一试",
+  "XrayKeeper Tunnel on an Android phone: try it": "Android 手机上的 XrayKeeper Tunnel：试一试",
   "Settings": "设置",
   "This phone": "本机",
   "Profile": "配置",

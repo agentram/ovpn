@@ -10,7 +10,7 @@ import (
 	"slices"
 	"strings"
 
-	"ovpn/internal/defaults"
+	"xraykeeper/internal/defaults"
 )
 
 // Target is a site and the name that clients put into the TLS handshake.

@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"ovpn/internal/doctor"
-	"ovpn/internal/model"
-	"ovpn/internal/ssh"
+	"xraykeeper/internal/doctor"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/ssh"
 )
 
 // fakeDeliveryCurl answers the probe like the web origin would in the given mode.
@@ -55,7 +55,7 @@ func newDoctorDeliveryApp(t *testing.T, enabled bool) *App {
 	t.Helper()
 	app := newTestAppWithServer(t, false)
 	app.remoteHTTPHook = func(model.Server, string, string, any) ([]byte, error) {
-		return []byte(`{"ok":true,"service":"ovpn-agent","xray_api":"127.0.0.1:10085","xray_api_reachable":true}`), nil
+		return []byte(`{"ok":true,"service":"xraykeeper-agent","xray_api":"127.0.0.1:10085","xray_api_reachable":true}`), nil
 	}
 	srv, err := app.store.GetServerByName(app.ctx, "main")
 	if err != nil {
@@ -123,7 +123,7 @@ func TestDoctorDeliveryEnabledBroken(t *testing.T) {
 			if !ok || check.Status != doctor.StatusFail || !strings.Contains(check.Message, tc.message) {
 				t.Fatalf("delivery check = %+v (found %v), want FAIL with %q", check, ok, tc.message)
 			}
-			if !strings.Contains(check.Hint, "ovpn deploy main") {
+			if !strings.Contains(check.Hint, "xraykeeper deploy main") {
 				t.Fatalf("hint = %q, want a redeploy hint", check.Hint)
 			}
 			if report.OverallStatus != doctor.StatusFail {
@@ -209,7 +209,7 @@ func TestDoctorNeedsTheWebServerOfTheProfile(t *testing.T) {
 	app := newDoctorDeliveryApp(t, false)
 	app.remoteExecHook = func(cfg ssh.Config, timeout time.Duration, cmd string) (ssh.Result, error) {
 		res, err := successfulDoctorExecHook(cfg, timeout, cmd)
-		res.Stdout = strings.Replace(res.Stdout, `{"Service":"ovpn-web","State":"running"`, `{"Service":"ovpn-web","State":"exited"`, 1)
+		res.Stdout = strings.Replace(res.Stdout, `{"Service":"xraykeeper-web","State":"running"`, `{"Service":"xraykeeper-web","State":"exited"`, 1)
 		return res, err
 	}
 	report, err := app.runDoctor("main", doctorOptions{tail: 5})

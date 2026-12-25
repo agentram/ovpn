@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"time"
 
-	"ovpn/internal/model"
-	"ovpn/internal/util"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/util"
 )
 
 // AddProxyBackend attaches a backend server to a proxy server.

@@ -1,7 +1,7 @@
 // Shared by every page: translated texts, the header menu, the companion apps, downloads.
 
 // Texts of the scripts. Pages in other languages load assets/lang/<language>.js first.
-window.t = (text, values = {}) => (window.OVPN_TEXT?.[text] ?? text).replace(/\{(\w+)\}/g, (_, name) => values[name]);
+window.t = (text, values = {}) => (window.XRAYKEEPER_TEXT?.[text] ?? text).replace(/\{(\w+)\}/g, (_, name) => values[name]);
 
 // Box-drawing characters come from another font with another width, so a table drawn with
 // them falls apart. This keeps the characters for copying and draws their lines in cells
@@ -60,7 +60,7 @@ window.boxes = (text) => {
     if (link) link.href = link.href.replace(/[?#].*$/, "") + location.search + location.hash;
   });
 
-  const site = window.OVPN_SITE;
+  const site = window.XRAYKEEPER_SITE;
   document.querySelectorAll("[data-download]").forEach((place) => {
     const files = site?.downloads?.[place.dataset.download] || [];
     place.replaceChildren(...files.map(({ system, href }) => {

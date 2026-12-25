@@ -3,7 +3,7 @@
 (() => {
   // The guides are next to the English page; the other languages share them.
   const guides = new URL("..", document.currentScript.src);
-  const repository = "https://github.com/agentram/ovpn/blob/main/";
+  const repository = "https://github.com/agentram/xraykeeper/blob/main/";
   const index = "README.md";
   // The menu is read from docs/README.md, so it lists whatever main lists. This copy
   // of the menu is used only when that file cannot be loaded.
@@ -15,7 +15,7 @@
   ];
   const russian = new Set(["clients-ru.md"]);
   const known = (name) => /^[\w-]+(\.[\w-]+)*\.md$/.test(name);
-  const site = window.OVPN_SITE;
+  const site = window.XRAYKEEPER_SITE;
   const hiddenLinks = Object.entries(site?.links || {}).filter(([app]) => !site.public?.[app]).map(([, link]) => link);
   let groups = backup;
 
@@ -36,7 +36,7 @@
   // other files of the repository open on GitHub.
   function routeHref(raw) {
     const href = raw.trim().replace(repository, "/");
-    const here = "https://agentram.github.io/ovpn/";
+    const here = "https://agentram.github.io/xraykeeper/";
     if (href.startsWith(here)) return href.slice(here.length) || "./";
     if (/^(https?:|mailto:|#)/i.test(href)) return href;
     if (/^[a-z][a-z0-9+.-]*:/i.test(href)) return "#";
@@ -236,7 +236,7 @@
   function navigation(headings = []) {
     const sections = headings.filter(({ level }) => level === 2);
     const home = `<ul><li><a href="doc.html"${current === index ? ' aria-current="page"' : ""}>${t("All guides")}</a></li></ul>`;
-    document.getElementById("doc-nav").innerHTML = home + groups.map(([name, guides]) => `<h2>${escapeHtml(window.OVPN_TEXT?.[`menu: ${name}`] ?? name)}</h2><ul>${
+    document.getElementById("doc-nav").innerHTML = home + groups.map(([name, guides]) => `<h2>${escapeHtml(window.XRAYKEEPER_TEXT?.[`menu: ${name}`] ?? name)}</h2><ul>${
       guides.map(([file, title]) => {
         const here = file === current;
         const lang = russian.has(file) ? ' lang="ru"' : "";
@@ -271,7 +271,7 @@
   }
 
   function fail(message) {
-    content.innerHTML = `<h1>${message}</h1><p><a href="https://github.com/agentram/ovpn/tree/main/docs">${t("Read the guides on GitHub")}</a></p>`;
+    content.innerHTML = `<h1>${message}</h1><p><a href="https://github.com/agentram/xraykeeper/tree/main/docs">${t("Read the guides on GitHub")}</a></p>`;
   }
 
   const get = async (name) => {
@@ -285,7 +285,7 @@
     navigation();
     if (!known(current)) return fail(t("There is no such guide"));
     source.href = `${repository}docs/${current}`;
-    changes.href = `https://github.com/agentram/ovpn/commits/main/docs/${current}`;
+    changes.href = `https://github.com/agentram/xraykeeper/commits/main/docs/${current}`;
     const list = get(index).catch(() => "");
     list.then((markdown) => {
       const found = readIndex(markdown);
@@ -299,12 +299,12 @@
       const { html, headings } = render(markdown);
       content.innerHTML = html;
       content.lang = russian.has(current) ? "ru" : "en";
-      document.title = current === index ? t("OVPN documentation") : `${headings[0]?.title || current} – OVPN`;
+      document.title = current === index ? t("XrayKeeper documentation") : `${headings[0]?.title || current} – XrayKeeper`;
       content.querySelectorAll("pre code").forEach((code) => {
         if (/[─│]/.test(code.textContent)) code.replaceChildren(boxes(code.textContent));
       });
       copyButtons();
-      if (current === index && !(await list)) source.href = "https://github.com/agentram/ovpn/tree/main/docs";
+      if (current === index && !(await list)) source.href = "https://github.com/agentram/xraykeeper/tree/main/docs";
       if (location.hash) find(location.hash)?.scrollIntoView();
       await list;
       navigation(headings);

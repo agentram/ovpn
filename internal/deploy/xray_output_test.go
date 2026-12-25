@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"ovpn/internal/ssh"
+	"xraykeeper/internal/ssh"
 )
 
 type refusingRunner struct{ stdout string }

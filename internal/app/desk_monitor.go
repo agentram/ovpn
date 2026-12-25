@@ -10,13 +10,13 @@ import (
 	"sort"
 	"strconv"
 
-	"ovpn/internal/app/dto"
-	"ovpn/internal/clientprofile"
-	"ovpn/internal/deskmonitor"
-	"ovpn/internal/integrations"
-	"ovpn/internal/model"
-	"ovpn/internal/observation"
-	"ovpn/internal/store/local"
+	"xraykeeper/internal/app/dto"
+	"xraykeeper/internal/clientprofile"
+	"xraykeeper/internal/deskmonitor"
+	"xraykeeper/internal/integrations"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/observation"
+	"xraykeeper/internal/store/local"
 )
 
 type TelemetrySource interface {

@@ -3,9 +3,9 @@ package app
 import (
 	"context"
 
-	"ovpn/internal/clientprofile"
-	"ovpn/internal/model"
-	"ovpn/internal/probe"
+	"xraykeeper/internal/clientprofile"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/probe"
 )
 
 // CheckClient is shared by the human CLI and machine worker; it never mutates user state.

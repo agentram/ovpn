@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"ovpn/internal/subscription"
+	"xraykeeper/internal/subscription"
 
 	"github.com/spf13/cobra"
 )

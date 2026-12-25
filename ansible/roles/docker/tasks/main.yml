@@ -52,7 +52,7 @@
     update_cache: true
 
 - name: Configure Docker daemon defaults
-  when: ovpn_manage_docker_daemon | default(true) | bool
+  when: xraykeeper_manage_docker_daemon | default(true) | bool
   block:
     - name: Check existing Docker daemon config
       ansible.builtin.stat:
@@ -81,9 +81,9 @@
         docker_merged_daemon_config: >-
           {{
             docker_existing_daemon_config | combine({
-              'live-restore': ovpn_docker_live_restore | default(true) | bool,
-              'log-driver': ovpn_docker_log_driver | default('json-file'),
-              'log-opts': (docker_existing_daemon_config.get('log-opts', {}) | combine(ovpn_docker_log_opts | default({'max-size': '10m', 'max-file': '5'})))
+              'live-restore': xraykeeper_docker_live_restore | default(true) | bool,
+              'log-driver': xraykeeper_docker_log_driver | default('json-file'),
+              'log-opts': (docker_existing_daemon_config.get('log-opts', {}) | combine(xraykeeper_docker_log_opts | default({'max-size': '10m', 'max-file': '5'})))
             }, recursive=True)
           }}
 

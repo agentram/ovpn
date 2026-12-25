@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	"ovpn/internal/app/dto"
-	"ovpn/internal/model"
-	"ovpn/internal/store/local"
+	"xraykeeper/internal/app/dto"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/store/local"
 )
 
 func TestInventoryIsPagedAndRedacted(t *testing.T) {
@@ -90,7 +90,7 @@ func TestEmptyAndIncompatibleWorkspacesAreNotInitialized(t *testing.T) {
 		t.Fatal("workspace created by a query")
 	}
 	dir = t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "ovpn.db"), []byte("not a database; private payload"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "xraykeeper.db"), []byte("not a database; private payload"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	svc.DataDir = dir

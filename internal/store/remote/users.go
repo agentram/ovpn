@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"ovpn/internal/model"
-	"ovpn/internal/util"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/util"
 )
 
 // ReplaceUserPolicies writes mirrored user state to the remote database.

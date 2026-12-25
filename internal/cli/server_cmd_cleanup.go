@@ -6,12 +6,12 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"ovpn/internal/deploy"
-	"ovpn/internal/model"
-	"ovpn/internal/telegrambot"
+	"xraykeeper/internal/deploy"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/telegrambot"
 )
 
-// newServerCleanupCmd builds the `server cleanup` command that safely decommissions the ovpn runtime on a host.
+// newServerCleanupCmd builds the `server cleanup` command that safely decommissions the xraykeeper runtime on a host.
 func (a *App) newServerCleanupCmd() *cobra.Command {
 	var cleanup struct {
 		keepBackups       bool
@@ -24,7 +24,7 @@ func (a *App) newServerCleanupCmd() *cobra.Command {
 	}
 	cmd := &cobra.Command{
 		Use:   "cleanup <server>",
-		Short: "Safely decommission ovpn runtime on server",
+		Short: "Safely decommission xraykeeper runtime on server",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) (err error) {
 			srv, err := a.store.GetServerByName(a.ctx, args[0])
@@ -46,7 +46,7 @@ func (a *App) newServerCleanupCmd() *cobra.Command {
 					Event:    "cleanup",
 					Status:   status,
 					Severity: severity,
-					Source:   "ovpn-cli",
+					Source:   "xraykeeper-cli",
 					Message:  message,
 				})
 			}()
@@ -56,7 +56,7 @@ func (a *App) newServerCleanupCmd() *cobra.Command {
 			fmt.Fprintf(a.output(), "- include monitoring cleanup: %v\n", cleanup.includeMonitoring)
 			fmt.Fprintf(a.output(), "- remove runtime compose stack: %v\n", true)
 			fmt.Fprintf(a.output(), "- remove runtime directory (%s): %v\n", deploy.RemoteDir, true)
-			fmt.Fprintf(a.output(), "- remove ovpn docker volumes: %v\n", cleanup.removeVolumes)
+			fmt.Fprintf(a.output(), "- remove xraykeeper docker volumes: %v\n", cleanup.removeVolumes)
 			fmt.Fprintf(a.output(), "- remove remote backups (%s): %v\n", deploy.RemoteBackupDir, removeBackupsEffective)
 			fmt.Fprintf(a.output(), "- remove local metadata: %v\n", cleanup.removeLocal)
 			fmt.Fprintf(a.output(), "- dry-run mode: %v\n", a.dryRun)
@@ -89,7 +89,7 @@ func (a *App) newServerCleanupCmd() *cobra.Command {
 			}
 
 			if cleanup.removeLocal {
-				fmt.Fprintf(a.output(), "note: --remove-local is deprecated; use `ovpn server remove %s` for local removal\n", srv.Name)
+				fmt.Fprintf(a.output(), "note: --remove-local is deprecated; use `xraykeeper server remove %s` for local removal\n", srv.Name)
 				if a.dryRun {
 					fmt.Fprintf(a.output(), "dry-run: local metadata would be removed for server %s\n", srv.Name)
 				} else {
@@ -124,7 +124,7 @@ func (a *App) newServerCleanupCmd() *cobra.Command {
 	}
 	cmd.Flags().BoolVar(&cleanup.keepBackups, "keep-backups", true, "Keep remote backups on server")
 	cmd.Flags().BoolVar(&cleanup.removeBackups, "remove-backups", false, "Remove remote backups on server")
-	cmd.Flags().BoolVar(&cleanup.removeVolumes, "remove-volumes", true, "Remove ovpn-related Docker volumes")
+	cmd.Flags().BoolVar(&cleanup.removeVolumes, "remove-volumes", true, "Remove xraykeeper-related Docker volumes")
 	cmd.Flags().BoolVar(&cleanup.removeLocal, "remove-local", false, "Remove local metadata for this server (deprecated: use server remove)")
 	cmd.Flags().BoolVar(&cleanup.includeMonitoring, "include-monitoring", true, "Cleanup monitoring stack if present")
 	cmd.Flags().BoolVar(&cleanup.skipBackupCheck, "skip-backup-check", false, "Skip recent-backup safety check")

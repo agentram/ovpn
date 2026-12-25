@@ -1,0 +1,23 @@
+# Managed by Ansible (xraykeeper security role)
+# Keep root SSH login enabled by default for bootstrap compatibility.
+
+{% for p in security_ssh_effective_ports %}
+Port {{ p }}
+{% endfor %}
+
+PermitRootLogin {{ security_ssh_permit_root_login_mode }}
+PasswordAuthentication {{ 'yes' if (xraykeeper_ssh_password_auth | bool) else 'no' }}
+PubkeyAuthentication yes
+KbdInteractiveAuthentication no
+ChallengeResponseAuthentication no
+AuthenticationMethods {{ 'publickey' if (xraykeeper_ssh_pubkey_auth_only | bool) else 'any' }}
+
+LoginGraceTime {{ xraykeeper_ssh_login_grace_time }}
+MaxAuthTries {{ xraykeeper_ssh_max_auth_tries }}
+ClientAliveInterval {{ xraykeeper_ssh_client_alive_interval }}
+ClientAliveCountMax {{ xraykeeper_ssh_client_alive_count_max }}
+
+AllowTcpForwarding {{ 'yes' if (xraykeeper_ssh_allow_tcp_forwarding | bool) else 'no' }}
+X11Forwarding {{ 'yes' if (xraykeeper_ssh_x11_forwarding | bool) else 'no' }}
+PermitTunnel no
+AllowAgentForwarding {{ 'yes' if (xraykeeper_ssh_allow_agent_forwarding | default(false) | bool) else 'no' }}

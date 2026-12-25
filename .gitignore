@@ -29,8 +29,8 @@ tmp/
 cache/
 .cache/
 .gha-tmp/
-.ovpn/
-~/.ovpn/*
+.xraykeeper/
+~/.xraykeeper/*
 coverage.out
 test-report.jsonl
 trivy-results.sarif
@@ -52,7 +52,7 @@ ansible/inventories/production/**
 docs/*.pdf
 dist/
 build/
-/ovpn
+/xraykeeper
 *.tgz
 backups/
 backup-artifact/

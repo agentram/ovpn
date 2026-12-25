@@ -15,11 +15,11 @@ import (
 	"testing"
 	"time"
 
-	"ovpn/internal/deploy"
-	"ovpn/internal/model"
-	"ovpn/internal/ssh"
-	"ovpn/internal/store/local"
-	"ovpn/internal/version"
+	"xraykeeper/internal/deploy"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/ssh"
+	"xraykeeper/internal/store/local"
+	"xraykeeper/internal/version"
 )
 
 // The fixture in testdata/upgrade-1.11.2 is a SQL dump of state created with the 1.11.2 CLI from synthetic
@@ -29,12 +29,12 @@ const upgradeFixtureDir = "testdata/upgrade-1.11.2"
 
 // renderEnvKeys are environment overrides that change the rendered Xray config.
 var renderEnvKeys = []string{
-	"OVPN_CONNECTION_DIAGNOSTICS",
-	"OVPN_XRAY_ACCESS_LOG",
-	"OVPN_SECURITY_PROFILE",
-	"OVPN_THREAT_DNS_SERVERS",
-	"OVPN_REALITY_LIMIT_FALLBACK_UPLOAD",
-	"OVPN_REALITY_LIMIT_FALLBACK_DOWNLOAD",
+	"XRAYKEEPER_CONNECTION_DIAGNOSTICS",
+	"XRAYKEEPER_XRAY_ACCESS_LOG",
+	"XRAYKEEPER_SECURITY_PROFILE",
+	"XRAYKEEPER_THREAT_DNS_SERVERS",
+	"XRAYKEEPER_REALITY_LIMIT_FALLBACK_UPLOAD",
+	"XRAYKEEPER_REALITY_LIMIT_FALLBACK_DOWNLOAD",
 }
 
 func clearRenderEnv(t *testing.T) {
@@ -54,7 +54,7 @@ func openUpgradeFixture(t *testing.T) (*App, model.Server) {
 		t.Fatal(err)
 	}
 	dir := t.TempDir()
-	db, err := sql.Open("sqlite", filepath.Join(dir, "ovpn.db"))
+	db, err := sql.Open("sqlite", filepath.Join(dir, "xraykeeper.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -244,7 +244,7 @@ func TestDeployDiagnosticsOffDisablesOnlyAccessLog(t *testing.T) {
 	clearRenderEnv(t)
 	app, srv := openUpgradeFixture(t)
 	basic := renderFixtureConfig(t, app, srv)
-	t.Setenv("OVPN_CONNECTION_DIAGNOSTICS", "off")
+	t.Setenv("XRAYKEEPER_CONNECTION_DIAGNOSTICS", "off")
 	off := renderFixtureConfig(t, app, srv)
 
 	if _, ok := basic["log"].(map[string]any)["access"]; !ok {
@@ -378,7 +378,7 @@ func TestUpgradeWithDeliveryAddsOnlyDelivery(t *testing.T) {
 		t.Fatal(err)
 	}
 	compose := renderFixtureCompose(t, app, srv)
-	if got := cutLines(t, compose, "  ovpn-delivery:", "  # OVPN_CAMOUFLAGE_WEB_SERVICE"); got != readFixture(t, "docker-compose.yml") {
+	if got := cutLines(t, compose, "  xraykeeper-delivery:", "  # XRAYKEEPER_CAMOUFLAGE_WEB_SERVICE"); got != readFixture(t, "docker-compose.yml") {
 		t.Error("enabling delivery changed docker-compose.yml outside the delivery service")
 	}
 	nginx := renderFixtureFile(t, app, srv, "web/nginx.conf")

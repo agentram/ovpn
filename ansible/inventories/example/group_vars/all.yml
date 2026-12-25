@@ -1,133 +1,133 @@
 ---
 # Global host/bootstrap defaults
-ovpn_timezone: "UTC"
-ovpn_deploy_root: "/opt/ovpn"
-ovpn_backup_root: "/opt/ovpn-backups"
-ovpn_compose_project_name: "ovpn"
+xraykeeper_timezone: "UTC"
+xraykeeper_deploy_root: "/opt/xraykeeper"
+xraykeeper_backup_root: "/opt/xraykeeper-backups"
+xraykeeper_compose_project_name: "xraykeeper"
 
 # Host security hardening toggles
-ovpn_harden_ssh: true
-ovpn_use_fail2ban: true
+xraykeeper_harden_ssh: true
+xraykeeper_use_fail2ban: true
 
 # SSH hardening defaults (root access preserved for bootstrap compatibility)
-ovpn_ssh_permit_root_login: true
-ovpn_ssh_password_auth: false
-ovpn_ssh_pubkey_auth_only: true
-ovpn_ssh_login_grace_time: "30s"
-ovpn_ssh_max_auth_tries: 3
-ovpn_ssh_allow_tcp_forwarding: false
-ovpn_ssh_allow_agent_forwarding: false
-ovpn_ssh_x11_forwarding: false
-ovpn_ssh_client_alive_interval: 300
-ovpn_ssh_client_alive_count_max: 2
-ovpn_validate_ssh_ports: true
+xraykeeper_ssh_permit_root_login: true
+xraykeeper_ssh_password_auth: false
+xraykeeper_ssh_pubkey_auth_only: true
+xraykeeper_ssh_login_grace_time: "30s"
+xraykeeper_ssh_max_auth_tries: 3
+xraykeeper_ssh_allow_tcp_forwarding: false
+xraykeeper_ssh_allow_agent_forwarding: false
+xraykeeper_ssh_x11_forwarding: false
+xraykeeper_ssh_client_alive_interval: 300
+xraykeeper_ssh_client_alive_count_max: 2
+xraykeeper_validate_ssh_ports: true
 
-# Firewall management is enabled by default for clean ovpn-only hosts.
-ovpn_manage_firewall: true
-ovpn_firewall_allow_http: false
-ovpn_firewall_allow_https: true
-ovpn_firewall_extra_tcp_ports:
+# Firewall management is enabled by default for clean xraykeeper-only hosts.
+xraykeeper_manage_firewall: true
+xraykeeper_firewall_allow_http: false
+xraykeeper_firewall_allow_https: true
+xraykeeper_firewall_extra_tcp_ports:
   - 13179 # VLESS XHTTP fallback profile
   # - 13180 # Experimental VLESS Encryption + XHTTP profile
-ovpn_firewall_extra_udp_ports: []
-ovpn_firewall_remove_tcp_ports: []
+xraykeeper_firewall_extra_udp_ports: []
+xraykeeper_firewall_remove_tcp_ports: []
 
 # Optional self-SNI HTTPS camouflage prerequisites. This is off by default and
 # only prepares certificates/firewall/site files; the Xray profile is enabled
-# separately with `ovpn server profile switch`.
-ovpn_camouflage_enabled: false
-ovpn_camouflage_domain: "{{ ovpn_domain | default(inventory_hostname) }}"
-ovpn_camouflage_cert_email: ""
-ovpn_camouflage_cert_dir: "{{ ovpn_deploy_root }}/certs"
-ovpn_camouflage_site_dir: "{{ ovpn_deploy_root }}/camouflage-site"
-ovpn_camouflage_site_title: "Project notes"
-ovpn_camouflage_site_heading: "Project notes"
-ovpn_camouflage_site_text: "A small public page for shared notes, documents, and status updates."
-ovpn_camouflage_site_accent: "#4f6f52"
+# separately with `xraykeeper server profile switch`.
+xraykeeper_camouflage_enabled: false
+xraykeeper_camouflage_domain: "{{ xraykeeper_domain | default(inventory_hostname) }}"
+xraykeeper_camouflage_cert_email: ""
+xraykeeper_camouflage_cert_dir: "{{ xraykeeper_deploy_root }}/certs"
+xraykeeper_camouflage_site_dir: "{{ xraykeeper_deploy_root }}/camouflage-site"
+xraykeeper_camouflage_site_title: "Project notes"
+xraykeeper_camouflage_site_heading: "Project notes"
+xraykeeper_camouflage_site_text: "A small public page for shared notes, documents, and status updates."
+xraykeeper_camouflage_site_accent: "#4f6f52"
 
 # Optional cleanup for explicitly declared apt source files and packages.
-ovpn_remove_apt_source_files: []
-ovpn_purge_packages: []
+xraykeeper_remove_apt_source_files: []
+xraykeeper_purge_packages: []
 
 # Fail2ban defaults
-ovpn_fail2ban_bantime: "1h"
-ovpn_fail2ban_findtime: "10m"
-ovpn_fail2ban_maxretry: 5
-ovpn_fail2ban_sshd_enabled: true
-ovpn_fail2ban_ignoreip:
+xraykeeper_fail2ban_bantime: "1h"
+xraykeeper_fail2ban_findtime: "10m"
+xraykeeper_fail2ban_maxretry: 5
+xraykeeper_fail2ban_sshd_enabled: true
+xraykeeper_fail2ban_ignoreip:
   - "127.0.0.1/8"
   - "::1"
-ovpn_fail2ban_destemail: ""
-ovpn_fail2ban_sender: "fail2ban@{{ ovpn_domain | default(inventory_hostname) }}"
-ovpn_fail2ban_action: "%(action_)s"
-ovpn_fail2ban_banaction: "{{ 'ufw' if (ovpn_manage_firewall | bool) else 'iptables-multiport' }}"
+xraykeeper_fail2ban_destemail: ""
+xraykeeper_fail2ban_sender: "fail2ban@{{ xraykeeper_domain | default(inventory_hostname) }}"
+xraykeeper_fail2ban_action: "%(action_)s"
+xraykeeper_fail2ban_banaction: "{{ 'ufw' if (xraykeeper_manage_firewall | bool) else 'iptables-multiport' }}"
 
 # Optional Tor exit-node blocking for Xray public port (disabled by default)
-ovpn_block_tor_exit_nodes: false
-ovpn_tor_exit_block_port: 443
-ovpn_tor_exit_list_url: "https://check.torproject.org/torbulkexitlist"
-ovpn_tor_update_schedule: "daily"
+xraykeeper_block_tor_exit_nodes: false
+xraykeeper_tor_exit_block_port: 443
+xraykeeper_tor_exit_list_url: "https://check.torproject.org/torbulkexitlist"
+xraykeeper_tor_update_schedule: "daily"
 
 # Optional unattended security updates (low-risk baseline).
 # Normal Ubuntu updates, Docker updates, and reboots remain manual maintenance
 # tasks by default. Add host-specific package blacklists only when needed.
-ovpn_enable_unattended_upgrades: true
-ovpn_unattended_enable_ubuntu_updates: false
-ovpn_unattended_auto_reboot: false
-ovpn_unattended_auto_reboot_with_users: false
-ovpn_unattended_auto_reboot_time: "03:30"
-ovpn_unattended_package_blacklist: []
+xraykeeper_enable_unattended_upgrades: true
+xraykeeper_unattended_enable_ubuntu_updates: false
+xraykeeper_unattended_auto_reboot: false
+xraykeeper_unattended_auto_reboot_with_users: false
+xraykeeper_unattended_auto_reboot_time: "03:30"
+xraykeeper_unattended_package_blacklist: []
 
 # Clean-server optimization defaults
-ovpn_enable_swapfile: true
-ovpn_swapfile_path: "/swapfile"
-ovpn_swapfile_size_mb: 2048
-ovpn_swapfile_swappiness: 10
-ovpn_manage_conntrack: true
-ovpn_conntrack_max: 65536
-ovpn_conntrack_tcp_timeout_established: 86400
-ovpn_node_exporter_textfile_dir: "/var/lib/ovpn-node-exporter-textfile"
-ovpn_conntrack_metrics_interval: "60s"
-ovpn_journald_system_max_use: "200M"
-ovpn_journald_runtime_max_use: "100M"
+xraykeeper_enable_swapfile: true
+xraykeeper_swapfile_path: "/swapfile"
+xraykeeper_swapfile_size_mb: 2048
+xraykeeper_swapfile_swappiness: 10
+xraykeeper_manage_conntrack: true
+xraykeeper_conntrack_max: 65536
+xraykeeper_conntrack_tcp_timeout_established: 86400
+xraykeeper_node_exporter_textfile_dir: "/var/lib/xraykeeper-node-exporter-textfile"
+xraykeeper_conntrack_metrics_interval: "60s"
+xraykeeper_journald_system_max_use: "200M"
+xraykeeper_journald_runtime_max_use: "100M"
 
 # Docker daemon defaults for predictable runtime behavior during maintenance.
-ovpn_manage_docker_daemon: true
-ovpn_docker_live_restore: true
-ovpn_docker_log_driver: "json-file"
-ovpn_docker_log_opts:
+xraykeeper_manage_docker_daemon: true
+xraykeeper_docker_live_restore: true
+xraykeeper_docker_log_driver: "json-file"
+xraykeeper_docker_log_opts:
   max-size: "10m"
   max-file: "5"
 
-# Optional OVPN-focused login banner.
-ovpn_manage_motd: true
-ovpn_disable_motd_news: true
+# Optional XrayKeeper-focused login banner.
+xraykeeper_manage_motd: true
+xraykeeper_disable_motd_news: true
 
 # Optional initial stack deployment scaffolding
-ovpn_prepare_base_stack: false
-ovpn_base_stack_compose_filename: "docker-compose.base.yml"
-ovpn_base_bundle_src: ""
-ovpn_agent_image: "alpine:3.25.1"
-ovpn_agent_log_level: "info"
+xraykeeper_prepare_base_stack: false
+xraykeeper_base_stack_compose_filename: "docker-compose.base.yml"
+xraykeeper_base_bundle_src: ""
+xraykeeper_agent_image: "alpine:3.25.1"
+xraykeeper_agent_log_level: "info"
 
 # Xray/runtime defaults (kept in all.yml so bootstrap has required vars even
 # when no dedicated xray inventory group is used)
-ovpn_xray_version: "26.12.22"
-ovpn_xray_image: "ghcr.io/xtls/xray-core:{{ ovpn_xray_version }}"
-ovpn_xray_config_path: "{{ ovpn_deploy_root }}/xray/config.json"
-ovpn_xray_api_port: 10085
-ovpn_xray_inbound_port: 443
+xraykeeper_xray_version: "26.12.22"
+xraykeeper_xray_image: "ghcr.io/xtls/xray-core:{{ xraykeeper_xray_version }}"
+xraykeeper_xray_config_path: "{{ xraykeeper_deploy_root }}/xray/config.json"
+xraykeeper_xray_api_port: 10085
+xraykeeper_xray_inbound_port: 443
 
 # REALITY defaults; override per-host and keep private key in ansible-vault.
-ovpn_reality_private_key: ""
-ovpn_reality_server_name: "www.trip.com"
-ovpn_reality_target: "www.trip.com:443"
-ovpn_reality_short_id: "0123456789abcdef"
-ovpn_xray_bootstrap_uuid: "11111111-1111-1111-1111-111111111111"
-ovpn_xray_bootstrap_email: "bootstrap@example.com"
+xraykeeper_reality_private_key: ""
+xraykeeper_reality_server_name: "www.trip.com"
+xraykeeper_reality_target: "www.trip.com:443"
+xraykeeper_reality_short_id: "0123456789abcdef"
+xraykeeper_xray_bootstrap_uuid: "11111111-1111-1111-1111-111111111111"
+xraykeeper_xray_bootstrap_email: "bootstrap@example.com"
 
 # Common packages
-ovpn_common_packages:
+xraykeeper_common_packages:
   - ca-certificates
   - curl
   - gnupg

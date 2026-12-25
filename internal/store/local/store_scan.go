@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"time"
 
-	"ovpn/internal/model"
+	"xraykeeper/internal/model"
 )
 
 // scanServer scans a single server row into a model.Server.

@@ -35,7 +35,7 @@
 @font-face { font-family: "Overpass Mono Still"; src: local("Courier New"), local("Liberation Mono"); size-adjust: 102.4%; ascent-override: 86%; descent-override: 37.3%; line-gap-override: 0%; }
 
 :root {
-  /* The colours of OVPN Desk and O Tunnel. Green only ever means "working". */
+  /* The colours of XrayKeeper Desk and XrayKeeper Tunnel. Green only ever means "working". */
   --ink: #080c18;
   --night: #0c1222;
   --surface: #111a30;
@@ -110,7 +110,7 @@ main:focus-visible { outline: none; }
 .site-header { position: sticky; top: 0; z-index: 20; background: var(--night); border-bottom: 1px solid transparent; }
 .site-header.is-stuck { border-bottom-color: var(--line); }
 .site-header .wrap { display: flex; align-items: center; justify-content: space-between; gap: 24px; min-height: 72px; }
-.brand { flex: none; display: inline-flex; align-items: center; gap: 12px; font-size: 1.5rem; font-weight: 800; line-height: 1; letter-spacing: 0.06em; text-decoration: none; }
+.brand { flex: none; display: inline-flex; align-items: center; gap: 12px; font-size: 1.375rem; font-weight: 800; line-height: 1; text-decoration: none; }
 .brand svg { width: 26px; height: 30px; }
 .brand span { padding-top: 0.2em; }
 .site-nav { display: flex; align-items: center; gap: 4px; }
@@ -136,7 +136,10 @@ a[href^="https://"]::after { content: "\2060"; padding-left: 0.95em; background:
 .box-u { --u: linear-gradient(#7683a8 0 0) center top / 1px 50% no-repeat; }
 .box-d { --d: linear-gradient(#7683a8 0 0) center bottom / 1px 50% no-repeat; }
 
-@media (max-width: 960px) {
+@media (max-width: 1100px) {
+  .site-nav a { padding-inline: 11px; }
+}
+@media (max-width: 1010px) {
   .site-header .wrap { gap: 12px; }
   .site-header .languages { margin-left: auto; padding-left: 0; border: 0; }
   .js .menu-button { display: inline-flex; align-items: center; min-height: 44px; padding: 4px 16px 0; background: none; border: 2px solid var(--line-strong); border-radius: 8px; }
@@ -146,7 +149,7 @@ a[href^="https://"]::after { content: "\2060"; padding-left: 0.95em; background:
   .js .site-nav a { padding: 12px 14px 8px; font-size: 1.25rem; }
 }
 /* Without scripts there is no menu button: the links take rows of their own. */
-@media (max-width: 960px) {
+@media (max-width: 1010px) {
   html:not(.js) .site-header { position: static; }
   html:not(.js) .site-header .wrap { flex-wrap: wrap; padding-block: 12px 6px; }
   html:not(.js) .site-nav { order: 3; width: 100%; margin: 0 -10px; }
@@ -155,7 +158,8 @@ a[href^="https://"]::after { content: "\2060"; padding-left: 0.95em; background:
 @media (max-width: 520px) {
   .wrap { width: calc(100% - 44px); }
   .site-header .wrap { gap: 8px; }
-  .site-header .brand { gap: 8px; font-size: 1.375rem; }
+  .site-header .brand { gap: 6px; font-size: 1.125rem; }
+  .site-header .brand svg { width: 21px; height: 24px; }
   .languages { gap: 0; }
   .languages a { padding-inline: 5px; font-size: 0.9375rem; }
   .js .menu-button { padding-inline: 11px; }

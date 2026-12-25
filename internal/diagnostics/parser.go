@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"ovpn/internal/model"
+	"xraykeeper/internal/model"
 )
 
 var (

@@ -14,12 +14,12 @@ import (
 	"strings"
 	"sync"
 
-	"ovpn/internal/util"
+	"xraykeeper/internal/util"
 )
 
 const (
 	encryptedFieldPrefix = "enc:v1:"
-	secretKeyEnv         = "OVPN_SECRET_KEY"
+	secretKeyEnv         = "XRAYKEEPER_SECRET_KEY"
 )
 
 var (
@@ -72,7 +72,7 @@ func decryptSensitiveField(value string) (string, error) {
 		return "", err
 	}
 	if !configured {
-		return "", errors.New("sensitive field is encrypted but no key is configured (set OVPN_SECRET_KEY or ~/.ovpn/secret.key)")
+		return "", errors.New("sensitive field is encrypted but no key is configured (set XRAYKEEPER_SECRET_KEY or ~/.xraykeeper/secret.key)")
 	}
 	raw := strings.TrimPrefix(value, encryptedFieldPrefix)
 	payload, err := base64.RawStdEncoding.DecodeString(raw)
@@ -126,7 +126,7 @@ func loadSecretKey() ([]byte, bool, error) {
 	return cachedSecretKey, true, nil
 }
 
-// readRawSecretKey reads the key from OVPN_SECRET_KEY or ~/.ovpn/secret.key, reporting whether one was found.
+// readRawSecretKey reads the key from XRAYKEEPER_SECRET_KEY or ~/.xraykeeper/secret.key, reporting whether one was found.
 func readRawSecretKey() (string, bool, error) {
 	if v := strings.TrimSpace(os.Getenv(secretKeyEnv)); v != "" {
 		return v, true, nil
@@ -170,7 +170,7 @@ func parseSecretKey(raw string) ([]byte, error) {
 // warnMissingSecretKeyOnce logs a one-time warning that sensitive fields are being stored in plaintext.
 func warnMissingSecretKeyOnce() {
 	noKeyWarnOnce.Do(func() {
-		log.Printf("warning: sensitive local DB fields are stored in plaintext; set %s or ~/.ovpn/secret.key to enable AES-GCM field protection", secretKeyEnv)
+		log.Printf("warning: sensitive local DB fields are stored in plaintext; set %s or ~/.xraykeeper/secret.key to enable AES-GCM field protection", secretKeyEnv)
 	})
 }
 

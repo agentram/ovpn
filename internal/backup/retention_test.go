@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"ovpn/internal/deploy"
-	"ovpn/internal/model"
-	"ovpn/internal/ssh"
+	"xraykeeper/internal/deploy"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/ssh"
 )
 
 var retentionNow = time.Date(2026, 6, 15, 12, 0, 0, 0, time.UTC)
@@ -136,9 +136,9 @@ func TestLocalBackupsAreListedAndPrunedByReason(t *testing.T) {
 		return path
 	}
 	// The names of earlier versions, with and without fractions of a second.
-	old := []string{write("ovpn-local-20250101T000001.tgz"), write("ovpn-local-20250102T000001.000000002.tgz")}
-	update := write("ovpn-update-20250103T000001.000000000.tgz")
-	other := []string{write("notes.txt"), write("ovpn-local-copy.tgz"), write("my-ovpn-user-20250103T000001.tgz")}
+	old := []string{write("xraykeeper-local-20250101T000001.tgz"), write("xraykeeper-local-20250102T000001.000000002.tgz")}
+	update := write("xraykeeper-update-20250103T000001.000000000.tgz")
+	other := []string{write("notes.txt"), write("xraykeeper-local-copy.tgz"), write("my-xraykeeper-user-20250103T000001.tgz")}
 	for range 9 {
 		if _, _, err := LocalBackup(data, dir, ReasonUser); err != nil {
 			t.Fatal(err)
@@ -173,26 +173,26 @@ func TestParseRemoteList(t *testing.T) {
 	output := strings.Join([]string{
 		"Container xray Started",
 		"NOW 1781524800",
-		"ARCHIVE 1781500000.1234567890 2048 /opt/ovpn-backups/main-20260615T050640.000000001.tgz",
-		"ARCHIVE 1781510000.0000000000 1024 /opt/ovpn-backups/update.main-20260615T075320.000000001.tgz\r",
-		"ARCHIVE 1781520000.5 10 /opt/ovpn-backups/user.main-20260615T104000.tgz",
+		"ARCHIVE 1781500000.1234567890 2048 /opt/xraykeeper-backups/main-20260615T050640.000000001.tgz",
+		"ARCHIVE 1781510000.0000000000 1024 /opt/xraykeeper-backups/update.main-20260615T075320.000000001.tgz\r",
+		"ARCHIVE 1781520000.5 10 /opt/xraykeeper-backups/user.main-20260615T104000.tgz",
 		// Another server on the same host, files of the operator and names that need quoting.
-		"ARCHIVE 1781520000.5 10 /opt/ovpn-backups/main-2-20260615T104000.tgz",
-		"ARCHIVE 1781520000.5 10 /opt/ovpn-backups/user.main-2-20260615T104000.tgz",
-		"ARCHIVE 1781520000.5 10 /opt/ovpn-backups/main-mine.tgz",
-		"ARCHIVE 1781520000.5 10 /opt/ovpn-backups/main-20260615T104000.tgz;reboot.tgz",
-		"ARCHIVE 1781520000.5 10 /opt/ovpn-backups/a b/main-20260615T104000.tgz",
+		"ARCHIVE 1781520000.5 10 /opt/xraykeeper-backups/main-2-20260615T104000.tgz",
+		"ARCHIVE 1781520000.5 10 /opt/xraykeeper-backups/user.main-2-20260615T104000.tgz",
+		"ARCHIVE 1781520000.5 10 /opt/xraykeeper-backups/main-mine.tgz",
+		"ARCHIVE 1781520000.5 10 /opt/xraykeeper-backups/main-20260615T104000.tgz;reboot.tgz",
+		"ARCHIVE 1781520000.5 10 /opt/xraykeeper-backups/a b/main-20260615T104000.tgz",
 		"ARCHIVE 1781520000.5 10 /etc/main-20260615T104000.tgz",
-		"DRY-RUN ssh ARCHIVE 1 1 /opt/ovpn-backups/main-20260615T104000.tgz",
+		"DRY-RUN ssh ARCHIVE 1 1 /opt/xraykeeper-backups/main-20260615T104000.tgz",
 	}, "\n")
 	archives, now := parseRemoteList(output, "main")
 	if now.Unix() != 1781524800 || len(archives) != 3 {
 		t.Fatalf("now %s, archives %+v", now, archives)
 	}
 	for i, want := range []Archive{
-		{Path: "/opt/ovpn-backups/user.main-20260615T104000.tgz", Reason: ReasonUser, Size: 10},
-		{Path: "/opt/ovpn-backups/update.main-20260615T075320.000000001.tgz", Reason: ReasonUpdate, Size: 1024},
-		{Path: "/opt/ovpn-backups/main-20260615T050640.000000001.tgz", Reason: ReasonUnknown, Size: 2048},
+		{Path: "/opt/xraykeeper-backups/user.main-20260615T104000.tgz", Reason: ReasonUser, Size: 10},
+		{Path: "/opt/xraykeeper-backups/update.main-20260615T075320.000000001.tgz", Reason: ReasonUpdate, Size: 1024},
+		{Path: "/opt/xraykeeper-backups/main-20260615T050640.000000001.tgz", Reason: ReasonUnknown, Size: 2048},
 	} {
 		if got := archives[i]; got.Path != want.Path || got.Reason != want.Reason || got.Size != want.Size {
 			t.Errorf("archive %d is %+v, want %+v", i, got, want)
@@ -221,7 +221,7 @@ func TestArchiveNamesRoundTrip(t *testing.T) {
 				t.Errorf("an earlier version would remove %s", path)
 			}
 		}
-		if old, _ := filepath.Match("ovpn-local-*.tgz", localArchiveName(reason, now)); old {
+		if old, _ := filepath.Match("xraykeeper-local-*.tgz", localArchiveName(reason, now)); old {
 			t.Errorf("an earlier version would remove the local archive for %s", reason)
 		}
 	}
@@ -252,7 +252,7 @@ func TestRemoteBackupAndRestoreRemoveOnlyExpiredArchives(t *testing.T) {
 	listing := fmt.Sprintf("NOW %d\n", retentionNow.Unix())
 	add := func(prefix string, ago time.Duration) string {
 		at := retentionNow.Add(-ago)
-		path := fmt.Sprintf("/opt/ovpn-backups/%smain-%s.tgz", prefix, at.Format("20060102T150405"))
+		path := fmt.Sprintf("/opt/xraykeeper-backups/%smain-%s.tgz", prefix, at.Format("20060102T150405"))
 		listing += fmt.Sprintf("ARCHIVE %d.5 100 %s\n", at.Unix(), path)
 		return path
 	}
@@ -274,7 +274,7 @@ func TestRemoteBackupAndRestoreRemoveOnlyExpiredArchives(t *testing.T) {
 	}
 	runner := &ssh.Runner{}
 	path, err := RemoteBackup(ctx, runner, cfg, server, ReasonUser)
-	if err != nil || !strings.HasPrefix(path, "/opt/ovpn-backups/user.main-") {
+	if err != nil || !strings.HasPrefix(path, "/opt/xraykeeper-backups/user.main-") {
 		t.Fatal(path, err)
 	}
 	if got, want := removed(), fmt.Sprintf("sudo rm -f -- %[1]s %[1]s.sha256 %[2]s %[2]s.sha256", older, oldest); got != want {

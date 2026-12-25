@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"net"
 
-	"ovpn/internal/clientcfg"
+	"xraykeeper/internal/clientcfg"
 
 	_ "github.com/xtls/xray-core/app/dispatcher"
 	_ "github.com/xtls/xray-core/app/log"

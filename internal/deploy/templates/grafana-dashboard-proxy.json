@@ -378,7 +378,7 @@
   "schemaVersion": 39,
   "style": "dark",
   "tags": [
-    "ovpn",
+    "xraykeeper",
     "proxy",
     "haproxy"
   ],
@@ -391,8 +391,8 @@
   },
   "timepicker": {},
   "timezone": "browser",
-  "title": "ovpn Proxy HA Overview",
-  "uid": "ovpn-proxy",
+  "title": "xraykeeper Proxy HA Overview",
+  "uid": "xraykeeper-proxy",
   "version": 1,
   "weekStart": "",
   "description": "Proxy-only dashboard. On regular VPN hosts the HAProxy scrape target is shown as Not proxy and backend panels stay at zero."

@@ -11,14 +11,14 @@ import (
 	"strings"
 	"time"
 
-	"ovpn/internal/backup"
-	"ovpn/internal/deploy"
-	"ovpn/internal/doctor"
-	"ovpn/internal/haproxy"
-	"ovpn/internal/model"
-	"ovpn/internal/ssh"
-	"ovpn/internal/telegrambot"
-	"ovpn/internal/util"
+	"xraykeeper/internal/backup"
+	"xraykeeper/internal/deploy"
+	"xraykeeper/internal/doctor"
+	"xraykeeper/internal/haproxy"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/ssh"
+	"xraykeeper/internal/telegrambot"
+	"xraykeeper/internal/util"
 )
 
 // updateRollbackTimeout bounds the return to the backup after a failed update.
@@ -63,7 +63,7 @@ func (a *App) updateServer(srv model.Server) error {
 	}
 	a.say(srv.Name, "checking before the update")
 	if err := a.updateHealth(srv.Name, 1); err != nil {
-		return fmt.Errorf("%s was not changed: it already has a problem: %w; fix it first, see `ovpn doctor %s`", srv.Name, err, srv.Name)
+		return fmt.Errorf("%s was not changed: it already has a problem: %w; fix it first, see `xraykeeper doctor %s`", srv.Name, err, srv.Name)
 	}
 	pools, err := a.updatePools(srv, u.targetXray)
 	if err != nil {
@@ -100,7 +100,7 @@ func (a *App) updateServer(srv model.Server) error {
 	a.say(srv.Name, "the update failed; returning to the backup")
 	lease := a.ctx
 	if e := a.keepingContext(func() error { return a.rollbackUpdate(lease, srv, before) }); e != nil {
-		return fmt.Errorf("the update of %s failed: %w; the return to the backup failed too: %w; restore it with `ovpn server restore %s --remote-path %s`", srv.Name, err, e, srv.Name, before.archive)
+		return fmt.Errorf("the update of %s failed: %w; the return to the backup failed too: %w; restore it with `xraykeeper server restore %s --remote-path %s`", srv.Name, err, e, srv.Name, before.archive)
 	}
 	a.say(srv.Name, "works again on the previous version")
 	return fmt.Errorf("the update of %s failed and was rolled back: %w", srv.Name, err)
@@ -147,7 +147,7 @@ func (a *App) updateHealth(name string, attempts int) error {
 
 func (a *App) verifyUpdate(srv model.Server, pools []updatePool) error {
 	if err := a.verifyServerOperation(); err != nil {
-		return errors.New("one of Xray and ovpn-agent did not become ready")
+		return errors.New("one of Xray and xraykeeper-agent did not become ready")
 	}
 	if err := a.updateHealth(srv.Name, updateCheckRetries); err != nil {
 		return err
@@ -229,7 +229,7 @@ func (a *App) updatePools(srv model.Server, targetXray string) ([]updatePool, er
 			continue
 		}
 		if !srv.IsProxy() && entryTooOld(*entry, targetXray) {
-			return nil, fmt.Errorf("the entry %s runs Xray %s, which cannot connect to the new one; run `ovpn update apply %s` first", entry.Name, entry.XrayVersion, entry.Name)
+			return nil, fmt.Errorf("the entry %s runs Xray %s, which cannot connect to the new one; run `xraykeeper update apply %s` first", entry.Name, entry.XrayVersion, entry.Name)
 		}
 		backends, err := a.attachedBackendServers(*entry)
 		if err != nil {
@@ -237,7 +237,7 @@ func (a *App) updatePools(srv model.Server, targetXray string) ([]updatePool, er
 		}
 		available, supported, err := a.availableBackends(*entry)
 		if err != nil {
-			return nil, fmt.Errorf("pool entry %s does not report its servers: %w; see `ovpn doctor %s`", entry.Name, err, entry.Name)
+			return nil, fmt.Errorf("pool entry %s does not report its servers: %w; see `xraykeeper doctor %s`", entry.Name, err, entry.Name)
 		}
 		if !supported {
 			a.say(srv.Name, "entry %s does not report its pool yet, so the pool is not checked", entry.Name)
@@ -384,7 +384,7 @@ done; done'`, ssh.LockFile, int(age.Seconds())+1)
 // lease is the context of the operation lock; it ends when the connection is lost.
 func (a *App) rollbackUpdate(lease context.Context, srv model.Server, point updateRestorePoint) (err error) {
 	defer func() {
-		event := telegrambot.NotifyEvent{Event: "restore", Status: "success", Severity: "warning", Source: "ovpn-cli", Message: fmt.Sprintf("server=%s host=%s update rolled back", srv.Name, srv.Host)}
+		event := telegrambot.NotifyEvent{Event: "restore", Status: "success", Severity: "warning", Source: "xraykeeper-cli", Message: fmt.Sprintf("server=%s host=%s update rolled back", srv.Name, srv.Host)}
 		if err != nil {
 			event.Status, event.Severity, event.Message = "failure", "error", err.Error()
 		}

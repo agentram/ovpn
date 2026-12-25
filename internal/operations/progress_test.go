@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"testing"
 
-	"ovpn/internal/progress"
+	"xraykeeper/internal/progress"
 )
 
 type progressBackend struct {

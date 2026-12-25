@@ -4,24 +4,24 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'none'; media-src 'self'; base-uri 'none'; form-action 'none'">
-    <title>OVPN: Xray servers, managed over SSH</title>
+    <title>XrayKeeper: Xray servers, managed over SSH</title>
     <meta name="description" content="Open-source command line and desktop app that install, check and update Xray (VLESS + REALITY) servers over SSH. Local database, failover, monitoring, backups. No web panel.">
-    <link rel="canonical" href="https://agentram.github.io/ovpn/">
-    <link rel="alternate" hreflang="en" href="https://agentram.github.io/ovpn/">
-    <link rel="alternate" hreflang="ru" href="https://agentram.github.io/ovpn/ru/">
-    <link rel="alternate" hreflang="zh-Hans" href="https://agentram.github.io/ovpn/zh/">
-    <link rel="alternate" hreflang="x-default" href="https://agentram.github.io/ovpn/">
+    <link rel="canonical" href="https://agentram.github.io/xraykeeper/">
+    <link rel="alternate" hreflang="en" href="https://agentram.github.io/xraykeeper/">
+    <link rel="alternate" hreflang="ru" href="https://agentram.github.io/xraykeeper/ru/">
+    <link rel="alternate" hreflang="zh-Hans" href="https://agentram.github.io/xraykeeper/zh/">
+    <link rel="alternate" hreflang="x-default" href="https://agentram.github.io/xraykeeper/">
     <meta name="theme-color" content="#0c1222">
     <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
     <link rel="icon" href="assets/icon-48.png" sizes="48x48" type="image/png">
     <link rel="apple-touch-icon" href="assets/icon-180.png">
     <meta property="og:type" content="website">
-    <meta property="og:site_name" content="OVPN">
-    <meta property="og:url" content="https://agentram.github.io/ovpn/">
+    <meta property="og:site_name" content="XrayKeeper">
+    <meta property="og:url" content="https://agentram.github.io/xraykeeper/">
     <meta property="og:locale" content="en_US">
     <meta property="og:title" content="Xray servers, managed over SSH">
     <meta property="og:description" content="Install, check and update your own VPN servers from a command line or a desktop app. Local database, failover, no web panel. Open source.">
-    <meta property="og:image" content="https://agentram.github.io/ovpn/assets/social.png">
+    <meta property="og:image" content="https://agentram.github.io/xraykeeper/assets/social.png">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
     <meta property="og:image:alt" content="A thin green line runs from a phone through a server to three websites.">
@@ -51,7 +51,7 @@
 
     <header class="site-header">
       <div class="wrap">
-        <a class="brand" href="./" aria-label="OVPN, home"><svg aria-hidden="true"><use href="#mark"/></svg><span>OVPN</span></a>
+        <a class="brand" href="./" aria-label="XrayKeeper, home"><svg aria-hidden="true"><use href="#mark"/></svg><span>XrayKeeper</span></a>
         <nav class="languages" aria-label="Language"><a href="./" lang="en" hreflang="en" aria-label="EN – English" aria-current="true">EN</a><a href="ru/" lang="ru" hreflang="ru" aria-label="Рус – Русский">Рус</a><a href="zh/" lang="zh-Hans" hreflang="zh-Hans" aria-label="中文 – 简体中文">中文</a></nav>
         <button class="menu-button" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
         <nav class="site-nav" id="site-nav" aria-label="Main">
@@ -60,7 +60,7 @@
           <a href="doc.html">Docs</a>
           <a href="support/">Support</a>
           <a href="donate/">Donate</a>
-          <a href="https://github.com/agentram/ovpn">GitHub</a>
+          <a href="https://github.com/agentram/xraykeeper">GitHub</a>
         </nav>
       </div>
     </header>
@@ -72,7 +72,7 @@
         <div class="wrap hero-copy">
           <h1>Xray servers, managed over&nbsp;SSH</h1>
           <div class="hero-lede">
-            <p>OVPN installs, checks and updates your own VPN servers from your computer. Servers, users and keys are kept in a local database. There is no web panel and no control server.</p>
+            <p>XrayKeeper installs, checks and updates your own VPN servers from your computer. Servers, users and keys are kept in a local database. There is no web panel and no control server.</p>
             <p class="actions">
               <a class="button primary" href="#quick-start">Quick start</a>
               <a class="button" href="demo/">Try the demo</a>
@@ -84,7 +84,7 @@
           <fieldset class="vpn-switch">
             <legend class="visually-hidden">What the picture shows</legend>
             <label><input type="radio" name="vpn" id="vpn-off" value="off" autocomplete="off" checked><span>Without VPN</span></label>
-            <label><input type="radio" name="vpn" id="vpn-on" value="on" autocomplete="off"><span>With OVPN</span></label>
+            <label><input type="radio" name="vpn" id="vpn-on" value="on" autocomplete="off"><span>With XrayKeeper</span></label>
           </fieldset>
 
           <div class="route" id="route">
@@ -96,7 +96,7 @@
 
             <div class="phone">
               <i class="island" aria-hidden="true"></i>
-              <p class="phone-title">O Tunnel</p>
+              <p class="phone-title">XrayKeeper Tunnel</p>
               <button class="orb" id="orb" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8M7.4 6.6a7.5 7.5 0 1 0 9.2 0"/></svg><span class="both"><span data-off>Connect</span><span data-on>Disconnect</span></span></button>
               <p class="phone-status both"><strong data-off>Not connected</strong><strong data-on>VPN is on</strong></p>
             </div>
@@ -147,9 +147,9 @@
               <svg class="tier-icon" aria-hidden="true"><use href="#i-laptop"/></svg>
               <h3>Your computer</h3>
               <dl>
-                <div><dt><code>~/.ovpn/ovpn.db</code></dt><dd>SQLite: servers, users, keys, quotas, end dates</dd></div>
-                <div><dt><code>ovpn</code></dt><dd>the command line</dd></div>
-                <div><dt>OVPN Desk</dt><dd>the desktop app, on the same database</dd></div>
+                <div><dt><code>~/.xraykeeper/xraykeeper.db</code></dt><dd>SQLite: servers, users, keys, quotas, end dates</dd></div>
+                <div><dt><code>xraykeeper</code></dt><dd>the command line</dd></div>
+                <div><dt>XrayKeeper Desk</dt><dd>the desktop app, on the same database</dd></div>
               </dl>
             </article>
             <p class="wire"><span>SSH, known host keys only</span></p>
@@ -158,7 +158,7 @@
               <h3>Your servers</h3>
               <dl>
                 <div><dt><code>xray</code></dt><dd>the VPN, open to the internet on port 443</dd></div>
-                <div><dt><code>ovpn-agent</code></dt><dd>private; adds and removes users in the running Xray, counts traffic, enforces quotas</dd></div>
+                <div><dt><code>xraykeeper-agent</code></dt><dd>private; adds and removes users in the running Xray, counts traffic, enforces quotas</dd></div>
                 <div><dt>Optional</dt><dd>HAProxy, subscriptions, Prometheus, Grafana, a Telegram bot</dd></div>
               </dl>
             </article>
@@ -168,11 +168,11 @@
               <h3>Your users</h3>
               <dl>
                 <div><dt>VLESS clients</dt><dd>any app with VLESS support</dd></div>
-                <div><dt>O Tunnel</dt><dd>the project’s own app for Android and iOS</dd></div>
+                <div><dt>XrayKeeper Tunnel</dt><dd>the project’s own app for Android and iOS</dd></div>
               </dl>
             </article>
           </div>
-          <p class="fine">The services run in Docker Compose under <code>/opt/ovpn</code>. The open ports are 22 and 443; an XHTTP profile adds its own, and the TLS profile needs port 80 for its certificate. Set a secret key to encrypt the sensitive fields of the database, and back up <code>~/.ovpn</code>. <a href="doc.html?doc=security.md">Security model</a></p>
+          <p class="fine">The services run in Docker Compose under <code>/opt/xraykeeper</code>. The open ports are 22 and 443; an XHTTP profile adds its own, and the TLS profile needs port 80 for its certificate. Set a secret key to encrypt the sensitive fields of the database, and back up <code>~/.xraykeeper</code>. <a href="doc.html?doc=security.md">Security model</a></p>
         </div>
       </section>
 
@@ -180,15 +180,16 @@
         <div class="wrap">
           <div class="section-head">
             <h2>Command line, desktop, phone</h2>
-            <p>The command line and OVPN Desk contain the same engine and use the same database, so you can switch between them at any time.</p>
+            <p>The command line and XrayKeeper Desk contain the same engine and use the same database, so you can switch between them at any time.</p>
           </div>
           <div class="trio">
             <article class="way-cli">
-              <div class="way-picture"><pre class="term" tabindex="0" aria-label="Terminal: sample of the command line"><code><span class="cmd">ovpn doctor frankfurt</span>
+              <div class="way-picture"><pre class="term" tabindex="0" aria-label="Terminal: sample of the command line"><code><span class="cmd">xraykeeper doctor frankfurt</span>
 <span class="out ok">Overall: PASS</span>
-<span class="cmd">ovpn user add --username emma</span>
+<span class="cmd">xraykeeper user add \
+    --username emma</span>
 <span class="out ok">user added: emma</span>
-<span class="cmd">ovpn user link \
+<span class="cmd">xraykeeper user link \
     --server frankfurt \
     --username emma</span></code></pre></div>
               <h3>Command line</h3>
@@ -196,18 +197,18 @@
               <p><a href="demo/#cli">Try the terminal</a></p>
             </article>
             <article class="way-desk">
-              <div class="way-picture"><img src="assets/desk/overview-960.webp" width="960" height="600" alt="OVPN Desk. It says Access works and shows a map from users to four demo servers."></div>
-              <h3>OVPN Desk</h3>
+              <div class="way-picture"><img src="assets/desk/overview-960.webp" width="960" height="600" alt="XrayKeeper Desk. It says Access works and shows a map from users to four demo servers."></div>
+              <h3>XrayKeeper Desk</h3>
               <p>The same operations in a desktop app for macOS, Windows and Linux. It shows the plan, the servers involved and the matching command before it changes anything.</p>
-              <p><a href="demo/#desk">Try OVPN Desk</a></p>
+              <p><a href="demo/#desk">Try XrayKeeper Desk</a></p>
             </article>
             <article class="way-phone">
-              <div class="way-picture"><img src="assets/phone/ios.webp" width="600" height="1245" alt="O Tunnel on an iPhone. It says VPN is on."><img src="assets/phone/android.webp" width="600" height="1231" alt="O Tunnel on an Android phone. It says VPN is on."></div>
-              <h3>O Tunnel</h3>
+              <div class="way-picture"><img src="assets/phone/ios.webp" width="600" height="1245" alt="XrayKeeper Tunnel on an iPhone. It says VPN is on."><img src="assets/phone/android.webp" width="600" height="1231" alt="XrayKeeper Tunnel on an Android phone. It says VPN is on."></div>
+              <h3>XrayKeeper Tunnel</h3>
               <p>A client for iPhone and Android. It takes a QR code, a link or a one-time setup code, and says the VPN is on only after a page has loaded through it. Other VLESS clients work too.</p>
               <p><a href="demo/#phones">Try the phones</a></p>
               <p class="actions downloads" data-download="android" hidden></p>
-              <p><a data-app="android" hidden>O Tunnel for Android on GitHub</a></p>
+              <p><a data-app="android" hidden>XrayKeeper Tunnel for Android on GitHub</a></p>
             </article>
           </div>
         </div>
@@ -245,14 +246,14 @@
           <div class="any-client">
             <div>
               <h3>Your users can keep their VPN app</h3>
-              <p>OVPN creates standard VLESS links and subscriptions. You can use it only to set up and run servers, and connect with any app that supports VLESS.</p>
+              <p>XrayKeeper creates standard VLESS links and subscriptions. You can use it only to set up and run servers, and connect with any app that supports VLESS.</p>
               <p><a href="doc.html?doc=clients.md">Client guide</a></p>
             </div>
             <dl>
               <div><dt>On a phone</dt><dd>Scan the QR code or open the link</dd></div>
               <div><dt>On a computer</dt><dd>Paste the link or the subscription</dd></div>
               <div><dt>All servers at once</dt><dd>One subscription that updates itself</dd></div>
-              <div><dt>O Tunnel</dt><dd>Android and iPhone, the project’s own app</dd></div>
+              <div><dt>XrayKeeper Tunnel</dt><dd>Android and iPhone, the project’s own app</dd></div>
             </dl>
           </div>
         </div>
@@ -276,13 +277,13 @@
                 <div class="map" data-step="1" aria-hidden="true">
                   <span class="node"><svg><use href="#i-laptop"/></svg>Your computer</span><i class="link">SSH</i><span class="node rack-node"><svg><use href="#i-rack"/></svg><b><svg class="flag"><use href="#flag-de"/></svg>frankfurt</b></span><i class="link"></i><span class="node"><svg><use href="#i-phone"/></svg>emma</span>
                 </div>
-                <pre class="term" tabindex="0" aria-label="Terminal: add and install a server"><code><span class="cmd">ovpn server add --name frankfurt \
+                <pre class="term" tabindex="0" aria-label="Terminal: add and install a server"><code><span class="cmd">xraykeeper server add --name frankfurt \
     --host 203.0.113.10 \
     --domain fra.example.com \
     --ssh-user root \
     --ssh-identity ~/.ssh/id_ed25519</span>
 <span class="out">server added: frankfurt (id=1 role=vpn)</span>
-<span class="cmd">ovpn server init frankfurt</span>
+<span class="cmd">xraykeeper server init frankfurt</span>
 <span class="out">country of frankfurt: DE</span>
 <span class="out ok">deploy complete</span></code></pre>
               </figure>
@@ -296,7 +297,7 @@
                 <div class="map" data-step="2" aria-hidden="true">
                   <span class="node"><svg><use href="#i-laptop"/></svg>Your computer</span><i class="link">SSH</i><span class="node rack-node"><svg><use href="#i-rack"/></svg><b><svg class="flag"><use href="#flag-de"/></svg>frankfurt</b></span><i class="link"></i><span class="node"><svg><use href="#i-phone"/></svg>emma</span>
                 </div>
-                <pre class="term" tabindex="0" aria-label="Terminal: check a server"><code><span class="cmd">ovpn doctor frankfurt</span>
+                <pre class="term" tabindex="0" aria-label="Terminal: check a server"><code><span class="cmd">xraykeeper doctor frankfurt</span>
 <span class="out">Server: frankfurt</span>
 <span class="out ok">Overall: PASS</span>
 <span class="out"> </span>
@@ -304,7 +305,7 @@
 <span class="out">[PASS] Docker and Compose availability</span>
 <span class="out">[PASS] Compose stack state</span>
 <span class="out">[PASS] Xray config validation</span>
-<span class="out">[PASS] Xray API and ovpn-agent health</span>
+<span class="out">[PASS] Xray API and xraykeeper-agent health</span>
 <span class="out">[PASS] Disk and filesystem health</span></code></pre>
                 <figcaption>Shortened: the real report adds a message to each line.</figcaption>
               </figure>
@@ -318,7 +319,7 @@
                 <div class="map" data-step="3" aria-hidden="true">
                   <span class="node"><svg><use href="#i-laptop"/></svg>Your computer</span><i class="link">SSH</i><span class="node rack-node"><svg><use href="#i-rack"/></svg><b><svg class="flag"><use href="#flag-de"/></svg>frankfurt</b></span><i class="link"></i><span class="node"><svg><use href="#i-phone"/></svg>emma</span>
                 </div>
-                <pre class="term" tabindex="0" aria-label="Terminal: add a user"><code><span class="cmd">ovpn user add --username emma \
+                <pre class="term" tabindex="0" aria-label="Terminal: add a user"><code><span class="cmd">xraykeeper user add --username emma \
     --expiry 2027-06-30</span>
 <span class="out ok">user added: emma</span></code></pre>
               </figure>
@@ -332,8 +333,8 @@
                 <div class="map" data-step="4" aria-hidden="true">
                   <span class="node"><svg><use href="#i-laptop"/></svg>Your computer</span><i class="link">SSH</i><span class="node rack-node"><svg><use href="#i-rack"/></svg><b><svg class="flag"><use href="#flag-de"/></svg>frankfurt</b></span><i class="link"></i><span class="node"><svg><use href="#i-phone"/></svg>emma</span>
                 </div>
-                <div class="term" translate="no" role="group" aria-label="Terminal: get a link and a QR code">
-                  <code><span class="cmd">ovpn user link --server frankfurt \
+                <div class="term" translate="no" role="group" tabindex="0" aria-label="Terminal: get a link and a QR code">
+                  <code><span class="cmd">xraykeeper user link --server frankfurt \
     --username emma</span>
 <span class="out clip">vless://c041496d-8e1f-4dcb-a057-052e449003fd@fra.example.com:443</span></code>
                   <img class="out" src="assets/qr-demo.svg" width="190" height="209" loading="lazy" alt="Demo QR code, no access">
@@ -368,7 +369,7 @@
         <div class="wrap">
           <div class="section-head">
             <h2>Main commands</h2>
-            <p>All of them start with <code>ovpn</code>. The <a href="doc.html?doc=cli.md">command guide</a> has every flag.</p>
+            <p>All of them start with <code>xraykeeper</code>. The <a href="doc.html?doc=cli.md">command guide</a> has every flag.</p>
           </div>
           <div class="groups">
             <div><h3>Servers</h3><dl>
@@ -379,7 +380,7 @@
               <div><dt><code>update apply</code></dt><dd>update servers one at a time, with a way back</dd></div>
               <div><dt><code>server backup</code></dt><dd>save a remote and a local copy</dd></div>
               <div><dt><code>server set-host</code></dt><dd>move to a new address, keep users and keys</dd></div>
-              <div><dt><code>server cleanup</code></dt><dd>remove OVPN from a server, keep its backups</dd></div>
+              <div><dt><code>server cleanup</code></dt><dd>remove XrayKeeper from a server, keep its backups</dd></div>
             </dl></div>
             <div><h3>Users</h3><dl>
               <div><dt><code>user add</code></dt><dd>create a user on every server</dd></div>
@@ -407,13 +408,13 @@
       <section class="desk" id="desk">
         <div class="wrap">
           <div class="section-head">
-            <h2>OVPN Desk</h2>
+            <h2>XrayKeeper Desk</h2>
             <p>The desktop app covers daily work: servers, users, access, backups and checks. It runs on your computer and needs nothing extra on the servers.</p>
           </div>
 
           <div class="film">
             <div class="film-frame">
-              <video id="film" muted playsinline preload="none" width="1440" height="900" poster="assets/desk/add-person.webp" aria-label="Screen recording of OVPN Desk: a user is added on four demo servers, then their QR code appears. No sound.">
+              <video id="film" muted playsinline preload="none" width="1440" height="900" poster="assets/desk/add-person.webp" aria-label="Screen recording of XrayKeeper Desk: a user is added on four demo servers, then their QR code appears. No sound.">
                 <source src="assets/desk/add-person.mp4" type="video/mp4">
                 <source src="assets/desk/add-person.webm" type="video/webm">
               </video>
@@ -429,8 +430,8 @@
 
           <div class="get-app">
             <p class="actions downloads" data-download="desk" hidden></p>
-            <p class="fine">The packages are not signed or notarized, so your system warns you. <a href="https://github.com/agentram/ovpn-desktop-manager/blob/main/docs/install.md#download">How to check and open them</a></p>
-            <p class="actions"><a class="button primary" href="demo/#desk">Try OVPN Desk in the browser</a><a class="button" data-app="desk" hidden>Source code of OVPN Desk</a></p>
+            <p class="fine">The packages are not signed or notarized, so your system warns you. <a href="https://github.com/agentram/xraykeeper-desk/blob/main/docs/install.md#download">How to check and open them</a></p>
+            <p class="actions"><a class="button primary" href="demo/#desk">Try XrayKeeper Desk in the browser</a><a class="button" data-app="desk" hidden>Source code of XrayKeeper Desk</a></p>
           </div>
         </div>
       </section>
@@ -469,17 +470,17 @@
             <p>REALITY on port 443 is the default. If a provider blocks it, switch on another profile: XHTTP uses a port of its own and runs next to it, TLS takes its place.</p>
           </div>
           <div class="profile-how">
-            <pre class="term" tabindex="0" aria-label="Terminal: switch on another profile"><code><span class="cmd">ovpn server profile enable \
+            <pre class="term" tabindex="0" aria-label="Terminal: switch on another profile"><code><span class="cmd">xraykeeper server profile enable \
     frankfurt vless-xhttp-vlessenc</span>
 <span class="out">enabled profile vless-xhttp-vlessenc</span>
-<span class="cmd">ovpn deploy frankfurt</span>
+<span class="cmd">xraykeeper deploy frankfurt</span>
 <span class="out">deploy complete</span></code></pre>
             <p>Two commands, once the port is open in the firewall. Subscriptions pick the new profile up by themselves, and REALITY keeps working for everybody else. Test it with a few users first: no profile gets through every filter.</p>
           </div>
           <ul class="profile-list">
             <li><h3>REALITY</h3><p class="profile-id"><code>vless-reality-tcp-vision</code> <span>443/tcp</span></p><p>VLESS over TCP with Vision. Borrows the TLS handshake of an ordinary website. The widest client support.</p><p class="tested">Tested with Xray, sing-box and Mihomo</p></li>
             <li><h3>TLS on your domain</h3><p class="profile-id"><code>vless-tcp-tls-selfsni-web</code> <span>443/tcp</span></p><p>A real certificate for your domain; other visitors get an ordinary web page. Takes the place of REALITY on port 443.</p><p class="tested">Tested with Xray, sing-box and Mihomo</p></li>
-            <li><h3>XHTTP, encrypted</h3><p class="profile-id"><code>vless-xhttp-vlessenc</code> <span>13180/tcp</span></p><p>VLESS Encryption with ML-KEM-768 and X25519, a key exchange that also holds against quantum computers.</p><p class="tested">Tested with Xray; works in O Tunnel and Mihomo</p></li>
+            <li><h3>XHTTP, encrypted</h3><p class="profile-id"><code>vless-xhttp-vlessenc</code> <span>13180/tcp</span></p><p>VLESS Encryption with ML-KEM-768 and X25519, a key exchange that also holds against quantum computers.</p><p class="tested">Tested with Xray; works in XrayKeeper Tunnel and Mihomo</p></li>
             <li><h3>XHTTP, plain</h3><p class="profile-id"><code>vless-xhttp-plain</code> <span>13179/tcp</span></p><p>No transport encryption; only HTTPS inside protects the content. The last resort for a difficult network.</p><p class="tested">Tested with Xray; other clients vary</p></li>
           </ul>
           <p class="fine">Per server you set the Xray version, the REALITY target and name, and the oldest client version it accepts. <a href="doc.html?doc=transports.md">Connection profiles</a></p>
@@ -495,13 +496,13 @@
               <button role="tab" id="way-qr" aria-controls="panel-qr" aria-selected="true" type="button"><strong>QR code</strong><span>One profile, scanned from your screen</span></button>
               <button role="tab" id="way-link" aria-controls="panel-link" aria-selected="false" tabindex="-1" type="button"><strong>Link</strong><span>The same profile as text</span></button>
               <button role="tab" id="way-sub" aria-controls="panel-sub" aria-selected="false" tabindex="-1" type="button"><strong>Subscription</strong><span>All servers, updated by itself</span></button>
-              <button role="tab" id="way-code" aria-controls="panel-code" aria-selected="false" tabindex="-1" type="button"><strong>Setup code</strong><span>For one phone, with O Tunnel</span></button>
+              <button role="tab" id="way-code" aria-controls="panel-code" aria-selected="false" tabindex="-1" type="button"><strong>Setup code</strong><span>For one phone, with XrayKeeper Tunnel</span></button>
             </div>
           </div>
           <div class="handover">
             <div role="tabpanel" id="panel-qr" aria-labelledby="way-qr" tabindex="0">
               <img src="assets/qr-demo.svg" width="300" height="329" loading="lazy" alt="Demo QR code, no access">
-              <p><code>ovpn user link</code> prints it in the terminal, and Desk shows it in a window. This one is a demo and opens a short note.</p>
+              <p><code>xraykeeper user link</code> prints it in the terminal, and Desk shows it in a window. This one is a demo and opens a short note.</p>
             </div>
             <div role="tabpanel" id="panel-link" aria-labelledby="way-link" tabindex="0" hidden>
               <div class="chat"><p class="mono" translate="no">vless://c041496d-8e1f…@fra.example.com:443</p></div>
@@ -518,7 +519,7 @@
             </div>
             <div role="tabpanel" id="panel-code" aria-labelledby="way-code" tabindex="0" hidden>
               <div class="chat"><p class="mono" translate="no">OT1:…</p></div>
-              <p>A code sets up one phone and expires after 30 minutes unless you choose longer. It works only in O Tunnel. Later changes reach the phone by themselves.</p>
+              <p>A code sets up one phone and expires after 30 minutes unless you choose longer. It works only in XrayKeeper Tunnel. Later changes reach the phone by themselves.</p>
             </div>
           </div>
         </div>
@@ -528,12 +529,12 @@
         <div class="wrap">
           <h2>Running it</h2>
           <dl class="duties">
-            <div><dt><b class="lamp" aria-hidden="true"></b>Host setup</dt><dd>Ansible playbooks prepare Debian or Ubuntu: Docker, SSH with keys only, ufw, fail2ban, automatic security updates of the system, limits for logs. Automatic reboots are off by default. <a href="https://github.com/agentram/ovpn/blob/main/README.ansible.md">Ansible guide</a></dd></div>
+            <div><dt><b class="lamp" aria-hidden="true"></b>Host setup</dt><dd>Ansible playbooks prepare Debian or Ubuntu: Docker, SSH with keys only, ufw, fail2ban, automatic security updates of the system, limits for logs. Automatic reboots are off by default. <a href="https://github.com/agentram/xraykeeper/blob/main/README.ansible.md">Ansible guide</a></dd></div>
             <div><dt><b class="lamp" aria-hidden="true"></b>Quotas</dt><dd>300 GB per user and server in any 30 days unless you set another number. The agent blocks a user who is over the limit. An end date closes the access by itself.</dd></div>
             <div><dt><b class="lamp" aria-hidden="true"></b>Checks</dt><dd><code>user probe</code> sends an HTTPS request through a user’s REALITY or TLS access, the way a client does. Automatic checks repeat it from your computer. <a href="doc.html?doc=probes.md">Traffic probes</a></dd></div>
             <div><dt><b class="lamp" aria-hidden="true"></b>Monitoring</dt><dd>Prometheus, Grafana and Alertmanager with alerts in Telegram. Optional, not open to the internet, and tuned for hosts with 1 GB of memory. <a href="doc.html?doc=monitoring.md">Monitoring guide</a></dd></div>
             <div><dt><b class="lamp" aria-hidden="true"></b>Backups</dt><dd><code>server backup</code> copies a server to the server itself and to your computer. The latest copies stay, one for each day of a week and one from before the last update. <code>server restore</code> puts one back. Desk makes a backup before it changes a server.</dd></div>
-            <div><dt><b class="lamp" aria-hidden="true"></b>Updates</dt><dd>A release about once a month brings current versions of Xray, the container images and the libraries. Fixes for security problems on an open port come sooner. <code>ovpn update</code> shows which servers are behind. A server changes only when you run <code>update apply</code> or <code>deploy</code>: servers go one at a time, and a failed update returns to the backup. Every change to the code is scanned with govulncheck, Trivy and gitleaks. <a href="https://github.com/agentram/ovpn/releases">Releases</a></dd></div>
+            <div><dt><b class="lamp" aria-hidden="true"></b>Updates</dt><dd>A release about once a month brings current versions of Xray, the container images and the libraries. Fixes for security problems on an open port come sooner. <code>xraykeeper update</code> shows which servers are behind. A server changes only when you run <code>update apply</code> or <code>deploy</code>: servers go one at a time, and a failed update returns to the backup. Every change to the code is scanned with govulncheck, Trivy and gitleaks. <a href="https://github.com/agentram/xraykeeper/releases">Releases</a></dd></div>
             <div><dt><b class="lamp" aria-hidden="true"></b>Tests</dt><dd>More than 700 Go tests. Docker tests connect real client cores, and take servers of a pool away and bring them back. <a href="doc.html?doc=testing.md">Testing</a></dd></div>
           </dl>
         </div>
@@ -548,7 +549,7 @@
               <li>The programs are not signed by Apple or Microsoft, so the system may ask before it opens them.</li>
               <li>The entry server of a pool has no standby.</li>
               <li>There is no speed limit per user.</li>
-              <li>The state is on one computer. Without a backup of <code>~/.ovpn</code> you lose control of the servers, though they keep running.</li>
+              <li>The state is on one computer. Without a backup of <code>~/.xraykeeper</code> you lose control of the servers, though they keep running.</li>
             </ul></dd></div>
           </dl>
         </div>
@@ -564,33 +565,33 @@
               <li><strong>A domain name</strong> that points to it. No domain yet? Use the IP address of the server in its place for a first try.</li>
               <li><strong>A computer</strong> with macOS, Linux or Windows.</li>
             </ul>
-            <p>Connect to the server once with <code>ssh</code> first and check its host key: OVPN refuses a server it does not know. For production, prepare the host with the <a href="https://github.com/agentram/ovpn/blob/main/README.ansible.md">Ansible playbooks</a>.</p>
+            <p>Connect to the server once with <code>ssh</code> first and check its host key: XrayKeeper refuses a server it does not know. For production, prepare the host with the <a href="https://github.com/agentram/xraykeeper/blob/main/README.ansible.md">Ansible playbooks</a>.</p>
             <p class="actions downloads" data-download="core" hidden></p>
           </div>
           <ol class="commands">
             <li>
               <h3>Get the command line</h3>
-              <div class="copy"><pre tabindex="0"><code>mkdir -p ovpn-cli &amp;&amp; cd ovpn-cli
-curl -fL https://github.com/agentram/ovpn/releases/latest/download/ovpn-macos-arm64.tar.gz | tar -xz
-./ovpn version</code></pre></div>
+              <div class="copy"><pre tabindex="0"><code>mkdir -p xraykeeper-cli &amp;&amp; cd xraykeeper-cli
+curl -fL https://github.com/agentram/xraykeeper/releases/latest/download/xraykeeper-macos-arm64.tar.gz | tar -xz
+./xraykeeper version</code></pre></div>
               <p>This is for a Mac with Apple silicon. For another computer take the file from the buttons and unpack it. In PowerShell on Windows, write the commands below on one line without <code>\</code>. You can also <a href="doc.html?doc=upgrades.md#build-from-source">build it from source</a>.</p>
             </li>
             <li>
               <h3>Install the server</h3>
-              <div class="copy"><pre tabindex="0"><code>./ovpn server add \
+              <div class="copy"><pre tabindex="0"><code>./xraykeeper server add \
   --name &lt;server&gt; \
   --host &lt;server-ip&gt; \
   --domain &lt;domain&gt; \
   --ssh-user root \
   --ssh-port 22 \
   --ssh-identity &lt;ssh-private-key&gt;
-./ovpn server init &lt;server&gt;
-./ovpn doctor &lt;server&gt;</code></pre></div>
+./xraykeeper server init &lt;server&gt;
+./xraykeeper doctor &lt;server&gt;</code></pre></div>
             </li>
             <li>
               <h3>Add a user</h3>
-              <div class="copy"><pre tabindex="0"><code>./ovpn user add --username &lt;user&gt;
-./ovpn user link \
+              <div class="copy"><pre tabindex="0"><code>./xraykeeper user add --username &lt;user&gt;
+./xraykeeper user link \
   --server &lt;server&gt; \
   --username &lt;user&gt;</code></pre></div>
             </li>
@@ -606,7 +607,7 @@ curl -fL https://github.com/agentram/ovpn/releases/latest/download/ovpn-macos-ar
         <div class="wrap">
           <h2>Questions</h2>
           <div class="answers">
-            <details><summary>Is this OpenVPN?</summary><p>No, only the name is close. OVPN runs Xray with the VLESS protocol. OpenVPN clients and <code>.ovpn</code> files do not work with it.</p></details>
+            <details><summary>Is this OpenVPN?</summary><p>No. XrayKeeper runs Xray with the VLESS protocol. OpenVPN clients and <code>.ovpn</code> files do not work with it.</p></details>
             <details><summary>What does the server record about users?</summary><p>Traffic totals, who is connected, and connection counts that help with support. Statistics do not store page addresses or content, and the counts can be switched off. The <a href="doc.html?doc=monitoring.md#connection-diagnostics">monitoring guide</a> lists what is kept.</p></details>
             <details><summary>What is blocked by default?</summary><p>BitTorrent, public trackers, and connections to bare IPv6 addresses. The <a href="doc.html?doc=security.md">security model</a> explains why and how to change it.</p></details>
             <details><summary>Does it contact any service of the project?</summary><p>No. There is no account and no telemetry. A server asks a public service which country its own address is in, to show a flag; <code>server set-country</code> turns that off.</p></details>
@@ -620,7 +621,7 @@ curl -fL https://github.com/agentram/ovpn/releases/latest/download/ovpn-macos-ar
         <div class="wrap">
           <h2>Support the project</h2>
           <div>
-            <p>OVPN is a small open-source project without a paid plan, and this site does not track you. Donations help pay for its upkeep.</p>
+            <p>XrayKeeper is a small open-source project without a paid plan, and this site does not track you. Donations help pay for its upkeep.</p>
             <p class="actions"><a class="button" href="donate/">Donate with crypto</a><a class="button" href="https://x.com/OVPN_project">Follow on X</a></p>
           </div>
         </div>
@@ -648,10 +649,10 @@ curl -fL https://github.com/agentram/ovpn/releases/latest/download/ovpn-macos-ar
               <li><a href="doc.html?doc=security.md">Security model</a></li>
             </ul></div>
             <div><h3>For contributors</h3><ul>
-              <li><a href="https://github.com/agentram/ovpn/blob/main/CONTRIBUTING.md">Contributing</a></li>
+              <li><a href="https://github.com/agentram/xraykeeper/blob/main/CONTRIBUTING.md">Contributing</a></li>
               <li><a href="doc.html?doc=testing.md">Testing</a></li>
               <li><a href="doc.html?doc=ci.md">Build and release</a></li>
-              <li><a href="https://github.com/agentram/ovpn/releases">Releases</a></li>
+              <li><a href="https://github.com/agentram/xraykeeper/releases">Releases</a></li>
             </ul></div>
           </div>
         </div>
@@ -660,8 +661,8 @@ curl -fL https://github.com/agentram/ovpn/releases/latest/download/ovpn-macos-ar
 
     <footer class="site-footer">
       <div class="wrap">
-        <p>OVPN is open source under the <a href="https://github.com/agentram/ovpn/blob/main/LICENSE">Apache License 2.0</a>.</p>
-        <nav aria-label="Footer"><a href="demo/">Demo</a><a href="doc.html">Docs</a><a href="support/">Support</a><a href="donate/">Donate</a><a href="https://github.com/agentram/ovpn">GitHub</a><a href="https://x.com/OVPN_project">X</a></nav>
+        <p>XrayKeeper is open source under the <a href="https://github.com/agentram/xraykeeper/blob/main/LICENSE">Apache License 2.0</a>.</p>
+        <nav aria-label="Footer"><a href="demo/">Demo</a><a href="doc.html">Docs</a><a href="support/">Support</a><a href="donate/">Donate</a><a href="https://github.com/agentram/xraykeeper">GitHub</a><a href="https://x.com/OVPN_project">X</a></nav>
       </div>
     </footer>
   </body>

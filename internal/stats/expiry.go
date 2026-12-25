@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"ovpn/internal/model"
-	"ovpn/internal/store/remote"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/store/remote"
 )
 
 // ExpiryEnforcer applies mirrored user expiry state to live runtime membership.

@@ -1,29 +1,29 @@
 # Development guide
 
-How OVPN Core is built, for people who change its code. To install and run a server, start with the [README](README.md).
+How XrayKeeper Core is built, for people who change its code. To install and run a server, start with the [README](README.md).
 
 ## Architecture summary
 
-`ovpn` is a local Go CLI control plane for Xray (`VLESS + REALITY`) servers.
+`xraykeeper` is a local Go CLI control plane for Xray (`VLESS + REALITY`) servers.
 
 Core model:
 
-- local desired state: SQLite in `~/.ovpn/ovpn.db`
-- remote runtime: Docker Compose in `/opt/ovpn`
+- local desired state: SQLite in `~/.xraykeeper/xraykeeper.db`
+- remote runtime: Docker Compose in `/opt/xraykeeper`
 - control channel: SSH/SCP only
-- runtime sidecar: `ovpn-agent` for health, stats, quota, and runtime operations
-- optional monitoring stack: Prometheus, Alertmanager, Grafana, node_exporter, cAdvisor, `ovpn-telegram-bot`
+- runtime sidecar: `xraykeeper-agent` for health, stats, quota, and runtime operations
+- optional monitoring stack: Prometheus, Alertmanager, Grafana, node_exporter, cAdvisor, `xraykeeper-telegram-bot`
 
 ```mermaid
 flowchart LR
   subgraph local["Operator's computer"]
-    cli["ovpn CLI<br/>cmd/ovpn"]
-    db[("SQLite<br/>~/.ovpn/ovpn.db")]
+    cli["xraykeeper CLI<br/>cmd/xraykeeper"]
+    db[("SQLite<br/>~/.xraykeeper/xraykeeper.db")]
     ansible["Ansible<br/>optional host setup"]
   end
-  subgraph host["VPN host: Docker Compose in /opt/ovpn"]
+  subgraph host["VPN host: Docker Compose in /opt/xraykeeper"]
     xray["Xray<br/>443/tcp"]
-    agent["ovpn-agent<br/>loopback only"]
+    agent["xraykeeper-agent<br/>loopback only"]
     monitoring["Monitoring<br/>optional"]
   end
   clients["Clients"]
@@ -40,23 +40,23 @@ An optional entry server adds HAProxy in front of several VPN hosts. See [high a
 ## Responsibility split
 
 - `ansible/`: host bootstrap and security baseline
-- `cmd/ovpn` + `internal/cli`: runtime lifecycle and operator workflows
-- `cmd/ovpn-agent`: runtime API and metrics collector
-- `cmd/ovpn-telegram-bot`: monitoring and operator audit interface
+- `cmd/xraykeeper` + `internal/cli`: runtime lifecycle and operator workflows
+- `cmd/xraykeeper-agent`: runtime API and metrics collector
+- `cmd/xraykeeper-telegram-bot`: monitoring and operator audit interface
 
 ## Repository map
 
 ```text
-cmd/ovpn, cmd/ovpn-agent, cmd/ovpn-telegram-bot   programs
-internal/cli                                      commands
-internal/deploy, ssh, backup, doctor              work on a server
-internal/xraycfg, xrayapi, haproxy, ha            Xray and HAProxy configuration
-internal/model, store, stats, subscription        users, state, quotas, subscriptions
-internal/machine, operations, deskmonitor         protocol and background work for Desk
-internal/probe, observation, integrations         connection checks
-ansible/                                          optional host setup
-docs/                                             documentation and the project site
-tests/                                            end-to-end and CI checks
+cmd/xraykeeper, cmd/xraykeeper-agent, cmd/xraykeeper-telegram-bot   programs
+internal/cli                                                        commands
+internal/deploy, ssh, backup, doctor                                work on a server
+internal/xraycfg, xrayapi, haproxy, ha                              Xray and HAProxy configuration
+internal/model, store, stats, subscription                          users, state, quotas, subscriptions
+internal/machine, operations, deskmonitor                           protocol and background work for Desk
+internal/probe, observation, integrations                           connection checks
+ansible/                                                            optional host setup
+docs/                                                               documentation and the project site
+tests/                                                              end-to-end and CI checks
 ```
 
 Runtime image defaults are centralized in `internal/defaults/images.go`.
@@ -67,15 +67,15 @@ Example env files are checked against that source in tests.
 Base runtime:
 
 - `xray` (public `443/tcp`)
-- `ovpn-agent` (loopback host bind only)
+- `xraykeeper-agent` (loopback host bind only)
 
 Monitoring runtime is separate (`docker-compose.monitoring.yml`) and optional.
 
 Security-sensitive defaults:
 
 - Xray API is internal-only.
-- `ovpn-agent` host endpoint is loopback-bound.
-- `ovpn-telegram-bot` defaults to owner-only access for sensitive actions.
+- `xraykeeper-agent` host endpoint is loopback-bound.
+- `xraykeeper-telegram-bot` defaults to owner-only access for sensitive actions.
 - structured logging redacts secret-like key/value payloads and `vless://` links.
 - backup retention is automatic.
 
@@ -94,7 +94,7 @@ Security-sensitive defaults:
 - SSH execution path and host-key behavior
 - runtime/config consistency between DB, render, and deploy
 - rolling 30d quota behavior and unblock flows
-- `ovpn-agent` HTTP API compatibility
+- `xraykeeper-agent` HTTP API compatibility
 - cleanup boundary: runtime cleanup must not remove host-level policy or packages
 
 ## Validation commands
@@ -111,11 +111,11 @@ ANSIBLE_CONFIG=ansible.cfg ansible-playbook -i inventories/example/hosts.yml pla
 
 ## Embedded runtime files
 
-`make build` puts the Linux `ovpn-agent` and `ovpn-telegram-bot` binaries inside the `ovpn` executable. After the build, `ovpn` needs neither Go nor the source folder. Set `OVPN_REPO_ROOT` only for a development build without these files, or to deploy to an architecture that is not embedded:
+`make build` puts the Linux `xraykeeper-agent` and `xraykeeper-telegram-bot` binaries inside the `xraykeeper` executable. After the build, `xraykeeper` needs neither Go nor the source folder. Set `XRAYKEEPER_REPO_ROOT` only for a development build without these files, or to deploy to an architecture that is not embedded:
 
 ```bash
-export OVPN_REPO_ROOT=/absolute/path/to/ovpn
-ovpn deploy <server>
+export XRAYKEEPER_REPO_ROOT=/absolute/path/to/xraykeeper
+xraykeeper deploy <server>
 ```
 
 ## Documentation

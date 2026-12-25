@@ -10,9 +10,9 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"ovpn/internal/doctor"
-	"ovpn/internal/model"
-	"ovpn/internal/ssh"
+	"xraykeeper/internal/doctor"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/ssh"
 )
 
 type doctorOptions struct {
@@ -73,7 +73,7 @@ func (a *App) runDoctor(serverName string, opts doctorOptions) (doctor.Report, e
 			Status:  doctor.StatusFail,
 			Message: "server not found in local state",
 			Details: []string{err.Error()},
-			Hint:    "Run `ovpn server list` and register the server with `ovpn server add` if missing.",
+			Hint:    "Run `xraykeeper server list` and register the server with `xraykeeper server add` if missing.",
 		})
 		addRemoteSkips(&report, true)
 		report.Finalize()
@@ -208,13 +208,13 @@ func (a *App) checkProxyTopology(srv model.Server) doctor.Check {
 		check.Status = doctor.StatusFail
 		check.Message = "proxy backend attachments could not be read"
 		check.Details = []string{err.Error()}
-		check.Hint = "Use `ovpn server backend list --proxy <server>` and repair local state."
+		check.Hint = "Use `xraykeeper server backend list --proxy <server>` and repair local state."
 		return check
 	}
 	if len(backends) == 0 {
 		check.Status = doctor.StatusFail
 		check.Message = "proxy has no attached backends"
-		check.Hint = "Attach at least one vpn backend with `ovpn server backend attach --proxy <proxy> --backend <vpn>`."
+		check.Hint = "Attach at least one vpn backend with `xraykeeper server backend attach --proxy <proxy> --backend <vpn>`."
 		return check
 	}
 	if err := a.ensureVPNBackendsCompatible(backends); err != nil {
@@ -238,14 +238,14 @@ func (a *App) checkProxyTopology(srv model.Server) doctor.Check {
 		check.Status = doctor.StatusFail
 		check.Message = "proxy geodata assets are missing or unreadable"
 		check.Details = append(check.Details, err.Error())
-		check.Hint = "Run `ovpn config validate --server <proxy>` or deploy the proxy to refresh geodata assets."
+		check.Hint = "Run `xraykeeper config validate --server <proxy>` or deploy the proxy to refresh geodata assets."
 		return check
 	}
 	check.Details = append(check.Details, geodataDetails...)
 	if geodataStale {
 		check.Status = doctor.StatusWarn
 		check.Message = "proxy topology is coherent but geodata assets are stale"
-		check.Hint = "Re-run proxy deploy or `ovpn config validate --server <proxy>` to refresh geodata assets."
+		check.Hint = "Re-run proxy deploy or `xraykeeper config validate --server <proxy>` to refresh geodata assets."
 	}
 	return check
 }
@@ -298,7 +298,7 @@ func checkLocalConfig(srv model.Server) doctor.Check {
 		check.Details = append(check.Details, "reality_min_client_version="+minimum)
 	}
 	if srv.IsTransportProfileEnabled(model.TransportProfilePlainXHTTP) && !srv.IsTransportProfileEnabled(model.TransportProfileVLESSEncXHTTP) {
-		warns = append(warns, "vless-xhttp-plain is not encrypted and newer apps refuse it, except O Tunnel; "+model.PlainXHTTPReplacement(srv))
+		warns = append(warns, "vless-xhttp-plain is not encrypted and newer apps refuse it, except XrayKeeper Tunnel; "+model.PlainXHTTPReplacement(srv))
 	}
 	if isFloatingXrayTag(srv.XrayVersion) {
 		warns = append(warns, "xray_version uses a floating tag; pin an explicit version")

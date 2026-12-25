@@ -56,13 +56,13 @@
       },
       "targets": [
         {
-          "expr": "count(ovpn_agent_user_total_traffic_bytes{direction=\"total\",email=~\"$user\"})",
+          "expr": "count(xraykeeper_agent_user_total_traffic_bytes{direction=\"total\",email=~\"$user\"})",
           "refId": "A"
         }
       ],
       "title": "Users Seen",
       "type": "stat",
-      "description": "Current number of users exported by ovpn-agent for this local server."
+      "description": "Current number of users exported by xraykeeper-agent for this local server."
     },
     {
       "datasource": {
@@ -99,7 +99,7 @@
       },
       "targets": [
         {
-          "expr": "sum(ovpn_agent_user_quota_enabled{email=~\"$user\"})",
+          "expr": "sum(xraykeeper_agent_user_quota_enabled{email=~\"$user\"})",
           "refId": "A"
         }
       ],
@@ -159,7 +159,7 @@
       },
       "targets": [
         {
-          "expr": "sum(ovpn_agent_user_quota_blocked{email=~\"$user\"})",
+          "expr": "sum(xraykeeper_agent_user_quota_blocked{email=~\"$user\"})",
           "refId": "A"
         }
       ],
@@ -202,7 +202,7 @@
       },
       "targets": [
         {
-          "expr": "sum(ovpn_agent_user_total_traffic_bytes{direction=\"total\",email=~\"$user\"})",
+          "expr": "sum(xraykeeper_agent_user_total_traffic_bytes{direction=\"total\",email=~\"$user\"})",
           "refId": "A"
         }
       ],
@@ -246,7 +246,7 @@
       },
       "targets": [
         {
-          "expr": "avg(ovpn_agent_user_quota_percent{email=~\"$user\"})",
+          "expr": "avg(xraykeeper_agent_user_quota_percent{email=~\"$user\"})",
           "refId": "A"
         }
       ],
@@ -290,7 +290,7 @@
       },
       "targets": [
         {
-          "expr": "max(ovpn_agent_user_quota_percent{email=~\"$user\"})",
+          "expr": "max(xraykeeper_agent_user_quota_percent{email=~\"$user\"})",
           "refId": "A"
         }
       ],
@@ -332,7 +332,7 @@
       },
       "targets": [
         {
-          "expr": "topk(20, ovpn_agent_user_total_traffic_bytes{direction=\"total\",email=~\"$user\"})",
+          "expr": "topk(20, xraykeeper_agent_user_total_traffic_bytes{direction=\"total\",email=~\"$user\"})",
           "legendFormat": "{{email}}",
           "refId": "A"
         }
@@ -393,7 +393,7 @@
       },
       "targets": [
         {
-          "expr": "sort_desc(ovpn_agent_user_quota_percent{email=~\"$user\"})",
+          "expr": "sort_desc(xraykeeper_agent_user_quota_percent{email=~\"$user\"})",
           "legendFormat": "{{email}}",
           "refId": "A"
         }
@@ -458,7 +458,7 @@
       },
       "targets": [
         {
-          "expr": "sort_desc(ovpn_agent_user_total_traffic_bytes{direction=\"total\",email=~\"$user\"})",
+          "expr": "sort_desc(xraykeeper_agent_user_total_traffic_bytes{direction=\"total\",email=~\"$user\"})",
           "format": "table",
           "instant": true,
           "legendFormat": "{{email}}",
@@ -525,7 +525,7 @@
       },
       "targets": [
         {
-          "expr": "sort_desc(ovpn_agent_user_window_30d_usage_bytes{email=~\"$user\"})",
+          "expr": "sort_desc(xraykeeper_agent_user_window_30d_usage_bytes{email=~\"$user\"})",
           "format": "table",
           "instant": true,
           "legendFormat": "{{email}}",
@@ -592,7 +592,7 @@
       },
       "targets": [
         {
-          "expr": "sort_desc(ovpn_agent_user_window_30d_quota_bytes{email=~\"$user\"})",
+          "expr": "sort_desc(xraykeeper_agent_user_window_30d_quota_bytes{email=~\"$user\"})",
           "format": "table",
           "instant": true,
           "legendFormat": "{{email}}",
@@ -677,7 +677,7 @@
       },
       "targets": [
         {
-          "expr": "sort_desc(ovpn_agent_user_quota_percent{email=~\"$user\"})",
+          "expr": "sort_desc(xraykeeper_agent_user_quota_percent{email=~\"$user\"})",
           "format": "table",
           "instant": true,
           "legendFormat": "{{email}}",
@@ -731,7 +731,7 @@
       },
       "targets": [
         {
-          "expr": "sort_desc(ovpn_agent_user_quota_blocked{email=~\"$user\"})",
+          "expr": "sort_desc(xraykeeper_agent_user_quota_blocked{email=~\"$user\"})",
           "format": "table",
           "instant": true,
           "legendFormat": "{{email}}",
@@ -811,7 +811,7 @@
       },
       "targets": [
         {
-          "expr": "sort_desc(ovpn_agent_user_quota_enabled{email=~\"$user\"})",
+          "expr": "sort_desc(xraykeeper_agent_user_quota_enabled{email=~\"$user\"})",
           "format": "table",
           "instant": true,
           "legendFormat": "{{email}}",
@@ -875,17 +875,17 @@
       },
       "targets": [
         {
-          "expr": "max(ovpn_agent_quota_blocked_users)",
+          "expr": "max(xraykeeper_agent_quota_blocked_users)",
           "legendFormat": "blocked users",
           "refId": "A"
         },
         {
-          "expr": "max(ovpn_agent_quota_users_over_80)",
+          "expr": "max(xraykeeper_agent_quota_users_over_80)",
           "legendFormat": "users >=80%",
           "refId": "B"
         },
         {
-          "expr": "max(ovpn_agent_quota_users_over_95)",
+          "expr": "max(xraykeeper_agent_quota_users_over_95)",
           "legendFormat": "users >=95%",
           "refId": "C"
         }
@@ -921,12 +921,12 @@
       },
       "targets": [
         {
-          "expr": "max(ovpn_agent_collector_users_seen)",
+          "expr": "max(xraykeeper_agent_collector_users_seen)",
           "legendFormat": "users seen",
           "refId": "A"
         },
         {
-          "expr": "max(ovpn_agent_users_active)",
+          "expr": "max(xraykeeper_agent_users_active)",
           "legendFormat": "users active",
           "refId": "B"
         }
@@ -962,17 +962,17 @@
       },
       "targets": [
         {
-          "expr": "sum(ovpn_agent_user_total_traffic_bytes{direction=\"uplink\",email=~\"$user\"})",
+          "expr": "sum(xraykeeper_agent_user_total_traffic_bytes{direction=\"uplink\",email=~\"$user\"})",
           "legendFormat": "uplink total",
           "refId": "A"
         },
         {
-          "expr": "sum(ovpn_agent_user_total_traffic_bytes{direction=\"downlink\",email=~\"$user\"})",
+          "expr": "sum(xraykeeper_agent_user_total_traffic_bytes{direction=\"downlink\",email=~\"$user\"})",
           "legendFormat": "downlink total",
           "refId": "B"
         },
         {
-          "expr": "sum(ovpn_agent_user_total_traffic_bytes{direction=\"total\",email=~\"$user\"})",
+          "expr": "sum(xraykeeper_agent_user_total_traffic_bytes{direction=\"total\",email=~\"$user\"})",
           "legendFormat": "combined total",
           "refId": "C"
         }
@@ -1033,7 +1033,7 @@
       },
       "targets": [
         {
-          "expr": "max(ovpn_agent_users_expiring_2d)",
+          "expr": "max(xraykeeper_agent_users_expiring_2d)",
           "refId": "A"
         }
       ],
@@ -1093,7 +1093,7 @@
       },
       "targets": [
         {
-          "expr": "max(ovpn_agent_users_expired)",
+          "expr": "max(xraykeeper_agent_users_expired)",
           "refId": "A"
         }
       ],
@@ -1128,7 +1128,7 @@
       },
       "targets": [
         {
-          "expr": "sort_desc(ovpn_agent_user_days_until_expiry{email=~\"$user\",expiry_date!=\"none\"})",
+          "expr": "sort_desc(xraykeeper_agent_user_days_until_expiry{email=~\"$user\",expiry_date!=\"none\"})",
           "legendFormat": "{{email}} -> {{expiry_date}}",
           "refId": "A"
         }
@@ -1165,7 +1165,7 @@
       },
       "targets": [
         {
-          "expr": "sort_desc(ovpn_agent_user_days_until_expiry{email=~\"$user\",expiry_date!=\"none\"})",
+          "expr": "sort_desc(xraykeeper_agent_user_days_until_expiry{email=~\"$user\",expiry_date!=\"none\"})",
           "format": "table",
           "instant": true,
           "legendFormat": "{{email}} {{expiry_date}}",
@@ -1245,7 +1245,7 @@
       },
       "targets": [
         {
-          "expr": "sort_desc(ovpn_agent_user_expired{email=~\"$user\",expiry_date!=\"none\"})",
+          "expr": "sort_desc(xraykeeper_agent_user_expired{email=~\"$user\",expiry_date!=\"none\"})",
           "format": "table",
           "instant": true,
           "legendFormat": "{{email}} {{expiry_date}}",
@@ -1325,7 +1325,7 @@
       },
       "targets": [
         {
-          "expr": "sort_desc(ovpn_agent_user_effective_enabled{email=~\"$user\",expiry_date!=\"none\"})",
+          "expr": "sort_desc(xraykeeper_agent_user_effective_enabled{email=~\"$user\",expiry_date!=\"none\"})",
           "format": "table",
           "instant": true,
           "legendFormat": "{{email}} {{expiry_date}}",
@@ -1367,7 +1367,7 @@
   "schemaVersion": 39,
   "style": "dark",
   "tags": [
-    "ovpn",
+    "xraykeeper",
     "users",
     "quota",
     "traffic"
@@ -1385,7 +1385,7 @@
           "type": "prometheus",
           "uid": "PROMETHEUS_DS"
         },
-        "definition": "label_values(ovpn_agent_user_total_traffic_bytes{direction=\"total\"}, email)",
+        "definition": "label_values(xraykeeper_agent_user_total_traffic_bytes{direction=\"total\"}, email)",
         "hide": 0,
         "includeAll": true,
         "label": "User",
@@ -1393,7 +1393,7 @@
         "name": "user",
         "options": [],
         "query": {
-          "query": "label_values(ovpn_agent_user_total_traffic_bytes{direction=\"total\"}, email)",
+          "query": "label_values(xraykeeper_agent_user_total_traffic_bytes{direction=\"total\"}, email)",
           "refId": "PrometheusVariableQueryEditor-VariableQuery"
         },
         "refresh": 1,
@@ -1410,8 +1410,8 @@
   },
   "timepicker": {},
   "timezone": "browser",
-  "title": "ovpn User Statistics (Local Server)",
-  "uid": "ovpn-users",
+  "title": "xraykeeper User Statistics (Local Server)",
+  "uid": "xraykeeper-users",
   "version": 2,
   "weekStart": ""
 }

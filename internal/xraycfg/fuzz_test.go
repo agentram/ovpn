@@ -6,7 +6,7 @@ import (
 )
 
 func FuzzURLEscapeLabel(f *testing.F) {
-	f.Add("ovpn user")
+	f.Add("xraykeeper user")
 	f.Add("hello#world")
 	f.Add("already%20escaped")
 

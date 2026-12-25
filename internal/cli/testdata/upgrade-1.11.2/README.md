@@ -27,5 +27,8 @@ server as deployed.
 - `docker-compose.yml`, `nginx.conf` — runtime files rendered by the 1.13.4 deploy path from
   that state, before optional subscription delivery existed.
 
+The project was called OVPN then. File names, service names, paths and link labels in
+the last three items were changed to the new name; nothing else in them differs.
+
 All keys here are synthetic test values. Do not regenerate these files with a newer
 release: the test compares current behaviour against 1.11.2 output.

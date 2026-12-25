@@ -1,23 +1,23 @@
 # Automatic observation and diagnostic tools
 
-OVPN can schedule native and Xray Checker HTTPS checks and run finite Xray Knife diagnostics. Observation reads existing client identities; it does not create users, deploy servers or change their policies. Select a dedicated existing monitoring identity where possible. Explicitly authorize checks charged to its traffic quota.
+XrayKeeper can schedule native and Xray Checker HTTPS checks and run finite Xray Knife diagnostics. Observation reads existing client identities; it does not create users, deploy servers or change their policies. Select a dedicated existing monitoring identity where possible. Explicitly authorize checks charged to its traffic quota.
 
 ## CLI
 
 Install the optional tools:
 
 ```bash
-ovpn observe install checker
-ovpn observe install knife
+xraykeeper observe install checker
+xraykeeper observe install knife
 ```
 
 Save an explicitly enabled policy, then keep its observer running:
 
 ```bash
-ovpn observe policy add --name baseline --engine native \
+xraykeeper observe policy add --name baseline --engine native \
   --server <server> --username <monitor-user> \
   --interval 300 --daily-limit 300 --enable --confirm-traffic
-ovpn observe run
+xraykeeper observe run
 ```
 
 `observe run` is a foreground process; use Ctrl+C to stop it. It uses the existing local workspace. For uninterrupted observation, keep that workspace host and this process running. A separate remote collector with client-only credentials, OS service registration and remote history synchronization remain future work; do not copy management credentials to a new host just to run checks.
@@ -25,11 +25,11 @@ ovpn observe run
 Inspect or run a finite check:
 
 ```bash
-ovpn observe status
-ovpn observe once <policy-id> --confirm-traffic
-ovpn observe diagnose --engine knife-xray \
+xraykeeper observe status
+xraykeeper observe once <policy-id> --confirm-traffic
+xraykeeper observe diagnose --engine knife-xray \
   --server <server> --username <monitor-user> --confirm-traffic
-ovpn observe policy pause <policy-id>
+xraykeeper observe policy pause <policy-id>
 ```
 
 Status and completed jobs use credential-free JSON. A finite check exits unsuccessfully if any result did not pass. Another process can read status/history while an owner is running; stop that owner before changing policies or tools from another process.

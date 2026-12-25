@@ -67,10 +67,10 @@ const archiveTime = "20060102T150405.000000000"
 
 // The dot after the reason cannot be a part of a server name in a file name; see archiveName.
 // Archives of earlier versions have no reason. Those versions remove what matches <server>-*.tgz
-// and ovpn-local-*.tgz, so they leave the archives of this one alone.
+// and xraykeeper-local-*.tgz, so they leave the archives of this one alone.
 var (
 	remoteArchive = regexp.MustCompile(`^(?:([a-z]+)\.)?([A-Za-z0-9_-]+)-([0-9]{8}T[0-9]{6}(?:\.[0-9]+)?)\.tgz$`)
-	localArchive  = regexp.MustCompile(`^ovpn-([a-z]+)-([0-9]{8}T[0-9]{6}(?:\.[0-9]+)?)\.tgz$`)
+	localArchive  = regexp.MustCompile(`^xraykeeper-([a-z]+)-([0-9]{8}T[0-9]{6}(?:\.[0-9]+)?)\.tgz$`)
 	listedArchive = regexp.MustCompile(`^ARCHIVE ([0-9]+)(?:\.[0-9]+)? ([0-9]+) (/\S+)$`)
 	listedNow     = regexp.MustCompile(`^NOW ([0-9]+)$`)
 )
@@ -80,7 +80,7 @@ func remoteArchiveName(server string, reason Reason, now time.Time) string {
 }
 
 func localArchiveName(reason Reason, now time.Time) string {
-	return "ovpn-" + string(reason) + "-" + now.UTC().Format(archiveTime) + ".tgz"
+	return "xraykeeper-" + string(reason) + "-" + now.UTC().Format(archiveTime) + ".tgz"
 }
 
 // expired returns the archives to remove. The paths in keep stay in any case.

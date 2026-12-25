@@ -40,7 +40,7 @@ jobs:
 
       - name: Docker file permission regressions
         env:
-          OVPN_TEST_DOCKER: '1'
+          XRAYKEEPER_TEST_DOCKER: '1'
         run: go test -v ./internal/deploy -run '^Test(ValidateConfigWithDockerPrivateGeodata|BootstrapPreservesSelfSNICertificatePermissions)$'
 
       - name: Client core compatibility

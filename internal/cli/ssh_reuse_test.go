@@ -8,11 +8,11 @@ import (
 	"testing"
 	"time"
 
-	"ovpn/internal/model"
-	"ovpn/internal/operations"
-	"ovpn/internal/progress"
-	"ovpn/internal/ssh"
-	"ovpn/internal/ssh/sshtest"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/operations"
+	"xraykeeper/internal/progress"
+	"xraykeeper/internal/ssh"
+	"xraykeeper/internal/ssh/sshtest"
 )
 
 // removeOverSlowLink removes a user through the real SSH runner against a fake link where

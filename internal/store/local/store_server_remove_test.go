@@ -6,7 +6,7 @@ import (
 	"reflect"
 	"testing"
 
-	"ovpn/internal/model"
+	"xraykeeper/internal/model"
 )
 
 func addTestServer(t *testing.T, s *Store, name, host string) *model.Server {

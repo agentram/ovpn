@@ -18,7 +18,7 @@ var (
 	ErrUnsupported = errors.New("runtime asset is not available")
 )
 
-//go:embed assets/linux_amd64/ovpn-agent assets/linux_amd64/ovpn-telegram-bot assets/linux_arm64/ovpn-agent assets/linux_arm64/ovpn-telegram-bot
+//go:embed assets/linux_amd64/xraykeeper-agent assets/linux_amd64/xraykeeper-telegram-bot assets/linux_arm64/xraykeeper-agent assets/linux_arm64/xraykeeper-telegram-bot
 var assetFS embed.FS
 
 type Asset struct {
@@ -45,7 +45,7 @@ func resolveAssetPath(name, goarch string) (string, bool) {
 	name = strings.TrimSpace(name)
 	goarch = strings.TrimSpace(goarch)
 	switch name {
-	case "ovpn-agent", "ovpn-telegram-bot":
+	case "xraykeeper-agent", "xraykeeper-telegram-bot":
 	default:
 		return "", false
 	}

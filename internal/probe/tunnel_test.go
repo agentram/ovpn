@@ -19,7 +19,7 @@ import (
 	_ "github.com/xtls/xray-core/proxy/freedom"
 	_ "github.com/xtls/xray-core/proxy/vless/inbound"
 
-	"ovpn/internal/clientcfg"
+	"xraykeeper/internal/clientcfg"
 )
 
 func TestTLSTunnelCarriesHTTPSAndRejectsWrongIdentity(t *testing.T) {

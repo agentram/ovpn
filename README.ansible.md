@@ -1,15 +1,15 @@
 # Host setup with Ansible
 
-Use these playbooks to prepare and harden a production host before you install OVPN on it. They are optional: `ovpn server init` can install Docker on a clean host by itself.
+Use these playbooks to prepare and harden a production host before you install XrayKeeper on it. They are optional: `xraykeeper server init` can install Docker on a clean host by itself.
 
 You need Ansible on your computer and SSH access to the host.
 
 ## Responsibility split
 
 - Ansible: host bootstrap and security baseline
-- `ovpn` CLI: VPN runtime, users, monitoring, and backup/restore commands
+- `xraykeeper` CLI: VPN runtime, users, monitoring, and backup/restore commands
 
-This split also applies to `proxy` hosts used for HA. A proxy host is prepared by Ansible like a regular VPN host, then configured as `--role proxy` by `ovpn`.
+This split also applies to `proxy` hosts used for HA. A proxy host is prepared by Ansible like a regular VPN host, then configured as `--role proxy` by `xraykeeper`.
 
 ## Supported targets
 
@@ -20,7 +20,7 @@ This split also applies to `proxy` hosts used for HA. A proxy host is prepared b
 
 - Root SSH is allowed by default.
 - SSH remains on port `22` in the recommended flow.
-- Firewall automation is enabled by default for clean ovpn-only hosts.
+- Firewall automation is enabled by default for clean xraykeeper-only hosts.
 - Unattended upgrades install security updates only by default.
 - Normal Ubuntu updates, Docker updates, and reboots remain manual maintenance tasks.
 - Journald disk limits are enforced (`200M` system, `100M` runtime).
@@ -59,27 +59,27 @@ all:
 Example host vars:
 
 ```yaml
-ovpn_harden_ssh: true
-ovpn_ssh_permit_root_login: true
-ovpn_ssh_password_auth: false
-ovpn_manage_firewall: true
+xraykeeper_harden_ssh: true
+xraykeeper_ssh_permit_root_login: true
+xraykeeper_ssh_password_auth: false
+xraykeeper_manage_firewall: true
 
 # Clean-server optimization defaults.
-ovpn_enable_swapfile: true
-ovpn_swapfile_size_mb: 2048
-ovpn_swapfile_swappiness: 10
-ovpn_journald_system_max_use: "200M"
-ovpn_journald_runtime_max_use: "100M"
+xraykeeper_enable_swapfile: true
+xraykeeper_swapfile_size_mb: 2048
+xraykeeper_swapfile_swappiness: 10
+xraykeeper_journald_system_max_use: "200M"
+xraykeeper_journald_runtime_max_use: "100M"
 
 # Optional host-level Tor exit blocking for Xray 443 only (default off).
-ovpn_block_tor_exit_nodes: false
+xraykeeper_block_tor_exit_nodes: false
 
 # Optional unattended security updates. Keep downtime-producing reboots under
 # manual maintenance by default. Add host-specific package blacklists only when needed.
-ovpn_enable_unattended_upgrades: true
-ovpn_unattended_enable_ubuntu_updates: false
-ovpn_unattended_auto_reboot: false
-ovpn_unattended_package_blacklist: []
+xraykeeper_enable_unattended_upgrades: true
+xraykeeper_unattended_enable_ubuntu_updates: false
+xraykeeper_unattended_auto_reboot: false
+xraykeeper_unattended_package_blacklist: []
 ```
 
 Before you change a host that is already in use, look at its open ports and containers:
@@ -98,7 +98,7 @@ ANSIBLE_CONFIG=ansible.cfg ansible-playbook -i inventories/production/hosts.yml 
 ANSIBLE_CONFIG=ansible.cfg ansible-playbook -i inventories/production/hosts.yml playbooks/bootstrap.yml --limit <host>
 ```
 
-For a host that already runs OVPN, use [host maintenance](docs/upgrades.md#host-update-runbook-ansible) instead.
+For a host that already runs XrayKeeper, use [host maintenance](docs/upgrades.md#host-update-runbook-ansible) instead.
 
 ### 3. Optional: apply security playbook
 
@@ -111,10 +111,10 @@ ANSIBLE_CONFIG=ansible.cfg ansible-playbook -i inventories/production/hosts.yml 
 Optional Tor exit-node blocking profile (host layer, fail-open, daily refresh):
 
 ```yaml
-ovpn_block_tor_exit_nodes: true
-ovpn_tor_exit_block_port: 443
-ovpn_tor_exit_list_url: "https://check.torproject.org/torbulkexitlist"
-ovpn_tor_update_schedule: "daily"
+xraykeeper_block_tor_exit_nodes: true
+xraykeeper_tor_exit_block_port: 443
+xraykeeper_tor_exit_list_url: "https://check.torproject.org/torbulkexitlist"
+xraykeeper_tor_update_schedule: "daily"
 ```
 
 Validation commands:
@@ -125,20 +125,20 @@ ssh -p 22 root@<server-ip> 'sudo ss -lntup'
 ssh -p 22 root@<server-ip> 'sudo docker ps --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"'
 ```
 
-If you temporarily keep a non-ovpn service, add only a host-specific firewall exception:
+If you temporarily keep a non-xraykeeper service, add only a host-specific firewall exception:
 
 ```yaml
-ovpn_firewall_extra_tcp_ports:
+xraykeeper_firewall_extra_tcp_ports:
   - 10050
 ```
 
 Unattended upgrades policy:
 
-- security and ESM security updates are automatic when `ovpn_enable_unattended_upgrades=true`
-- normal Ubuntu `-updates` are manual unless `ovpn_unattended_enable_ubuntu_updates=true`
+- security and ESM security updates are automatic when `xraykeeper_enable_unattended_upgrades=true`
+- normal Ubuntu `-updates` are manual unless `xraykeeper_unattended_enable_ubuntu_updates=true`
 - Docker repository packages are manual maintenance by default
-- automatic reboot is disabled unless `ovpn_unattended_auto_reboot=true`
-- host-specific package blacklists can be set with `ovpn_unattended_package_blacklist`
+- automatic reboot is disabled unless `xraykeeper_unattended_auto_reboot=true`
+- host-specific package blacklists can be set with `xraykeeper_unattended_package_blacklist`
 
 Manual maintenance window:
 
@@ -149,21 +149,21 @@ apt full-upgrade
 reboot
 ```
 
-## Install OVPN on the host
+## Install XrayKeeper on the host
 
 - VPN server: continue with [step 3 of the quick start](README.md#3-install-the-server).
 - Entry server for high availability: follow the [HA rollout](docs/ha.md#step-by-step-rollout). Attach and deploy a backend before you initialize the entry server.
 
-Default `ovpn-agent` host bind is `127.0.0.1:19000`. If that loopback port is occupied:
+Default `xraykeeper-agent` host bind is `127.0.0.1:19000`. If that loopback port is occupied:
 
 ```bash
-export OVPN_AGENT_HOST_PORT=19001
-./ovpn deploy <server>
+export XRAYKEEPER_AGENT_HOST_PORT=19001
+./xraykeeper deploy <server>
 ```
 
 ## Cleanup boundary
 
-- `ovpn server cleanup` removes runtime artifacts only.
+- `xraykeeper server cleanup` removes runtime artifacts only.
 - Host-level packages and security policies remain Ansible-owned.
 
 ## Related docs

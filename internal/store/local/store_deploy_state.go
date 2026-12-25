@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"ovpn/internal/model"
-	"ovpn/internal/util"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/util"
 )
 
 // DeploySettingsHash fingerprints the server settings that the next deploy applies.

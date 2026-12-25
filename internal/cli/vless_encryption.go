@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"ovpn/internal/defaults"
-	"ovpn/internal/model"
+	"xraykeeper/internal/defaults"
+	"xraykeeper/internal/model"
 )
 
 const (

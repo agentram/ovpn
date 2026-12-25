@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"ovpn/internal/model"
-	"ovpn/internal/ssh"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/ssh"
 )
 
 func serverCommand(t *testing.T, app *App, args ...string) (string, error) {
@@ -32,7 +32,7 @@ func TestServerSetCountry(t *testing.T) {
 		return srv.Country
 	}
 	out, err := serverCommand(t, app, "set-country", "main", "de")
-	if err != nil || country() != "DE" || !strings.Contains(out, "🇩🇪 DE") || !strings.Contains(out, "ovpn subscription sync") {
+	if err != nil || country() != "DE" || !strings.Contains(out, "🇩🇪 DE") || !strings.Contains(out, "xraykeeper subscription sync") {
 		t.Fatalf("set-country: %q, %v", out, err)
 	}
 	if _, err := serverCommand(t, app, "set-country", "main", "Germany"); err == nil || country() != "DE" {
@@ -53,7 +53,7 @@ func TestServerSetCountry(t *testing.T) {
 		t.Fatal(err)
 	}
 	parsed, err := url.Parse(link)
-	if err != nil || !strings.HasPrefix(parsed.Fragment, "🇩🇪 ovpn-alice") {
+	if err != nil || !strings.HasPrefix(parsed.Fragment, "🇩🇪 xraykeeper-alice") {
 		t.Fatalf("link name %q, %v", parsed.Fragment, err)
 	}
 	if _, err := serverCommand(t, app, "set-country", "main", "none"); err != nil || country() != "" {

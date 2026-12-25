@@ -8,10 +8,10 @@ import (
 	"strings"
 	"time"
 
-	"ovpn/internal/app/dto"
-	"ovpn/internal/model"
-	"ovpn/internal/probe"
-	"ovpn/internal/store/local"
+	"xraykeeper/internal/app/dto"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/probe"
+	"xraykeeper/internal/store/local"
 )
 
 // Error exposes a stable code, never raw database, path or tunnel diagnostics.

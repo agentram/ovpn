@@ -10,8 +10,8 @@ import (
 	"io"
 	"time"
 
-	"ovpn/internal/app/dto"
-	"ovpn/internal/model"
+	"xraykeeper/internal/app/dto"
+	"xraykeeper/internal/model"
 )
 
 // UserPlanSnapshot reads one SQLite snapshot. Identity values are hashed privately,

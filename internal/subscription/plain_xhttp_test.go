@@ -43,7 +43,7 @@ func TestLinkSubscriptionLeavesPlainXHTTPToOTunnel(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// `ovpn subscription list` shows this revision.
+	// `xraykeeper subscription list` shows this revision.
 	if got := request(handler, http.MethodGet, path).Header().Get("OVPN-Subscription-Revision"); got != ProfileRevision(string(full)) {
 		t.Fatal("the revision differs from the published list")
 	}
@@ -65,7 +65,7 @@ func TestLinkSubscriptionLeavesPlainXHTTPToOTunnel(t *testing.T) {
 	}
 	device := "/device/" + tokenHash(code) + "/" + session
 	if got := delivered(t, handler, device); got != fixtureLink+"\n"+plainLink+"\n"+other+"\n" {
-		t.Fatalf("O Tunnel gets:\n%s", got)
+		t.Fatalf("XrayKeeper Tunnel gets:\n%s", got)
 	}
 
 	// A refresh keeps the choice, also after a time without any profile.

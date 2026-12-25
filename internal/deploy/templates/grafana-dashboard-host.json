@@ -1349,7 +1349,7 @@
   "schemaVersion": 39,
   "style": "dark",
   "tags": [
-    "ovpn",
+    "xraykeeper",
     "host",
     "linux"
   ],
@@ -1362,8 +1362,8 @@
   },
   "timepicker": {},
   "timezone": "browser",
-  "title": "ovpn Host Overview",
-  "uid": "ovpn-host",
+  "title": "xraykeeper Host Overview",
+  "uid": "xraykeeper-host",
   "version": 3,
   "weekStart": ""
 }

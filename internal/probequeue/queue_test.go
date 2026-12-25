@@ -3,9 +3,9 @@ package probequeue
 import (
 	"context"
 	"fmt"
-	"ovpn/internal/clientcfg"
 	"testing"
 	"time"
+	"xraykeeper/internal/clientcfg"
 )
 
 func config(node int) clientcfg.Config {

@@ -6,15 +6,15 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"ovpn/internal/app"
-	"ovpn/internal/app/dto"
+	"xraykeeper/internal/app"
+	"xraykeeper/internal/app/dto"
 )
 
 func (a *App) newUserPlanCmd() *cobra.Command {
 	var request dto.UserPlanRequest
 	var quota int64
 	cmd := &cobra.Command{Use: "plan", Short: "Review a local user change without applying it (JSON)", Args: cobra.NoArgs,
-		Annotations: map[string]string{"ovpn.local-state": "none"},
+		Annotations: map[string]string{"xraykeeper.local-state": "none"},
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if cmd.Flags().Changed("quota-bytes") {
 				request.QuotaBytes = &quota

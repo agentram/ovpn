@@ -12,10 +12,10 @@ import (
 	"strings"
 	"time"
 
-	"ovpn/internal/deploy"
-	"ovpn/internal/model"
-	"ovpn/internal/ssh"
-	"ovpn/internal/util"
+	"xraykeeper/internal/deploy"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/ssh"
+	"xraykeeper/internal/util"
 )
 
 type Manifest struct {
@@ -126,7 +126,7 @@ func remoteSnapshotFunction() string {
 set -e
 archive=$1
 sudo install -d -m 0700 -o root -g root %[1]s
-VOLUME=$(sudo docker volume ls -q --filter label=com.docker.compose.project=ovpn --filter label=com.docker.compose.volume=ovpn-agent-data)
+VOLUME=$(sudo docker volume ls -q --filter label=com.docker.compose.project=xraykeeper --filter label=com.docker.compose.volume=xraykeeper-agent-data)
 TMP=$(mktemp -d)
 PAUSED=""
 WATCHDOG=""
@@ -153,7 +153,7 @@ for path in source.iterdir():
         shutil.copy2(path, target)
 PYTHON
   else
-    AGENT=$(cd %[2]s && sudo docker compose --env-file .env -f docker-compose.yml ps -aq ovpn-agent)
+    AGENT=$(cd %[2]s && sudo docker compose --env-file .env -f docker-compose.yml ps -aq xraykeeper-agent)
     if [ -n "$AGENT" ] && [ "$(sudo docker inspect "$AGENT" --format '{{.State.Running}}')" = true ] && [ "$(sudo docker inspect "$AGENT" --format '{{.State.Paused}}')" = false ]; then
       PAUSED="$AGENT"
       sudo docker pause "$PAUSED" >/dev/null
@@ -258,7 +258,7 @@ sudo mkdir -p %[2]s
 sudo cp -a "$TMP/stack/." %[2]s/
 sudo install -d -m 0770 -o %[4]d -g %[4]d %[2]s/logs
 (cd %[2]s && sudo docker compose --env-file .env -f docker-compose.yml create)
-VOLUME=$(sudo docker volume ls -q --filter label=com.docker.compose.project=ovpn --filter label=com.docker.compose.volume=ovpn-agent-data)
+VOLUME=$(sudo docker volume ls -q --filter label=com.docker.compose.project=xraykeeper --filter label=com.docker.compose.volume=xraykeeper-agent-data)
 if [ -d "$TMP/stats" ] && [ -z "$VOLUME" ]; then echo 'Backup volume unavailable' >&2; exit 1; fi
 if [ -n "$VOLUME" ] && [ -d "$TMP/stats" ]; then
   MP=$(sudo docker volume inspect "$VOLUME" --format '{{.Mountpoint}}')

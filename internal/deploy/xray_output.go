@@ -5,8 +5,8 @@ import (
 	"regexp"
 	"strings"
 
-	"ovpn/internal/logx"
-	"ovpn/internal/ssh"
+	"xraykeeper/internal/logx"
+	"xraykeeper/internal/ssh"
 )
 
 // maxXrayOutput bounds what an error repeats. Xray prints the reason last.

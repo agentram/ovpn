@@ -2,9 +2,9 @@ package machine
 
 import (
 	"context"
-	"ovpn/internal/app"
-	"ovpn/internal/machine/protocol"
-	"ovpn/internal/operations"
+	"xraykeeper/internal/app"
+	"xraykeeper/internal/machine/protocol"
+	"xraykeeper/internal/operations"
 )
 
 type controlBackend interface {

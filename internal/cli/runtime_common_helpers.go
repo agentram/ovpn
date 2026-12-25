@@ -11,9 +11,9 @@ import (
 
 	"golang.org/x/crypto/curve25519"
 
-	"ovpn/internal/model"
-	"ovpn/internal/ssh"
-	"ovpn/internal/util"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/ssh"
+	"xraykeeper/internal/util"
 )
 
 // sshFromServer derives an ssh.Config from a server record.
@@ -113,7 +113,7 @@ func (a *App) xrayLogLevel() string {
 	return "warning"
 }
 
-// agentLogLevel returns the configured ovpn-agent log level, defaulting to info.
+// agentLogLevel returns the configured xraykeeper-agent log level, defaulting to info.
 func (a *App) agentLogLevel() string {
 	if a.debug || a.verbose || strings.EqualFold(a.logLevel, "debug") {
 		return "debug"
@@ -127,10 +127,10 @@ func validateComposeService(svc string) (string, error) {
 		return "", nil
 	}
 	switch svc {
-	case "xray", "haproxy", "ovpn-agent", "prometheus", "alertmanager", "grafana", "node-exporter", "cadvisor", "ovpn-telegram-bot":
+	case "xray", "haproxy", "xraykeeper-agent", "prometheus", "alertmanager", "grafana", "node-exporter", "cadvisor", "xraykeeper-telegram-bot":
 		return " " + svc, nil
 	default:
-		return "", fmt.Errorf("unsupported --service %q (allowed: xray, haproxy, ovpn-agent, prometheus, alertmanager, grafana, node-exporter, cadvisor, ovpn-telegram-bot)", svc)
+		return "", fmt.Errorf("unsupported --service %q (allowed: xray, haproxy, xraykeeper-agent, prometheus, alertmanager, grafana, node-exporter, cadvisor, xraykeeper-telegram-bot)", svc)
 	}
 }
 

@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"ovpn/internal/model"
+	"xraykeeper/internal/model"
 )
 
 func pendingFixture(t *testing.T) (*Store, string, *model.Server) {

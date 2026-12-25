@@ -1,8 +1,8 @@
 package dto
 
 import (
-	"ovpn/internal/haproxy/api"
 	"time"
+	"xraykeeper/internal/haproxy/api"
 )
 
 // Live fields are nullable so an unavailable agent never becomes a zero reading.

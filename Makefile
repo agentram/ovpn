@@ -1,19 +1,19 @@
 .PHONY: build fmt-check vet test test-cover test-race lint gosec govulncheck docker-validate client-compatibility ansible-lint ansible-syntax repo-hygiene templates-validate actionlint docs-pdf site-serve site-translate site-test ci-local
 
-# Build ./ovpn for this workstation with the Linux runtime assets embedded,
+# Build ./xraykeeper for this workstation with the Linux runtime assets embedded,
 # the same way as release binaries.
-BUILD_LDFLAGS = -s -w -X ovpn/internal/version.pinnedVersion=$$(cat VERSION)
+BUILD_LDFLAGS = -s -w -X xraykeeper/internal/version.pinnedVersion=$$(cat VERSION)
 RUNTIME_ASSETS = internal/runtimeassets/assets
 
 build:
 	@set -e; for arch in amd64 arm64; do \
-		for name in ovpn-agent ovpn-telegram-bot; do \
+		for name in xraykeeper-agent xraykeeper-telegram-bot; do \
 			echo "Building $$name for linux/$$arch"; \
 			GOOS=linux GOARCH=$$arch CGO_ENABLED=0 go build -trimpath -ldflags="$(BUILD_LDFLAGS)" \
 				-o "$(RUNTIME_ASSETS)/linux_$$arch/$$name" ./cmd/$$name; \
 		done; \
 	done
-	CGO_ENABLED=0 go build -tags runtimeassets -trimpath -ldflags="$(BUILD_LDFLAGS)" -o ovpn ./cmd/ovpn
+	CGO_ENABLED=0 go build -tags runtimeassets -trimpath -ldflags="$(BUILD_LDFLAGS)" -o xraykeeper ./cmd/xraykeeper
 
 .PHONY: release-files
 # The archives of a release for every system, in dist/.
@@ -62,7 +62,7 @@ docker-validate:
 	docker compose --env-file .env -f docker-compose.monitoring.yml config -q
 
 client-compatibility:
-	OVPN_TEST_CLIENT_COMPAT=1 go test -v ./internal/cli -run '^TestClientCoreCompatibility$$' -count=1
+	XRAYKEEPER_TEST_CLIENT_COMPAT=1 go test -v ./internal/cli -run '^TestClientCoreCompatibility$$' -count=1
 
 ansible-lint:
 	ANSIBLE_CONFIG=ansible/ansible.cfg ansible-lint -c .ansible-lint ansible
@@ -84,7 +84,7 @@ actionlint:
 docs-pdf:
 	./scripts/build_clients_pdf.sh
 
-# View the project site as GitHub Pages serves it: http://127.0.0.1:4173/ovpn/
+# View the project site as GitHub Pages serves it: http://127.0.0.1:4173/xraykeeper/
 site-serve:
 	node tests/site/serve.mjs
 
@@ -112,4 +112,4 @@ artifact-check-test:
 
 .PHONY: e2e-ha
 e2e-ha:
-	OVPN_E2E_HA=1 go test -v -count=1 -run '^TestHAProxyFailover$$' ./internal/deploy
+	XRAYKEEPER_E2E_HA=1 go test -v -count=1 -run '^TestHAProxyFailover$$' ./internal/deploy

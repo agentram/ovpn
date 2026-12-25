@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"ovpn/internal/model"
+	"xraykeeper/internal/model"
 )
 
 func TestUserTopCommandPrintsQuotaAwareRowsAndEmptyState(t *testing.T) {
@@ -222,7 +222,7 @@ func TestServerBackupRestoreCommandsUseDryRunRunner(t *testing.T) {
 	if err != nil {
 		t.Fatalf("server backup: %v", err)
 	}
-	if !strings.Contains(stdout, "remote backup: /opt/ovpn-backups/manual.main-") || !strings.Contains(stdout, "dry-run: no local backup created or recorded") {
+	if !strings.Contains(stdout, "remote backup: /opt/xraykeeper-backups/manual.main-") || !strings.Contains(stdout, "dry-run: no local backup created or recorded") {
 		t.Fatalf("unexpected backup output:\n%s", stdout)
 	}
 	remotePath := strings.TrimSpace(strings.SplitN(strings.SplitN(stdout, "remote backup: ", 2)[1], "\n", 2)[0])
@@ -298,7 +298,7 @@ func TestServerBackupCreatesAndRecordsLocalArchive(t *testing.T) {
 
 func TestRuntimeBinaryOverrideAndArchValidationBranches(t *testing.T) {
 	app := &App{}
-	spec := runtimeBinarySpec{Name: "ovpn-agent", Override: "OVPN_AGENT_BINARY", ArchEnv: "OVPN_AGENT_GOARCH"}
+	spec := runtimeBinarySpec{Name: "xraykeeper-agent", Override: "XRAYKEEPER_AGENT_BINARY", ArchEnv: "XRAYKEEPER_AGENT_GOARCH"}
 	if _, err := app.validateRuntimeBinaryOverride(spec, "relative/path"); err == nil || !strings.Contains(err.Error(), "absolute path") {
 		t.Fatalf("expected relative override error, got %v", err)
 	}
@@ -309,17 +309,17 @@ func TestRuntimeBinaryOverrideAndArchValidationBranches(t *testing.T) {
 	if _, err := app.validateRuntimeBinaryOverride(spec, dir); err == nil || !strings.Contains(err.Error(), "not a directory") {
 		t.Fatalf("expected directory override error, got %v", err)
 	}
-	bin := filepath.Join(t.TempDir(), "ovpn-agent")
+	bin := filepath.Join(t.TempDir(), "xraykeeper-agent")
 	if err := os.WriteFile(bin, []byte("bin"), 0o755); err != nil {
 		t.Fatalf("write override bin: %v", err)
 	}
 	if got, err := app.validateRuntimeBinaryOverride(spec, bin); err != nil || got != bin {
 		t.Fatalf("expected valid override path %q, got %q err=%v", bin, got, err)
 	}
-	if got, err := normalizedRuntimeGOARCH("", "OVPN_AGENT_GOARCH"); err != nil || got != "amd64" {
+	if got, err := normalizedRuntimeGOARCH("", "XRAYKEEPER_AGENT_GOARCH"); err != nil || got != "amd64" {
 		t.Fatalf("unexpected default arch %q err=%v", got, err)
 	}
-	if _, err := normalizedRuntimeGOARCH("badarch", "OVPN_AGENT_GOARCH"); err == nil || !strings.Contains(err.Error(), "unsupported") {
+	if _, err := normalizedRuntimeGOARCH("badarch", "XRAYKEEPER_AGENT_GOARCH"); err == nil || !strings.Contains(err.Error(), "unsupported") {
 		t.Fatalf("expected unsupported arch error, got %v", err)
 	}
 	if got := runtimeBinaryCacheDir("arm64"); !strings.Contains(got, "linux_arm64") {

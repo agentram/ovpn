@@ -17,9 +17,9 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"ovpn/internal/deploy"
-	"ovpn/internal/model"
-	"ovpn/internal/xraycfg"
+	"xraykeeper/internal/deploy"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/xraycfg"
 )
 
 // configCmd prepares config cmd files and filesystem state.
@@ -95,7 +95,7 @@ func (a *App) configCmd() *cobra.Command {
 				return fmt.Errorf("json invalid: %w", err)
 			}
 			xrayImage := "ghcr.io/xtls/xray-core:" + normalizeXrayVersionTag(srv.XrayVersion)
-			configDir, err := os.MkdirTemp("", "ovpn-validate-")
+			configDir, err := os.MkdirTemp("", "xraykeeper-validate-")
 			if err != nil {
 				return err
 			}
@@ -144,7 +144,7 @@ func (a *App) configCmd() *cobra.Command {
 // Xray validation can parse a self-SNI profile. Deploy validation uses the real
 // Ansible-managed certificate on the target host.
 func writeValidationTLSSelfSNICertificate() (string, error) {
-	dir, err := os.MkdirTemp("", "ovpn-validate-selfsni-")
+	dir, err := os.MkdirTemp("", "xraykeeper-validate-selfsni-")
 	if err != nil {
 		return "", fmt.Errorf("create temporary TLS validation directory: %w", err)
 	}
@@ -164,8 +164,8 @@ func writeValidationTLSSelfSNICertificate() (string, error) {
 	now := time.Now()
 	template := x509.Certificate{
 		SerialNumber: serial,
-		Subject:      pkix.Name{CommonName: "ovpn-validation.invalid"},
-		DNSNames:     []string{"ovpn-validation.invalid"},
+		Subject:      pkix.Name{CommonName: "xraykeeper-validation.invalid"},
+		DNSNames:     []string{"xraykeeper-validation.invalid"},
 		NotBefore:    now.Add(-time.Minute),
 		NotAfter:     now.Add(time.Hour),
 		KeyUsage:     x509.KeyUsageDigitalSignature | x509.KeyUsageKeyEncipherment,

@@ -6,7 +6,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"ovpn/internal/model"
+	"xraykeeper/internal/model"
 )
 
 // parseCountry accepts a country code or "none".
@@ -51,7 +51,7 @@ func (a *App) newServerSetCountryCmd() *cobra.Command {
 				return err
 			}
 			fmt.Fprintf(a.output(), "country of %s: %s\n", srv.Name, countryText(code))
-			fmt.Fprintln(a.output(), "Run `ovpn subscription sync` to update published profiles; no deploy is needed and existing links stay valid.")
+			fmt.Fprintln(a.output(), "Run `xraykeeper subscription sync` to update published profiles; no deploy is needed and existing links stay valid.")
 			return nil
 		},
 	}

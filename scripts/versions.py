@@ -51,7 +51,7 @@ SEMVER = r"(\d+)\.(\d+)\.(\d+)"
 COMPONENTS = (
     Component("xray", "public", "github:XTLS/Xray-core", rf"v?{SEMVER}",
               ((IMAGES, 'DefaultXrayVersion       = "{v}"'), *((f, "xray-core:{v}\n") for f in ENV_FILES),
-               (INVENTORY, 'ovpn_xray_version: "{v}"')),
+               (INVENTORY, 'xraykeeper_xray_version: "{v}"')),
               "ghcr.io/xtls/xray-core:{v}", "read the upstream changes; the Go module moves too"),
     Component("haproxy", "public", "registry:docker.io/library/haproxy", r"(3)\.(2)\.(\d+)-alpine3\.(\d+)",
               ((IMAGES, '"haproxy:{v}"'),), "haproxy:{v}", "3.2 LTS line"),
@@ -174,7 +174,7 @@ def newest(component, current, versions):
 def scan(image):
     """Return the fixable HIGH and CRITICAL vulnerability IDs of an image."""
     command = ["trivy"] if shutil.which("trivy") else [
-        "docker", "run", "--rm", "-v", "ovpn-trivy-cache:/root/.cache/trivy", "aquasec/trivy:" + trivy_version()]
+        "docker", "run", "--rm", "-v", "xraykeeper-trivy-cache:/root/.cache/trivy", "aquasec/trivy:" + trivy_version()]
     result = subprocess.run([*command, "image", "--quiet", "--scanners", "vuln", "--severity", "HIGH,CRITICAL",
                              "--ignore-unfixed", "--timeout", "10m", "--image-src", "remote", "--format", "json", image],
                             check=True, capture_output=True, text=True)
@@ -231,9 +231,9 @@ def markdown(rows, scanned):
         lines.append("")
     if scanned:
         lines += ["Known problems are fixable HIGH and CRITICAL findings of Trivy in the image. A finding does not mean that "
-                  "OVPN is affected.", ""]
+                  "XrayKeeper is affected.", ""]
     lines += ["Update the pins with `python3 scripts/versions.py update`; "
-              "see [Maintainer updates](https://github.com/agentram/ovpn/blob/main/docs/upgrades.md#for-maintainers)."]
+              "see [Maintainer updates](https://github.com/agentram/xraykeeper/blob/main/docs/upgrades.md#for-maintainers)."]
     # The Issue script comments on new entries here, so only the exposed components count.
     security = sorted(f"{r['component'].name}:{i}" for r in rows if r["component"].group == "public" for i in r["fixed"])
     lines += ["", f"<!-- outdated: {len(outdated)} -->", f"<!-- security: {' '.join(security)} -->",

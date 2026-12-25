@@ -12,9 +12,9 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"ovpn/internal/model"
-	"ovpn/internal/ssh"
-	"ovpn/internal/store/local"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/ssh"
+	"xraykeeper/internal/store/local"
 )
 
 const relocateFingerprint = "SHA256:synthetic-new-host"
@@ -88,7 +88,7 @@ func (e *relocateEnv) run(cmd *cobra.Command, args ...string) error {
 
 func localBackups(t *testing.T, dataDir string) int {
 	t.Helper()
-	matches, err := filepath.Glob(filepath.Join(dataDir, "backups", "ovpn-server-*.tgz"))
+	matches, err := filepath.Glob(filepath.Join(dataDir, "backups", "xraykeeper-server-*.tgz"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -270,7 +270,7 @@ func TestServerRemoveProtectsHABackend(t *testing.T) {
 	if err := env.run(env.app.newServerRemoveCmd(), "edge", "--confirm", "edge", "--detach-ha"); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(env.out.String(), "ovpn server ha-apply proxy") {
+	if !strings.Contains(env.out.String(), "xraykeeper server ha-apply proxy") {
 		t.Fatalf("no HA follow-up printed:\n%s", env.out)
 	}
 	backends, err := env.app.store.ListProxyBackends(env.app.ctx, proxy.ID)

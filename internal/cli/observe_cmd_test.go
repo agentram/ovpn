@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"ovpn/internal/app/dto"
+	"xraykeeper/internal/app/dto"
 )
 
 func TestObservationStatusDoesNotInitializeWorkspace(t *testing.T) {

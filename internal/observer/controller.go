@@ -15,9 +15,9 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"ovpn/internal/app/dto"
-	"ovpn/internal/integrations"
-	"ovpn/internal/observation"
+	"xraykeeper/internal/app/dto"
+	"xraykeeper/internal/integrations"
+	"xraykeeper/internal/observation"
 )
 
 type Error struct{ Code string }

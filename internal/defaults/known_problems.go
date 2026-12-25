@@ -6,10 +6,10 @@ import (
 	"strings"
 )
 
-// KnownProblem names a security problem that affects OVPN servers and the first version
-// without it. `ovpn update` and `ovpn doctor` warn about servers that run an older one.
+// KnownProblem names a security problem that affects XrayKeeper servers and the first version
+// without it. `xraykeeper update` and `xraykeeper doctor` warn about servers that run an older one.
 // Xray with MPTCP is not listed: whether the port listens with it is read from the server.
-// Raise an entry when an update fixes something that matters for how OVPN uses the image.
+// Raise an entry when an update fixes something that matters for how XrayKeeper uses the image.
 type KnownProblem struct {
 	Repo, FixedIn, Reason string
 }

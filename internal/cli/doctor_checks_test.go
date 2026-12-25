@@ -6,16 +6,16 @@ import (
 	"testing"
 	"time"
 
-	"ovpn/internal/deploy"
-	"ovpn/internal/doctor"
-	"ovpn/internal/model"
-	"ovpn/internal/ssh"
+	"xraykeeper/internal/deploy"
+	"xraykeeper/internal/doctor"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/ssh"
 )
 
 func TestRunDoctorHappyPathWithFakeRemote(t *testing.T) {
 	app := newTestAppWithServer(t, false)
 	app.remoteHTTPHook = func(model.Server, string, string, any) ([]byte, error) {
-		return []byte(`{"ok":true,"service":"ovpn-agent","xray_api":"127.0.0.1:10085","xray_api_reachable":true,"db_path":"/var/lib/ovpn-agent/stats.db","last_collect_at":"2099-01-02T03:04:05Z","last_reset_at":"2099-01-01T00:00:00Z"}`), nil
+		return []byte(`{"ok":true,"service":"xraykeeper-agent","xray_api":"127.0.0.1:10085","xray_api_reachable":true,"db_path":"/var/lib/xraykeeper-agent/stats.db","last_collect_at":"2099-01-02T03:04:05Z","last_reset_at":"2099-01-01T00:00:00Z"}`), nil
 	}
 	app.remoteExecHook = successfulDoctorExecHook
 
@@ -93,10 +93,10 @@ func TestDoctorBranchesForRemoteFailuresAndWarnings(t *testing.T) {
 	if got := buildDoctorDiskCommand(); !strings.Contains(got, "AGENT_DB_PATH") || !strings.Contains(got, deploy.RemoteBackupDir) || !strings.Contains(got, "sudo -n test -f") {
 		t.Fatalf("unexpected disk command: %s", got)
 	}
-	if got := sanitizeKey("/opt/ovpn/xray/config.json"); got != "opt_ovpn_xray_config_json" {
+	if got := sanitizeKey("/opt/xraykeeper/xray/config.json"); got != "opt_xraykeeper_xray_config_json" {
 		t.Fatalf("sanitizeKey got %q", got)
 	}
-	if got := extractOwnerMode("A=1\nOVPN_OWNER=root:root OVPN_MODE=755\n"); got != "root:root OVPN_MODE=755" {
+	if got := extractOwnerMode("A=1\nXRAYKEEPER_OWNER=root:root XRAYKEEPER_MODE=755\n"); got != "root:root XRAYKEEPER_MODE=755" {
 		t.Fatalf("extract owner mode got %q", got)
 	}
 	if got := trimmedLines(" a \n\n b "); len(got) != 2 || got[0] != "a" || got[1] != "b" {
@@ -178,11 +178,11 @@ func TestDoctorXrayConfigMountsAccessLogDir(t *testing.T) {
 	}
 	for _, want := range []string{
 		"XRAY_IMAGE=$(sudo -n sed -n 's/^XRAY_IMAGE=//p' ./.env",
-		"sudo mkdir -p /opt/ovpn/logs",
-		"sudo chown 65532:65532 /opt/ovpn/logs",
-		"sudo chmod 770 /opt/ovpn/logs",
-		"-v /opt/ovpn/logs:/var/log/ovpn",
-		"tls_selfsni_cert_dir=${OVPN_TLS_SELFSNI_CERT_DIR:-/opt/ovpn/certs}",
+		"sudo mkdir -p /opt/xraykeeper/logs",
+		"sudo chown 65532:65532 /opt/xraykeeper/logs",
+		"sudo chmod 770 /opt/xraykeeper/logs",
+		"-v /opt/xraykeeper/logs:/var/log/xraykeeper",
+		"tls_selfsni_cert_dir=${XRAYKEEPER_TLS_SELFSNI_CERT_DIR:-/opt/xraykeeper/certs}",
 		":/etc/xray/certs:ro",
 	} {
 		if !strings.Contains(gotCmd, want) {
@@ -220,7 +220,7 @@ func TestDoctorRuntimeCheckAgentHealthBranches(t *testing.T) {
 	reachable := false
 	app.remoteHTTPHook = func(_ model.Server, _ string, url string, _ any) ([]byte, error) {
 		if strings.Contains(url, "/health") {
-			return []byte(`{"ok":true,"service":"ovpn-agent","xray_api":"xray:10085","xray_api_reachable":false}`), nil
+			return []byte(`{"ok":true,"service":"xraykeeper-agent","xray_api":"xray:10085","xray_api_reachable":false}`), nil
 		}
 		return nil, errors.New("stats failed")
 	}
@@ -332,18 +332,18 @@ func successfulDoctorExecHook(_ ssh.Config, _ time.Duration, cmd string) (ssh.Re
 			deploy.RemoteDir + "/docker-compose.yml",
 			deploy.RemoteDir + "/.env",
 			deploy.RemoteDir + "/xray/config.json",
-			deploy.RemoteDir + "/agent/ovpn-agent",
+			deploy.RemoteDir + "/agent/xraykeeper-agent",
 		}
 		var b strings.Builder
 		for _, key := range keys {
 			b.WriteString("EXISTS_" + sanitizeKey(key) + "=1\n")
 		}
-		b.WriteString("OVPN_OWNER=root:root OVPN_MODE=755\nBACKUP_DIR=1\n")
+		b.WriteString("XRAYKEEPER_OWNER=root:root XRAYKEEPER_MODE=755\nBACKUP_DIR=1\n")
 		return ssh.Result{Stdout: b.String()}, nil
 	case strings.Contains(cmd, "config -q"):
 		return ssh.Result{}, nil
 	case strings.Contains(cmd, "ps --all --format json"):
-		return ssh.Result{Stdout: `[{"Service":"xray","State":"running","Status":"Up 1m"},{"Service":"ovpn-agent","State":"running","Status":"Up 1m"},{"Service":"ovpn-web","State":"running","Status":"Up 1m"}]`}, nil
+		return ssh.Result{Stdout: `[{"Service":"xray","State":"running","Status":"Up 1m"},{"Service":"xraykeeper-agent","State":"running","Status":"Up 1m"},{"Service":"xraykeeper-web","State":"running","Status":"Up 1m"}]`}, nil
 	case strings.Contains(cmd, "VLESSENC_LISTEN"):
 		return ssh.Result{Stdout: "VLESSENC_LISTEN=1\nVLESSENC_UFW=allowed\n"}, nil
 	case strings.Contains(cmd, "run -test"):
@@ -351,7 +351,7 @@ func successfulDoctorExecHook(_ ssh.Config, _ time.Duration, cmd string) (ssh.Re
 	case strings.Contains(cmd, "runtime/user/add"):
 		return ssh.Result{Stdout: "405"}, nil
 	case strings.Contains(cmd, "df -Pk"):
-		return ssh.Result{Stdout: "DF=/,100000,10000,90000,10%\nDF=/opt/ovpn,100000,20000,80000,20%\nBACKUP_DIR=1\nAGENT_DB_PATH=/var/lib/docker/volumes/ovpn-agent/stats.db\nAGENT_DB_EXISTS=1\n"}, nil
+		return ssh.Result{Stdout: "DF=/,100000,10000,90000,10%\nDF=/opt/xraykeeper,100000,20000,80000,20%\nBACKUP_DIR=1\nAGENT_DB_PATH=/var/lib/docker/volumes/xraykeeper-agent/stats.db\nAGENT_DB_EXISTS=1\n"}, nil
 	case strings.Contains(cmd, "logs --tail"):
 		return ssh.Result{Stdout: "log line\n"}, nil
 	default:

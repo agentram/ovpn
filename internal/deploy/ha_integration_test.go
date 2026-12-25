@@ -14,14 +14,14 @@ import (
 	"testing"
 	"time"
 
-	"ovpn/internal/defaults"
-	"ovpn/internal/haproxy"
-	"ovpn/internal/model"
+	"xraykeeper/internal/defaults"
+	"xraykeeper/internal/haproxy"
+	"xraykeeper/internal/model"
 )
 
 // This helper runs only inside the disposable backend containers.
 func TestHAHTTPBackend(t *testing.T) {
-	body := os.Getenv("OVPN_HA_BACKEND_RESPONSE")
+	body := os.Getenv("XRAYKEEPER_HA_BACKEND_RESPONSE")
 	if body == "" {
 		t.Skip("container endpoint helper")
 	}
@@ -32,7 +32,7 @@ func TestHAHTTPBackend(t *testing.T) {
 }
 
 func TestHAProxyFailover(t *testing.T) {
-	if os.Getenv("OVPN_E2E_HA") != "1" {
+	if os.Getenv("XRAYKEEPER_E2E_HA") != "1" {
 		t.Skip("run make e2e-ha for disposable Docker failover acceptance")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
@@ -58,7 +58,7 @@ func TestHAProxyFailover(t *testing.T) {
 	if out, err := compile.CombinedOutput(); err != nil {
 		t.Fatalf("build isolated endpoint: %v (%d output bytes)", err, len(out))
 	}
-	name := fmt.Sprintf("ovpn-ha-%d", time.Now().UnixNano())
+	name := fmt.Sprintf("xraykeeper-ha-%d", time.Now().UnixNano())
 	run("network", "create", name)
 	t.Cleanup(func() { _ = exec.Command("docker", "network", "rm", name).Run() })
 	start := func(label string, extra ...string) string {
@@ -73,8 +73,8 @@ func TestHAProxyFailover(t *testing.T) {
 		t.Cleanup(func() { _ = exec.Command("docker", "rm", "-f", id).Run() })
 		return id
 	}
-	first := start("one", "--network-alias", "relay-a", "--entrypoint", "/ha-endpoint", "--mount", "type=bind,src="+binary+",dst=/ha-endpoint,readonly", "--env", "OVPN_HA_BACKEND_RESPONSE=first")
-	second := start("two", "--network-alias", "relay-b", "--entrypoint", "/ha-endpoint", "--mount", "type=bind,src="+binary+",dst=/ha-endpoint,readonly", "--env", "OVPN_HA_BACKEND_RESPONSE=second")
+	first := start("one", "--network-alias", "relay-a", "--entrypoint", "/ha-endpoint", "--mount", "type=bind,src="+binary+",dst=/ha-endpoint,readonly", "--env", "XRAYKEEPER_HA_BACKEND_RESPONSE=first")
+	second := start("two", "--network-alias", "relay-b", "--entrypoint", "/ha-endpoint", "--mount", "type=bind,src="+binary+",dst=/ha-endpoint,readonly", "--env", "XRAYKEEPER_HA_BACKEND_RESPONSE=second")
 	config := renderHAProxyConfig([]model.Server{{ID: 1, Host: "relay-a"}, {ID: 2, Host: "relay-b"}})
 	path := filepath.Join(dir, "haproxy.cfg")
 	if err := os.WriteFile(path, []byte(config), 0o600); err != nil {

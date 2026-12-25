@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"ovpn/internal/model"
-	"ovpn/internal/store/remote"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/store/remote"
 )
 
 type fakeRuntimeManager struct {

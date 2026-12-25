@@ -8,11 +8,11 @@ import (
 	"encoding/json"
 	"errors"
 	"maps"
-	"ovpn/internal/observation"
-	"ovpn/internal/progress"
 	"path/filepath"
 	"sync"
 	"time"
+	"xraykeeper/internal/observation"
+	"xraykeeper/internal/progress"
 )
 
 type Service struct {

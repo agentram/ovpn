@@ -10,10 +10,10 @@ import (
 	"text/tabwriter"
 	"time"
 
-	"ovpn/internal/doctor"
-	"ovpn/internal/model"
-	"ovpn/internal/realitytarget"
-	"ovpn/internal/ssh"
+	"xraykeeper/internal/doctor"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/realitytarget"
+	"xraykeeper/internal/ssh"
 
 	"github.com/spf13/cobra"
 )
@@ -64,7 +64,7 @@ func (a *App) newServerRealityCheckCmd() *cobra.Command {
 				fmt.Fprint(a.output(), formatRealityResult(result))
 				a.printRealityChange(*srv, change)
 				if result.Status != realitytarget.StatusOK {
-					fmt.Fprintf(a.output(), "\nTo compare other sites, run `ovpn server reality suggest %s`.\n", srv.Name)
+					fmt.Fprintf(a.output(), "\nTo compare other sites, run `xraykeeper server reality suggest %s`.\n", srv.Name)
 				}
 			}
 			if result.Status == realitytarget.StatusProblem {
@@ -141,7 +141,7 @@ func realityTargetFromFlags(srv model.Server, target, serverName string) (realit
 }
 
 // checkRealityTargets looks at the targets from this computer and from the server at the same
-// time. It changes nothing, and the server needs no OVPN on it yet.
+// time. It changes nothing, and the server needs no XrayKeeper on it yet.
 func (a *App) checkRealityTargets(srv model.Server, targets []realitytarget.Target) []realitytarget.Result {
 	fromServer := make(chan []realitytarget.View, 1)
 	go func() {
@@ -218,7 +218,7 @@ func (a *App) suggestRealityTarget(srv model.Server) realitySuggestion {
 }
 
 func realityTargetCommand(srv model.Server, target realitytarget.Target) string {
-	command := fmt.Sprintf("ovpn server set-reality-target %s %s", srv.Name, target.Address)
+	command := fmt.Sprintf("xraykeeper server set-reality-target %s %s", srv.Name, target.Address)
 	if host, _, err := net.SplitHostPort(target.Address); err == nil && host != target.ServerName {
 		command += " --server-name " + target.ServerName
 	}
@@ -229,7 +229,7 @@ func (a *App) printRealityChange(srv model.Server, command string) {
 	if command == "" {
 		return
 	}
-	fmt.Fprintf(a.output(), "\nNothing was changed. To use this site:\n  %s\n  ovpn deploy %s\nThen send new REALITY links: the old ones stop working with the deploy. Subscriptions update themselves.\n", command, srv.Name)
+	fmt.Fprintf(a.output(), "\nNothing was changed. To use this site:\n  %s\n  xraykeeper deploy %s\nThen send new REALITY links: the old ones stop working with the deploy. Subscriptions update themselves.\n", command, srv.Name)
 }
 
 func (a *App) printRealitySuggestion(srv model.Server, report realitySuggestion) {
@@ -247,7 +247,7 @@ func (a *App) printRealitySuggestion(srv model.Server, report realitySuggestion)
 	_ = w.Flush()
 	switch {
 	case report.Suggested == nil:
-		fmt.Fprintln(out, "\nNo site passed all checks from both ends, so none is suggested. Check another one with `ovpn server reality check "+srv.Name+" --target <host>`.")
+		fmt.Fprintln(out, "\nNo site passed all checks from both ends, so none is suggested. Check another one with `xraykeeper server reality check "+srv.Name+" --target <host>`.")
 	case report.Command == "":
 		fmt.Fprintf(out, "\nSuggested: keep %s. %s\n", report.Suggested.Address, report.Reason)
 	default:
@@ -336,7 +336,7 @@ func (a *App) checkRealityTarget(runner *ssh.Runner, cfg ssh.Config, srv model.S
 	default:
 		check.Status = doctor.StatusWarn
 		check.Message = "the site has a problem, so clients may fail to connect or the server may stand out"
-		check.Hint = fmt.Sprintf("Run `ovpn server reality check %s`, then `ovpn server reality suggest %s` to compare other sites.", srv.Name, srv.Name)
+		check.Hint = fmt.Sprintf("Run `xraykeeper server reality check %s`, then `xraykeeper server reality suggest %s` to compare other sites.", srv.Name, srv.Name)
 	}
 	for _, item := range view.Checks {
 		if item.Name != realitytarget.CheckRedirect && item.Name != realitytarget.CheckCDN {

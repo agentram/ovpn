@@ -9,10 +9,10 @@ import (
 	"path/filepath"
 	"strings"
 
-	"ovpn/internal/defaults"
-	"ovpn/internal/model"
-	"ovpn/internal/util"
-	"ovpn/internal/xraycfg"
+	"xraykeeper/internal/defaults"
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/util"
+	"xraykeeper/internal/xraycfg"
 )
 
 // Input describes everything needed to render a deployable bundle.
@@ -87,24 +87,24 @@ func (in *Input) applyDefaults() {
 	in.AgentLogLevel = defaultString(in.AgentLogLevel, "info")
 	in.AgentHostPort = defaultString(in.AgentHostPort, "19000")
 	in.TelegramBotHostPort = defaultString(in.TelegramBotHostPort, "19001")
-	in.AgentCertFile = defaultString(in.AgentCertFile, "/tmp/ovpn-agent-cert.pem")
+	in.AgentCertFile = defaultString(in.AgentCertFile, "/tmp/xraykeeper-agent-cert.pem")
 	in.AgentCertHostPath = defaultString(in.AgentCertHostPath, "/dev/null")
 	in.ConnectionDiagnostics = defaultString(in.ConnectionDiagnostics, "basic")
-	in.XrayAccessLogPath = defaultString(in.XrayAccessLogPath, "/var/log/ovpn/xray-access.log")
+	in.XrayAccessLogPath = defaultString(in.XrayAccessLogPath, "/var/log/xraykeeper/xray-access.log")
 	in.XrayAccessLogMaxBytes = defaultString(in.XrayAccessLogMaxBytes, "31457280")
-	in.TLSSelfSNICertDir = defaultString(in.TLSSelfSNICertDir, "/opt/ovpn/certs")
-	in.TLSSelfSNISiteDir = defaultString(in.TLSSelfSNISiteDir, "/opt/ovpn/camouflage-site")
+	in.TLSSelfSNICertDir = defaultString(in.TLSSelfSNICertDir, "/opt/xraykeeper/certs")
+	in.TLSSelfSNISiteDir = defaultString(in.TLSSelfSNISiteDir, "/opt/xraykeeper/camouflage-site")
 	in.PrometheusImage = defaultString(in.PrometheusImage, defaults.DefaultPrometheusImage)
 	in.AlertmanagerImage = defaultString(in.AlertmanagerImage, defaults.DefaultAlertmanagerImage)
 	in.GrafanaImage = defaultString(in.GrafanaImage, defaults.DefaultGrafanaImage)
 	in.NodeExporterImage = defaultString(in.NodeExporterImage, defaults.DefaultNodeExporterImage)
 	in.CAdvisorImage = defaultString(in.CAdvisorImage, defaults.DefaultCAdvisorImage)
-	in.GrafanaAdminUser = defaultString(in.GrafanaAdminUser, "ovpn")
+	in.GrafanaAdminUser = defaultString(in.GrafanaAdminUser, "xraykeeper")
 	in.GrafanaAdminPassword = defaultString(in.GrafanaAdminPassword, "change-me-now")
 	in.GrafanaPort = defaultString(in.GrafanaPort, "3000")
-	in.TelegramClientsPDFPath = defaultString(in.TelegramClientsPDFPath, "/opt/ovpn-telegram-bot/assets/clients.pdf")
+	in.TelegramClientsPDFPath = defaultString(in.TelegramClientsPDFPath, "/opt/xraykeeper-telegram-bot/assets/clients.pdf")
 	in.TelegramClientsPDFSource = defaultString(in.TelegramClientsPDFSource, "docs/clients.pdf")
-	in.TelegramClientsRUPDFPath = defaultString(in.TelegramClientsRUPDFPath, "/opt/ovpn-telegram-bot/assets/clients-ru.pdf")
+	in.TelegramClientsRUPDFPath = defaultString(in.TelegramClientsRUPDFPath, "/opt/xraykeeper-telegram-bot/assets/clients-ru.pdf")
 	in.TelegramClientsRUPDFSource = defaultString(in.TelegramClientsRUPDFSource, "docs/clients-ru.pdf")
 	in.TelegramAPIFallbackIPs = defaultString(in.TelegramAPIFallbackIPs, "149.154.167.220")
 	in.TelegramLinkAddress = defaultString(in.TelegramLinkAddress, firstNonEmpty(in.Server.Domain, in.Server.Host))
@@ -134,7 +134,7 @@ func injectXrayProfilePorts(composeTpl []byte, profiles []string) []byte {
 		return composeTpl
 	}
 	text := string(composeTpl)
-	marker := "      # OVPN_XRAY_PROFILE_PORTS\n"
+	marker := "      # XRAYKEEPER_XRAY_PROFILE_PORTS\n"
 	if strings.Contains(text, marker) {
 		return []byte(strings.Replace(text, marker, strings.Join(extra, "\n")+"\n"+marker, 1))
 	}
@@ -156,35 +156,35 @@ func injectTLSSelfSNIWeb(composeTpl []byte, profiles []string) []byte {
 		return composeTpl
 	}
 	text := string(composeTpl)
-	volumeMarker := "      # OVPN_XRAY_TLS_SELFSNI_VOLUMES\n"
+	volumeMarker := "      # XRAYKEEPER_XRAY_TLS_SELFSNI_VOLUMES\n"
 	if strings.Contains(text, volumeMarker) {
 		volumes := strings.Join([]string{
-			"      - ${OVPN_TLS_SELFSNI_CERT_DIR:-/opt/ovpn/certs}:/etc/xray/certs:ro",
+			"      - ${XRAYKEEPER_TLS_SELFSNI_CERT_DIR:-/opt/xraykeeper/certs}:/etc/xray/certs:ro",
 			volumeMarker[:len(volumeMarker)-1],
 		}, "\n") + "\n"
 		text = strings.Replace(text, volumeMarker, volumes, 1)
 	}
-	dependsMarker := "    # OVPN_XRAY_TLS_SELFSNI_DEPENDS_ON\n"
+	dependsMarker := "    # XRAYKEEPER_XRAY_TLS_SELFSNI_DEPENDS_ON\n"
 	if strings.Contains(text, dependsMarker) {
 		depends := strings.Join([]string{
 			"    depends_on:",
-			"      - ovpn-web",
+			"      - xraykeeper-web",
 			dependsMarker[:len(dependsMarker)-1],
 		}, "\n") + "\n"
 		text = strings.Replace(text, dependsMarker, depends, 1)
 	}
-	extraDependsMarker := "      # OVPN_XRAY_TLS_SELFSNI_EXTRA_DEPENDS_ON\n"
-	text = strings.Replace(text, extraDependsMarker, "      - ovpn-web\n"+extraDependsMarker, 1)
-	serviceMarker := "  # OVPN_CAMOUFLAGE_WEB_SERVICE\n"
+	extraDependsMarker := "      # XRAYKEEPER_XRAY_TLS_SELFSNI_EXTRA_DEPENDS_ON\n"
+	text = strings.Replace(text, extraDependsMarker, "      - xraykeeper-web\n"+extraDependsMarker, 1)
+	serviceMarker := "  # XRAYKEEPER_CAMOUFLAGE_WEB_SERVICE\n"
 	if strings.Contains(text, serviceMarker) {
-		webService := `  ovpn-web:
-    image: ${OVPN_WEB_IMAGE}
-    container_name: ovpn-web
+		webService := `  xraykeeper-web:
+    image: ${XRAYKEEPER_WEB_IMAGE}
+    container_name: xraykeeper-web
     restart: unless-stopped
     expose:
       - "8080"
     volumes:
-      - ${OVPN_CAMOUFLAGE_SITE_DIR:-/opt/ovpn/camouflage-site}:/usr/share/nginx/html:ro
+      - ${XRAYKEEPER_CAMOUFLAGE_SITE_DIR:-/opt/xraykeeper/camouflage-site}:/usr/share/nginx/html:ro
       - ./web/nginx.conf:/etc/nginx/conf.d/default.conf:ro
     logging:
       driver: json-file
@@ -192,7 +192,7 @@ func injectTLSSelfSNIWeb(composeTpl []byte, profiles []string) []byte {
         max-size: "5m"
         max-file: "3"
     networks:
-      - ovpn-net
+      - xraykeeper-net
 
 `
 		text = strings.Replace(text, serviceMarker, webService+serviceMarker, 1)
@@ -249,7 +249,7 @@ func RenderBundle(in Input) (*Bundle, error) {
 			return nil, err
 		}
 	}
-	tmpDir, err := os.MkdirTemp("", "ovpn-bundle-")
+	tmpDir, err := os.MkdirTemp("", "xraykeeper-bundle-")
 	if err != nil {
 		return nil, err
 	}
@@ -321,7 +321,7 @@ func RenderBundle(in Input) (*Bundle, error) {
 		return nil, err
 	}
 	envContent := fmt.Sprintf(
-		"XRAY_IMAGE=%s\nOVPN_AGENT_IMAGE=%s\nOVPN_TELEGRAM_BOT_IMAGE=%s\nOVPN_WEB_IMAGE=%s\nHAPROXY_IMAGE=%s\nOVPN_AGENT_LOG_LEVEL=%s\nOVPN_AGENT_TOKEN=%s\nOVPN_AGENT_HOST_PORT=%s\nOVPN_TELEGRAM_BOT_HOST_PORT=%s\nOVPN_AGENT_CERT_FILE=%s\nOVPN_CERT_FULLCHAIN_PATH=%s\nOVPN_CONNECTION_DIAGNOSTICS=%s\nOVPN_XRAY_ACCESS_LOG=%s\nOVPN_XRAY_ACCESS_LOG_MAX_BYTES=%s\nOVPN_TLS_SELFSNI_CERT_DIR=%s\nOVPN_CAMOUFLAGE_SITE_DIR=%s\nPROMETHEUS_IMAGE=%s\nALERTMANAGER_IMAGE=%s\nGRAFANA_IMAGE=%s\nNODE_EXPORTER_IMAGE=%s\nCADVISOR_IMAGE=%s\nGRAFANA_ADMIN_USER=%s\nGRAFANA_ADMIN_PASSWORD=%s\nGRAFANA_PORT=%s\nOVPN_TELEGRAM_NOTIFY_CHAT_IDS=%s\nOVPN_TELEGRAM_OWNER_USER_ID=%s\nOVPN_TELEGRAM_CLIENTS_PDF_PATH=%s\nOVPN_TELEGRAM_CLIENTS_RU_PDF_PATH=%s\nOVPN_TELEGRAM_API_FALLBACK_IPS=%s\nOVPN_TELEGRAM_HAPROXY_URL=%s\n",
+		"XRAY_IMAGE=%s\nXRAYKEEPER_AGENT_IMAGE=%s\nXRAYKEEPER_TELEGRAM_BOT_IMAGE=%s\nXRAYKEEPER_WEB_IMAGE=%s\nHAPROXY_IMAGE=%s\nXRAYKEEPER_AGENT_LOG_LEVEL=%s\nXRAYKEEPER_AGENT_TOKEN=%s\nXRAYKEEPER_AGENT_HOST_PORT=%s\nXRAYKEEPER_TELEGRAM_BOT_HOST_PORT=%s\nXRAYKEEPER_AGENT_CERT_FILE=%s\nXRAYKEEPER_CERT_FULLCHAIN_PATH=%s\nXRAYKEEPER_CONNECTION_DIAGNOSTICS=%s\nXRAYKEEPER_XRAY_ACCESS_LOG=%s\nXRAYKEEPER_XRAY_ACCESS_LOG_MAX_BYTES=%s\nXRAYKEEPER_TLS_SELFSNI_CERT_DIR=%s\nXRAYKEEPER_CAMOUFLAGE_SITE_DIR=%s\nPROMETHEUS_IMAGE=%s\nALERTMANAGER_IMAGE=%s\nGRAFANA_IMAGE=%s\nNODE_EXPORTER_IMAGE=%s\nCADVISOR_IMAGE=%s\nGRAFANA_ADMIN_USER=%s\nGRAFANA_ADMIN_PASSWORD=%s\nGRAFANA_PORT=%s\nXRAYKEEPER_TELEGRAM_NOTIFY_CHAT_IDS=%s\nXRAYKEEPER_TELEGRAM_OWNER_USER_ID=%s\nXRAYKEEPER_TELEGRAM_CLIENTS_PDF_PATH=%s\nXRAYKEEPER_TELEGRAM_CLIENTS_RU_PDF_PATH=%s\nXRAYKEEPER_TELEGRAM_API_FALLBACK_IPS=%s\nXRAYKEEPER_TELEGRAM_HAPROXY_URL=%s\n",
 		in.XrayImage,
 		in.AgentImage,
 		in.TelegramBotImage,
@@ -383,14 +383,14 @@ func RenderBundle(in Input) (*Bundle, error) {
 		mode  os.FileMode
 	}{
 		{asset: monitoringPrometheusAsset(in.Server), dst: "monitoring/prometheus/prometheus.yml", mode: 0o644},
-		{asset: monitoringAlertsAsset(in.Server), dst: "monitoring/prometheus/rules/ovpn-alerts.yml", mode: 0o644},
+		{asset: monitoringAlertsAsset(in.Server), dst: "monitoring/prometheus/rules/xraykeeper-alerts.yml", mode: 0o644},
 		{asset: "templates/grafana-datasource.yml", dst: "monitoring/grafana/provisioning/datasources/prometheus.yml", mode: 0o644},
 		{asset: "templates/grafana-dashboards.yml", dst: "monitoring/grafana/provisioning/dashboards/dashboards.yml", mode: 0o644},
-		{asset: "templates/grafana-dashboard-host.json", dst: "monitoring/grafana/dashboards/ovpn-host.json", mode: 0o644},
-		{asset: "templates/grafana-dashboard-containers.json", dst: "monitoring/grafana/dashboards/ovpn-containers.json", mode: 0o644},
-		{asset: "templates/grafana-dashboard-agent.json", dst: "monitoring/grafana/dashboards/ovpn-agent.json", mode: 0o644},
-		{asset: "templates/grafana-dashboard-users.json", dst: "monitoring/grafana/dashboards/ovpn-users.json", mode: 0o644},
-		{asset: "templates/grafana-dashboard-proxy.json", dst: "monitoring/grafana/dashboards/ovpn-proxy.json", mode: 0o644},
+		{asset: "templates/grafana-dashboard-host.json", dst: "monitoring/grafana/dashboards/xraykeeper-host.json", mode: 0o644},
+		{asset: "templates/grafana-dashboard-containers.json", dst: "monitoring/grafana/dashboards/xraykeeper-containers.json", mode: 0o644},
+		{asset: "templates/grafana-dashboard-agent.json", dst: "monitoring/grafana/dashboards/xraykeeper-agent.json", mode: 0o644},
+		{asset: "templates/grafana-dashboard-users.json", dst: "monitoring/grafana/dashboards/xraykeeper-users.json", mode: 0o644},
+		{asset: "templates/grafana-dashboard-proxy.json", dst: "monitoring/grafana/dashboards/xraykeeper-proxy.json", mode: 0o644},
 	} {
 		raw, err := AssetFS.ReadFile(f.asset)
 		if err != nil {
@@ -435,12 +435,12 @@ func RenderBundle(in Input) (*Bundle, error) {
 		}
 	}
 	if in.AgentBinaryPath != "" {
-		if err := copyFile(in.AgentBinaryPath, filepath.Join(tmpDir, "agent", "ovpn-agent"), 0o755); err != nil {
+		if err := copyFile(in.AgentBinaryPath, filepath.Join(tmpDir, "agent", "xraykeeper-agent"), 0o755); err != nil {
 			return nil, err
 		}
 	}
 	if in.TelegramBotBinaryPath != "" {
-		if err := copyFile(in.TelegramBotBinaryPath, filepath.Join(tmpDir, "monitoring", "telegram-bot", "ovpn-telegram-bot"), 0o755); err != nil {
+		if err := copyFile(in.TelegramBotBinaryPath, filepath.Join(tmpDir, "monitoring", "telegram-bot", "xraykeeper-telegram-bot"), 0o755); err != nil {
 			return nil, err
 		}
 	}
@@ -488,7 +488,7 @@ backend foreign_backends
 	for idx, backend := range backends {
 		name := fmt.Sprintf("backend_%d", idx+1)
 		if backend.ID > 0 {
-			name = fmt.Sprintf("ovpn_node_%d", backend.ID)
+			name = fmt.Sprintf("xraykeeper_node_%d", backend.ID)
 		}
 		fmt.Fprintf(&b, "  server %s %s:443 check\n", name, strings.TrimSpace(backend.Host))
 	}
@@ -559,7 +559,7 @@ func bundleMode(name string, dir bool) os.FileMode {
 		return 0o755
 	}
 	switch name {
-	case "agent/ovpn-agent", "monitoring/telegram-bot/ovpn-telegram-bot":
+	case "agent/xraykeeper-agent", "monitoring/telegram-bot/xraykeeper-telegram-bot":
 		return 0o755
 	case ".env", "xray/config.json", "monitoring/telegram-bot/link-config.json",
 		"monitoring/secrets/telegram_bot_token", "monitoring/secrets/telegram_admin_token":
@@ -616,9 +616,9 @@ func monitoringPrometheusAsset(srv model.Server) string {
 
 func monitoringAlertsAsset(srv model.Server) string {
 	if srv.IsProxy() {
-		return "templates/ovpn-alerts.proxy.yml"
+		return "templates/xraykeeper-alerts.proxy.yml"
 	}
-	return "templates/ovpn-alerts.yml"
+	return "templates/xraykeeper-alerts.yml"
 }
 
 func proxyTelegramHAProxyURL(srv model.Server) string {

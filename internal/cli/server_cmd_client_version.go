@@ -7,7 +7,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"ovpn/internal/model"
+	"xraykeeper/internal/model"
 )
 
 func parseRealityMinClientVersion(raw string) (string, error) {
@@ -37,7 +37,7 @@ func (a *App) newServerSetRealityMinClientVersionCmd() *cobra.Command {
 				return err
 			}
 			printRealityMinClientVersion(version, a.output())
-			fmt.Fprintf(a.output(), "Run `ovpn deploy %s` to apply the setting; existing client links stay valid.\n", srv.Name)
+			fmt.Fprintf(a.output(), "Run `xraykeeper deploy %s` to apply the setting; existing client links stay valid.\n", srv.Name)
 			return nil
 		},
 	}
