@@ -214,8 +214,10 @@ def fail(text):
 
 
 def running():
-    names = subprocess.run(["ps", "-axo", "comm="], capture_output=True, text=True, check=True).stdout.splitlines()
-    return sorted({Path(n).name for n in names} & {"ovpn", "OVPN Desk", "ovpn-desk", "xraykeeper", "XrayKeeper Desk"})
+    lines = subprocess.run(["ps", "-axo", "stat=,comm="], capture_output=True, text=True, check=True).stdout.splitlines()
+    # A process that has ended can wait in the list for its parent (state Z).
+    names = {Path(name).name for state, name in (line.split(None, 1) for line in lines if len(line.split(None, 1)) == 2) if state[0] != "Z"}
+    return sorted(names & {"ovpn", "OVPN Desk", "ovpn-desk", "xraykeeper", "XrayKeeper Desk"})
 
 
 def counts(db):
