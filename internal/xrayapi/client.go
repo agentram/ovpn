@@ -14,7 +14,9 @@ import (
 	statscommand "github.com/xtls/xray-core/app/stats/command"
 	"github.com/xtls/xray-core/common/protocol"
 	"github.com/xtls/xray-core/common/serial"
+	"github.com/xtls/xray-core/proxy/hysteria/account"
 	"github.com/xtls/xray-core/proxy/vless"
+	"google.golang.org/protobuf/proto"
 )
 
 type Client struct {
@@ -23,7 +25,10 @@ type Client struct {
 	handler handlercommand.HandlerServiceClient
 }
 
-const defaultVLESSFlow = "xtls-rprx-vision"
+const (
+	defaultVLESSFlow = "xtls-rprx-vision"
+	hysteria2Tag     = "hysteria2"
+)
 
 // New dials the Xray gRPC API at addr and waits for the connection to become ready.
 func New(ctx context.Context, addr string) (*Client, error) {
@@ -83,8 +88,21 @@ func (c *Client) QueryStats(ctx context.Context, pattern string, reset bool) (ma
 	return out, nil
 }
 
-// AddUser adds a VLESS client to a live inbound via the Handler service.
+// AddUser adds a client to a live inbound via the Handler service.
 func (c *Client) AddUser(ctx context.Context, inboundTag, email, uuid string) error {
+	// VLESS refuses a second user with the same email. Hysteria2 replaces the first one, and then a
+	// removal no longer closes the connections that the first one opened.
+	if normalizeTag(inboundTag) == hysteria2Tag {
+		resp, err := c.handler.GetInboundUsers(ctx, &handlercommand.GetInboundUserRequest{Tag: inboundTag, Email: email})
+		if err != nil {
+			return err
+		}
+		for _, user := range resp.GetUsers() {
+			if user.GetEmail() == email {
+				return fmt.Errorf("user %s already exists", email)
+			}
+		}
+	}
 	acc := accountForInbound(inboundTag, uuid)
 	op := &handlercommand.AddUserOperation{
 		User: &protocol.User{
@@ -100,11 +118,16 @@ func (c *Client) AddUser(ctx context.Context, inboundTag, email, uuid string) er
 	return err
 }
 
-// accountForInbound builds the VLESS account (with the appropriate flow) for an inbound.
-func accountForInbound(inboundTag, uuid string) *vless.Account {
+func normalizeTag(tag string) string { return strings.ToLower(strings.TrimSpace(tag)) }
+
+// accountForInbound builds the account (for VLESS with the appropriate flow) for an inbound.
+func accountForInbound(inboundTag, uuid string) proto.Message {
+	if normalizeTag(inboundTag) == hysteria2Tag {
+		return &account.Account{Auth: uuid}
+	}
 	acc := &vless.Account{Id: uuid}
 	// Keep runtime adds aligned with the rendered profiles that use Vision.
-	switch strings.ToLower(strings.TrimSpace(inboundTag)) {
+	switch normalizeTag(inboundTag) {
 	case "", "vless-reality", "vless-tcp-tls-selfsni-web", "vless-xhttp-vlessenc":
 		acc.Flow = defaultVLESSFlow
 	}

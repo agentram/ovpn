@@ -376,3 +376,38 @@ func TestCollectorInboundQueryFailureKeepsUserTotalsQuotaAndExpiry(t *testing.T)
 		t.Fatalf("expiry check did not run, removes = %v", rt.removes)
 	}
 }
+
+func TestCollectorCountsXHTTPBehindRealityOnce(t *testing.T) {
+	ctx := t.Context()
+	store, err := remote.Open(ctx, filepath.Join(t.TempDir(), "data"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	counters := map[string]int64{
+		"inbound>>>vless-reality>>>traffic>>>uplink":         100,
+		"inbound>>>vless-reality>>>traffic>>>downlink":       200,
+		"inbound>>>vless-xhttp-reality>>>traffic>>>uplink":   30,
+		"inbound>>>vless-xhttp-reality>>>traffic>>>downlink": 210,
+	}
+	defer replaceXrayStatsClient(func(context.Context, string) (xrayStatsClient, error) {
+		return fakeXrayStatsClient{stats: counters}, nil
+	})()
+	c := &Collector{Store: store, APIAddr: "fake"}
+	if err := c.CollectOnce(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if up, down := inboundTotals(t, store, "vless-reality"); up != 70 || down != 0 {
+		t.Fatalf("REALITY = %d/%d, want 70/0", up, down)
+	}
+	if up, down := inboundTotals(t, store, "vless-xhttp-reality"); up != 30 || down != 210 {
+		t.Fatalf("XHTTP = %d/%d, want 30/210", up, down)
+	}
+	counters["inbound>>>vless-reality>>>traffic>>>uplink"] = 150
+	if err := c.CollectOnce(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if up, _ := inboundTotals(t, store, "vless-reality"); up != 120 {
+		t.Fatalf("REALITY uplink = %d, want 120", up)
+	}
+}

@@ -218,13 +218,32 @@ func (c *Collector) consumeCounter(ctx context.Context, counterKey, email string
 	return delta, nil
 }
 
+const (
+	realityTag      = "vless-reality"
+	xhttpRealityTag = "vless-xhttp-reality"
+)
+
 // collectInbounds stores per-inbound traffic deltas, the source of per-profile usage.
 func (c *Collector) collectInbounds(ctx context.Context, api xrayStatsClient, now time.Time) error {
 	statsMap, err := api.QueryStats(ctx, "inbound>>>", false)
 	if err != nil {
 		return err
 	}
-	for _, in := range xrayapi.ParseInboundCounters(statsMap) {
+	counters := xrayapi.ParseInboundCounters(statsMap)
+	// XHTTP + REALITY next to REALITY runs behind its inbound on 443, so Xray counts that traffic
+	// on both. It is read first and taken off the outer one.
+	tags := make([]string, 0, len(counters))
+	for tag := range counters {
+		if tag != xhttpRealityTag {
+			tags = append(tags, tag)
+		}
+	}
+	if _, ok := counters[xhttpRealityTag]; ok {
+		tags = append([]string{xhttpRealityTag}, tags...)
+	}
+	inner := map[string]int64{}
+	for _, tag := range tags {
+		in := counters[tag]
 		for _, direction := range []struct {
 			name    string
 			current int64
@@ -235,6 +254,12 @@ func (c *Collector) collectInbounds(ctx context.Context, api xrayStatsClient, no
 				return err
 			}
 			delta, _ := computeDelta(prev.Value, ok, direction.current)
+			switch tag {
+			case xhttpRealityTag:
+				inner[direction.name] = delta
+			case realityTag:
+				delta = max(0, delta-inner[direction.name])
+			}
 			up, down := delta, int64(0)
 			if direction.name == "downlink" {
 				up, down = 0, delta
