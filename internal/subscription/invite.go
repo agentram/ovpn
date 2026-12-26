@@ -75,7 +75,7 @@ func (s *Invites) Issue(bundle Bundle, origin string, now time.Time, ttl time.Du
 	if err := bundle.validate(); err != nil {
 		return "", err
 	}
-	if _, err := Encode(bundle.Entries, now, "base64"); err != nil {
+	if _, err := Encode(vlessOnly(bundle.Entries), now, "base64"); err != nil {
 		return "", err
 	}
 	code := newToken()
@@ -116,7 +116,7 @@ func (s *Invites) redeem(bundles *Store, code, session string, now time.Time) er
 	if err != nil || bundle.Disabled {
 		return ErrNotFound
 	}
-	if _, err := Encode(bundle.Entries, now, "base64"); err != nil {
+	if _, err := Encode(vlessOnly(bundle.Entries), now, "base64"); err != nil {
 		return err
 	}
 	receipt := []byte(tokenHash(session))

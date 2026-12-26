@@ -79,6 +79,9 @@ func TestHelpersBuildDefaultsAndSanitizeErrors(t *testing.T) {
 	if got := sanitizeRemoteCmd("curl vless://secret@example.com/path"); strings.Contains(got, "secret@example") || !strings.Contains(got, "vless://[REDACTED]") {
 		t.Fatalf("unexpected redacted command: %q", got)
 	}
+	if got := sanitizeRemoteCmd("curl hysteria2://secret@example.com/path"); got != "curl hysteria2://[REDACTED]" {
+		t.Fatalf("unexpected redacted command: %q", got)
+	}
 	if got := sanitizeRemoteCmd("cat <<'JSON'\n{\"secret\":true}\nJSON"); got != "JSON payload command (redacted)" {
 		t.Fatalf("unexpected heredoc redaction: %q", got)
 	}

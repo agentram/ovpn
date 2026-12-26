@@ -13,15 +13,14 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"runtime"
 	"strings"
 	"sync"
 	"time"
 	"unicode"
-)
 
-var vlessCmdPattern = regexp.MustCompile(`vless://\S+`)
+	"xraykeeper/internal/logx"
+)
 
 type Config struct {
 	User            string
@@ -335,7 +334,7 @@ func sanitizeRemoteCmd(cmd string) string {
 	if strings.Contains(trimmed, "<<'JSON'") {
 		return "JSON payload command (redacted)"
 	}
-	trimmed = vlessCmdPattern.ReplaceAllString(trimmed, "vless://[REDACTED]")
+	trimmed = logx.ClientLinkPattern.ReplaceAllString(trimmed, "$1://[REDACTED]")
 	if len(trimmed) > 500 {
 		return trimmed[:500] + "...(truncated)"
 	}

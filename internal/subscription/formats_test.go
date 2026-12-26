@@ -18,8 +18,10 @@ import (
 	"github.com/xtls/xray-core/core"
 	"github.com/xtls/xray-core/infra/conf"
 	_ "github.com/xtls/xray-core/proxy/http"
+	_ "github.com/xtls/xray-core/proxy/hysteria"
 	_ "github.com/xtls/xray-core/proxy/socks"
 	_ "github.com/xtls/xray-core/proxy/vless/outbound"
+	_ "github.com/xtls/xray-core/transport/internet/hysteria"
 	_ "github.com/xtls/xray-core/transport/internet/reality"
 	_ "github.com/xtls/xray-core/transport/internet/splithttp"
 	_ "github.com/xtls/xray-core/transport/internet/tls"
@@ -39,6 +41,13 @@ var (
 	tlsLink      = "vless://11111111-1111-1111-1111-111111111111@vpn.example.test:443?security=tls&encryption=none&fp=firefox&type=tcp&flow=xtls-rprx-vision&sni=vpn.example.test&alpn=http%2F1.1&headerType=none#%F0%9F%87%A9%F0%9F%87%AA%20Berlin%20%22A%22"
 	encXHTTPLink = "vless://11111111-1111-1111-1111-111111111111@192.0.2.10:13180?security=none&encryption=mlkem768x25519plus.native.0rtt." + fixtureKey + "&type=xhttp&path=%2F&mode=auto&flow=xtls-rprx-vision#VPN"
 	bareLink     = "vless://11111111-1111-1111-1111-111111111111@192.0.2.10:13179?security=none&encryption=none&type=xhttp&path=%2F&mode=auto#Plain"
+)
+
+const xhttpRealityPath = "/0123456789abcdef"
+
+var (
+	xhttpRealityLink = strings.NewReplacer("type=tcp&flow=xtls-rprx-vision", "type=xhttp&path=%2F0123456789abcdef&mode=auto", "#VPN", "#XHTTP").Replace(visionLink)
+	hysteria2Link    = "hysteria2://11111111-1111-1111-1111-111111111111@vpn.example.test:443/?sni=vpn.example.test&alpn=h3#Hysteria2"
 )
 
 var allProfiles = []Entry{{Link: visionLink, NodeID: 1}, {Link: tlsLink, NodeID: 2}, {Link: encXHTTPLink, NodeID: 1}, {Link: bareLink, NodeID: 1}}
@@ -281,5 +290,99 @@ func TestInfoLimits(t *testing.T) {
 		if ValidateAnnounce(text) == nil {
 			t.Errorf("accepted %q", text)
 		}
+	}
+}
+
+func TestNewProfilesInEveryFormat(t *testing.T) {
+	entries := []Entry{{Link: visionLink}, {Link: xhttpRealityLink}, {Link: hysteria2Link}}
+	profiles := activeProfiles(entries, time.Now())
+	if len(profiles) != 3 {
+		t.Fatalf("%d profiles", len(profiles))
+	}
+	xhttp := mihomoProxy("XHTTP", profiles[1].link)
+	if opts := xhttp["xhttp-opts"].(map[string]any); xhttp["network"] != "xhttp" || xhttp["reality-opts"] == nil || xhttp["flow"] != nil || opts["path"] != xhttpRealityPath {
+		t.Errorf("XHTTP + REALITY: %v", xhttp)
+	}
+	got, err := plainJSON(mihomoProxy("Hysteria2", profiles[2].link), "")
+	want := `{"alpn":["h3"],"name":"Hysteria2","password":"11111111-1111-1111-1111-111111111111","port":443,"server":"vpn.example.test","sni":"vpn.example.test","type":"hysteria2"}`
+	if err != nil || string(got) != want {
+		t.Errorf("Hysteria2: %s, %v", got, err)
+	}
+
+	raw, err := xrayConfigs(entries, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var configs []conf.Config
+	if err := json.Unmarshal(raw, &configs); err != nil || len(configs) != 4 {
+		t.Fatalf("%d configurations, %v", len(configs), err)
+	}
+	for i, config := range configs {
+		built, err := config.Build()
+		if err != nil {
+			t.Fatalf("configuration %d: %v", i, err)
+		}
+		instance, err := core.New(built)
+		if err != nil {
+			t.Fatalf("configuration %d: %v", i, err)
+		}
+		_ = instance.Close()
+	}
+}
+
+func TestTunnelAppGetsOnlyKnownLinks(t *testing.T) {
+	_, store, handler := openFixture(t)
+	decode := func(path string, headers map[string]string) (int, string, http.Header) {
+		w := requestAs(handler, http.MethodGet, path, headers)
+		raw, err := base64.StdEncoding.DecodeString(w.Body.String())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return w.Code, string(raw), w.Header()
+	}
+	tunnel := map[string]string{"Accept": "text/plain"}
+	_, path := managedFixture(t, store, []Entry{{Link: visionLink}, {Link: hysteria2Link}}, nil)
+	_, all, header := decode(path, nil)
+	if all != visionLink+"\n"+hysteria2Link+"\n" {
+		t.Fatalf("other apps get %q", all)
+	}
+	_, known, tunnelHeader := decode(path, tunnel)
+	if known != visionLink+"\n" || tunnelHeader.Get("Ovpn-Subscription-Revision") != header.Get("Ovpn-Subscription-Revision") {
+		t.Fatalf("XrayKeeper Tunnel gets %q", known)
+	}
+	_, only := managedFixture(t, store, []Entry{{Link: hysteria2Link}}, nil)
+	if code, _, header := decode(only, tunnel); code != http.StatusNoContent || header.Get("Ovpn-Subscription-State") != "empty" {
+		t.Fatalf("no known link: %d", code)
+	}
+
+	invites, err := OpenInvites(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer invites.Close()
+	handler.invites = invites
+	id, _, err := store.PublishManaged("", "bob", managedKey, []Entry{{Link: visionLink}, {Link: hysteria2Link}}, nil, false, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bundle, err := store.Read(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	invite, err := invites.Issue(bundle, "https://vpn.example.test", time.Now(), time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, code, _ := strings.Cut(invite, "#")
+	session := newToken()
+	if err := invites.redeem(store, code, session, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if _, known, _ := decode("/device/"+tokenHash(code)+"/"+session, nil); known != visionLink+"\n" {
+		t.Fatalf("a device with a code gets %q", known)
+	}
+	bundle.Entries = []Entry{{Link: hysteria2Link}}
+	if _, err := invites.Issue(bundle, "https://vpn.example.test", time.Now(), time.Hour); err == nil {
+		t.Fatal("made a code for a list that the app cannot use")
 	}
 }
