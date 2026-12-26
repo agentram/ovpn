@@ -10,6 +10,7 @@ Recommended host model:
 - Optional XHTTP fallback profile on `13179/tcp`
 - Optional VLESS Encryption + XHTTP profile on `13180/tcp`
 - Optional XHTTP + REALITY profile on `443/tcp`, or on `8443/tcp` next to the TLS profile
+- Optional XHTTP + TLS profile on a secret path of the TLS profile; [a CDN in front](transports.md#through-a-cdn) can see user IDs and destinations
 - Optional Hysteria2 profile on `443/udp`, with the certificate of the domain
 - Optional self-SNI HTTPS camouflage profile on `443/tcp`, with a real certificate and an internal static fallback site
 - SSH control plane on `22/tcp`

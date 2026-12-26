@@ -115,8 +115,8 @@ for profile names:
 
 Issuing access or running `xraykeeper --data-dir <data-dir> subscription sync` applies
 the names to the labels after checking the node. Missing overrides use
-the default names `REALITY`, `TLS`, `Encrypted XHTTP`, `Plain XHTTP`, `XHTTP + REALITY` and
-`Hysteria2`. Subscriptions list profiles in that order, so an app that takes the first one keeps it when you turn on another;
+the default names `REALITY`, `TLS`, `Encrypted XHTTP`, `Plain XHTTP`, `XHTTP + REALITY`,
+`XHTTP + TLS` and `Hysteria2`. Subscriptions list profiles in that order, so an app that takes the first one keeps it when you turn on another;
 the server primary profile does not change the client order. To keep the names
 used before 1.16.0, set each profile name to its profile ID. If the file is invalid, the last published list is kept.
 Changing a label does not change the endpoint or profile identity. Clients

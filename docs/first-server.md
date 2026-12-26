@@ -41,6 +41,7 @@ A profile is the way in which an app connects. Start with the default and add an
 | Start here. Works with the most apps, needs no domain | `vless-reality-tcp-vision` |
 | REALITY connects, but is slow or breaks | `vless-xhttp-reality`, on the same port |
 | REALITY is blocked, and you have a domain | `vless-tcp-tls-selfsni-web`, on port 443 in place of REALITY |
+| The address of the server is blocked, and you have a domain | `vless-xhttp-tls` next to the TLS profile, [through a CDN](transports.md#through-a-cdn) |
 | Connections over TCP are slow, and you have a domain | `hysteria2`, on `443/udp` next to the others |
 | Port 443 is blocked or slow | `vless-xhttp-vlessenc`, next to the first one |
 
