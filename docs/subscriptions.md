@@ -218,6 +218,21 @@ Revoking or rotating a subscription token stops future downloads. Already import
 
 The Base64 link-list format is consumed by [v2rayN](https://github.com/2dust/v2rayN/blob/master/v2rayN/ServiceLib/Handler/SubscriptionHandler.cs) and documented by [Xray Checker](https://xray-checker.kutovoy.dev/configuration/subscription/). Add the URL as a subscription rather than as one VLESS node. The automated regression covers HTTPS delivery, Base64 decoding and native Xray traffic for REALITY/TCP and self-SNI TLS; import in individual GUI app versions still needs verification. Existing [transport compatibility limits](transports.md) apply, especially to experimental profiles. A link list alone does not choose a server; the [complete formats](#formats) do.
 
+## When the delivery server is lost
+
+People keep the profiles that their apps already have; only updates stop. To bring updates back under the
+same links, turn delivery off on the lost server with `xraykeeper server delivery <server> --disable --offline`,
+turn it on for another server with the TLS profile, point the domain to it and deploy. App activations are in
+your workspace and move along.
+
+XrayKeeper does not write subscriptions for static hosting such as an object store or a pages service:
+
+- the files hold working access, and the address of each file is the secret link, so the hosting and its logs
+  would have both; the delivery service keeps only a hash of the link;
+- one file is one format, but a link here answers each app in its own format and shows a page in a browser;
+- most static hosting cannot send the headers with the traffic, the expiry date and the name;
+- the service leaves out expired access at the moment of a request, and a cache would go on sending it.
+
 ## Upgrading from account-based delivery
 
 Remove the legacy account flags from the delivery service configuration before restarting it.
