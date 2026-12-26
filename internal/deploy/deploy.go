@@ -22,6 +22,8 @@ const (
 	RemoteBackupDir = "/opt/xraykeeper-backups"
 	// RemoteStageDir keeps uploaded candidate bundles isolated until validation passes.
 	RemoteStageDir = RemoteDir + "/.incoming"
+	// RemoteChangeFile names the last change of the server; see internal/cli/server_change.go.
+	RemoteChangeFile = RemoteDir + "/last-change"
 	// SnapshotRetentionCount caps retained pre-deploy xraykeeper-* snapshots in remote backup dir.
 	SnapshotRetentionCount = 7
 	// XrayRuntimeGID is the GID the pinned ghcr.io/xtls/xray-core image runs as (distroless
@@ -164,9 +166,9 @@ func buildDeployComposeValidateCommand(dir string) string {
 }
 
 // buildDeployTLSSelfSNIPreflightCommand fails before applying a bundle whose Xray config depends on
-// external self-SNI certificate files that have not been prepared by the Ansible security role.
+// external self-SNI certificate files that nobody has put there yet.
 func buildDeployTLSSelfSNIPreflightCommand(dir string) string {
-	return fmt.Sprintf("set -e; cd %[1]s; if grep -q '/etc/xray/certs/fullchain.pem' xray/config.json; then . ./.env; cert_dir=${XRAYKEEPER_TLS_SELFSNI_CERT_DIR:-/opt/xraykeeper/certs}; if ! sudo test -r \"$cert_dir/fullchain.pem\" || ! sudo test -r \"$cert_dir/privkey.pem\"; then echo \"missing TLS self-SNI certificate files in $cert_dir; run the Ansible security playbook with xraykeeper_camouflage_enabled=true before deploying vless-tcp-tls-selfsni-web\" >&2; exit 1; fi; fi", dir)
+	return fmt.Sprintf("set -e; cd %[1]s; if grep -q '/etc/xray/certs/fullchain.pem' xray/config.json; then . ./.env; cert_dir=${XRAYKEEPER_TLS_SELFSNI_CERT_DIR:-/opt/xraykeeper/certs}; if ! sudo test -r \"$cert_dir/fullchain.pem\" || ! sudo test -r \"$cert_dir/privkey.pem\"; then echo \"missing TLS self-SNI certificate files in $cert_dir; run 'xraykeeper server certificate <server>', or the Ansible security playbook with xraykeeper_camouflage_enabled=true, before deploying vless-tcp-tls-selfsni-web\" >&2; exit 1; fi; fi", dir)
 }
 
 // buildDeployXrayTestCommand renders the `xray -test` validation of a staged config inside the target image.
@@ -322,7 +324,7 @@ func DeployRemote(ctx context.Context, runner Runner, cfg ssh.Config) error {
 	if res, err := runner.Exec(xrayCtx, cfg, withRemoteTimeout(deployXrayValidateTimeout, xrayTestCmd)); err != nil {
 		err = WithXrayOutput(err, res)
 		if isXraySelfSNICertificatePermissionError(err.Error()) {
-			return fmt.Errorf("validate xray config in container on %s: %w; hint: rerun the Ansible security playbook with xraykeeper_camouflage_enabled=true to restore self-SNI certificate permissions (root:%d, directory 0750, private key 0640), then retry init or deploy", cfg.Host, err, XrayRuntimeGID)
+			return fmt.Errorf("validate xray config in container on %s: %w; hint: restore the self-SNI certificate permissions (root:%d, directory 0750, private key 0640) with `xraykeeper server certificate <server> --replace` or, for a certificate from Ansible, with the security playbook and xraykeeper_camouflage_enabled=true, then retry init or deploy", cfg.Host, err, XrayRuntimeGID)
 		}
 		if isXrayGeodataPermissionError(err.Error()) {
 			return fmt.Errorf("validate xray config in container on %s: %w; hint: check geodata read permissions for the Xray runtime user", cfg.Host, err)
@@ -331,7 +333,7 @@ func DeployRemote(ctx context.Context, runner Runner, cfg ssh.Config) error {
 			return fmt.Errorf("validate xray config in container on %s: %w; hint: use xray version without 'v' prefix (example: %s)", cfg.Host, err, defaults.DefaultXrayVersion)
 		}
 		if isLikelyXrayGeositeResourceError(err.Error()) {
-			return fmt.Errorf("validate xray config in container on %s: %w; hint: set XRAYKEEPER_SECURITY_PROFILE=off and redeploy if this Xray image lacks geosite resources", cfg.Host, err)
+			return fmt.Errorf("validate xray config in container on %s: %w; hint: if this Xray image lacks geosite resources, run `xraykeeper server set-settings <server> SECURITY_PROFILE=off` and deploy again", cfg.Host, err)
 		}
 		return fmt.Errorf("validate xray config in container on %s: %w", cfg.Host, err)
 	}

@@ -43,6 +43,8 @@ func TestClientCoreCompatibility(t *testing.T) {
 		"sing-box":  "ghcr.io/sagernet/sing-box:v1.14.11",
 		"mihomo":    "metacubex/mihomo:v1.19.35",
 	}
+	// The complete profiles that a subscription link gives with ?format=.
+	images["xray-profile"], images["mihomo-profile"] = images["xray"], images["mihomo"]
 	for _, image := range []string{images["xray"], images["sing-box"], images["mihomo"], defaults.DefaultWebImage} {
 		if _, err := compatibilityDocker("image", "inspect", image); err != nil {
 			mustCompatibilityDocker(t, "pull", image)
@@ -214,12 +216,18 @@ func TestClientCoreCompatibility(t *testing.T) {
 		if core == "mihomo-old-link" {
 			core, link = "mihomo", strings.Replace(link, "&support-x25519mlkem768=true", "", 1)
 		}
-		config, command := compatibilityClientConfig(t, core, link)
+		var config []byte
+		var command []string
+		if format, ok := strings.CutSuffix(core, "-profile"); ok {
+			config, command = compatibilityProfile(t, format, link)
+		} else {
+			config, command = compatibilityClientConfig(t, core, link)
+		}
 		file := filepath.Join(t.TempDir(), "client.json")
 		writeCompatibilityFile(t, file, config)
 		name := fmt.Sprintf("%s-client-%d", network, time.Now().UnixNano())
 		args := []string{"--user", "0:0", "-p", "127.0.0.1::1080", "-v", file + ":/config.json:ro", "-v", filepath.Join(certDir, "fullchain.pem") + ":/fixture-ca.pem:ro", "-e", "SSL_CERT_FILE=/fixture-ca.pem", images[core]}
-		if core == "mihomo" {
+		if strings.HasPrefix(core, "mihomo") {
 			args = append([]string{"-p", "127.0.0.1::9090"}, args...)
 		}
 		startCompatibilityContainer(t, name, network, append(args, command...))
@@ -245,13 +253,17 @@ func TestClientCoreCompatibility(t *testing.T) {
 			}
 			time.Sleep(100 * time.Millisecond)
 		}
-		if core == "mihomo" {
+		if strings.HasPrefix(core, "mihomo") {
+			proxy := "vpn"
+			if core == "mihomo-profile" {
+				proxy = "VPN"
+			}
 			// The SOCKS listener opens before Mihomo finishes loading providers.
 			controller := strings.TrimSpace(mustCompatibilityDocker(t, "port", name, "9090"))
 			readyClient := &http.Client{Timeout: time.Second}
 			deadline := time.Now().Add(5 * time.Second)
 			for {
-				response, err := readyClient.Get("http://" + controller + "/proxies/vpn")
+				response, err := readyClient.Get("http://" + controller + "/proxies/" + proxy)
 				if err == nil {
 					_ = response.Body.Close()
 					if response.StatusCode == http.StatusOK {
@@ -291,6 +303,9 @@ func TestClientCoreCompatibility(t *testing.T) {
 	t.Run("subscription-default-policy", func(t *testing.T) { check(t, "native-subscription", "firefox", true) })
 	t.Run("sing-box-default-policy", func(t *testing.T) { check(t, "sing-box", "chrome", true) })
 	// Links from before 1.22.0 do not ask Mihomo for the post-quantum key; `xraykeeper update` warns about it.
+	for _, core := range []string{"xray-profile", "mihomo-profile"} {
+		t.Run(core, func(t *testing.T) { check(t, core, "firefox", true) })
+	}
 	t.Run("mihomo-old-link-refused", func(t *testing.T) { check(t, "mihomo-old-link", "chrome", false) })
 	renderServer("26.3.27", true)
 	mustCompatibilityDocker(t, "restart", serverContainer)
@@ -321,6 +336,9 @@ func TestClientCoreCompatibility(t *testing.T) {
 			t.Run("tls-self-sni/"+core+"/"+fingerprint, func(t *testing.T) { check(t, core, fingerprint, true) })
 		}
 	}
+	for _, core := range []string{"xray-profile", "mihomo-profile"} {
+		t.Run("tls-self-sni/"+core, func(t *testing.T) { check(t, core, "firefox", true) })
+	}
 	t.Run("tls-self-sni/subscription", func(t *testing.T) { check(t, "native-subscription", "firefox", true) })
 
 	// XHTTP profiles listen on their own ports next to the primary profile.
@@ -350,6 +368,9 @@ func TestClientCoreCompatibility(t *testing.T) {
 		t.Run(profile+"/xray", func(t *testing.T) { check(t, "xray-link", "", true) })
 	}
 	linkProfile = model.TransportProfileVLESSEncXHTTP
+	for _, core := range []string{"xray-profile", "mihomo-profile"} {
+		t.Run(linkProfile+"/"+core, func(t *testing.T) { check(t, core, "", true) })
+	}
 	renderServer("default", false)
 	mustCompatibilityDocker(t, "restart", serverContainer)
 	t.Run(model.TransportProfileVLESSEncXHTTP+"/disabled-user-refused", func(t *testing.T) { check(t, "xray-link", "", false) })
@@ -531,6 +552,58 @@ func compatibilityClientConfig(t *testing.T, core, link string) ([]byte, []strin
 		t.Fatal(err)
 	}
 	return raw, command
+}
+
+// compatibilityProfile downloads a complete profile from a subscription and changes only what the
+// fixture needs: the listening address, its certificate, and no direct route to private networks. The link is
+// listed twice, so the automatic choice is used too.
+func compatibilityProfile(t *testing.T, format, link string) ([]byte, []string) {
+	t.Helper()
+	dir := t.TempDir()
+	store, err := subscription.Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	id, token, err := store.Publish("", "alice", "", []subscription.Entry{{Link: link}, {Link: link}}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler, err := subscription.NewHandler(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer handler.Close()
+	answer := httptest.NewRecorder()
+	handler.ServeHTTP(answer, httptest.NewRequest(http.MethodGet, "/sub/"+id+"/"+token+"?format="+format, nil))
+	if answer.Code != http.StatusOK {
+		t.Fatalf("%s profile: status %d", format, answer.Code)
+	}
+	if format == "mihomo" {
+		lines := []string{"socks-port: 1080", "allow-lan: true", `bind-address: "*"`, "external-controller: 0.0.0.0:9090"}
+		for _, line := range strings.Split(answer.Body.String(), "\n") {
+			if !strings.Contains(line, ",DIRECT,") {
+				lines = append(lines, line)
+			}
+		}
+		return []byte(strings.Join(lines, "\n")), []string{"-f", "/config.json"}
+	}
+	var configs []map[string]any
+	if err := json.Unmarshal(answer.Body.Bytes(), &configs); err != nil || len(configs) != 3 {
+		t.Fatalf("Xray profile has %d configurations: %v", len(configs), err)
+	}
+	for _, outbound := range configs[0]["outbounds"].([]any) {
+		// Xray does not read SSL_CERT_FILE, so the fixture certificate goes into the settings.
+		if settings, ok := outbound.(map[string]any)["streamSettings"].(map[string]any)["tlsSettings"].(map[string]any); ok {
+			settings["certificates"] = []any{map[string]any{"usage": "verify", "certificateFile": "/fixture-ca.pem"}}
+		}
+	}
+	configs[0]["inbounds"] = []any{map[string]any{"listen": "0.0.0.0", "port": 1080, "protocol": "socks", "settings": map[string]any{"auth": "noauth"}}}
+	raw, err := json.Marshal(configs[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	return raw, []string{"run", "-config", "/config.json"}
 }
 
 func writeCompatibilityFile(t *testing.T, path string, data []byte) {

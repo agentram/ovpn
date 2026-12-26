@@ -82,6 +82,7 @@ func (a *App) newServerProfileEnableCmd() *cobra.Command {
 			}
 			fmt.Fprintf(a.output(), "enabled profile %s on %s\n", profile, srv.Name)
 			a.printPlainXHTTPNote(*srv, profile)
+			a.printCertificateNote(*srv, profile)
 			fmt.Fprintln(a.output(), "redeploy the server before using generated links for newly enabled profiles")
 			return nil
 		},
@@ -177,6 +178,7 @@ func (a *App) newServerProfileSwitchCmd() *cobra.Command {
 			}
 			fmt.Fprintf(a.output(), "primary profile for %s: %s\n", srv.Name, profile)
 			a.printPlainXHTTPNote(*srv, profile)
+			a.printCertificateNote(*srv, profile)
 			fmt.Fprintln(a.output(), "redeploy the server before using generated links if the profile was not already live")
 			if warning != "" {
 				fmt.Fprintf(a.output(), "warning: %s\n", warning)

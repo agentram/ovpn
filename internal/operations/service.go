@@ -9,6 +9,8 @@ import (
 	"errors"
 	"maps"
 	"path/filepath"
+	"slices"
+	"strings"
 	"sync"
 	"time"
 	"xraykeeper/internal/observation"
@@ -219,7 +221,7 @@ func (s *Service) launch(r record, recovering bool) error {
 		owner()
 		return ErrUnavailable
 	}
-	if recovering && preservesFailedDiagnostic(r.Plan) {
+	if recovering && (preservesFailedDiagnostic(r.Plan) || s.results[r.Plan.ID].Warnings != "") {
 		delete(s.results, r.Plan.ID)
 	}
 	if r.Job != nil {
@@ -376,10 +378,13 @@ func (s *Service) execute(ctx context.Context, journal *journal, r record, recov
 					// arbitrary data from an unsuccessful diagnostic.
 					if preservesFailedDiagnostic(r.Plan) && result.Text != "" {
 						s.results[r.Plan.ID] = Result{Text: result.Text}
+					} else if result.Warnings != "" {
+						s.keepResult(r.Plan.ID, Result{Text: result.Warnings, Warnings: result.Warnings})
 					}
 				} else {
 					step.State = "succeeded"
-					s.results[r.Plan.ID] = result
+					result.Warnings = ""
+					s.keepResult(r.Plan.ID, result)
 				}
 				s.mu.Unlock()
 				if err := persist(); err != nil {
@@ -593,6 +598,25 @@ func (s *Service) TargetFailure(id, target string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.targetFailures[id][target]
+}
+
+// keepResult is called with the lock held. A job has one result, the one of its last step; the
+// warnings of failed steps stay in front of it, each once.
+func (s *Service) keepResult(id string, result Result) {
+	if earlier := s.results[id].Warnings; earlier != "" {
+		known := strings.Split(earlier, "\n")
+		add := func(text string) string {
+			lines := slices.Clone(known)
+			for _, line := range strings.Split(text, "\n") {
+				if line == "" || !slices.Contains(known, line) {
+					lines = append(lines, line)
+				}
+			}
+			return strings.TrimSpace(strings.Join(lines, "\n"))
+		}
+		result.Text, result.Warnings = add(result.Text), add(result.Warnings)
+	}
+	s.results[id] = result
 }
 
 // failTarget is called with the lock held.

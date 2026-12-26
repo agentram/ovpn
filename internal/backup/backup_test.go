@@ -268,6 +268,7 @@ for archive in "$1"/*.tgz; do printf 'ARCHIVE 1.5 10 %s\n' "$archive"; done
 exit 1
 `, 0o700)
 			write(filepath.Join(bin, "mv"), `#!/bin/sh
+if [ -n "$DISK_FULL" ]; then echo 'No space left on device' >&2; exit 1; fi
 if [ "$1" = "-T" ]; then shift; fi
 exec /bin/mv "$@"
 `, 0o700)
@@ -284,20 +285,39 @@ exec /bin/mv "$@"
 				t.Fatalf("fixture tar: %v: %s", err, out)
 			}
 			rollback := filepath.Join(backups, "fixture-8.tgz")
-			script := buildRemoteRestoreScript(selected, rollback)
-			script = strings.NewReplacer(deploy.RemoteBackupDir, backups, deploy.RemoteDir, runtime).Replace(script)
-			command := exec.Command("sh", "-c", script)
-			command.Env = append(os.Environ(), "PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"))
-			out, err := command.CombinedOutput()
+			run := func(snapshot string, env ...string) (string, error) {
+				script := buildRemoteRestoreScript(selected, snapshot)
+				script = strings.NewReplacer(deploy.RemoteBackupDir, backups, deploy.RemoteDir, runtime).Replace(script)
+				command := exec.Command("sh", "-c", script)
+				command.Env = append(append(os.Environ(), "PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH")), env...)
+				out, err := command.CombinedOutput()
+				return string(out), err
+			}
+			present := func() string {
+				raw, _ := os.ReadFile(filepath.Join(runtime, "docker-compose.yml"))
+				return string(raw)
+			}
+			if live {
+				// No room to save the present state: a restore changes nothing and says why.
+				out, err := run(rollback, "DISK_FULL=1")
+				if err == nil || !strings.Contains(out, "nothing was restored; check the free disk space") || present() != "fixture live version" {
+					t.Fatalf("%v: %s", err, out)
+				}
+				// The return after a failed operation goes on without that copy.
+				if out, err = run("", "DISK_FULL=1"); err != nil || present() != "fixture restored version" {
+					t.Fatalf("%v: %s", err, out)
+				}
+				write(filepath.Join(runtime, "docker-compose.yml"), "fixture live version", 0o600)
+			}
+			out, err := run(rollback)
 			if err != nil {
 				t.Fatalf("restore failed: %v: %s", err, out)
 			}
-			if !strings.Contains(string(out), "\nARCHIVE 1.5 10 "+selected+"\n") || strings.Contains(string(out), rollback) != live {
+			if !strings.Contains(out, "ARCHIVE 1.5 10 "+selected+"\n") || strings.Contains(out, rollback) != live {
 				t.Fatalf("the archives are not listed after the restore: %s", out)
 			}
-			restored, err := os.ReadFile(filepath.Join(runtime, "docker-compose.yml"))
-			if err != nil || string(restored) != "fixture restored version" {
-				t.Fatal("oldest source archive was not applied", err)
+			if present() != "fixture restored version" {
+				t.Fatal("oldest source archive was not applied")
 			}
 			for _, path := range []string{rollback, rollback + ".sha256"} {
 				info, err := os.Stat(path)

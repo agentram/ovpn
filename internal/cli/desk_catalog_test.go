@@ -28,7 +28,7 @@ func TestDeskCatalogCoversEveryPublicCommand(t *testing.T) {
 	}
 	var visit func(*cobra.Command)
 	visit = func(cmd *cobra.Command) {
-		if cmd.RunE != nil && cmd.Name() != "machine" && cmd.Name() != "setup" && !seen[actionID(cmd)] {
+		if cmd.RunE != nil && !terminalOnly(cmd) && !seen[actionID(cmd)] {
 			t.Errorf("CLI command lacks desktop coverage: %s", cmd.CommandPath())
 		}
 		for _, child := range cmd.Commands() {

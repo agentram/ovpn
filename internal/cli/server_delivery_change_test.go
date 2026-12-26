@@ -394,7 +394,7 @@ func TestServerInitStopsWhenSubscriptionsAreNotCopiedToANewHost(t *testing.T) {
 			app.remoteFileHook = func(ssh.Config, string, string) error { return errors.New("link lost") }
 			app.remoteExecHook = func(_ ssh.Config, _ time.Duration, cmd string) (ssh.Result, error) {
 				if cmd != deliveryPresentScript() {
-					return ssh.Result{}, nil
+					return ssh.Result{Stdout: "CERT_END=1\n" + plainSettingsAnswer}, nil // the certificate is not from XrayKeeper
 				}
 				if tc.onHost {
 					return ssh.Result{Stdout: "present\n"}, nil

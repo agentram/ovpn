@@ -102,6 +102,7 @@ window.XRAYKEEPER_TEXT = {
   "menu: Run": "Работа с сервером",
   "Troubleshooting": "Решение проблем",
   "Upgrades, backup and recovery": "Обновление, копии и восстановление",
+  "Copy of the workspace": "Копия рабочей папки",
   "Monitoring": "Мониторинг",
   "High availability": "Высокая доступность",
   "Traffic probes": "Проверка трафика",

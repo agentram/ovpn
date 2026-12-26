@@ -458,3 +458,44 @@ func TestSafeCodeKeepsTheReasonOfARefusedInstallation(t *testing.T) {
 		t.Fatal("a code of the worker protocol changed")
 	}
 }
+
+type warningBackend struct{ *testBackend }
+
+func (b warningBackend) Apply(ctx context.Context, p Plan, target Target, recovering bool) (Result, error) {
+	_, err := b.testBackend.Apply(ctx, p, target, recovering)
+	if err != nil {
+		return Result{Text: "steps", Warnings: "First returned to its backup\nThird was left out"}, err
+	}
+	return Result{Text: target.Name + " is done\nThird was left out"}, nil
+}
+
+// Warnings of a failed step reach the operator, also when a later step succeeds. Its steps do not.
+func TestWarningsOfAFailedStepAreKept(t *testing.T) {
+	_, b := fixtureService(t)
+	s := New(context.Background(), t.TempDir(), warningBackend{b})
+	defer s.Close()
+	b.fail = "one"
+	_, r := prepareStart(t, s)
+	j, err := s.Start(context.Background(), r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if end := finished(t, s, j.ID); end.State != "partial" {
+		t.Fatal(end)
+	}
+	if out, err := s.Result(j.ID); err != nil || out.Text != "First returned to its backup\nThird was left out\nSecond is done" {
+		t.Fatalf("%q, %v", out.Text, err)
+	}
+	b.mu.Lock()
+	b.fail = ""
+	b.mu.Unlock()
+	if _, err := s.Resume(j.ID); err != nil {
+		t.Fatal(err)
+	}
+	if end := finished(t, s, j.ID); end.State != "succeeded" {
+		t.Fatal(end)
+	}
+	if out, err := s.Result(j.ID); err != nil || out.Text != "First is done\nThird was left out" {
+		t.Fatalf("an old warning stayed: %q, %v", out.Text, err)
+	}
+}

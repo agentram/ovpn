@@ -4,6 +4,66 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog and this repository uses plain semantic versions without a `v` prefix.
 
+## 2.2.0
+
+Deploy each server again to get the new subscription page, formats and checks. Update the command line and
+XrayKeeper Desk on every computer together.
+
+Subscriptions:
+
+- A subscription link opened in a browser shows a page with the access state, last day, traffic left, QR
+  code and app buttons in English, Russian or Chinese (#151).
+- Subscriptions are also available as a Mihomo profile (`?format=mihomo`) and Xray JSON (`?format=xray`),
+  with automatic choice of the fastest server. Clash Verge, FlClash and Clash Meta for Android get the Mihomo
+  profile by themselves; other apps get the same list as before (#152).
+- `subscription set-info` adds a support contact, a web page and an announcement (#153).
+- If users open subscriptions through your own proxy, set `XRAYKEEPER_DELIVERY_PUBLIC_URL` for the deploy, or
+  `--public-url` for `subscription serve`.
+
+Certificates:
+
+- `server certificate` gets a certificate from Let's Encrypt for the TLS profile, and the server renews it by
+  itself, without Ansible. The private key never leaves the server, and you accept the terms once (#150).
+- A certificate from Ansible or certbot stays as it is; `--replace` lets XrayKeeper take over. `doctor` checks
+  the end, domain and key of the certificate, the last renewal and what Xray really shows.
+
+Recovery:
+
+- `workspace export` writes servers, users and keys to one file protected by a password, also on a schedule,
+  and `workspace import` restores it on another computer. After an import, subscriptions are not sent to the
+  server until you run `subscription sync` or deploy the server that delivers them. `doctor` warns when there
+  is no recent copy (#155).
+- `server adopt` rebuilds the records of an installed server (2.0 or later) from the server itself when the
+  workspace is lost. It changes nothing on the server, and the links that people have keep working. If a
+  deploy would change something, the server waits until you accept the list (#156).
+- User changes, `update` and `update apply --all` name an adopted server that waits, because people whom you
+  remove keep access there until you accept and deploy it. Entry and VPN servers of an HA pool cannot be
+  adopted.
+- A restored or rebuilt workspace opens only in 2.2.0 or later of the command line and XrayKeeper Desk.
+
+Safer deploys:
+
+- A deploy that breaks a working server returns it to the backup made before it, as `update apply` does. After
+  a return or `server restore`, people who were removed or disabled since the backup stay without access, and
+  a newer certificate stays (#159).
+- The workspace keeps the deploy settings of each server: Telegram bot, security profile, diagnostics, ports
+  and images. See `server settings` and `server set-settings`. The first change after the update reads them
+  from the server. With saved chat IDs, user changes from every terminal and from Desk send Telegram
+  notifications (#158).
+- A change from a computer with an older copy of the workspace is refused. `server take-over` goes on from
+  this computer on purpose (#157).
+- `update apply` goes on with a warning when the certificate was already bad, unless the restart would cut
+  everyone off.
+
+Also:
+
+- A user change no longer drops the access log setting, and commands use the agent port of the server.
+- A user without a traffic limit keeps "no limit" when a deploy adds this user to another server.
+- Values for `.env` that the shell of a server would run as a command are refused before a deploy, and the
+  error names the setting.
+- SSH commands never read a server address as an option.
+- The certificate alerts of Prometheus work on servers with the TLS profile.
+
 ## 2.1.0
 
 - `xraykeeper setup` takes you from an empty server to a QR code. It asks for the address and the name

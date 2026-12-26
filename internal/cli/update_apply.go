@@ -11,21 +11,17 @@ import (
 	"strings"
 	"time"
 
-	"xraykeeper/internal/backup"
-	"xraykeeper/internal/deploy"
 	"xraykeeper/internal/doctor"
 	"xraykeeper/internal/haproxy"
 	"xraykeeper/internal/model"
 	"xraykeeper/internal/ssh"
-	"xraykeeper/internal/telegrambot"
-	"xraykeeper/internal/util"
 )
 
-// updateRollbackTimeout bounds the return to the backup after a failed update.
+// updateRollbackTimeout bounds the return to the backup after a failed update or deploy.
 const updateRollbackTimeout = 25 * time.Minute
 
 // updateReconnects and updateReconnectDelay bound the wait for a server that stopped answering
-// during its update.
+// during its update or deploy.
 const (
 	updateReconnects     = 30
 	updateReconnectDelay = 10 * time.Second
@@ -37,13 +33,22 @@ const (
 	updateCheckDelay   = 5 * time.Second
 )
 
-// say reports a step of an update as it happens: a server takes minutes.
+// say reports a step of an update or deploy as it happens: a server takes minutes.
 func (a *App) say(server, format string, args ...any) {
 	out := a.output()
 	if a.live != nil {
 		out = a.live
 	}
 	fmt.Fprintf(out, "%s: %s\n", server, fmt.Sprintf(format, args...))
+}
+
+// warn is say for a text that the operator must see also when the operation fails: only the live
+// output shows the steps of a failed operation.
+func (a *App) warn(server, format string, args ...any) {
+	a.say(server, format, args...)
+	if a.live == nil {
+		a.warnings = append(a.warnings, server+": "+fmt.Sprintf(format, args...))
+	}
 }
 
 // updateServer updates one server under the operation lock, after the operation has made and
@@ -62,14 +67,18 @@ func (a *App) updateServer(srv model.Server) error {
 		return errors.New(u.summary())
 	}
 	a.say(srv.Name, "checking before the update")
-	if err := a.updateHealth(srv.Name, 1); err != nil {
+	known := a.certificateProblem(srv)
+	if err := a.updateHealth(srv.Name, 1, known); err != nil {
 		return fmt.Errorf("%s was not changed: it already has a problem: %w; fix it first, see `xraykeeper doctor %s`", srv.Name, err, srv.Name)
 	}
 	pools, err := a.updatePools(srv, u.targetXray)
 	if err != nil {
 		return fmt.Errorf("%s was not changed: %w", srv.Name, err)
 	}
-	before, err := a.updateRestorePoint(srv)
+	if a.restoreArchive == "" {
+		return fmt.Errorf("%s was not changed: it changed while the update started and has no fresh backup; run the update again", srv.Name)
+	}
+	before, err := a.newRestorePoint(srv)
 	if err != nil {
 		return fmt.Errorf("%s was not changed: %w", srv.Name, err)
 	}
@@ -82,7 +91,7 @@ func (a *App) updateServer(srv model.Server) error {
 			return err
 		}
 	}
-	err = a.initOrDeployServer(next, false)
+	err = a.deployUnchecked(next, false)
 	if err != nil && !a.runtimeChanged {
 		if e := a.keepingContext(func() error { return a.store.UpdateServer(a.ctx, &srv) }); e != nil {
 			return errors.Join(err, fmt.Errorf("restore the saved Xray version %s: %w", srv.XrayVersion, e))
@@ -91,19 +100,13 @@ func (a *App) updateServer(srv model.Server) error {
 	}
 	if err == nil {
 		a.say(srv.Name, "checking after the update")
-		err = a.verifyUpdate(next, pools)
+		err = a.verifyUpdate(next, pools, known)
 	}
 	if err == nil {
 		a.say(srv.Name, "updated")
 		return nil
 	}
-	a.say(srv.Name, "the update failed; returning to the backup")
-	lease := a.ctx
-	if e := a.keepingContext(func() error { return a.rollbackUpdate(lease, srv, before) }); e != nil {
-		return fmt.Errorf("the update of %s failed: %w; the return to the backup failed too: %w; restore it with `xraykeeper server restore %s --remote-path %s`", srv.Name, err, e, srv.Name, before.archive)
-	}
-	a.say(srv.Name, "works again on the previous version")
-	return fmt.Errorf("the update of %s failed and was rolled back: %w", srv.Name, err)
+	return a.returnToBackup("update", srv, before, err, func() error { return a.store.UpdateServer(a.ctx, &srv) })
 }
 
 // keepingContext runs fn with a context that a lost connection or a canceled command does not end.
@@ -116,8 +119,51 @@ func (a *App) keepingContext(fn func() error) error {
 	return fn()
 }
 
-// updateHealth runs doctor and returns the failing checks as an error.
-func (a *App) updateHealth(name string, attempts int) error {
+// doctorProblems runs doctor and returns what fails, each with its text. The key of a service is the
+// same in every state; another problem of a check has another key.
+func (a *App) doctorProblems(name string) (map[string]string, error) {
+	report, err := a.runDoctor(name, doctorOptions{})
+	if err != nil {
+		return nil, err
+	}
+	problems := map[string]string{}
+	for _, check := range report.Checks {
+		// A service that restarts again and again is only a warning for doctor.
+		for part, state := range check.Failing {
+			problems[check.Name+": "+part] = fmt.Sprintf("%s: %s %s", check.Name, part, state)
+		}
+		if text := check.Name + ": " + check.Message; check.Status == doctor.StatusFail && len(check.Failing) == 0 {
+			problems[text] = text
+		}
+	}
+	return problems, nil
+}
+
+// certificateProblem returns the names of the checks that fail because of the certificate. An update does not
+// touch the certificate, and a server without a good one needs security updates like any other. But
+// it restarts Xray: while Xray still has a good certificate in memory and the files are bad, the
+// failed check stands and stops the update, or it would cut off everyone.
+func (a *App) certificateProblem(srv model.Server) map[string]string {
+	if !usesSelfSNIProfile(srv) {
+		return nil
+	}
+	domain, now := strings.ToLower(strings.TrimSpace(srv.Domain)), time.Now()
+	facts, err := a.certificateFacts(a.newRunner("doctor"), sshFromServer(srv), domain, true)
+	if err != nil {
+		return nil // doctor reports it
+	}
+	check := judgeCertificate(srv, domain, facts, now)
+	if check.Status != doctor.StatusFail || facts.serves(domain, now) && !facts.usable(domain, now) {
+		return nil
+	}
+	a.say(srv.Name, "warning: %s; the update goes on, see `xraykeeper doctor %s`", check.Message, srv.Name)
+	// Delivery is checked over HTTPS, so it fails with the certificate.
+	return map[string]string{certificateCheckName: check.Message, deliveryCheckName: check.Message}
+}
+
+// updateHealth runs doctor and returns the failing checks as an error. The known ones do not count,
+// but they are named. A known name without a problem stands for every problem of this check.
+func (a *App) updateHealth(name string, attempts int, known map[string]string) error {
 	var failed error
 	for attempt := range attempts {
 		if attempt > 0 {
@@ -126,18 +172,24 @@ func (a *App) updateHealth(name string, attempts int) error {
 		if err := a.ctx.Err(); err != nil {
 			return errors.New("the command was interrupted or lost the connection")
 		}
-		report, err := a.runDoctor(name, doctorOptions{})
+		failing, err := a.doctorProblems(name)
 		if err != nil {
 			return err
 		}
-		var problems []string
-		for _, check := range report.Checks {
-			// A service that restarts again and again is only a warning for doctor.
-			if check.Status == doctor.StatusFail || check.Message == servicesRestarting {
-				problems = append(problems, fmt.Sprintf("%s: %s", check.Name, check.Message))
+		var problems, remaining []string
+		for _, key := range sortedKeys(failing) {
+			check, _, _ := strings.Cut(key, ": ")
+			_, same := known[key]
+			if _, whole := known[check]; same || whole {
+				remaining = append(remaining, failing[key])
+			} else {
+				problems = append(problems, failing[key])
 			}
 		}
 		if len(problems) == 0 {
+			for _, text := range remaining {
+				a.say(name, "still not solved: %s; see `xraykeeper doctor %s`", text, name)
+			}
 			return nil
 		}
 		failed = errors.New(strings.Join(problems, "; "))
@@ -145,11 +197,11 @@ func (a *App) updateHealth(name string, attempts int) error {
 	return failed
 }
 
-func (a *App) verifyUpdate(srv model.Server, pools []updatePool) error {
+func (a *App) verifyUpdate(srv model.Server, pools []updatePool, known map[string]string) error {
 	if err := a.verifyServerOperation(); err != nil {
 		return errors.New("one of Xray and xraykeeper-agent did not become ready")
 	}
-	if err := a.updateHealth(srv.Name, updateCheckRetries); err != nil {
+	if err := a.updateHealth(srv.Name, updateCheckRetries, known); err != nil {
 		return err
 	}
 	if srv.IsProxy() && len(pools) == 0 {
@@ -299,38 +351,6 @@ func (a *App) waitForPool(pool updatePool) error {
 	}
 }
 
-// updateRestorePoint is what a rollback needs.
-type updateRestorePoint struct {
-	archive  string    // on the server
-	started  time.Time // by the wall clock, which goes on while the computer sleeps
-	settings string    // fingerprint of the deployed settings; empty when it is not known
-	revision *model.DeployRevision
-}
-
-func (a *App) updateRestorePoint(srv model.Server) (updateRestorePoint, error) {
-	point := updateRestorePoint{archive: a.updateArchive, started: time.Now().Round(0)}
-	if point.archive == "" {
-		return point, errors.New("it changed while the update started and has no fresh backup; run the update again")
-	}
-	state, err := a.store.ServerDeployState(a.ctx, srv.ID)
-	if err != nil {
-		return point, err
-	}
-	// The deploy can add users that the backup does not have. After a rollback the server then
-	// differs from the local record, so it is not recorded as deployed.
-	wanted, err := a.canonicalUsersOnServer(srv)
-	if err != nil {
-		return point, err
-	}
-	if state.Deploy == model.DeployCurrent && wanted.changes.Empty() {
-		if point.settings, err = a.store.DeploySettingsHash(a.ctx, srv); err != nil {
-			return point, err
-		}
-	}
-	point.revision, err = a.store.LatestDeployRevision(a.ctx, srv.ID)
-	return point, err
-}
-
 // reconnect waits until the server answers again and returns the release of the operation lock,
 // which it takes again when the connection that held it is gone.
 func (a *App) reconnect(lease context.Context, srv model.Server, started time.Time) (func(), error) {
@@ -378,50 +398,4 @@ if [ "$f" -ef %s ]; then
   break
 fi
 done; done'`, ssh.LockFile, int(age.Seconds())+1)
-}
-
-// rollbackUpdate returns the server and its local record to the state before the update. The
-// lease is the context of the operation lock; it ends when the connection is lost.
-func (a *App) rollbackUpdate(lease context.Context, srv model.Server, point updateRestorePoint) (err error) {
-	defer func() {
-		event := telegrambot.NotifyEvent{Event: "restore", Status: "success", Severity: "warning", Source: "xraykeeper-cli", Message: fmt.Sprintf("server=%s host=%s update rolled back", srv.Name, srv.Host)}
-		if err != nil {
-			event.Status, event.Severity, event.Message = "failure", "error", err.Error()
-		}
-		a.sendTelegramNotifyEvent(srv, event)
-	}()
-	// The saved pin goes back first: whatever happens next, a later deploy must not repeat
-	// the version that failed.
-	if err := a.store.UpdateServer(a.ctx, &srv); err != nil {
-		return err
-	}
-	if err := a.store.ClearDeploySettings(a.ctx, srv.ID); err != nil {
-		return err
-	}
-	release, err := a.reconnect(lease, srv, point.started)
-	if err != nil {
-		return err
-	}
-	defer release()
-	runner, cfg := a.newRunner("update.rollback"), sshFromServer(srv)
-	if err := backup.RemoteRestore(a.ctx, runner, cfg, srv, point.archive); err != nil {
-		return err
-	}
-	// The restore starts the VPN services only; this also recreates the monitoring stack.
-	if err := deploy.UpRemote(a.ctx, runner, cfg); err != nil {
-		return err
-	}
-	if err := a.verifyServerOperation(); err != nil {
-		return err
-	}
-	if point.settings != "" {
-		if err := a.store.RecordDeploy(a.ctx, srv.ID, point.settings); err != nil {
-			return err
-		}
-	}
-	revision := &model.DeployRevision{ServerID: srv.ID, Revision: util.NowUTC().Format("20060102T150405"), AppliedAt: util.NowUTC(), Status: "rolled back"}
-	if point.revision != nil {
-		revision.ConfigHash, revision.AppliedBy, revision.Description = point.revision.ConfigHash, point.revision.AppliedBy, point.revision.Description
-	}
-	return a.store.AddDeployRevision(a.ctx, revision)
 }

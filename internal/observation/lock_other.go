@@ -4,6 +4,6 @@ package observation
 
 import "errors"
 
-func Lock(string) (func(), error) {
+func lock(string, bool) (func(), error) {
 	return nil, errors.New("observation is unsupported on this platform")
 }

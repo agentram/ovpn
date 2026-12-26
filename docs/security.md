@@ -13,14 +13,14 @@ Recommended host model:
 - SSH control plane on `22/tcp`
 - Ansible for host baseline and hardening
 - `xraykeeper` for runtime lifecycle
-- No external reverse-proxy or certificate-management layer is required in the recommended REALITY flow
+- No external reverse proxy, and no certificate in the recommended REALITY flow
 
 ## Threat-surface baseline
 
 Public surface should stay minimal:
 
 - Xray transport port (`443/tcp`)
-- Optional HTTP challenge port (`80/tcp`) when self-SNI certificate issuance is enabled
+- Optional HTTP challenge port (`80/tcp`) for the certificate of the TLS profile; something answers there only during a check
 - Optional XHTTP fallback port (`13179/tcp`) when that profile is enabled
 - Optional VLESS Encryption + XHTTP port (`13180/tcp`) when that profile is enabled
 - SSH (`22/tcp`)
@@ -49,15 +49,15 @@ Operational rules:
 - Check a target with `xraykeeper server reality check <server>`; avoid one behind a CDN that anybody can join, because strangers could use the server as a relay.
 - Keep `reality_server_name` aligned with a certificate name served by `reality_target`.
 - Rotate `reality_target` / `serverNames` only as an operator change: update config, deploy, then issue new REALITY links.
-- Keep `XRAYKEEPER_SECURITY_PROFILE=minimal` unless you need emergency rollback.
+- Keep `SECURITY_PROFILE=minimal` unless you need emergency rollback.
 - Minimal profile adds protocol/domain blocking and threat DNS resolvers.
 - Keep fallback rate limits disabled by default.
 - Enable fallback limits only for explicit abuse control.
 
-Minimal profile environment controls:
+Settings of the minimal profile, saved with [`server set-settings`](upgrades.md#settings-of-a-server):
 
-- `XRAYKEEPER_SECURITY_PROFILE=minimal|off` (default `minimal`)
-- `XRAYKEEPER_THREAT_DNS_SERVERS` (default `9.9.9.9,149.112.112.112`)
+- `SECURITY_PROFILE=minimal|off` (default `minimal`)
+- `THREAT_DNS_SERVERS` (default `9.9.9.9,149.112.112.112`)
 
 Minimal profile runtime controls include:
 
@@ -73,18 +73,18 @@ This is intentional for small IPv4-only VPS hosts where mobile clients may other
 If Xray image validation fails because geosite resources are missing:
 
 ```bash
-export XRAYKEEPER_SECURITY_PROFILE=off
+./xraykeeper server set-settings <server> SECURITY_PROFILE=off
 ./xraykeeper deploy <server>
 ```
 
-Optional fallback rate-limit env settings:
+Optional settings of the fallback rate limit:
 
-- `XRAYKEEPER_REALITY_LIMIT_FALLBACK_UPLOAD_AFTER_BYTES`
-- `XRAYKEEPER_REALITY_LIMIT_FALLBACK_UPLOAD_BYTES_PER_SEC`
-- `XRAYKEEPER_REALITY_LIMIT_FALLBACK_UPLOAD_BURST_BYTES_PER_SEC`
-- `XRAYKEEPER_REALITY_LIMIT_FALLBACK_DOWNLOAD_AFTER_BYTES`
-- `XRAYKEEPER_REALITY_LIMIT_FALLBACK_DOWNLOAD_BYTES_PER_SEC`
-- `XRAYKEEPER_REALITY_LIMIT_FALLBACK_DOWNLOAD_BURST_BYTES_PER_SEC`
+- `REALITY_LIMIT_FALLBACK_UPLOAD_AFTER_BYTES`
+- `REALITY_LIMIT_FALLBACK_UPLOAD_BYTES_PER_SEC`
+- `REALITY_LIMIT_FALLBACK_UPLOAD_BURST_BYTES_PER_SEC`
+- `REALITY_LIMIT_FALLBACK_DOWNLOAD_AFTER_BYTES`
+- `REALITY_LIMIT_FALLBACK_DOWNLOAD_BYTES_PER_SEC`
+- `REALITY_LIMIT_FALLBACK_DOWNLOAD_BURST_BYTES_PER_SEC`
 
 Note: Xray docs warn fallback rate limits may be fingerprintable. Use intentionally.
 
@@ -98,7 +98,15 @@ It differs from REALITY:
 - Xray remains the only public listener on `443/tcp`.
 - The fallback web service is an internal Docker sidecar (`xraykeeper-web`) exposed only inside the Compose network.
 
-When `xraykeeper_camouflage_enabled: true`, the Ansible security role includes the separate `camouflage.yml` task file and prepares:
+`xraykeeper server certificate` gets the certificate and the server renews it, see [certificate](transports.md#certificate):
+
+- The private key and the account key of the authority are made on the server and stay there. Backups on the server (`/opt/xraykeeper-backups`, for root only) contain them; backups on your computer do not.
+- Xray may read the certificate and its key, but not the account key: `/opt/xraykeeper/certs/renewal` is for root alone.
+- The agent sees the same directory, read-only, to report when the certificate ends.
+- The container `xraykeeper-certificate` uses the network of the host with one right, to open port 80. It answers only the question of the authority, only during a check.
+- The authority publishes the domain in public certificate logs. No email address is sent.
+
+The Ansible role can do this instead. When `xraykeeper_camouflage_enabled: true`, the Ansible security role includes the separate `camouflage.yml` task file and prepares:
 
 - `/opt/xraykeeper/certs` for the runtime certificate/key copy
 - `/opt/xraykeeper/camouflage-site` for a boring static site
@@ -106,7 +114,7 @@ When `xraykeeper_camouflage_enabled: true`, the Ansible security role includes t
 - a renewal deploy hook that refreshes the runtime cert files and recreates the Xray container
 - `80/tcp` firewall access for HTTP-01 certificate validation
 
-Set these values in `host_vars/<server-hostname>.yml` before switching a server to `vless-tcp-tls-selfsni-web`:
+For Ansible, set these values in `host_vars/<server-hostname>.yml` before switching a server to `vless-tcp-tls-selfsni-web`:
 
 ```yaml
 xraykeeper_camouflage_enabled: true
@@ -125,7 +133,7 @@ Keep the fallback site ordinary. Do not put VPN branding, operator notes, hidden
 The goal is a normal HTTPS response for accidental traffic and simple probes, not a public control surface.
 
 The profile conflicts with `vless-reality-tcp-vision` because both use `443/tcp`.
-Ansible only prepares certificates, firewall access, and the fallback site; it does not enable the Xray profile by itself. To switch and verify, follow [enable and test](transports.md#enable-and-test).
+Ansible only prepares certificates, firewall access, and the fallback site; it does not enable the Xray profile by itself. To switch and verify, follow [TLS profile](transports.md#tls-profile).
 
 Users need new links only when they switch to this profile.
 
@@ -216,7 +224,7 @@ Disable path removes timer/service/rule/set.
 If occupied, deploy with a different loopback port:
 
 ```bash
-export XRAYKEEPER_AGENT_HOST_PORT=19001
+./xraykeeper server set-settings <server> AGENT_HOST_PORT=19005
 ./xraykeeper deploy <server>
 ```
 
@@ -224,7 +232,7 @@ export XRAYKEEPER_AGENT_HOST_PORT=19001
 If occupied, set a different value:
 
 ```bash
-export XRAYKEEPER_TELEGRAM_BOT_HOST_PORT=19002
+./xraykeeper server set-settings <server> TELEGRAM_BOT_HOST_PORT=19002
 ./xraykeeper deploy <server>
 ```
 
@@ -237,17 +245,17 @@ export XRAYKEEPER_TELEGRAM_BOT_HOST_PORT=19002
 ## Telegram bot boundaries
 
 - Use file-backed secret token (`monitoring/secrets/telegram_bot_token`).
-- Restrict operator access with owner-only policy (`XRAYKEEPER_TELEGRAM_OWNER_USER_ID`).
+- Restrict operator access with owner-only policy (`TELEGRAM_OWNER_USER_ID`).
 - The bot is read-only by default and never runs shell commands.
 - `/restart` and `/heal` work only when you set an admin token. They are owner-only and ask for a second confirmation. The token gives the bot container access to the Docker socket.
 - Full VLESS links are owner-only:
-  - `XRAYKEEPER_TELEGRAM_OWNER_USER_ID`
+  - `TELEGRAM_OWNER_USER_ID`
   - value must be exactly one numeric Telegram user ID
   - non-owner users receive deny response for `User link`
 - Link generation config is auto-generated by deploy into `monitoring/telegram-bot/link-config.json`.
 - Bot may send operator guide PDFs via `sendDocument`:
-  - `XRAYKEEPER_TELEGRAM_CLIENTS_PDF_PATH` (English, default generated `clients.pdf`)
-  - `XRAYKEEPER_TELEGRAM_CLIENTS_RU_PDF_PATH` (Russian, default generated `clients-ru.pdf`)
+  - `TELEGRAM_CLIENTS_PDF_PATH` (English, default generated `clients.pdf`)
+  - `TELEGRAM_CLIENTS_RU_PDF_PATH` (Russian, default generated `clients-ru.pdf`)
   - build both with `make docs-pdf` before deploy
 - Never log or return token/private keys/password-like values.
 
@@ -257,6 +265,8 @@ Optional [subscription delivery](subscriptions.md) exposes prepared client bundl
 
 - The [local workspace](#local-workspace) holds the keys and user IDs of all servers.
 - The operations journal (`~/.xraykeeper/operations/`) is encrypted with a key kept next to it. Credentials passed with an operation request, such as the Telegram bot token, stay in memory and are never written to it; a plan with such a value can only be started by the process that created it. Plan snapshots keep fingerprints instead of server private keys, but they still hold user records, so protect the journal like `xraykeeper.db`.
+- A [copy of the workspace](workspace-copy.md) is encrypted with a password (Argon2id and ChaCha20-Poly1305), and a changed or cut file does not open. It holds everything, also SSH keys if you include them, so its password must be strong. The password is never an argument of a command and is never logged.
+- While a copy is made and checked, its parts are not encrypted in `~/.xraykeeper/work`, next to the same data. While a copy is restored, they are in a private folder next to `~/.xraykeeper`, and with `--dry-run` in the folder for temporary files. All are removed at the end, also after Ctrl-C. After a crash the next export removes its folder, and the next import removes one that is older than a day.
 - Remote runtime (`/opt/xraykeeper`) contains runtime secrets/config.
 - Backups may contain secrets and must be treated as sensitive.
 - Deploy keeps `/opt/xraykeeper/.env` at `0600` for the deploying account, keeps Xray config at `root:<xray-gid> 0640`, and treats remote backups/snapshots as sensitive because they may contain runtime secrets.
@@ -269,10 +279,10 @@ XrayKeeper keeps its state on the computer that runs it, in `~/.xraykeeper` or t
 
 | Path | What it holds |
 |---|---|
-| `xraykeeper.db` | servers, their private keys, users with their IDs, quotas, deploy history |
+| `xraykeeper.db` | servers, their private keys, users with their IDs, quotas, deploy history, [settings](upgrades.md#settings-of-a-server) with the tokens of the Telegram bot |
 | `backups/` | archives of this folder, as sensitive as the folder itself |
 | `operations/` | the encrypted journal of changes and its key |
-| `delivery/` | subscription bundles, setup codes and device activations |
+| `delivery/` | subscription bundles, setup codes, device activations, and the support contact and announcement |
 | `secrets/` | the token of `xraykeeper-agent` |
 | `ssh/` | the SSH key that `setup` made when the server had only a password |
 | `observations/` | results of connection checks |
@@ -293,7 +303,7 @@ check this, so update the command line and XrayKeeper Desk together.
 
 ### Encrypt the server keys
 
-By default the private keys of the servers are plain text in `xraykeeper.db`, and XrayKeeper prints a warning
+By default the private keys of the servers and their settings are plain text in `xraykeeper.db`, and XrayKeeper prints a warning
 when it saves them. Set a secret key to encrypt them:
 
 ```bash
@@ -304,13 +314,14 @@ The variable `XRAYKEEPER_SECRET_KEY` with such a value works too and goes before
 not see the variables of your terminal, so use the file if you use both. XrayKeeper reads the file from
 `~/.xraykeeper` also with another `--data-dir`.
 
-- The key encrypts the REALITY private key and both VLESS Encryption values of each server. A saved
-  server is encrypted when a command such as `server set-xray-version` saves its settings again.
+- The key encrypts the REALITY private key, both VLESS Encryption values and the settings of each server. A saved
+  server and its settings are encrypted when a command such as `server set-xray-version` or
+  `server set-settings` saves them again.
   Older backups keep the plain text.
 - The key does not encrypt user IDs, server addresses, subscriptions or anything on the servers. Use
   the disk encryption of your system for these.
 - A backup of the workspace includes `secret.key` if the file is there. It does not include
-  `XRAYKEEPER_SECRET_KEY`.
+  `XRAYKEEPER_SECRET_KEY`. A [copy of the workspace](workspace-copy.md) includes the key in both cases.
 
 **Keep a copy of the key in a password manager.** Without it XrayKeeper cannot read the encrypted servers,
 also from a backup. Commands stop with `sensitive field is encrypted but no key is configured`, or
@@ -318,8 +329,8 @@ with `decrypt sensitive field` when the key is a different one. The key cannot b
 no command yet that changes it.
 
 The servers and their users keep working when the key is lost. Each server has its own private key in
-`/opt/xraykeeper/xray/config.json`, so you can add the server to a new workspace with
-`server add --reality-private-key`. With a new private key every user needs a new link.
+`/opt/xraykeeper/xray/config.json`, and [`server adopt`](workspace-copy.md#without-a-copy) reads it
+from there into a new workspace. With a new private key every user needs a new link.
 
 ## Quota enforcement model
 

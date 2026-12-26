@@ -57,6 +57,16 @@ func addUser(ctx context.Context, db execer, u *model.User) error {
 	return syncTags(ctx, db, u)
 }
 
+// addUserAsIs also adds a user without a traffic limit. addUser gives everybody one.
+func addUserAsIs(ctx context.Context, db execer, u *model.User) error {
+	limited := u.QuotaEnabled
+	if err := addUser(ctx, db, u); err != nil || limited {
+		return err
+	}
+	u.QuotaEnabled = false
+	return updateUser(ctx, db, u)
+}
+
 // UpdateUser persists changes to an existing user record.
 func (s *Store) UpdateUser(ctx context.Context, u *model.User) error {
 	return s.inTx(ctx, func(tx *sql.Tx) error { return updateUser(ctx, tx, u) })

@@ -61,9 +61,10 @@ func TestUserRemoveSharesOneSSHConnection(t *testing.T) {
 	if afterHandshakes != 1 {
 		t.Fatalf("handshakes with reuse: %d, want 1", afterHandshakes)
 	}
-	// Whose server it is, runtime remove, config install, both policies together: one session each.
-	if beforeHandshakes != 4 {
-		t.Fatalf("handshakes without reuse: %d, want 4", beforeHandshakes)
+	// Whose server it is, the record of the change, runtime remove, config install, both policies
+	// together: one session each.
+	if beforeHandshakes != 5 {
+		t.Fatalf("handshakes without reuse: %d, want 5", beforeHandshakes)
 	}
 	if after >= before {
 		t.Fatalf("reuse did not save time: %v >= %v", after, before)

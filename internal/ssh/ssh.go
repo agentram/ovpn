@@ -18,6 +18,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 )
 
 var vlessCmdPattern = regexp.MustCompile(`vless://\S+`)
@@ -38,6 +39,32 @@ type Config struct {
 type Runner struct {
 	DryRun bool
 	Logger *slog.Logger
+	// MaxOutput ends a command that prints more bytes than this; 0 sets no limit.
+	MaxOutput int
+	// HideOutput keeps the output of a failed command out of the log, for commands that print
+	// secrets or data of users.
+	HideOutput bool
+}
+
+// ErrTooMuchOutput means that a command printed more than Runner.MaxOutput.
+var ErrTooMuchOutput = errors.New("the answer of the server is too long")
+
+// limitedBuffer keeps at most max bytes and then fails, which closes the pipe of the command.
+type limitedBuffer struct {
+	// Not embedded: io.Copy would read past the limit with the ReadFrom of the buffer.
+	data   bytes.Buffer
+	max    int
+	stop   func()
+	passed bool
+}
+
+func (b *limitedBuffer) Write(p []byte) (int, error) {
+	if b.max > 0 && b.data.Len()+len(p) > b.max {
+		b.passed = true
+		b.stop()
+		return 0, ErrTooMuchOutput
+	}
+	return b.data.Write(p)
 }
 
 type Result struct {
@@ -48,7 +75,7 @@ type Result struct {
 // Exec runs a remote command over SSH and returns its captured stdout/stderr.
 func (r *Runner) Exec(ctx context.Context, cfg Config, remoteCmd string) (Result, error) {
 	args := sshArgs(cfg)
-	args = append(args, target(cfg), remoteCmd)
+	args = append(args, "--", target(cfg), remoteCmd)
 	log := r.logger().With(
 		"component", "ssh",
 		"operation", "exec",
@@ -61,7 +88,7 @@ func (r *Runner) Exec(ctx context.Context, cfg Config, remoteCmd string) (Result
 		return Result{Stdout: fmt.Sprintf("DRY-RUN ssh %s", strings.Join(args, " "))}, nil
 	}
 	remoteCmd, input := commandInput(remoteCommand(ctx, cfg, remoteCmd), runtime.GOOS)
-	return r.run(ctx, cfg, log, append(withMux(ctx, cfg, sshArgs(cfg)), target(cfg), remoteCmd), input)
+	return r.run(ctx, cfg, log, append(withMux(ctx, cfg, sshArgs(cfg)), "--", target(cfg), remoteCmd), input)
 }
 
 // windowsCommandLimit leaves room for the other arguments: Windows starts no program whose
@@ -100,27 +127,34 @@ func (r *Runner) ExecInput(ctx context.Context, cfg Config, remoteCmd string, in
 	)
 	log.Debug("running remote command with input", "command", sanitizeRemoteCmd(remoteCmd), "dry_run", r.DryRun)
 	if r.DryRun {
-		return Result{Stdout: fmt.Sprintf("DRY-RUN ssh %s", strings.Join(append(sshArgs(cfg), target(cfg), remoteCmd), " "))}, nil
+		return Result{Stdout: fmt.Sprintf("DRY-RUN ssh %s", strings.Join(append(sshArgs(cfg), "--", target(cfg), remoteCmd), " "))}, nil
 	}
-	return r.run(ctx, cfg, log, append(withMux(ctx, cfg, sshArgs(cfg)), target(cfg), remoteCommand(ctx, cfg, remoteCmd)), input)
+	return r.run(ctx, cfg, log, append(withMux(ctx, cfg, sshArgs(cfg)), "--", target(cfg), remoteCommand(ctx, cfg, remoteCmd)), input)
 }
 
 func (r *Runner) run(ctx context.Context, cfg Config, log *slog.Logger, args []string, input io.Reader) (Result, error) {
+	ctx, stop := context.WithCancel(ctx)
+	defer stop()
 	cmd := exec.CommandContext(ctx, "ssh", args...)
 	cmd.Stdin = input
 	cmd.WaitDelay = pipeWaitDelay
-	var out bytes.Buffer
-	var errBuf bytes.Buffer
+	out, errBuf := limitedBuffer{max: r.MaxOutput, stop: stop}, limitedBuffer{max: r.MaxOutput, stop: stop}
 	cmd.Stdout = &out
 	cmd.Stderr = &errBuf
 	err := ignoreWaitDelay(cmd.Run())
-	res := Result{Stdout: out.String(), Stderr: errBuf.String()}
+	if out.passed || errBuf.passed {
+		return Result{}, ErrTooMuchOutput
+	}
+	res := Result{Stdout: out.data.String(), Stderr: errBuf.data.String()}
 	if err != nil {
 		stderr := trimForError(res.Stderr)
 		stdout := trimForError(res.Stdout)
 		if access := accessError(cfg.Host, err, res.Stderr); access != nil {
 			log.Debug("remote command did not run", "stderr", stderr)
 			return res, access
+		}
+		if r.HideOutput {
+			stdout = "[hidden]"
 		}
 		log.Error("remote command failed", "stderr", stderr, "stdout", stdout)
 		return res, fmt.Errorf("ssh exec on %s failed: %w (stderr=%q)", cfg.Host, err, stderr)
@@ -164,7 +198,7 @@ func UploadScript(sum, script string) string {
 // ExecStream runs a remote command over SSH, streaming its output to the given writers.
 func (r *Runner) ExecStream(ctx context.Context, cfg Config, remoteCmd string, stdout, stderr io.Writer) error {
 	args := sshArgs(cfg)
-	args = append(args, target(cfg), remoteCmd)
+	args = append(args, "--", target(cfg), remoteCmd)
 	log := r.logger().With(
 		"component", "ssh",
 		"operation", "exec_stream",
@@ -177,7 +211,7 @@ func (r *Runner) ExecStream(ctx context.Context, cfg Config, remoteCmd string, s
 		return nil
 	}
 
-	args = append(withMux(ctx, cfg, sshArgs(cfg)), target(cfg), remoteCommand(ctx, cfg, remoteCmd))
+	args = append(withMux(ctx, cfg, sshArgs(cfg)), "--", target(cfg), remoteCommand(ctx, cfg, remoteCmd))
 	cmd := exec.CommandContext(ctx, "ssh", args...)
 	cmd.WaitDelay = pipeWaitDelay
 	cmd.Stdout = stdout
@@ -244,6 +278,17 @@ func withMux(ctx context.Context, cfg Config, args []string) []string {
 	return append(args, MuxFrom(ctx).options(cfg)...)
 }
 
+// CheckTarget refuses an SSH user or host that no server has and that ssh or a terminal could
+// understand as something else.
+func CheckTarget(user, host string) error {
+	for _, value := range []string{user, host} {
+		if strings.HasPrefix(value, "-") || strings.ContainsFunc(value, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }) {
+			return errors.New("the SSH user or the address of the server is not allowed")
+		}
+	}
+	return nil
+}
+
 // target returns the SSH destination, "user@host" or just the host when no user is set.
 func target(cfg Config) string {
 	if cfg.User == "" {
@@ -300,14 +345,22 @@ func sanitizeRemoteCmd(cmd string) string {
 // LockFile is the lock on a server that every command which changes it takes.
 const LockFile = "/var/lock/xraykeeper-control.lock"
 
+type lockedKey struct{ target string }
+
+func lockKey(cfg Config) lockedKey { return lockedKey{fmt.Sprintf("%s:%d", cfg.Host, cfg.Port)} }
+
+// Locked reports whether ctx comes from Lock of the same server. The lock is not taken twice: the
+// second try would wait for the first one.
+func Locked(ctx context.Context, cfg Config) bool { return ctx.Value(lockKey(cfg)) != nil }
+
 // Lock keeps a remote kernel lock until release or context cancellation. It also
 // excludes writers using another local workspace; an interrupted SSH releases it.
 func (r *Runner) Lock(ctx context.Context, cfg Config) (context.Context, func(), error) {
 	if r.DryRun {
 		return ctx, func() {}, nil
 	}
-	lockCtx, cancel := context.WithCancel(ctx)
-	args := append(withMux(ctx, cfg, sshArgs(cfg)), target(cfg), remoteCommand(ctx, cfg, "sudo -n flock -n "+LockFile+" sh -c 'printf \"XRAYKEEPER_LOCKED\\n\"; cat >/dev/null'"))
+	lockCtx, cancel := context.WithCancel(context.WithValue(ctx, lockKey(cfg), true))
+	args := append(withMux(ctx, cfg, sshArgs(cfg)), "--", target(cfg), remoteCommand(ctx, cfg, "sudo -n flock -n "+LockFile+" sh -c 'printf \"XRAYKEEPER_LOCKED\\n\"; cat >/dev/null'"))
 	cmd := exec.CommandContext(lockCtx, "ssh", args...)
 	input, err := cmd.StdinPipe()
 	if err != nil {

@@ -399,6 +399,10 @@ func (a *App) applyPendingUsers(srv model.Server) error {
 	if err := a.refuseOtherInstall(srv); err != nil {
 		return err
 	}
+	// The change writes the whole Xray configuration, so it needs the settings of the server too.
+	if err := a.keepServerSettings(srv); err != nil {
+		return err
+	}
 	users, err := a.store.ListUsers(a.ctx, srv.ID)
 	if err != nil {
 		return err
@@ -423,10 +427,15 @@ func (a *App) applyPendingUsers(srv model.Server) error {
 	}
 	redeploy := func(u model.User, cause error) error {
 		a.log().Warn("runtime user change failed, running deploy fallback", "server", srv.Name, "username", u.Username, "error", cause)
+		a.deployForUser = true
+		defer func() { a.deployForUser = false }()
 		if err := a.initOrDeployServer(srv, false); err != nil {
 			return fmt.Errorf("fallback deploy failed: %w", err)
 		}
 		return a.releaseChangedQuotas(srv, quotas)
+	}
+	if err := a.markChange(srv); err != nil {
+		return err
 	}
 	// Removals go first: a new identity can reuse the email of a removed one.
 	for _, u := range remove {
@@ -510,54 +519,6 @@ func (a *App) notifyUserChange(srv model.Server, change userChange, err error) {
 	a.sendTelegramNotifyEvent(srv, note)
 }
 
-// pendUsersAfterRestore compares the users of a restored server with the wanted state. People
-// who were removed since the backup leave the running Xray at once; the configuration of the
-// backup still has them, so every difference waits for a deploy.
-func (a *App) pendUsersAfterRestore(srv model.Server) ([]string, error) {
-	if err := a.refuseOtherInstall(srv); err != nil {
-		return nil, err
-	}
-	status, err := a.fetchUserStatus(srv)
-	if err != nil {
-		return nil, err
-	}
-	users, err := a.store.ListUsers(a.ctx, srv.ID)
-	if err != nil {
-		return nil, err
-	}
-	var changes local.UserChanges
-	var names []string
-	pending := func(username, uuid, email string) {
-		changes.Pending = append(changes.Pending, local.PendingUserChange{ServerID: srv.ID, Username: username, UUID: uuid, Email: email, Access: true, Quota: true})
-		if !slices.Contains(names, username) {
-			names = append(names, username)
-		}
-	}
-	for _, live := range status.Users {
-		if live.UUID == "" || live.Email == proxyServiceEmail() || slices.ContainsFunc(users, func(u model.User) bool { return u.UUID == live.UUID && u.Email == live.Email }) {
-			continue
-		}
-		pending(live.Username, live.UUID, live.Email)
-	}
-	for _, u := range users {
-		if i := slices.IndexFunc(status.Users, func(s model.UserAccessStatus) bool { return s.UUID == u.UUID && s.Email == u.Email }); i < 0 || !userApplied(u, status.Users[i]) {
-			pending(u.Username, u.UUID, u.Email)
-		}
-	}
-	if err := a.store.SaveUserChanges(a.ctx, changes); err != nil {
-		return nil, err
-	}
-	for _, p := range changes.Pending {
-		if i := slices.IndexFunc(users, func(u model.User) bool { return u.UUID == p.UUID && u.Email == p.Email }); i >= 0 && effectiveUserEnabled(users[i]) {
-			continue
-		}
-		if err := a.applyRuntimeUser(srv, model.User{Username: p.Username, UUID: p.UUID, Email: p.Email}, false); err != nil {
-			return names, err
-		}
-	}
-	return names, nil
-}
-
 // savedChangeStopped tells an operator who stopped the command that the change is saved.
 func (a *App) savedChangeStopped(plan operations.Plan) error {
 	ctx := context.WithoutCancel(a.ctx) // Ctrl-C has ended the command's own context
@@ -581,6 +542,11 @@ func (a *App) savedChangeStopped(plan operations.Plan) error {
 
 // takeServerIntoUse gives a disabled server the users of the enabled ones and enables it.
 func (a *App) takeServerIntoUse(srv model.Server) (removed []string, err error) {
+	if !a.acceptingServer {
+		if err := a.refuseUnacceptedServer(srv); err != nil {
+			return nil, err
+		}
+	}
 	peers, err := a.listEnabledServersByRole(srv.NormalizedRole())
 	if err != nil {
 		return nil, err
@@ -599,7 +565,7 @@ func (a *App) takeServerIntoUse(srv model.Server) (removed []string, err error) 
 		return nil, err
 	}
 	changes := wanted.changes
-	changes.EnableServer = srv.ID
+	changes.EnableServer, changes.Accepted = srv.ID, a.acceptingServer
 	for _, u := range changes.Delete {
 		removed = append(removed, u.Username)
 	}
@@ -793,13 +759,18 @@ func (a *App) compareRestoredUsers() string {
 	if err != nil {
 		return ""
 	}
-	names, err := a.pendUsersAfterRestore(*srv)
+	names, err := a.alignRestoredUsers(*srv)
+	var lines []string
 	if err != nil {
-		a.log().Warn("users not compared after the restore", "server", srv.Name, "error", err)
-		return fmt.Sprintf("warning: the users of the backup could not be compared with the current ones; people removed since then may have access until `xraykeeper deploy %s`", srv.Name)
+		lines = append(lines, accessWarning(*srv, err))
 	}
-	if len(names) == 0 {
-		return ""
+	if len(names) > 0 {
+		lines = append(lines, fmt.Sprintf("users that changed since this backup: %s; run `xraykeeper deploy %s` to apply their current state", strings.Join(names, ", "), srv.Name))
 	}
-	return fmt.Sprintf("users that changed since this backup: %s; run `xraykeeper deploy %s` to apply their current state", strings.Join(names, ", "), srv.Name)
+	return strings.Join(lines, "\n")
+}
+
+// accessWarning is for a restored server that did not confirm that removed people are out.
+func accessWarning(srv model.Server, err error) string {
+	return fmt.Sprintf("WARNING: people whom you removed or disabled after this backup can have access to %s again, because the server did not take it away: %v. Run `xraykeeper deploy %s`; until it succeeds, their access is open", srv.Name, err, srv.Name)
 }

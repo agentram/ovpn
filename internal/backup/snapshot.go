@@ -83,21 +83,8 @@ func writeSnapshot(dataDir, outDir, archive string) (err error) {
 		source := path
 		if strings.HasSuffix(name, ".db") {
 			source = filepath.Join(stage, fmt.Sprint(time.Now().UnixNano())+".db")
-			u := util.FileURL(path)
-			q := u.Query()
-			q.Set("mode", "ro")
-			q.Add("_pragma", "busy_timeout(5000)")
-			u.RawQuery = q.Encode()
-			db, e := sql.Open("sqlite", u.String())
-			if e != nil {
-				return e
-			}
-			ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-			_, e = db.ExecContext(ctx, "VACUUM INTO ?", source)
-			cancel()
-			_ = db.Close()
-			if e != nil {
-				return fmt.Errorf("snapshot database: %w", e)
+			if err := SnapshotDatabase(context.Background(), path, source); err != nil {
+				return err
 			}
 		}
 		input, err := os.Open(source)
@@ -127,4 +114,25 @@ func writeSnapshot(dataDir, outDir, archive string) (err error) {
 		_, err = io.CopyN(tarball, input, info.Size())
 		return err
 	})
+}
+
+// SnapshotDatabase writes the current state of a SQLite database to target, a new file, while other
+// programs may write.
+func SnapshotDatabase(ctx context.Context, path, target string) error {
+	u := util.FileURL(path)
+	q := u.Query()
+	q.Set("mode", "ro")
+	q.Add("_pragma", "busy_timeout(5000)")
+	u.RawQuery = q.Encode()
+	db, err := sql.Open("sqlite", u.String())
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	defer cancel()
+	if _, err := db.ExecContext(ctx, "VACUUM INTO ?", target); err != nil {
+		return fmt.Errorf("snapshot database: %w", err)
+	}
+	return nil
 }

@@ -54,10 +54,16 @@ The SSH calls of one command share one connection per server through OpenSSH con
 | Compose status | `./xraykeeper server status <server>` |
 | Service logs | `./xraykeeper server logs <server> --service xray --tail 200` |
 | Restart runtime | `./xraykeeper restart <server>` |
+| Show the settings of a server: Telegram bot, security profile, diagnostics, images | `./xraykeeper server settings <server>` |
+| Save such a setting for the next deploys | `./xraykeeper server set-settings <server> <NAME>=<value>` |
 | Backup runtime | `./xraykeeper server backup <server>` |
 | Verify and update SSH settings | `./xraykeeper server set-ssh <server> --ssh-user <user> --ssh-identity <path>` |
 | List backups and their reasons | `./xraykeeper server backup list <server>` |
 | Restore runtime | `./xraykeeper server restore <server> --remote-path /opt/xraykeeper-backups/<archive>.tgz` |
+| Save servers, users and keys to one encrypted file | `./xraykeeper workspace export <folder>` ([guide](workspace-copy.md)) |
+| Restore them on another computer | `./xraykeeper workspace import <file>` |
+| Rebuild the records of a server when the computer is lost | `./xraykeeper server adopt --host <server-ip>` ([guide](workspace-copy.md#without-a-copy)) |
+| Go on from this computer after a change from another one | `./xraykeeper server take-over <server>` |
 | Cleanup runtime | `./xraykeeper server cleanup <server> --confirm CLEANUP` |
 | Install again after the provider reinstalled the server | [Reinstalled server](upgrades.md#reinstalled-server) |
 | Take a server out of use, or back into use | `./xraykeeper server disable <server>`, `./xraykeeper server enable <server>` |
@@ -192,6 +198,14 @@ If the domain is the old address itself, `--move-domain` is required and every u
 
 `check` looks at one site from the server and from this computer, and fails when the site cannot be used. `suggest` compares the current target with known sites and prints the command that would change it. Both change nothing and accept `--json`. `--server-name` checks another SNI than the host of the target. See [how to choose a target](transports.md#check-a-target-and-choose-another-one).
 
+### Get a TLS certificate
+
+```bash
+./xraykeeper server certificate <server>
+```
+
+The TLS profile and subscriptions from a server need a certificate for the domain of the server. The command gets it from Let's Encrypt, and the server renews it. Port `80/tcp` must be open. Run it again at any time: it changes nothing while the certificate is good. A certificate from Ansible stays as it is. See [certificate](transports.md#certificate).
+
 ### Serve subscriptions from a server
 
 ```bash
@@ -199,7 +213,13 @@ If the domain is the old address itself, `--move-domain` is required and every u
 ./xraykeeper deploy <server>
 ```
 
-The server needs the self-SNI TLS profile and a domain. `./xraykeeper doctor <server>` then also checks that delivery answers over HTTPS. See [client subscriptions](subscriptions.md).
+The server needs the [TLS profile](transports.md#tls-profile) and a domain. `./xraykeeper doctor <server>` then also checks that delivery answers over HTTPS. See [client subscriptions](subscriptions.md).
+
+Tell all users whom to ask and what is planned:
+
+```bash
+./xraykeeper subscription set-info --support-url https://t.me/example --announce "Maintenance on Sunday"
+```
 
 ### Remove a server from local state
 
@@ -380,12 +400,12 @@ Connection diagnostics answer support questions without enabling global debug lo
 - which destination ports are most common?
 - during a short support window, what destinations did this one user attempt?
 
-Diagnostics are enabled by default with `XRAYKEEPER_CONNECTION_DIAGNOSTICS=basic`.
+Diagnostics are enabled by default with the [setting](upgrades.md#settings-of-a-server) `CONNECTION_DIAGNOSTICS=basic`.
 That is an intentional support tradeoff: the operator gets per-user connection metadata for troubleshooting, but no payloads, URLs, full source IPs, real UUIDs, or raw lines are stored in SQLite.
 Disable before deploy if needed:
 
 ```bash
-export XRAYKEEPER_CONNECTION_DIAGNOSTICS=off
+./xraykeeper server set-settings <server> CONNECTION_DIAGNOSTICS=off
 ./xraykeeper deploy <server>
 ```
 
@@ -540,7 +560,7 @@ Useful Telegram setup flags:
 - `--test-notify=false`
 
 The Telegram bot is read-only by default.
-Owner-only recovery actions require `XRAYKEEPER_TELEGRAM_ADMIN_TOKEN`.
+Owner-only recovery actions require the setting `TELEGRAM_ADMIN_TOKEN`.
 
 See [`monitoring.md`](monitoring.md) for dashboards, alerts, and Telegram behavior.
 

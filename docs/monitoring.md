@@ -41,6 +41,7 @@ The proxy dashboard is included in generated monitoring bundles and is active on
 User identities are mirrored cluster-wide by CLI flows, but this dashboard remains local per server.
 Expiry state is also exported per user and uses UTC end-of-day semantics.
 Sparse operational panels such as runtime operations, quota events, anomaly signals, and DB errors show zero when no events occurred in the selected window.
+On a server with the TLS profile, `xraykeeper-agent` watches the certificate, and an alert comes 14 days before it ends.
 Certificate panels show no configured certificate instead of treating the agent's sentinel value as an expired certificate.
 If it is opened on a regular VPN host, the HAProxy scrape target is shown as not proxy and backend panels remain at zero.
 Container presence cards use a two-minute cAdvisor freshness window and display `1` for present or `0` for missing.
@@ -75,12 +76,12 @@ Expiry semantics:
 ## Connection diagnostics
 
 `xraykeeper-agent` keeps lightweight connection diagnostics from the Xray access log.
-The default mode is `basic`; disable it with `XRAYKEEPER_CONNECTION_DIAGNOSTICS=off` before deploy.
+The default mode is `basic`; disable it with `xraykeeper server set-settings <server> CONNECTION_DIAGNOSTICS=off` and a deploy.
 This default collects per-user connection metadata for support, so operators who do not want that posture should set it to `off` explicitly.
 
 The raw access log is a bounded scratch file in the runtime log directory:
 
-- max size: `30 MiB` by default (`XRAYKEEPER_XRAY_ACCESS_LOG_MAX_BYTES`)
+- max size: `30 MiB` by default (setting `XRAY_ACCESS_LOG_MAX_BYTES`)
 - no backup/export
 - periodically truncated by `xraykeeper-agent`
 
@@ -259,11 +260,11 @@ XRAYKEEPER_TELEGRAM_BOT_TOKEN=<token> \
   --owner-user-id <your-numeric-id>
 ```
 
-This uploads the token, deploys the runtime bundle, starts the monitoring stack, and sends a test notification confirming the bot is connected.
+This uploads the token, deploys the runtime bundle, starts the monitoring stack, and sends a test notification confirming the bot is connected. The workspace keeps the token and the IDs, so later deploys and a new installation have them.
 
 ### 4. Manual setup (alternative to one-shot)
 
-Write the token directly to the host and set environment variables before deploying:
+Write the token directly to the host and save the IDs as [settings of the server](upgrades.md#settings-of-a-server):
 
 ```bash
 ssh <ssh-user>@<server-ip> 'install -m 600 /dev/null /opt/xraykeeper/monitoring/secrets/telegram_bot_token'
@@ -271,15 +272,13 @@ ssh <ssh-user>@<server-ip> 'cat > /opt/xraykeeper/monitoring/secrets/telegram_bo
 ```
 
 ```bash
-export XRAYKEEPER_TELEGRAM_OWNER_USER_ID=<owner-user-id>  # recommended
-export XRAYKEEPER_TELEGRAM_NOTIFY_CHAT_IDS=<chat-id-1>
+./xraykeeper server set-settings <server> TELEGRAM_OWNER_USER_ID=<owner-user-id> TELEGRAM_NOTIFY_CHAT_IDS=<chat-id-1>
 
-# Optional: enable owner-only /restart and /heal actions.
-# export XRAYKEEPER_TELEGRAM_ADMIN_TOKEN=<long-random-secret>
-
-# Optional when using non-default bot host port:
-# export XRAYKEEPER_TELEGRAM_NOTIFY_URL=http://127.0.0.1:19002/notify
+# Optional: enable owner-only /restart and /heal actions. The file has a long random secret.
+XRAYKEEPER_TELEGRAM_ADMIN_TOKEN_FILE=<path> ./xraykeeper server set-settings <server> TELEGRAM_ADMIN_TOKEN
 ```
+
+A deploy keeps the token file of the server. It replaces the file only after you change `TELEGRAM_BOT_TOKEN` itself with `set-settings` or `telegram-setup`. An installation on an empty machine uses the token saved in the workspace, so save a new token there too.
 
 Then re-deploy and restart monitoring:
 
@@ -291,8 +290,8 @@ Then re-deploy and restart monitoring:
 
 Owner id fallback behavior:
 
-- If `XRAYKEEPER_TELEGRAM_OWNER_USER_ID` is empty during deploy, `xraykeeper` writes owner id from the first `XRAYKEEPER_TELEGRAM_NOTIFY_CHAT_IDS` entry.
-- Recommended: keep `XRAYKEEPER_TELEGRAM_OWNER_USER_ID` explicit for predictable access control.
+- If `TELEGRAM_OWNER_USER_ID` is empty during deploy, `xraykeeper` writes owner id from the first `TELEGRAM_NOTIFY_CHAT_IDS` entry.
+- Recommended: keep `TELEGRAM_OWNER_USER_ID` explicit for predictable access control.
 - If the link config file is missing or invalid after deploy, the bot still starts in alerting and audit mode and marks `User link` as disabled.
 
 Official release binaries embed the Linux `xraykeeper-telegram-bot` runtime binary. A normal setup does not require a sidecar binary, local Go toolchain, or source checkout. `XRAYKEEPER_REPO_ROOT` is only needed for development builds without embedded runtime assets or unsupported runtime architectures.
@@ -352,7 +351,7 @@ Slash command fallback:
 
 `User link` policy:
 
-- Full `vless://...` output is owner-only (`XRAYKEEPER_TELEGRAM_OWNER_USER_ID`).
+- Full `vless://...` output is owner-only (`TELEGRAM_OWNER_USER_ID`).
 - Bot accepts username or full email for lookup.
 - Bot reads user status from `GET /users/status` and quota policy from `GET /quota/policies`.
 - Link generation uses auto-generated `monitoring/telegram-bot/link-config.json` from server deploy data.
@@ -387,11 +386,11 @@ Then open `http://127.0.0.1:3000`.
 
 ## Image pin overrides
 
-If you need custom image tags, set overrides before `xraykeeper deploy`:
+If you need custom image tags, save them as [settings of the server](upgrades.md#settings-of-a-server) and deploy:
 
-- `XRAYKEEPER_PROMETHEUS_IMAGE`
-- `XRAYKEEPER_ALERTMANAGER_IMAGE`
-- `XRAYKEEPER_GRAFANA_IMAGE`
-- `XRAYKEEPER_NODE_EXPORTER_IMAGE`
-- `XRAYKEEPER_CADVISOR_IMAGE`
-- `XRAYKEEPER_TELEGRAM_BOT_IMAGE`
+- `PROMETHEUS_IMAGE`
+- `ALERTMANAGER_IMAGE`
+- `GRAFANA_IMAGE`
+- `NODE_EXPORTER_IMAGE`
+- `CADVISOR_IMAGE`
+- `TELEGRAM_BOT_IMAGE`

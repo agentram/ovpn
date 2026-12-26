@@ -24,6 +24,8 @@ type Check struct {
 	Message string   `json:"message"`
 	Details []string `json:"details,omitempty"`
 	Hint    string   `json:"hint,omitempty"`
+	// Failing describes the failing parts of a check that covers several, by name.
+	Failing map[string]string `json:"-"`
 }
 
 // Report is the aggregated output of `xraykeeper doctor`.

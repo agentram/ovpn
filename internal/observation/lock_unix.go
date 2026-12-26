@@ -3,13 +3,14 @@
 package observation
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 
 	"golang.org/x/sys/unix"
 )
 
-func Lock(dataDir string) (func(), error) {
+func lock(dataDir string, shared bool) (func(), error) {
 	dir := Directory(dataDir)
 	if err := PrivateDir(dir); err != nil {
 		return nil, err
@@ -18,8 +19,15 @@ func Lock(dataDir string) (func(), error) {
 	if err != nil {
 		return nil, err
 	}
-	if err = unix.Flock(int(f.Fd()), unix.LOCK_EX|unix.LOCK_NB); err != nil {
+	how := unix.LOCK_EX
+	if shared {
+		how = unix.LOCK_SH
+	}
+	if err = unix.Flock(int(f.Fd()), how|unix.LOCK_NB); err != nil {
 		_ = f.Close()
+		if errors.Is(err, unix.EWOULDBLOCK) {
+			err = ErrLocked
+		}
 		return nil, err
 	}
 	return func() { _ = unix.Flock(int(f.Fd()), unix.LOCK_UN); _ = f.Close() }, nil

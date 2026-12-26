@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -51,6 +52,7 @@ printf '%s\n' "$*" >> '` + f.log + `'
 if [ -s '` + f.fail + `' ]; then case "$*" in *"$(cat '` + f.fail + `')"*) [ ! -e '` + f.fail + `.once' ] || rm '` + f.fail + `'; exit 1;; esac; fi
 case "$*" in
   *"flock -n"*) printf 'XRAYKEEPER_LOCKED\n'; cat >/dev/null; exit 0;;
+  */.config.json.*) cat > '` + f.log + `.config'; exit 0;;
 esac
 exit 0
 `
@@ -126,6 +128,15 @@ func (f *updateFixture) commands(t *testing.T, srv *model.Server, part string) i
 	return n
 }
 
+// config returns the Xray configuration that was written last to a server.
+func (f *updateFixture) config() string {
+	raw, err := os.ReadFile(f.log + ".config")
+	if err != nil {
+		return `{"inbounds":[]}`
+	}
+	return string(raw)
+}
+
 func (f *updateFixture) remoteExec(cfg ssh.Config, _ time.Duration, cmd string) (ssh.Result, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -148,6 +159,10 @@ func (f *updateFixture) remoteExec(cfg ssh.Config, _ time.Duration, cmd string) 
 			}
 		}
 		return ssh.Result{Stdout: "none\n"}, nil
+	case cmd == serverSettingsCommand():
+		return ssh.Result{Stdout: plainSettingsAnswer}, nil
+	case cmd == serverConfigCommand():
+		return ssh.Result{Stdout: f.config() + "\n" + serverConfigEnd + "\n"}, nil
 	case cmd == runtimeVersionsCommand:
 		image := "ghcr.io/xtls/xray-core:26.7.28"
 		if replaced {
@@ -316,6 +331,48 @@ func TestUpdateRollsBackAndStopsAtTheFirstFailure(t *testing.T) {
 	}
 }
 
+func TestUpdateWithACertificateThatWasBadBefore(t *testing.T) {
+	const day = 24 * time.Hour
+	for name, tc := range map[string]struct {
+		served  time.Duration // the end of the certificate in the memory of Xray
+		updates bool
+	}{
+		"ended everywhere":          {-day, true},
+		"Xray still has a good one": {30 * day, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newUpdateFixture(t)
+			f.main.PrimaryProfile, f.main.EnabledProfiles = model.TransportProfileTLSSelfSNIWeb, model.TransportProfileTLSSelfSNIWeb
+			if err := f.app.store.UpdateServer(f.app.ctx, f.main); err != nil {
+				t.Fatal(err)
+			}
+			f.markDeployed(t, f.main, "1.0.0")
+			encode := base64.StdEncoding.EncodeToString
+			chain, served := testChain(f.main.Domain, -91*day, -day), testChain(f.main.Domain, -60*day, tc.served)
+			f.exec = func(host, cmd string) (string, bool) {
+				switch {
+				case host != f.main.Host:
+				case strings.Contains(cmd, "CERT_END"):
+					return "CERT_CHAIN=" + encode(chain) + "\nCERT_SERVED=" + encode(served) + "\nCERT_END=1\n", true
+				case strings.Contains(cmd, "ps --all --format json"):
+					return `[{"Service":"xray","State":"running"},{"Service":"xraykeeper-agent","State":"running"},{"Service":"xraykeeper-web","State":"running"}]`, true
+				}
+				return "", false
+			}
+			out, err := f.run(t, "update", "apply", "main")
+			if !tc.updates {
+				if err == nil || !strings.Contains(err.Error(), "was not changed") || f.commands(t, f.main, upCommand) != 0 {
+					t.Fatalf("the update cuts everyone off: %v\n%s", err, out)
+				}
+				return
+			}
+			if err != nil || !strings.Contains(out, "main: updated") || !strings.Contains(out, "warning: the certificate ended on") {
+				t.Fatalf("%v\n%s", err, out)
+			}
+		})
+	}
+}
+
 func TestUpdateLeavesTheServerAloneWhenItCannotStart(t *testing.T) {
 	for _, tc := range []struct {
 		name, want string
@@ -401,7 +458,7 @@ func TestUpdateRollsBackWhenAServiceKeepsRestarting(t *testing.T) {
 		}
 		return `[{"Service":"xray","State":"running"},{"Service":"xraykeeper-agent","State":"running"},{"Service":"haproxy","State":"restarting"}]`, true
 	}
-	if _, err := f.run(t, "update", "apply", f.entry.Name); err == nil || !strings.Contains(err.Error(), servicesRestarting) || !strings.Contains(err.Error(), "rolled back") {
+	if _, err := f.run(t, "update", "apply", f.entry.Name); err == nil || !strings.Contains(err.Error(), "haproxy keeps restarting") || !strings.Contains(err.Error(), "rolled back") {
 		t.Fatalf("err = %v", err)
 	}
 }

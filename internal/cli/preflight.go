@@ -70,8 +70,12 @@ func (a *App) preflightTarget(srv model.Server) preflight.Target {
 			Hint:   fmt.Sprintf("Without this connection method the port is not needed: `xraykeeper server profile disable %s %s`.", srv.Name, profile.Name),
 		})
 	}
-	if port, err := strconv.Atoi(a.agentHostPort()); err == nil {
-		target.Ports = append(target.Ports, preflight.Port{Number: port, Loopback: true, Hint: "Or choose another local port for XrayKeeper with `XRAYKEEPER_AGENT_HOST_PORT`."})
+	settings, err := a.settingsOf(srv)
+	if err != nil {
+		settings = deploySettings{terminal: terminalSettings()}
+	}
+	if port, err := strconv.Atoi(settings.port(setAgentPort)); err == nil {
+		target.Ports = append(target.Ports, preflight.Port{Number: port, Loopback: true, Hint: "Or choose another local port for XrayKeeper: `xraykeeper server set-settings <server> AGENT_HOST_PORT=<port>`."})
 	}
 	// Without a setting the programs follow the server, and the type of a supplied program is not known.
 	if wanted := strings.TrimSpace(os.Getenv("XRAYKEEPER_AGENT_GOARCH")); wanted != "" && strings.TrimSpace(os.Getenv("XRAYKEEPER_AGENT_BINARY")) == "" {

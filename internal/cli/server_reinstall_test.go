@@ -156,7 +156,12 @@ func TestReinstallRendersTheSameUsersAndKeys(t *testing.T) {
 		t.Fatal(err)
 	}
 	app.remoteHTTPHook = func(model.Server, string, string, any) ([]byte, error) { return nil, errors.New("connection refused") }
-	app.remoteExecHook = func(ssh.Config, time.Duration, string) (ssh.Result, error) { return ssh.Result{Stdout: "absent"}, nil }
+	app.remoteExecHook = func(_ ssh.Config, _ time.Duration, cmd string) (ssh.Result, error) {
+		if strings.Contains(cmd, "CERT_END") {
+			return ssh.Result{Stdout: "CERT_END=1\n"}, nil
+		}
+		return ssh.Result{Stdout: "absent"}, nil
+	}
 	var out strings.Builder
 	app.writer = &out
 	if notEmpty, err := app.prepareReinstall(all); err != nil || notEmpty {
@@ -214,7 +219,10 @@ func TestReinstalledDeliveryHostGetsItsSubscriptionsAgain(t *testing.T) {
 		if cmd == deploy.OwnerCommand() {
 			return ssh.Result{Stdout: "none"}, nil
 		}
-		return ssh.Result{}, nil
+		if cmd == lastChangeCommand() {
+			return ssh.Result{}, nil
+		}
+		return ssh.Result{Stdout: "CERT_END=1\n"}, nil
 	}
 	copied := 0
 	app.remoteFileHook = func(ssh.Config, string, string) error { copied++; return nil }
@@ -324,7 +332,7 @@ func TestUserChangeKeepsTheServerOfAnotherWorkspace(t *testing.T) {
 	if err := app.applyPendingUsers(*srv); errtext.Code(err) != "SERVER_IN_USE" {
 		t.Errorf("applied: %v", err)
 	}
-	if _, err := app.pendUsersAfterRestore(*srv); errtext.Code(err) != "SERVER_IN_USE" {
+	if _, err := app.alignRestoredUsers(*srv); errtext.Code(err) != "SERVER_IN_USE" {
 		t.Errorf("compared after a restore: %v", err)
 	}
 	restore := app.newServerRestoreCmd()

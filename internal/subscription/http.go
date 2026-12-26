@@ -21,6 +21,8 @@ type Handler struct {
 	store   *Store
 	invites *Invites
 	now     func() time.Time
+	// origin is the public address when the operator set it.
+	origin string
 }
 
 func NewHandler(dir string) (*Handler, error) {
@@ -70,6 +72,13 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNotFound)
 		return
 	}
+	format := formatList
+	if strings.HasPrefix(r.URL.Path, "/sub/") {
+		format = requestFormat(r)
+	}
+	if format == formatPage && h.servePage(w, r, bundle) {
+		return
+	}
 	if bundle.ManagedKey != "" {
 		if bundle.Disabled {
 			w.Header().Set("OVPN-Subscription-State", "disabled")
@@ -83,6 +92,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Subscription-Userinfo", info)
 		}
 	}
+	bundle.info().setHeaders(w.Header())
 	now := h.now()
 	data, err := Encode(bundle.Entries, now, "base64")
 	if err != nil {
@@ -108,12 +118,45 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	contentType := "text/plain; charset=utf-8"
+	switch format {
+	case formatMihomo:
+		contentType = "text/yaml; charset=utf-8"
+		data, err = mihomoProfile(bundle.LinkEntries(), now)
+	case formatXray:
+		contentType = "application/json; charset=utf-8"
+		data, err = xrayConfigs(bundle.LinkEntries(), now)
+	}
+	if err != nil {
+		// Only profiles that the app cannot use are left.
+		w.WriteHeader(http.StatusNotAcceptable)
+		return
+	}
+	if format == formatMihomo {
+		// Clash Verge names a profile after the file.
+		w.Header().Set("Content-Disposition", "attachment; filename*=UTF-8''"+extValue(bundle.Title))
+	}
+	w.Header().Set("Content-Type", contentType)
 	w.Header().Set("Profile-Title", "base64:"+base64.StdEncoding.EncodeToString([]byte(bundle.Title)))
 	w.Header().Set("Profile-Update-Interval", "6")
 	if r.Method != http.MethodHead {
 		_, _ = w.Write(data)
 	}
+}
+
+// extValue encodes text for a header parameter such as filename* (RFC 8187): everything but
+// attr-char is escaped, so the text cannot end the parameter.
+func extValue(text string) string {
+	var out strings.Builder
+	for i := range len(text) {
+		c := text[i]
+		if c >= '0' && c <= '9' || c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z' || strings.IndexByte("!#$&+-.^_`|~", c) >= 0 {
+			out.WriteByte(c)
+		} else {
+			fmt.Fprintf(&out, "%%%02X", c)
+		}
+	}
+	return out.String()
 }
 
 // Userinfo formats the de facto Subscription-Userinfo header value. Unknown parts are
@@ -205,6 +248,8 @@ func (h *Handler) activate(w http.ResponseWriter, r *http.Request) {
 
 type ServeOptions struct {
 	Dir, InviteDir, Listen, CertFile, KeyFile string
+	// PublicURL is the address that users open. Empty means that it is taken from the request.
+	PublicURL string
 }
 
 func (o ServeOptions) Validate() error {
@@ -222,6 +267,11 @@ func (o ServeOptions) Validate() error {
 	if o.CertFile == "" && (err != nil || !ip.IsLoopback()) {
 		return fmt.Errorf("TLS is required when listening outside a literal loopback address")
 	}
+	if o.PublicURL != "" {
+		if _, err := ParsePublicOrigin(o.PublicURL); err != nil {
+			return fmt.Errorf("--public-url: %w", err)
+		}
+	}
 	return nil
 }
 
@@ -235,6 +285,11 @@ func Serve(ctx context.Context, opts ServeOptions) error {
 		return err
 	}
 	defer handler.Close()
+	if opts.PublicURL != "" {
+		if handler.origin, err = ParsePublicOrigin(opts.PublicURL); err != nil {
+			return err
+		}
+	}
 	if opts.InviteDir != "" {
 		handler.invites, err = OpenInvites(opts.InviteDir)
 		if err != nil {

@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -17,14 +16,15 @@ import (
 	"xraykeeper/internal/deploy"
 	"xraykeeper/internal/model"
 	"xraykeeper/internal/progress"
+	"xraykeeper/internal/subscription"
 	"xraykeeper/internal/telegrambot"
 	"xraykeeper/internal/util"
 	"xraykeeper/internal/version"
 	"xraykeeper/internal/xraycfg"
 )
 
-// initOrDeployServer runs the full deploy workflow (optionally bootstrapping the host) and notifies Telegram of the outcome.
-func (a *App) initOrDeployServer(srv model.Server, bootstrap bool) error {
+// deployUnchecked runs the full deploy workflow (optionally bootstrapping the host) and notifies Telegram of the outcome.
+func (a *App) deployUnchecked(srv model.Server, bootstrap bool) error {
 	step := "deploy"
 	if bootstrap {
 		step = "init"
@@ -93,6 +93,24 @@ func (a *App) deployServer(srv model.Server, bootstrap bool) (err error) {
 			return fmt.Errorf("bootstrap remote host %s for server %s: %w", srv.Host, srv.Name, err)
 		}
 	}
+	if err := a.keepServerSettings(srv); err != nil {
+		if !a.dryRun {
+			return err
+		}
+		fmt.Fprintf(a.output(), "warning: the deploy will stop: %v\n", err)
+	}
+	settings, err := a.settingsOf(srv)
+	if err != nil {
+		return err
+	}
+	if a.dryRun {
+		if err := a.refuseOutdated(srv); err != nil {
+			fmt.Fprintf(a.output(), "warning: the deploy will stop: %v\n", err)
+		}
+		a.printSettings(srv, settings)
+	} else {
+		a.noteTerminalSettings(srv, settings)
+	}
 	bundle, deployInput, err := a.renderDeployBundle(srv, agentBinary, telegramBotBinary)
 	if err != nil {
 		if notEmpty {
@@ -101,6 +119,9 @@ func (a *App) deployServer(srv model.Server, bootstrap bool) (err error) {
 		return err
 	}
 	defer deploy.CleanupBundle(bundle)
+	if err := a.markBundle(bundle); err != nil {
+		return err
+	}
 	a.log().Debug("bundle rendered", "server", srv.Name, "bundle_dir", bundle.Dir, "config_bytes", len(bundle.ConfigRaw))
 	diagnostics := deployDiagnosticsMode(deployInput.ConnectionDiagnostics)
 	if diagnostics == "off" {
@@ -111,7 +132,11 @@ func (a *App) deployServer(srv model.Server, bootstrap bool) (err error) {
 		// Copy subscriptions before the delivery routes go live. A failed copy is retried by the
 		// next subscription sync and does not block the runtime deploy, but a new host must
 		// not start serving an empty delivery directory.
-		if err := a.pushSubscriptionDelivery(); err != nil {
+		push := a.pushConfirmedDelivery
+		if a.deployForUser {
+			push = a.pushSubscriptionDelivery
+		}
+		if err := push(); err != nil {
 			if bootstrap && !a.allowEmptyDelivery {
 				if err := a.requireDeliveredSubscriptions(srv, err); err != nil {
 					return err
@@ -146,7 +171,10 @@ func (a *App) deployServer(srv model.Server, bootstrap bool) (err error) {
 		fmt.Fprintln(a.output(), "dry-run complete; no deploy revision recorded")
 		return nil
 	}
-	if err := a.store.RecordDeploy(a.ctx, srv.ID, settingsHash); err != nil {
+	if err := a.recordFirstSettings(srv); err != nil {
+		return err
+	}
+	if err := a.store.RecordDeploy(a.ctx, srv.ID, settingsHash, settings.stillPending()...); err != nil {
 		return err
 	}
 	rev := &model.DeployRevision{
@@ -177,9 +205,6 @@ func (a *App) deployServer(srv model.Server, bootstrap bool) (err error) {
 	}
 	a.detectServerCountry(srv, bootstrap)
 	a.log().Info("deploy workflow completed", "server", srv.Name, "host", srv.Host, "config_hash", rev.ConfigHash, "build", rev.Description)
-	if a.live == nil {
-		fmt.Fprintln(a.output(), "deploy complete")
-	}
 	return nil
 }
 
@@ -221,14 +246,14 @@ func (a *App) renderDeployBundle(srv model.Server, agentBinary, telegramBotBinar
 		return nil, deploy.Input{}, err
 	}
 	a.log().Debug("loaded users for deploy", "server", srv.Name, "users", len(users))
-	fallbackUpload, fallbackDownload, err := a.realityFallbackRateLimits()
+	deployInput, err := a.buildDeployInput(srv, users, agentBinary, telegramBotBinary)
 	if err != nil {
 		return nil, deploy.Input{}, err
 	}
-	deployInput, err := a.buildDeployInput(srv, users, agentBinary, telegramBotBinary, fallbackUpload, fallbackDownload)
-	if err != nil {
+	if deployInput.CertificateRenewal, err = a.renewsCertificate(srv); err != nil {
 		return nil, deploy.Input{}, err
 	}
+	deployInput.WorkDir = a.bundleDir
 	bundle, err := deploy.RenderBundle(deployInput)
 	if err != nil {
 		return nil, deploy.Input{}, fmt.Errorf("render deploy bundle for server %s: %w", srv.Name, err)
@@ -258,38 +283,48 @@ func deployRevisionDescription(coreVersion string, build version.BuildInfo, diag
 	return fmt.Sprintf("core=%s commit=%s modified=%t diagnostics=%s", strings.TrimSpace(coreVersion), commit, build.Modified, deployDiagnosticsMode(diagnostics))
 }
 
-// buildDeployInput assembles the deploy.Input for a server from local state and environment configuration.
+// buildDeployInput assembles the deploy.Input for a server from local state and its settings.
 func (a *App) buildDeployInput(
 	srv model.Server,
 	users []model.User,
 	agentBinary string,
 	telegramBotBinary string,
-	fallbackUpload, fallbackDownload *xraycfg.FallbackRateLimit,
 ) (deploy.Input, error) {
-	securityProfile, err := parseSecurityProfileFromEnv()
+	settings, err := a.settingsOf(srv)
+	if err != nil {
+		return deploy.Input{}, err
+	}
+	if err := settings.checkEnv(srv.Name); err != nil {
+		return deploy.Input{}, err
+	}
+	fallbackUpload, fallbackDownload, err := settings.fallbackRateLimits()
+	if err != nil {
+		return deploy.Input{}, err
+	}
+	securityProfile, err := settings.securityProfile()
 	if err != nil {
 		return deploy.Input{}, err
 	}
 	var threatDNSServers []string
 	if securityProfile == xraycfg.SecurityProfileMinimal {
-		threatDNSServers, err = parseThreatDNSServersFromEnv()
+		threatDNSServers, err = settings.threatDNSServers()
 		if err != nil {
 			return deploy.Input{}, err
 		}
 	}
-	notifyChatIDs, ownerUserID, err := normalizeTelegramDeployIDs(
-		envOr("XRAYKEEPER_TELEGRAM_NOTIFY_CHAT_IDS", ""),
-		envOr("XRAYKEEPER_TELEGRAM_OWNER_USER_ID", ""),
-	)
+	notifyChatIDs, ownerUserID, err := normalizeTelegramDeployIDs(settings.get(setNotifyChatIDs), settings.get(setOwnerUserID))
 	if err != nil {
 		return deploy.Input{}, err
 	}
-	if strings.TrimSpace(envOr("XRAYKEEPER_TELEGRAM_OWNER_USER_ID", "")) == "" && ownerUserID != "" {
+	if settings.get(setOwnerUserID) == "" && ownerUserID != "" {
 		a.log().Info("XRAYKEEPER_TELEGRAM_OWNER_USER_ID is empty; using first notify chat id as owner fallback", "owner_user_id", ownerUserID)
 	}
 	agentToken, err := a.agentToken()
 	if err != nil {
 		return deploy.Input{}, err
+	}
+	if err := deploy.CheckEnvValue("XRAYKEEPER_AGENT_TOKEN", agentToken); err != nil {
+		return deploy.Input{}, fmt.Errorf("%w; nothing was changed on the server. Put a new token into this variable, for example from `openssl rand -hex 32`, or into the file secrets/%s of the workspace, and deploy every server", err, agentTokenFileName)
 	}
 	delivery, err := a.store.SubscriptionDelivery(a.ctx, srv.ID)
 	if err != nil {
@@ -300,10 +335,25 @@ func (a *App) buildDeployInput(
 			return deploy.Input{}, fmt.Errorf("subscription delivery on %s: %w (or run `xraykeeper server delivery %s --disable`)", srv.Name, err, srv.Name)
 		}
 	}
-	images := deployImages(srv.XrayVersion)
+	deliveryOrigin := envOr(subscription.PublicOriginEnv, "")
+	if delivery && deliveryOrigin == "" {
+		// A domain that is not a plain name is left out; the subscription page works without it.
+		deliveryOrigin, _ = subscription.ParsePublicOrigin("https://" + strings.TrimSpace(srv.Domain))
+	}
+	images := deployImages(srv.XrayVersion, settings)
+	// The server keeps its tokens: somebody can have replaced one there. A saved token goes to a
+	// new installation, and after a change of this token.
+	botToken, adminToken := "", settings.terminal[setAdminToken]
+	if srv.LastDeployAt == nil || slices.Contains(settings.pending, setBotToken) {
+		botToken = settings.get(setBotToken)
+	}
+	if srv.LastDeployAt == nil || slices.Contains(settings.pending, setAdminToken) {
+		adminToken = settings.get(setAdminToken)
+	}
 	input := deploy.Input{
 		Server:                       srv,
 		SubscriptionDelivery:         delivery,
+		DeliveryOrigin:               deliveryOrigin,
 		Users:                        users,
 		SecurityProfile:              securityProfile,
 		ThreatDNSServers:             threatDNSServers,
@@ -317,30 +367,31 @@ func (a *App) buildDeployInput(
 		HAProxyImage:                 images["xraykeeper-haproxy"],
 		AgentLogLevel:                a.agentLogLevel(),
 		AgentToken:                   agentToken,
-		AgentHostPort:                a.agentHostPort(),
-		TelegramBotHostPort:          a.telegramBotHostPort(),
-		AgentCertFile:                envOr("XRAYKEEPER_AGENT_CERT_FILE", "/tmp/xraykeeper-agent-cert.pem"),
-		AgentCertHostPath:            envOr("XRAYKEEPER_CERT_FULLCHAIN_PATH", "/dev/null"),
+		AgentHostPort:                settings.port(setAgentPort),
+		TelegramBotHostPort:          settings.port(setBotPort),
+		AgentCertFile:                settings.get(setAgentCertFile),
+		AgentCertHostPath:            settings.get(setCertPath),
 		XrayLogLevel:                 a.xrayLogLevel(),
-		ConnectionDiagnostics:        envOr("XRAYKEEPER_CONNECTION_DIAGNOSTICS", "basic"),
-		XrayAccessLogPath:            envOr("XRAYKEEPER_XRAY_ACCESS_LOG", "/var/log/xraykeeper/xray-access.log"),
-		XrayAccessLogMaxBytes:        envOr("XRAYKEEPER_XRAY_ACCESS_LOG_MAX_BYTES", "31457280"),
+		ConnectionDiagnostics:        settings.get(setDiagnostics),
+		XrayAccessLogPath:            settings.get(setAccessLog),
+		XrayAccessLogMaxBytes:        settings.get(setAccessLogMax),
 		PrometheusImage:              images["xraykeeper-prometheus"],
 		AlertmanagerImage:            images["xraykeeper-alertmanager"],
 		GrafanaImage:                 images["xraykeeper-grafana"],
 		NodeExporterImage:            images["xraykeeper-node-exporter"],
 		CAdvisorImage:                images["xraykeeper-cadvisor"],
-		GrafanaAdminUser:             envOr("XRAYKEEPER_GRAFANA_ADMIN_USER", "xraykeeper"),
-		GrafanaAdminPassword:         envOr("XRAYKEEPER_GRAFANA_ADMIN_PASSWORD", "change-me-now"),
-		GrafanaPort:                  envOr("XRAYKEEPER_GRAFANA_PORT", "3000"),
+		GrafanaAdminUser:             settings.get(setGrafanaUser),
+		GrafanaAdminPassword:         settings.get(setGrafanaPassword),
+		GrafanaPort:                  settings.get(setGrafanaPort),
 		TelegramNotifyChatIDs:        notifyChatIDs,
 		TelegramOwnerUserID:          ownerUserID,
-		TelegramClientsPDFPath:       envOr("XRAYKEEPER_TELEGRAM_CLIENTS_PDF_PATH", "/opt/xraykeeper-telegram-bot/assets/clients.pdf"),
+		TelegramClientsPDFPath:       settings.get(setClientsPDF),
 		TelegramClientsPDFSource:     envOr("XRAYKEEPER_TELEGRAM_CLIENTS_PDF_SOURCE", "docs/clients.pdf"),
-		TelegramClientsRUPDFPath:     envOr("XRAYKEEPER_TELEGRAM_CLIENTS_RU_PDF_PATH", "/opt/xraykeeper-telegram-bot/assets/clients-ru.pdf"),
+		TelegramClientsRUPDFPath:     settings.get(setClientsRUPDF),
 		TelegramClientsRUPDFSource:   envOr("XRAYKEEPER_TELEGRAM_CLIENTS_RU_PDF_SOURCE", "docs/clients-ru.pdf"),
-		TelegramAPIFallbackIPs:       envOr("XRAYKEEPER_TELEGRAM_API_FALLBACK_IPS", "149.154.167.220"),
-		TelegramAdminToken:           envOr("XRAYKEEPER_TELEGRAM_ADMIN_TOKEN", ""),
+		TelegramAPIFallbackIPs:       settings.get(setAPIFallbackIPs),
+		TelegramAdminToken:           adminToken,
+		TelegramBotToken:             botToken,
 		TelegramLinkAddress:          firstNonEmpty(srv.Domain, srv.Host),
 		TelegramLinkServerName:       strings.TrimSpace(srv.RealityServerName),
 		TelegramLinkPublicKey:        strings.TrimSpace(srv.RealityPublicKey),
@@ -514,11 +565,8 @@ func (a *App) persistConfig(srv model.Server) error {
 	if err != nil {
 		return err
 	}
-	runner := a.newRunner("persist_config")
-	cfg := sshFromServer(srv)
 	a.log().Debug("persisting config only", "server", srv.Name, "host", srv.Host, "config_bytes", len(jsonRaw))
-	_, err = runner.ExecInput(a.ctx, cfg, persistConfigCommand(deploy.RemoteDir, deploy.XrayRuntimeGID, jsonRaw), bytes.NewReader(jsonRaw))
-	return err
+	return a.writeServerConfig(srv, jsonRaw)
 }
 
 // persistConfigCommand installs the config that arrives on its input in one session, not

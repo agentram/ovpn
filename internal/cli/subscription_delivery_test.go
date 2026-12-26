@@ -3,7 +3,9 @@ package cli
 import (
 	"archive/tar"
 	"compress/gzip"
+	"context"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"os/exec"
@@ -16,6 +18,8 @@ import (
 	"xraykeeper/internal/deploy"
 	"xraykeeper/internal/model"
 	"xraykeeper/internal/ssh"
+	"xraykeeper/internal/ssh/sshtest"
+	"xraykeeper/internal/subscription"
 )
 
 const (
@@ -65,6 +69,19 @@ func TestServerDeliveryCommand(t *testing.T) {
 	if !input.SubscriptionDelivery || !strings.Contains(string(compose), "xraykeeper-delivery:") {
 		t.Fatal("deploy of a delivery server does not render the delivery service")
 	}
+	if !strings.Contains(string(compose), subscription.PublicOriginEnv+`: "https://`+srv.Domain+`"`) {
+		t.Fatal("the delivery service does not learn its address")
+	}
+	// The operator's own proxy in front of the server.
+	t.Setenv(subscription.PublicOriginEnv, "https://sub.example.test:8443")
+	if _, input, err := app.renderDeployBundle(srv, "", ""); err != nil || input.DeliveryOrigin != "https://sub.example.test:8443" {
+		t.Fatalf("address = %q, %v", input.DeliveryOrigin, err)
+	}
+	t.Setenv(subscription.PublicOriginEnv, "sub.example.test")
+	if _, _, err := app.renderDeployBundle(srv, "", ""); err == nil {
+		t.Fatal("a wrong address is deployed")
+	}
+	t.Setenv(subscription.PublicOriginEnv, "")
 
 	cmd = app.newServerDeliveryCmd()
 	cmd.SetArgs([]string{srv.Name, "--disable", "--offline"})
@@ -154,6 +171,7 @@ type fakeDeliveryHost struct {
 }
 
 func (h *fakeDeliveryHost) install(t *testing.T, app *App, host string) {
+	app.lockHook = freeServers
 	app.remoteFileHook = func(cfg ssh.Config, local, script string) error {
 		if h.fail != nil {
 			return h.fail
@@ -179,6 +197,7 @@ func (h *fakeDeliveryHost) install(t *testing.T, app *App, host string) {
 			return ssh.Result{Stdout: h.claims}, nil
 		case strings.Contains(cmd, "-delete"):
 			h.wiped++
+		case cmd == lastChangeCommand(), strings.Contains(cmd, deploy.RemoteChangeFile+".new"):
 		default:
 			t.Errorf("unexpected remote command %q", cmd)
 		}
@@ -233,14 +252,14 @@ func TestPushSubscriptionDelivery(t *testing.T) {
 		t.Fatal("failed push did not leave a pending marker")
 	}
 	host.fail = nil
-	if err := app.refreshDelivery(false); err != nil {
+	if err := app.refreshDelivery(false, false); err != nil {
 		t.Fatal(err)
 	}
 	if host.applied != 2 || app.deliveryPending() {
 		t.Fatalf("pending copy not retried: applied %d, pending %v", host.applied, app.deliveryPending())
 	}
 	// Without changes a refresh only reads activations.
-	if err := app.refreshDelivery(false); err != nil || host.applied != 2 {
+	if err := app.refreshDelivery(false, false); err != nil || host.applied != 2 {
 		t.Fatalf("unchanged refresh copied state: %v, applied %d", err, host.applied)
 	}
 
@@ -250,6 +269,74 @@ func TestPushSubscriptionDelivery(t *testing.T) {
 	}
 	if err := app.pushSubscriptionDelivery(); err == nil || host.applied != 2 {
 		t.Fatalf("push without local bundles: %v, applied %d", err, host.applied)
+	}
+}
+
+// Two workspaces could both see an unchanged server and then replace each other's subscriptions.
+func TestSubscriptionCopyHoldsTheLockOfTheServer(t *testing.T) {
+	clearRenderEnv(t)
+	app, srv := openUpgradeFixture(t)
+	app.dryRun = false
+	app.sleepHook = func(time.Duration) {}
+	writeDeliveryFixture(t, app.dataDir)
+	if err := app.store.SetSubscriptionDelivery(app.ctx, srv.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	host := &fakeDeliveryHost{}
+	host.install(t, app, srv.Host)
+	locked, tries := false, 0
+	var busy error
+	app.lockHook = func(cfg ssh.Config) (func(), error) {
+		if tries++; busy != nil {
+			return nil, busy
+		}
+		if cfg.Host != srv.Host || locked {
+			t.Errorf("lock of %s, locked already: %t", cfg.Host, locked)
+		}
+		locked = true
+		return func() { locked = false }, nil
+	}
+	exec, file := app.remoteExecHook, app.remoteFileHook
+	var steps []string
+	app.remoteExecHook = func(cfg ssh.Config, d time.Duration, cmd string) (ssh.Result, error) {
+		for name, part := range map[string]string{"check": lastChangeCommand(), "activations": "-name '*.claim'", "mark": deploy.RemoteChangeFile + ".new", "wipe": "-delete"} {
+			if strings.Contains(cmd, part) {
+				steps = append(steps, fmt.Sprintf("%s %t", name, locked))
+			}
+		}
+		return exec(cfg, d, cmd)
+	}
+	app.remoteFileHook = func(cfg ssh.Config, local, script string) error {
+		steps = append(steps, fmt.Sprintf("copy %t", locked))
+		return file(cfg, local, script)
+	}
+	if err := app.pushSubscriptionDelivery(); err != nil {
+		t.Fatal(err)
+	}
+	wantNames(t, "steps under the lock", steps, "check true", "activations true", "mark true", "copy true")
+	if locked {
+		t.Fatal("the lock was not released")
+	}
+
+	// Another command works on the server: the copy waits a little, and then stays pending.
+	busy, tries, steps = errors.New("another operation is running on the server"), 0, nil
+	if err := app.pushSubscriptionDelivery(); err == nil || tries != deliveryLockTries || len(steps) != 0 || !app.deliveryPending() {
+		t.Fatalf("err = %v after %d tries, steps %v", err, tries, steps)
+	}
+	if err := app.disableDelivery(srv, false); err == nil || len(steps) != 0 {
+		t.Fatalf("err = %v, steps %v", err, steps)
+	}
+
+	// A deploy holds the lock already; a second one would wait for the first.
+	sshtest.Install(t)
+	lease, release, err := (&ssh.Runner{}).Lock(app.ctx, sshFromServer(srv))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer release()
+	defer app.useContext(context.WithoutCancel(lease))()
+	if err := app.pushSubscriptionDelivery(); err != nil || app.deliveryPending() {
+		t.Fatalf("copy during a deploy: %v", err)
 	}
 }
 

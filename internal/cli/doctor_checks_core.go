@@ -175,7 +175,7 @@ func (a *App) checkDeployFiles(runner *ssh.Runner, cfg ssh.Config, srv model.Ser
 	res, err := a.execRemote(runner, cfg, 20*time.Second, withRemoteTimeout(10, strings.Join(cmdParts, "; ")))
 	if err != nil {
 		return doctor.Check{
-			Name:    "Deploy root and files",
+			Name:    filesCheckName,
 			Status:  doctor.StatusFail,
 			Message: "cannot inspect remote xraykeeper files",
 			Details: []string{err.Error()},
@@ -190,7 +190,7 @@ func (a *App) checkDeployFiles(runner *ssh.Runner, cfg ssh.Config, srv model.Ser
 		}
 	}
 	check := doctor.Check{
-		Name:    "Deploy root and files",
+		Name:    filesCheckName,
 		Status:  doctor.StatusPass,
 		Message: "required xraykeeper files are present",
 		Details: []string{
@@ -227,7 +227,7 @@ func (a *App) checkProxyServiceRuntimeIdentity(runner *ssh.Runner, cfg ssh.Confi
 	res, err := a.execRemote(runner, cfg, 20*time.Second, cmd)
 	if err != nil {
 		return doctor.Check{
-			Name:    "Proxy backend service identity",
+			Name:    identityCheckName,
 			Status:  doctor.StatusFail,
 			Message: "cannot verify proxy backend service identity in runtime config",
 			Details: []string{err.Error()},
@@ -236,7 +236,7 @@ func (a *App) checkProxyServiceRuntimeIdentity(runner *ssh.Runner, cfg ssh.Confi
 	}
 	kv := doctor.ParseKV(res.Stdout)
 	check := doctor.Check{
-		Name:    "Proxy backend service identity",
+		Name:    identityCheckName,
 		Status:  doctor.StatusPass,
 		Message: "backend runtime config contains proxy relay service identity",
 		Details: []string{
@@ -252,14 +252,25 @@ func (a *App) checkProxyServiceRuntimeIdentity(runner *ssh.Runner, cfg ssh.Confi
 	return check
 }
 
-const servicesRestarting = "one or more services are restarting"
+// Names of the checks that a deploy compares before and after.
+const (
+	composeCheckName  = "Compose stack state"
+	filesCheckName    = "Deploy root and files"
+	identityCheckName = "Proxy backend service identity"
+)
+
+const serviceMissing = "is missing"
+
+func composeStatesCommand() string {
+	return withRemoteTimeout(10, fmt.Sprintf("set -e; cd %s; sudo -n docker compose --env-file .env -f docker-compose.yml ps --all --format json", shellQuote(deploy.RemoteDir)))
+}
 
 // checkComposeState verifies that the required compose services are running.
 func (a *App) checkComposeState(runner *ssh.Runner, cfg ssh.Config, srv model.Server) doctor.Check {
 	validateCmd := withRemoteTimeout(10, fmt.Sprintf("set -e; cd %s; sudo -n docker compose --env-file .env -f docker-compose.yml config -q", shellQuote(deploy.RemoteDir)))
 	if _, err := a.execRemote(runner, cfg, 25*time.Second, validateCmd); err != nil {
 		return doctor.Check{
-			Name:    "Compose stack state",
+			Name:    composeCheckName,
 			Status:  doctor.StatusFail,
 			Message: "docker compose config validation failed",
 			Details: []string{err.Error()},
@@ -267,11 +278,10 @@ func (a *App) checkComposeState(runner *ssh.Runner, cfg ssh.Config, srv model.Se
 		}
 	}
 
-	psCmd := withRemoteTimeout(10, fmt.Sprintf("set -e; cd %s; sudo -n docker compose --env-file .env -f docker-compose.yml ps --all --format json", shellQuote(deploy.RemoteDir)))
-	psRes, err := a.execRemote(runner, cfg, 25*time.Second, psCmd)
+	psRes, err := a.execRemote(runner, cfg, 25*time.Second, composeStatesCommand())
 	if err != nil {
 		return doctor.Check{
-			Name:    "Compose stack state",
+			Name:    composeCheckName,
 			Status:  doctor.StatusFail,
 			Message: "cannot read compose service state",
 			Details: []string{err.Error()},
@@ -281,7 +291,7 @@ func (a *App) checkComposeState(runner *ssh.Runner, cfg ssh.Config, srv model.Se
 	states, err := doctor.ParseComposePS(psRes.Stdout)
 	if err != nil {
 		return doctor.Check{
-			Name:    "Compose stack state",
+			Name:    composeCheckName,
 			Status:  doctor.StatusWarn,
 			Message: "compose config is valid, but service state output was not parseable",
 			Details: []string{strings.TrimSpace(psRes.Stdout)},
@@ -304,12 +314,14 @@ func (a *App) checkComposeState(runner *ssh.Runner, cfg ssh.Config, srv model.Se
 	status := doctor.StatusPass
 	message := "required compose services are running"
 	hint := ""
+	failing := map[string]string{}
 	for _, svc := range required {
 		st, ok := byService[svc]
 		if !ok {
 			status = doctor.StatusFail
 			message = "required compose services are missing"
 			details = append(details, svc+"=missing")
+			failing[svc] = serviceMissing
 			hint = "Run `xraykeeper deploy <server>` to create missing services."
 			continue
 		}
@@ -318,25 +330,28 @@ func (a *App) checkComposeState(runner *ssh.Runner, cfg ssh.Config, srv model.Se
 		switch {
 		case strings.Contains(lower, "running"):
 		case strings.Contains(lower, "restarting"):
+			failing[svc] = "keeps restarting"
 			if status != doctor.StatusFail {
 				status = doctor.StatusWarn
-				message = servicesRestarting
+				message = "one or more services are restarting"
 			}
 			if hint == "" {
 				hint = "Inspect service logs with `xraykeeper server logs <server> --service " + svc + " --tail 200`."
 			}
 		default:
+			failing[svc] = "is not running (" + trimState(st.State) + ")"
 			status = doctor.StatusFail
 			message = "one or more required services are not running"
 			hint = "Inspect logs and restart/deploy: `xraykeeper server logs <server> --service " + svc + " --tail 200`."
 		}
 	}
 	return doctor.Check{
-		Name:    "Compose stack state",
+		Name:    composeCheckName,
 		Status:  status,
 		Message: message,
 		Details: details,
 		Hint:    hint,
+		Failing: failing,
 	}
 }
 

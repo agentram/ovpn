@@ -316,9 +316,17 @@ func sameInt(a, b *int64) bool { return a == nil && b == nil || a != nil && b !=
 func (a *App) syncManagedSubscriptions() error { return a.syncManagedSubscriptionsAndPush(false) }
 
 // refreshDelivery copies local state to delivery hosts when it changed or an earlier copy
-// failed; otherwise it only saves new device activations from the hosts.
-func (a *App) refreshDelivery(changed bool) error {
-	if changed || a.deliveryPending() {
+// failed; otherwise it only saves new device activations from the hosts. Unless the operator
+// confirmed it, nothing is copied after an import; doctor tells that.
+func (a *App) refreshDelivery(changed, confirmed bool) error {
+	if confirmed {
+		return a.pushConfirmedDelivery()
+	}
+	held, err := a.store.DeliveryHeld(a.ctx)
+	if err != nil {
+		return err
+	}
+	if !held && (changed || a.deliveryPending()) {
 		return a.pushSubscriptionDelivery()
 	}
 	hosts, err := a.store.SubscriptionDeliveryServers(a.ctx)
@@ -335,7 +343,6 @@ func (a *App) refreshDelivery(changed bool) error {
 // syncManagedSubscriptionsAndPush refreshes managed bundles and copies them to delivery hosts
 // when a bundle changed, or always when force is set.
 func (a *App) syncManagedSubscriptionsAndPush(force bool) error {
-	changed := false
 	store, err := subscription.Open(a.managedBundleDir())
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
@@ -349,7 +356,7 @@ func (a *App) syncManagedSubscriptionsAndPush(force bool) error {
 		return err
 	}
 	if len(bundles) == 0 {
-		return a.refreshDelivery(force)
+		return a.refreshDelivery(false, force)
 	}
 	labels, err := a.readSubscriptionLabels()
 	if err != nil {
@@ -359,7 +366,9 @@ func (a *App) syncManagedSubscriptionsAndPush(force bool) error {
 	if err != nil {
 		return err
 	}
-	var failures error
+	// The contact and the announcement do not depend on the servers. An older publisher that
+	// shares this workspace drops them from the bundles; this puts them back.
+	changed, failures := a.publishSubscriptionInfo(store, bundles)
 	type update struct {
 		bundle  subscription.Bundle
 		entries []subscription.Entry
@@ -369,7 +378,7 @@ func (a *App) syncManagedSubscriptionsAndPush(force bool) error {
 	}
 	now := time.Now().UTC()
 	var updates []update
-	refreshUsage := usageDue(bundles, now)
+	refreshUsage := changed || usageDue(bundles, now)
 	for _, bundle := range bundles {
 		if bundle.Disabled {
 			continue
@@ -397,7 +406,7 @@ func (a *App) syncManagedSubscriptionsAndPush(force bool) error {
 		changed = changed || err == nil
 		failures = errors.Join(failures, err)
 	}
-	failures = errors.Join(failures, a.refreshDelivery(changed || force))
+	failures = errors.Join(failures, a.refreshDelivery(changed, force))
 	for _, node := range nodes {
 		if !node.known {
 			failures = errors.Join(failures, errors.New("SUBSCRIPTION_NODE_UNAVAILABLE"))
@@ -484,8 +493,8 @@ func (a *App) newManagedSubscriptionCmd(create bool) *cobra.Command {
 	return cmd
 }
 
-// BeforeApply checks what a new subscription needs and saves a user change for all servers,
-// so that the wanted state does not depend on which of them answer.
+// BeforeApply checks what a new subscription needs, refuses an outdated workspace, and saves a user
+// change for all servers, so that the wanted state does not depend on which of them answer.
 func (d *deskControl) BeforeApply(ctx context.Context, plan operations.Plan) error {
 	d.userArchive = nil
 	if plan.Action == createSubscription {
@@ -493,7 +502,7 @@ func (d *deskControl) BeforeApply(ctx context.Context, plan operations.Plan) err
 			return err
 		}
 	}
-	if !savedUserChange(plan.Action) {
+	if !savedUserChange(plan.Action) && !sendsState(plan.Action) {
 		return nil
 	}
 	request := nodeStepRequest(plan.Request)
@@ -502,6 +511,24 @@ func (d *deskControl) BeforeApply(ctx context.Context, plan operations.Plan) err
 		return err
 	}
 	defer a.store.Close()
+	for _, target := range plan.Targets {
+		if raw, ok := strings.CutPrefix(target.ID, "node-"); ok {
+			id, err := strconv.ParseInt(raw, 10, 64)
+			if err != nil {
+				return operations.ErrInvalid
+			}
+			a.changeTargets = append(a.changeTargets, id)
+		}
+	}
+	// Refuse before the first of several servers changes. Each one is checked again under its lock.
+	if savedUserChange(plan.Action) || len(a.changeTargets) > 1 {
+		if err := a.refuseOutdatedServers(a.changeTargets); err != nil {
+			return err
+		}
+	}
+	if !savedUserChange(plan.Action) {
+		return nil
+	}
 	a.savingUserChange = true
 	if a.resumingChange = d.resumedPlan == plan.ID; a.resumingChange {
 		revision, err := d.Revision(ctx)
@@ -517,15 +544,6 @@ func (d *deskControl) BeforeApply(ctx context.Context, plan operations.Plan) err
 			d.userArchive = &workspaceArchive{path: path, sha: sha}
 		}
 		return err
-	}
-	for _, target := range plan.Targets {
-		if raw, ok := strings.CutPrefix(target.ID, "node-"); ok {
-			id, err := strconv.ParseInt(raw, 10, 64)
-			if err != nil {
-				return operations.ErrInvalid
-			}
-			a.changeTargets = append(a.changeTargets, id)
-		}
 	}
 	cmd, err := prepareInvocation(a, request)
 	if err != nil {
@@ -563,6 +581,11 @@ func (d *deskControl) checkSubscriptionCreate(ctx context.Context, plan operatio
 }
 
 func (a *App) verifyManagedDelivery(ctx context.Context, origin, format string) error {
+	if held, err := a.store.DeliveryHeld(ctx); err != nil {
+		return err
+	} else if held {
+		return errDeliveryHeld
+	}
 	if a.deliveryCheckHook != nil {
 		return a.deliveryCheckHook(origin, "")
 	}
@@ -576,8 +599,14 @@ func (a *App) verifyManagedDelivery(ctx context.Context, origin, format string) 
 	}
 }
 
-// publishedSubscription saves the wanted setting and reads back what the link delivers.
-func publishedSubscription(store *subscription.Store, id string, offerPlain *bool) (subscription.Bundle, error) {
+// publishedSubscription saves the wanted settings and reads back what the link delivers.
+// Without info the subscription keeps the contact and the announcement that it has.
+func publishedSubscription(store *subscription.Store, id string, offerPlain *bool, info *subscription.Info) (subscription.Bundle, error) {
+	if info != nil {
+		if _, err := store.SetInfo(id, *info); err != nil {
+			return subscription.Bundle{}, err
+		}
+	}
 	if offerPlain != nil {
 		if err := store.OfferPlainXHTTP(id, *offerPlain); err != nil {
 			return subscription.Bundle{}, err
@@ -608,6 +637,7 @@ func (a *App) issueManagedSubscription(username, uuid, origin, format string, cr
 	if err != nil {
 		return err
 	}
+	info := a.infoForNewAccess()
 	if origin, err = a.deliveryOrigin(origin); err != nil {
 		return err
 	}
@@ -663,7 +693,7 @@ func (a *App) issueManagedSubscription(username, uuid, origin, format string, cr
 		return err
 	}
 
-	published, err := publishedSubscription(store, id, offerPlain)
+	published, err := publishedSubscription(store, id, offerPlain, info)
 	if err != nil && token == "" {
 		return err
 	}

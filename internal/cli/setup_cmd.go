@@ -3,6 +3,7 @@ package cli
 import (
 	"bufio"
 	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -45,6 +46,8 @@ type setup struct {
 	readPassword func() (string, error)
 	hostKeyLine  string
 	step         int
+	// program is what to run again after a stop; `xraykeeper setup` when empty.
+	program string
 }
 
 const setupSteps = 5
@@ -125,7 +128,7 @@ func (s *setup) ask(value *string, flag, question string) error {
 		line, err := s.answers.ReadString('\n')
 		*value = strings.TrimSpace(line)
 		if err != nil && *value == "" {
-			return errors.New("stopped; run `xraykeeper setup` again to go on")
+			return fmt.Errorf("stopped; run `%s` again to go on", cmp.Or(s.program, "xraykeeper setup"))
 		}
 	}
 	*value = strings.TrimSpace(*value)
@@ -210,6 +213,12 @@ func (s *setup) run() error {
 	if err != nil {
 		return err
 	}
+	i := slices.IndexFunc(servers, func(srv model.Server) bool { return !srv.Enabled && strings.EqualFold(srv.Host, s.host) })
+	if i >= 0 {
+		if err := s.refuseWhileServersWait(servers[i : i+1]); err != nil {
+			return err
+		}
+	}
 	srv, err := s.findServer(servers)
 	if err != nil {
 		return err
@@ -267,7 +276,7 @@ func (s *setup) run() error {
 	s.say("\nScan the code with a VPN app that knows VLESS. The link and the code are secret: they give access as %s.", s.username)
 	s.say("Apps for each system: https://github.com/agentram/xraykeeper/blob/main/docs/clients.md")
 	s.say("Next person: xraykeeper user add --username <name>")
-	s.say("Keep a copy of %s: without it you cannot manage your servers.", s.dataDir)
+	s.say("Keep a copy of the keys and users on another drive: xraykeeper workspace export <folder>")
 	return nil
 }
 
@@ -319,8 +328,27 @@ func (s *setup) findServer(servers []model.Server) (*model.Server, error) {
 	return nil, nil
 }
 
+func (s *setup) refuseWhileServersWait(servers []model.Server) error {
+	store, err := s.open()
+	if err != nil {
+		return err
+	}
+	defer store.Close()
+	reader := &App{ctx: s.ctx, store: store}
+	for _, srv := range servers {
+		if err := reader.refuseUnacceptedServer(srv); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // register confirms the host key, finds a key that logs in, and saves the server.
 func (s *setup) register(servers []model.Server) (*model.Server, error) {
+	// A new server would get keys of its own, and one that waits must come first.
+	if err := s.refuseWhileServersWait(servers); err != nil {
+		return nil, err
+	}
 	if err := s.confirmHost(); err != nil {
 		return nil, err
 	}

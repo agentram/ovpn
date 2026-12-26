@@ -15,7 +15,7 @@ import (
 
 func (a *App) subscriptionCmd() *cobra.Command {
 	cmd := &cobra.Command{Use: "subscription", Short: "Deliver and revoke prepared client subscriptions"}
-	cmd.AddCommand(a.subscriptionServeCmd(), a.subscriptionRevokeCmd(), a.subscriptionInviteCmd(), a.newSubscriptionSyncCmd(), a.newSubscriptionListCmd())
+	cmd.AddCommand(a.subscriptionServeCmd(), a.subscriptionRevokeCmd(), a.subscriptionInviteCmd(), a.newSubscriptionSyncCmd(), a.newSubscriptionListCmd(), a.newSubscriptionInfoCmd(), a.newSubscriptionSetInfoCmd())
 	return cmd
 }
 
@@ -38,6 +38,7 @@ func (a *App) subscriptionServeCmd() *cobra.Command {
 	cmd.Flags().StringVar(&opts.Listen, "listen", "127.0.0.1:8088", "Subscription HTTP listen address; non-loopback requires TLS")
 	cmd.Flags().StringVar(&opts.CertFile, "tls-cert", "", "TLS certificate chain file")
 	cmd.Flags().StringVar(&opts.KeyFile, "tls-key", "", "TLS private key file")
+	cmd.Flags().StringVar(&opts.PublicURL, "public-url", "", "HTTPS address that users open, such as https://sub.example.net; the subscription page shows it")
 	_ = cmd.MarkFlagRequired("bundle-dir")
 	return cmd
 }

@@ -19,6 +19,15 @@ import (
 const (
 	schemaVersion = 1
 	schemaRelease = "1.24.0"
+
+	// A workspace that came from a copy or from a server can be older than its servers. Releases
+	// before 2.2.0 do not check that and would replace newer users and subscriptions there. Only
+	// such a workspace gets this number; the others stay open to an older program.
+	movedSchemaVersion = 2
+	movedSchemaRelease = "2.2.0"
+
+	// schemaSupported is the highest number that this program can use.
+	schemaSupported = movedSchemaVersion
 )
 
 // CodeWorkspaceNewer is the stable code of NewerWorkspaceError for XrayKeeper Desk.
@@ -41,13 +50,18 @@ func (e *NewerWorkspaceError) Error() string {
 // Code returns the stable code of the error.
 func (e *NewerWorkspaceError) Code() string { return CodeWorkspaceNewer }
 
+// MarkMoved keeps releases before 2.2.0 away from a workspace that was restored or rebuilt.
+func (s *Store) MarkMoved(ctx context.Context) error {
+	return s.stampSchema(ctx, movedSchemaVersion, movedSchemaRelease)
+}
+
 // checkSchema refuses a database that only a newer program may use.
 func (s *Store) checkSchema(ctx context.Context) error {
 	var found int
 	if err := s.db.QueryRowContext(ctx, `PRAGMA user_version`).Scan(&found); err != nil {
 		return err
 	}
-	if found <= schemaVersion {
+	if found <= schemaSupported {
 		return nil
 	}
 	refusal := &NewerWorkspaceError{}

@@ -20,7 +20,7 @@ The [quick start](../README.md#quick-start) needs one command. This page helps y
 | --- | --- | --- |
 | `22/tcp`, or your SSH port | always | only you |
 | `443/tcp` | always | everyone who uses the VPN |
-| `80/tcp` | only for the TLS profile, to get its certificate | the certificate authority |
+| `80/tcp` | only for the TLS profile, to get and renew its certificate | the certificate authority |
 | `13180/tcp` | only with the profile `vless-xhttp-vlessenc` | everyone who uses this profile |
 | `13179/tcp` | only with the profile `vless-xhttp-plain` | everyone who uses this profile |
 
@@ -48,7 +48,15 @@ To add the last one, open port `13180/tcp` as shown above, then:
 ./xraykeeper user link --server <server> --username <user> --profile vless-xhttp-vlessenc
 ```
 
-[Connection profiles](transports.md) has the details, the setup of the TLS profile and the apps that support each one.
+The TLS profile needs [a domain](#add-a-domain-later), open port 80 and a certificate that XrayKeeper gets and renews. It takes the place of REALITY, so old links with REALITY stop working:
+
+```bash
+./xraykeeper server certificate <server>
+./xraykeeper server profile switch <server> vless-tcp-tls-selfsni-web
+./xraykeeper deploy <server>
+```
+
+[Connection profiles](transports.md) has the details and the apps that support each one.
 
 ## Add a domain later
 
@@ -136,20 +144,49 @@ shows the line to add for bash, zsh, fish and PowerShell. The program must be in
 
 ## Move to another computer
 
-Everything XrayKeeper knows is in `~/.xraykeeper`. The servers do not notice the move.
+Everything XrayKeeper knows is in one folder of your computer, the workspace. The servers do not notice the move. What to do depends on what you have:
 
-1. Close XrayKeeper Desk and let running commands finish on the old computer.
-2. Copy the whole folder `~/.xraykeeper` and the SSH key of the servers over a private way, such as an encrypted drive. Keys that `setup` made are inside the folder already. If you use `XRAYKEEPER_SECRET_KEY`, set it on the new computer too.
-3. On the new computer install the same or a newer version and run `./xraykeeper server list`.
-4. Tell each server where the key is now and confirm its fingerprint again, because both were saved with their place on the old computer. This also tests the access:
+| You have | Do this |
+| --- | --- |
+| The old computer, or a [copy of the workspace](workspace-copy.md) | Export and import, as below |
+| Only an older copy | Import it, then see [changes from an older copy](#changes-from-an-older-copy) |
+| Neither | [Read the records from the server](workspace-copy.md#without-a-copy) with `server adopt` |
+
+Do not copy the folder by hand: the paths of keys in it belong to the old computer.
+
+1. Close XrayKeeper Desk and let running commands finish on the old computer. Then write everything to one encrypted file:
 
    ```bash
-   ./xraykeeper server inspect --host <server-ip>
-   ./xraykeeper server set-ssh <server> --ssh-identity <path> --trust-fingerprint SHA256:<...>
-   ./xraykeeper doctor <server>
+   ./xraykeeper workspace export <folder>
    ```
 
-5. Work from one computer only: two copies do not know about each other's changes. Delete the folder on the old computer when the new one works.
+2. Install the same or a newer version on the new computer, take the file there and restore it:
+
+   ```bash
+   ./xraykeeper workspace import <file>
+   ```
+
+3. Do what the command lists, for example copy an SSH key that was outside the workspace. Then check each server with `./xraykeeper doctor <server>`.
+4. Work from one computer only: two copies do not know about each other's changes. Delete the folder on the old computer when the new one works.
+
+[Copy of the workspace](workspace-copy.md) explains what is in the file and how to make copies on a schedule.
+
+### Changes from an older copy
+
+Each server remembers its last change. When it was made from another computer or another copy of the workspace, a change from this one is refused with `STATE_OUTDATED`, because it could bring removed people back and remove new ones. This also happens after you import an older copy. Nothing changes on the server. Then either:
+
+- make the change on the other computer, or bring its workspace here with [export and import](workspace-copy.md); or
+- go on from this computer on purpose. The first command shows which users differ, the second accepts it. From then on the next deploy or user change replaces what the other computer changed, so deploy right away:
+
+  ```bash
+  ./xraykeeper server take-over <server>
+  ./xraykeeper server take-over <server> --confirm <server>
+  ./xraykeeper deploy <server>
+  ```
+
+Checks, `restart`, `server backup` and `server cleanup` work from every copy. The command line and XrayKeeper Desk on one computer use the same folder and never refuse each other. A server without a recorded change accepts the next one, and the record starts then. Version 2.1 and older neither check nor write the record, so update XrayKeeper on every computer.
+
+A server that you [adopted](workspace-copy.md#without-a-copy) and that still waits for your answer cannot be taken over. Remove it from the workspace and adopt it again: this reads the later changes too.
 
 ## Uninstall
 
@@ -162,4 +199,4 @@ Links stop working with the first command. Backups on the server stay unless you
 
 Docker stays on the server. If you made the server only for XrayKeeper, you can delete it at the provider instead.
 
-On your computer delete the program and, when no server is left, the folder `~/.xraykeeper`. This folder holds the only copy of your keys and users.
+On your computer delete the program and, when no server is left, the folder `~/.xraykeeper`. This folder holds your keys and users.

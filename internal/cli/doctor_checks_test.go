@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"encoding/base64"
 	"errors"
 	"strings"
 	"testing"
@@ -320,6 +321,8 @@ func TestDoctorVLESSEncryptionProfilePortBranches(t *testing.T) {
 
 func successfulDoctorExecHook(_ ssh.Config, _ time.Duration, cmd string) (ssh.Result, error) {
 	switch {
+	case strings.Contains(cmd, "CERT_END"):
+		return ssh.Result{Stdout: "CERT_CHAIN=" + base64.StdEncoding.EncodeToString(testChain("example.com", -24*time.Hour, 89*24*time.Hour)) + "\nCERT_END=1\n"}, nil
 	case strings.Contains(cmd, "HOSTNAME="):
 		return ssh.Result{Stdout: "HOSTNAME=vpn-1\nREMOTE_USER=root\nKERNEL=Linux 6.1 x86_64\nOS=Debian GNU/Linux 12\n"}, nil
 	case strings.Contains(cmd, "SUDO_NOPASS"):

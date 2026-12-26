@@ -28,6 +28,9 @@ type UserChanges struct {
 	Pending     []PendingUserChange
 	// EnableServer is the ID of a server that is taken into use with this change.
 	EnableServer int64
+	// Accepted says that the operator accepted the differences of this adopted server. It counts as
+	// deployed with unknown settings, so the next deploy asks it which users are over their limit.
+	Accepted bool
 }
 
 // Empty reports whether there is nothing to save.
@@ -50,7 +53,7 @@ func (s *Store) SaveUserChanges(ctx context.Context, changes UserChanges) error 
 			}
 		}
 		for _, u := range changes.Add {
-			if err := addUser(ctx, tx, u); err != nil {
+			if err := addUserAsIs(ctx, tx, u); err != nil {
 				return err
 			}
 		}
@@ -64,11 +67,18 @@ func (s *Store) SaveUserChanges(ctx context.Context, changes UserChanges) error 
 				return err
 			}
 		}
-		if changes.EnableServer != 0 {
-			_, err := tx.ExecContext(ctx, `UPDATE servers SET enabled=1, updated_at=? WHERE id=?`, util.NowUTC().Format(time.RFC3339), changes.EnableServer)
+		if changes.EnableServer == 0 {
+			return nil
+		}
+		stamp := util.NowUTC().Format(time.RFC3339)
+		if _, err := tx.ExecContext(ctx, `UPDATE servers SET enabled=1, updated_at=? WHERE id=?`, stamp, changes.EnableServer); err != nil || !changes.Accepted {
 			return err
 		}
-		return nil
+		if _, err := tx.ExecContext(ctx, `DELETE FROM workspace_meta WHERE key=?`, adoptKey(changes.EnableServer)); err != nil {
+			return err
+		}
+		_, err := tx.ExecContext(ctx, `UPDATE servers SET last_deploy_at=?, deployed_settings='' WHERE id=?`, stamp, changes.EnableServer)
+		return err
 	})
 }
 

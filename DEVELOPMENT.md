@@ -41,7 +41,7 @@ An optional entry server adds HAProxy in front of several VPN hosts. See [high a
 
 - `ansible/`: host bootstrap and security baseline
 - `cmd/xraykeeper` + `internal/cli`: runtime lifecycle and operator workflows
-- `cmd/xraykeeper-agent`: runtime API and metrics collector
+- `cmd/xraykeeper-agent`: runtime API and metrics collector, subscription delivery, certificate renewal
 - `cmd/xraykeeper-telegram-bot`: monitoring and operator audit interface
 
 ## Repository map
@@ -50,6 +50,7 @@ An optional entry server adds HAProxy in front of several VPN hosts. See [high a
 cmd/xraykeeper, cmd/xraykeeper-agent, cmd/xraykeeper-telegram-bot   programs
 internal/cli                                                        commands
 internal/deploy, ssh, backup, doctor                                work on a server
+internal/certificate                                                TLS certificate, runs on the server
 internal/xraycfg, xrayapi, haproxy, ha                              Xray and HAProxy configuration
 internal/model, store, stats, subscription                          users, state, quotas, subscriptions
 internal/machine, operations, deskmonitor                           protocol and background work for Desk

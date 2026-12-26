@@ -57,20 +57,48 @@ make build
 
 For a later release run `git fetch --tags`, then the last three commands again.
 
-### When an update stops
+### A deploy returns to the backup too
+
+`deploy`, `server init` on an installed server, `server ha-apply` and `server monitor telegram-setup`
+restart the services in the same way. They make a backup first and check the server before and after.
+If a server that worked does not work any more, it returns to that backup. The settings that you saved
+on your computer stay: correct them and deploy again. The same happens when a user change needs a
+deploy, and when you stop the command with Ctrl-C in the middle.
+
+There is one difference from `update apply`. A deploy is often the repair, so it does not stop when a
+check fails already. It names that problem and goes on, and names it again if it is still there after
+the deploy. A new problem, also with another service of the same check, returns the server. When Xray or
+the agent did not answer three times before the deploy, there is no working state to return to. The
+server stays as a failed deploy left it, and the message has the command that restores the backup.
+
+The backup has the users of its time. People whom you removed or disabled since then are taken out
+again: from the running Xray, its configuration and the agent. If the server does not confirm this, the
+message has a `WARNING`: their access is open until `xraykeeper deploy <server>` succeeds. The same
+applies to `server restore`.
+
+### When an update or a deploy stops
 
 | Message | What to do |
 | --- | --- |
 | `it already has a problem` | Nothing was changed. Fix what `xraykeeper doctor <server>` shows and repeat. |
+| `the update goes on` | Only a warning: the TLS certificate was bad before the update. Repair it afterwards, as `xraykeeper doctor <server>` says. |
 | `saved settings are not deployed` | Run `xraykeeper deploy <server>`, which also brings the new versions, or revert the setting. |
 | `old apps connect to it now` | Nothing was changed. See [old client apps](#old-client-apps). |
 | `no other server of the pool is available` | Nothing was changed. Bring another pool server back first. |
-| `failed and was rolled back` | The server works on the previous version. Run `xraykeeper doctor <server>` and report the reason in an Issue. |
+| `was changed from another computer or workspace` | Nothing was changed. See [changes from an older copy](first-server.md#changes-from-an-older-copy). |
+| `the update of ... failed and was rolled back` | The server works on the previous version. Run `xraykeeper doctor <server>` and report the reason in an Issue. |
+| `the deploy of ... failed and was rolled back` | The server works as before. The message has the reason: correct the setting and run `xraykeeper deploy <server>` again. |
+| `has characters that the shell of a server would take for a command` | Nothing was changed. The message names the setting: version 2.1 accepted such a value. Set another one with the command in the message and deploy again. User changes work in the meantime. |
+| `has a quote or a backslash that is not closed` | The same: set another value for the setting that the message names. |
+| One of these two about `XRAYKEEPER_AGENT_TOKEN` | This is the password between XrayKeeper and its program on the servers. Put a new one into the variable, for example from `openssl rand -hex 32`, or into the file `~/.xraykeeper/secrets/agent-token` if you do not use the variable. Then run `xraykeeper deploy <server>` for every server. |
+| `was adopted and waits for your answer` | The command left this server out. After `user rm` or `user disable` the person still has access there. Run `xraykeeper server adopt --accept <server>`, and then `xraykeeper deploy <server>`. |
 | `the return to the backup failed too` | The server did not answer for several minutes. When it does, run the `xraykeeper server restore` command from the message, then `xraykeeper doctor <server>`. |
+| `can have access to ... again` | People whom you removed are not taken out yet. Run `xraykeeper deploy <server>` until it succeeds. |
+| `the present state could not be saved, so nothing was restored` | `server restore` first saves the present state. Free some disk space and repeat. A return after a failed deploy does not need this space. |
 | The computer lost power during an update | Run `xraykeeper deploy <server>`: it completes the update. |
 
 A return to the backup loses the traffic counted since the backup, a few minutes, so quotas are
-lower by that amount. Every failed update adds two archives, and only the
+lower by that amount. Devices that were activated in this time stay activated. Every failed update adds two archives, and only the
 [last ones](#which-backups-are-kept) stay: fix the reason before you try again and again.
 
 ### Old client apps
@@ -145,6 +173,43 @@ The old files in `/opt/ovpn` and the old backups in `/opt/ovpn-backups` stay on 
 ssh <ssh-user>@<address> 'sudo docker ps -aq --filter label=com.docker.compose.project=ovpn | xargs -r sudo docker rm; sudo docker volume ls -q --filter label=com.docker.compose.project=ovpn | xargs -r sudo docker volume rm; sudo rm -rf /opt/ovpn /opt/ovpn-backups'
 ```
 
+## Settings of a server
+
+The Telegram bot, the security profile, connection diagnostics, local ports and images are settings of
+one server. The workspace keeps them, so every deploy, update and user change uses the same ones, from
+the command line and from XrayKeeper Desk:
+
+```bash
+./xraykeeper server settings <server>
+./xraykeeper server set-settings <server> SECURITY_PROFILE=off GRAFANA_PORT=3100
+./xraykeeper server set-settings <server> SECURITY_PROFILE=
+./xraykeeper deploy <server>
+```
+
+- `server settings` shows what differs from the defaults. A secret is only `set` or `not set`.
+- `NAME=` goes back to the default. A wrong name prints the list of names.
+- `set-settings` changes only the workspace; `deploy` changes the server.
+- A deploy uploads a saved Telegram token only when you changed this token, or to a new installation. A token that
+  you replaced on the server stays.
+- Do not write a secret into the command. Set its variable and pass only the name:
+  `server set-settings <server> TELEGRAM_ADMIN_TOKEN` saves the value of `XRAYKEEPER_TELEGRAM_ADMIN_TOKEN`.
+- A variable `XRAYKEEPER_<NAME>` in your terminal counts for one command only. The deploy says so.
+  Only the first installation of a server saves the variables.
+- `xraykeeper --dry-run deploy <server>` shows the settings that the deploy would use.
+
+A workspace from version 2.1 or older does not have the settings. The first deploy, update or user
+change reads them from the server and saves them. If the server's files cannot be read, the command stops with
+`SETTINGS_UNREADABLE` and changes nothing. If its Xray configuration is damaged, set the variables that you used in
+your terminal, run `xraykeeper server set-settings <server> --from-terminal` and deploy again.
+
+Version 2.1 also wrote the Xray configuration again at every user change, with the variables of the terminal
+that made it. If the file is not the one of the last deploy, XrayKeeper prints a warning with the security profile, DNS
+and limits that it read. Run `xraykeeper server settings <server>` before the first deploy to see it, and
+correct a wrong value with `server set-settings`.
+
+Version 2.1 and older do not know the saved settings: a deploy from there still uses only the variables
+of its terminal. Update the command line and XrayKeeper Desk together.
+
 ## Choose a version yourself
 
 `xraykeeper update` never goes back: a server pinned to an Xray version newer than the release keeps it.
@@ -161,10 +226,7 @@ The version is an Xray image tag without the leading `v`. `set-xray-version` cha
 local record; `deploy` changes the server. Do not change the REALITY target, SNI or keys in the
 same step: those need new links, a version does not.
 
-Other images can be replaced for one deploy with `XRAYKEEPER_HAPROXY_IMAGE`, `XRAYKEEPER_PROMETHEUS_IMAGE`,
-`XRAYKEEPER_ALERTMANAGER_IMAGE`, `XRAYKEEPER_GRAFANA_IMAGE`, `XRAYKEEPER_NODE_EXPORTER_IMAGE`,
-`XRAYKEEPER_CADVISOR_IMAGE` and `XRAYKEEPER_TELEGRAM_BOT_IMAGE`. Set the same variables for every later
-`deploy` and `update`, or the defaults return.
+Other images are [settings of the server](#settings-of-a-server), for example `PROMETHEUS_IMAGE`.
 
 If a REALITY connection fails after a change, collect evidence before changing links:
 
@@ -181,14 +243,14 @@ Then check the target as described in [transport profiles](transports.md#xray-ve
 If deploy validation fails on geosite resources in your selected Xray image:
 
 ```bash
-export XRAYKEEPER_SECURITY_PROFILE=off
+./xraykeeper server set-settings <server> SECURITY_PROFILE=off
 ./xraykeeper deploy <server>
 ```
 
 Re-enable default profile after image/config is fixed:
 
 ```bash
-export XRAYKEEPER_SECURITY_PROFILE=minimal
+./xraykeeper server set-settings <server> SECURITY_PROFILE=
 ./xraykeeper deploy <server>
 ```
 
@@ -238,6 +300,10 @@ after the next deploy. The restore names the users that changed since; those rem
 lose access at once, but run the deploy soon, because a restart of Xray loads the archive's users. Users disabled, expired or blocked locally stay out of subscriptions.
 A server removed with `server cleanup` returns to subscriptions only after a deploy.
 
+The TLS certificate is not turned back: when the one on the server works and is valid longer than the one of
+the archive, it stays, together with its key and renewal. The command says so. If the restored version does not
+renew it, the command asks you to run `deploy`.
+
 ### Which backups are kept
 
 XrayKeeper makes a backup before each change of a server or a user, on the server in `/opt/xraykeeper-backups` and
@@ -256,6 +322,19 @@ same server does not remove the new archives.
 In addition, each deploy copies the previous server files to `/opt/xraykeeper-backups/xraykeeper-<time>`; the last
 7 copies stay.
 
+These backups are on the same computer and the same server. For a lost computer keep a [copy of the
+workspace](workspace-copy.md) in another place.
+
+### Back to 2.1 or earlier
+
+These versions do not renew the certificate of `xraykeeper server certificate`: their `deploy` stops the renewal, and the certificate works until it ends. Return to the newer version before that, or [prepare the certificate with Ansible](transports.md#certificate-with-ansible).
+
+Also know this before you go back:
+
+- **Settings:** a deploy ignores the saved [settings](#settings-of-a-server). It uses only the `XRAYKEEPER_*` variables of your terminal, and everything else gets its default value. Set all variables that `xraykeeper server settings <server>` shows, also the ones of the Telegram bot, before the first deploy.
+- **Workspace:** after `workspace import` or `server adopt` it does not open in version 2.1. The command and XrayKeeper Desk say that they need 2.2.0. Go back only with the workspace that you had before.
+- **Subscriptions:** they keep working as a plain list of links. The support contact, the announcement, the page for people and the formats of `?format=` stop.
+
 ### Back to a version before 1.24.0
 
 An older version does not know which user changes still wait for a server that was down. Before you use one again, run `xraykeeper doctor <server>` and, when it shows `User changes`, `xraykeeper deploy <server>`.
@@ -272,7 +351,7 @@ Use this when the provider reinstalled the system and the address stayed the sam
    ```
 
    If the second command answers `SSH_ACCESS_FAILED`, check that the server accepts your SSH key. Then remove the old host key with `ssh-keygen -R <address> -f ~/.xraykeeper/known_hosts` and repeat; for a port other than 22 write `'[<address>]:<port>'`.
-2. If you prepared the host with Ansible, run the same playbooks again. The self-SNI profile and subscription delivery need this: their certificate was on the server.
+2. If you prepared the host with Ansible, run the same playbooks again. The TLS profile and subscription delivery need a certificate, and it was on the server: without Ansible, get a new one with `xraykeeper server certificate <server>`.
 3. Install XrayKeeper and check the result:
 
    ```bash

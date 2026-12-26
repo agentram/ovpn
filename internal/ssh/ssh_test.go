@@ -1,8 +1,11 @@
 package ssh
 
 import (
+	"bytes"
 	"context"
+	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -189,6 +192,70 @@ func TestKnownHostsPathWithSpaces(t *testing.T) {
 	} {
 		if args := sshArgs(Config{Host: "203.0.113.5", KnownHostsFile: value}); !slices.Contains(args, "UserKnownHostsFile="+want) {
 			t.Errorf("%q has no %s", args, want)
+		}
+	}
+}
+
+func TestTargetIsNeverAnOption(t *testing.T) {
+	dir := t.TempDir()
+	log := filepath.Join(dir, "log")
+	if err := os.WriteFile(filepath.Join(dir, "ssh"), []byte("#!/bin/sh\nfor a in \"$@\"; do printf '%s\\n' \"$a\"; done > \"$FAKE_LOG\"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	t.Setenv("FAKE_LOG", log)
+	if _, err := (&Runner{}).Exec(context.Background(), Config{Host: "-oProxyCommand=x"}, "true"); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(log)
+	if err != nil || !strings.HasSuffix(string(raw), "\n--\n-oProxyCommand=x\ntrue\n") {
+		t.Errorf("arguments %q, %v", raw, err)
+	}
+	for _, bad := range [][2]string{{"-x", "h"}, {"root", "-x"}, {"ro ot", "h"}, {"root", "h\x1b"}} {
+		if CheckTarget(bad[0], bad[1]) == nil {
+			t.Errorf("%q was accepted", bad)
+		}
+	}
+	if err := errors.Join(CheckTarget("root", "2001:db8::1"), CheckTarget("", "vpn.example.test"), CheckTarget("domain\\user", "fe80::1%en0")); err != nil {
+		t.Error(err)
+	}
+}
+
+func TestExecStopsAnAnswerThatIsTooLong(t *testing.T) {
+	bin := t.TempDir()
+	if err := os.WriteFile(filepath.Join(bin, "ssh"), []byte("#!/bin/sh\nif [ \"$ENDLESS\" ]; then exec yes 'a long answer'; fi\nhead -c 3000 /dev/zero\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	cfg := Config{User: "root", Host: "203.0.113.10"}
+	for _, limit := range []int{0, 3000} {
+		if res, err := (&Runner{MaxOutput: limit}).Exec(t.Context(), cfg, "x"); err != nil || len(res.Stdout) != 3000 {
+			t.Errorf("limit %d: %d bytes, %v", limit, len(res.Stdout), err)
+		}
+	}
+	if res, err := (&Runner{MaxOutput: 2999}).Exec(t.Context(), cfg, "x"); !errors.Is(err, ErrTooMuchOutput) || res.Stdout != "" {
+		t.Errorf("%d bytes, %v", len(res.Stdout), err)
+	}
+	t.Setenv("ENDLESS", "1")
+	start := time.Now()
+	if _, err := (&Runner{MaxOutput: 1 << 20}).Exec(t.Context(), cfg, "x"); !errors.Is(err, ErrTooMuchOutput) || time.Since(start) > 10*time.Second {
+		t.Errorf("an endless answer: %v after %s", err, time.Since(start))
+	}
+}
+
+// The connection can break in the middle of an answer that has secrets.
+func TestHiddenOutputIsNotLogged(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "ssh"), []byte("#!/bin/sh\necho synthetic-user-id\necho broken pipe >&2\nexit 1\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	for _, hide := range []bool{true, false} {
+		var log bytes.Buffer
+		r := &Runner{Logger: slog.New(slog.NewTextHandler(&log, &slog.HandlerOptions{Level: slog.LevelDebug})), HideOutput: hide}
+		_, err := r.Exec(context.Background(), Config{Host: "192.0.2.1", User: "root"}, "cat config.json")
+		if err == nil || strings.Contains(err.Error(), "synthetic-user-id") || !strings.Contains(log.String(), "broken pipe") || strings.Contains(log.String(), "synthetic-user-id") == hide {
+			t.Fatalf("hidden %t: err = %v\n%s", hide, err, log.String())
 		}
 	}
 }
