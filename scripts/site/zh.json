@@ -483,6 +483,7 @@
   "A standard VLESS link for one server and one profile. Any app with VLESS support imports it as it is.": "标准 VLESS 链接，对应一台服务器和一个配置。任何支持 VLESS 的应用都可直接导入。",
   "Scan the QR code in the terminal with a VPN app that supports VLESS. The <1>client guide</1> shows which one to install and how. Connect and open a website. If it does not load, see <2>what to check</2>.": "用支持 VLESS 的 VPN 应用扫描终端里的二维码。安装哪一个、如何安装，见<1>客户端指南</1>。连接后打开一个网站。如果打不开，请看<2>检查事项</2>。",
   "Your first server": "第一台服务器",
-  "With Homebrew it is one command: <1>brew install agentram/tap/xraykeeper</1>. There are also a <2>Scoop package for Windows</2> and <3>.deb and .rpm files for Linux</3>.": "使用 Homebrew 只需一条命令：<1>brew install agentram/tap/xraykeeper</1>。另有<2>适用于 Windows 的 Scoop 软件包</2>以及<3>适用于 Linux 的 .deb 和 .rpm 文件</3>。",
-  "Source code of XrayKeeper Tunnel for iPhone": "XrayKeeper Tunnel iPhone 版源代码"
+  "Source code of XrayKeeper Tunnel for iPhone": "XrayKeeper Tunnel iPhone 版源代码",
+  "With Homebrew it is one command:": "使用 Homebrew 只需一条命令：",
+  "There are also a <1>Scoop package for Windows</1> and <2>.deb and .rpm files for Linux</2>.": "另有<1>适用于 Windows 的 Scoop 软件包</1>以及<2>适用于 Linux 的 .deb 和 .rpm 文件</2>。"
 }

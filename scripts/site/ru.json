@@ -483,6 +483,7 @@
   "A standard VLESS link for one server and one profile. Any app with VLESS support imports it as it is.": "Обычная ссылка VLESS на один сервер и один профиль. Любое приложение с поддержкой VLESS принимает её как есть.",
   "Scan the QR code in the terminal with a VPN app that supports VLESS. The <1>client guide</1> shows which one to install and how. Connect and open a website. If it does not load, see <2>what to check</2>.": "Отсканируйте QR-код в терминале приложением VPN с поддержкой VLESS. Какое установить и как, показано в <1>инструкции по подключению</1>. Подключитесь и откройте сайт. Если он не загружается, посмотрите, <2>что проверить</2>.",
   "Your first server": "Первый сервер",
-  "With Homebrew it is one command: <1>brew install agentram/tap/xraykeeper</1>. There are also a <2>Scoop package for Windows</2> and <3>.deb and .rpm files for Linux</3>.": "С Homebrew это одна команда: <1>brew install agentram/tap/xraykeeper</1>. Есть и <2>пакет Scoop для Windows</2>, и <3>файлы .deb и .rpm для Linux</3>.",
-  "Source code of XrayKeeper Tunnel for iPhone": "Исходный код XrayKeeper Tunnel для iPhone"
+  "Source code of XrayKeeper Tunnel for iPhone": "Исходный код XrayKeeper Tunnel для iPhone",
+  "With Homebrew it is one command:": "С Homebrew это одна команда:",
+  "There are also a <1>Scoop package for Windows</1> and <2>.deb and .rpm files for Linux</2>.": "Есть и <1>пакет Scoop для Windows</1>, и <2>файлы .deb и .rpm для Linux</2>."
 }
