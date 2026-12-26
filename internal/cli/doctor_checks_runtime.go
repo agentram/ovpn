@@ -37,18 +37,23 @@ func checkedProfilePorts(srv model.Server) []profilePort {
 	return ports
 }
 
-func (a *App) checkProfilePort(runner *ssh.Runner, cfg ssh.Config, port profilePort) doctor.Check {
-	name, public := port.label+" profile port", fmt.Sprintf("%s/%d", strings.ToUpper(port.network), port.number)
-	variable := "xraykeeper_firewall_extra_" + port.network + "_ports"
-	cmd := strings.Join([]string{
+// portState asks the server whether something listens on a port and what the managed ufw does with it.
+func (a *App) portState(runner *ssh.Runner, cfg ssh.Config, port profilePort) (map[string]string, error) {
+	res, err := a.execRemote(runner, cfg, 15*time.Second, strings.Join([]string{
 		"set -u",
 		fmt.Sprintf("if sudo -n ss -ln%sH 2>/dev/null | grep -Eq '[:.]%d[[:space:]]'; then echo PORT_LISTEN=1; else echo PORT_LISTEN=0; fi", port.network[:1], port.number),
 		"if ! command -v ufw >/dev/null 2>&1; then echo PORT_UFW=unmanaged",
 		"elif sudo -n ufw status 2>/dev/null | head -n1 | grep -qi inactive; then echo PORT_UFW=inactive",
 		fmt.Sprintf("elif sudo -n ufw status 2>/dev/null | grep -Eq '^%d(/%s)?[[:space:]]+ALLOW'; then echo PORT_UFW=allowed", port.number, port.network),
 		"else echo PORT_UFW=blocked; fi",
-	}, "; ")
-	res, err := a.execRemote(runner, cfg, 15*time.Second, cmd)
+	}, "; "))
+	return doctor.ParseKV(res.Stdout), err
+}
+
+func (a *App) checkProfilePort(runner *ssh.Runner, cfg ssh.Config, port profilePort) doctor.Check {
+	name, public := port.label+" profile port", fmt.Sprintf("%s/%d", strings.ToUpper(port.network), port.number)
+	variable := "xraykeeper_firewall_extra_" + port.network + "_ports"
+	kv, err := a.portState(runner, cfg, port)
 	if err != nil {
 		return doctor.Check{
 			Name:    name,
@@ -59,7 +64,6 @@ func (a *App) checkProfilePort(runner *ssh.Runner, cfg ssh.Config, port profileP
 		}
 	}
 
-	kv := doctor.ParseKV(res.Stdout)
 	listening := kv["PORT_LISTEN"] == "1"
 	ufwState := kvOr(kv, "PORT_UFW", "unknown")
 	check := doctor.Check{

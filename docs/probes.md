@@ -1,6 +1,6 @@
 # Traffic probes and Xray Checker
 
-`doctor` checks the server runtime. `user probe` sends an HTTPS request through a user's VLESS configuration from the operator machine, using the Xray core pinned in the CLI build. It needs no local Docker or separate Xray executable.
+`doctor` checks the server runtime. `user probe` sends an HTTPS request through a user's client configuration from the operator machine, using the Xray core pinned in the CLI build. It needs no local Docker or separate Xray executable.
 
 ## One-shot check
 
@@ -16,7 +16,34 @@ Success returns exit code zero. JSON results contain `success`, `status_code`, `
 
 TLS certificates are verified. Redirects and environment proxy settings are ignored, and there is no direct-connection fallback. The request timeout includes reading the response body. TTFB measures time to the first response byte, including tunnel setup, rather than network RTT.
 
-Built-in probes support TCP/REALITY and TCP/TLS self-SNI. Use an enabled profile and an active, unexpired user. Remote quota enforcement or a stale deployment can still reject the connection. Export XHTTP profiles to the separate checker for testing; see [transport profiles](transports.md) for their security and client compatibility limits.
+Built-in probes support every [profile](transports.md) except `vless-xhttp-plain`: like new apps, the Xray inside XrayKeeper refuses it to a public address, so try it in XrayKeeper Tunnel. Use an enabled profile and an active, unexpired user. Remote quota enforcement or a stale deployment can still reject the connection.
+
+## Compare the profiles
+
+```bash
+./xraykeeper user probe --server <server> --username <probe-user> --all-profiles
+```
+
+```text
+╭──────────────────────────┬─────────┬────────────────────────┬────────┬─────────────╮
+│ PROFILE                  │ PORT    │ RESULT                 │ DELAY  │ SPEED       │
+├──────────────────────────┼─────────┼────────────────────────┼────────┼─────────────┤
+│ vless-reality-tcp-vision │ 443/tcp │ works                  │ 312 ms │ 41.7 Mbit/s │
+│ vless-xhttp-reality      │ 443/tcp │ works                  │ 335 ms │ 58.2 Mbit/s │
+│ hysteria2                │ 443/udp │ does not work: timeout │ -      │ -           │
+╰──────────────────────────┴─────────┴────────────────────────┴────────┴─────────────╯
+```
+
+- The command checks the enabled profiles one after another. The delay is the time to the first byte of `--url`,
+  with the connection to the server in it.
+- The speed comes from a download of 10 MB from `speed.cloudflare.com` for each profile. It counts as traffic of
+  the user. Choose another file with `--speed-url <https-url>`, or skip it with `--speed-url ""`.
+- `--json` prints the same with `checked`, `success`, `ttfb_ms`, `speed_mbps` and `error_code` for each profile.
+- The exit code is not zero when a profile does not work.
+- The result is right for the network of this computer. Turn your own VPN off first, and ask people in other
+  networks to try the profiles too.
+
+[`stats`](cli.md#traffic-stats) shows how much traffic goes through each profile.
 
 If `doctor` passes but a newly added user fails the probe, compare the deployed agent with the CLI release and inspect `server logs <server> --service xray --tail 200`. An older agent can add a self-SNI TLS user without the required Vision flow even when the saved configuration is correct.
 

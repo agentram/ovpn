@@ -153,7 +153,7 @@ func TestClientCoreCompatibility(t *testing.T) {
 		writeCompatibilityFile(t, configPath, raw)
 	}
 	renderServer("default", true)
-	startCompatibilityContainer(t, serverContainer, network, []string{"--network-alias", srv.Domain, "--user", "0:0", "-p", "127.0.0.1::443", "-p", "127.0.0.1::13179", "-p", "127.0.0.1::13180", "-v", configPath + ":/etc/xray/config.json:ro", "-v", certDir + ":/etc/xray/certs:ro", images["xray"], "run", "-config", "/etc/xray/config.json"})
+	startCompatibilityContainer(t, serverContainer, network, []string{"--network-alias", srv.Domain, "--user", "0:0", "-p", "127.0.0.1::443", "-p", "127.0.0.1::443/udp", "-p", "127.0.0.1::8443", "-p", "127.0.0.1::13179", "-p", "127.0.0.1::13180", "-v", configPath + ":/etc/xray/config.json:ro", "-v", certDir + ":/etc/xray/certs:ro", images["xray"], "run", "-config", "/etc/xray/config.json"})
 	// linkProfile selects a non-primary transport profile for the generated link.
 	linkProfile := ""
 	check := func(t *testing.T, core, fingerprint string, wantPass bool) {
@@ -190,12 +190,15 @@ func TestClientCoreCompatibility(t *testing.T) {
 			if linkPort == "" {
 				linkPort = "443"
 			}
+			if parsed.Scheme == "hysteria2" {
+				linkPort += "/udp"
+			}
 			parsed.Host = strings.TrimSpace(mustCompatibilityDocker(t, "port", serverContainer, linkPort))
 			cfg, err := clientcfg.FromLink(parsed.String())
 			if err != nil {
 				t.Fatal(err)
 			}
-			if parsed.Query().Get("security") == "tls" {
+			if parsed.Scheme == "hysteria2" || parsed.Query().Get("security") == "tls" {
 				tlsSettings := cfg.Outbounds[0]["streamSettings"].(map[string]any)["tlsSettings"].(map[string]any)
 				tlsSettings["certificates"] = []any{map[string]any{"usage": "verify", "certificateFile": filepath.Join(certDir, "fullchain.pem")}}
 			}
@@ -320,7 +323,8 @@ func TestClientCoreCompatibility(t *testing.T) {
 	checkNewProfiles := func(name string) {
 		t.Helper()
 		for _, profile := range []string{model.TransportProfileXHTTPReality, model.TransportProfileHysteria2} {
-			cores := []string{"xray-link", "xray-profile", "mihomo-profile"}
+			// After a restart Docker accepts connections before Xray does, so the fast native check is last.
+			cores := []string{"xray-link", "xray-profile", "mihomo-profile", "native"}
 			if profile == model.TransportProfileHysteria2 {
 				cores = append(cores, "sing-box")
 			}
@@ -415,6 +419,7 @@ func TestClientCoreCompatibility(t *testing.T) {
 	for _, profile := range []string{model.TransportProfilePlainXHTTP, model.TransportProfileVLESSEncXHTTP} {
 		linkProfile = profile
 		t.Run(profile+"/xray", func(t *testing.T) { check(t, "xray-link", "", true) })
+		t.Run(profile+"/native", func(t *testing.T) { check(t, "native", "", true) })
 	}
 	linkProfile = model.TransportProfileVLESSEncXHTTP
 	for _, core := range []string{"xray-profile", "mihomo-profile"} {

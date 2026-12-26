@@ -44,7 +44,8 @@ func (s ReadService) prepareObservation(ctx context.Context, target dto.Observat
 	if err != nil {
 		return integrations.Input{}, err
 	}
-	if (engine == "native" || engine == "knife-singbox") && target.Profile != model.TransportProfileRealityTCPVision && target.Profile != model.TransportProfileTLSSelfSNIWeb {
+	if engine == "native" && !clientprofile.BuiltInCheck(target.Profile) ||
+		engine == "knife-singbox" && target.Profile != model.TransportProfileRealityTCPVision && target.Profile != model.TransportProfileTLSSelfSNIWeb {
 		return integrations.Input{}, &Error{Code: "UNSUPPORTED_PROFILE"}
 	}
 	st, err := s.open(ctx)

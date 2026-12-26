@@ -17,6 +17,7 @@ type serverProfileRow struct {
 	Enabled     bool   `json:"enabled"`
 	Primary     bool   `json:"primary"`
 	Description string `json:"description"`
+	Apps        string `json:"apps"`
 }
 
 func serverProfileRows(srv model.Server, enabled map[string]bool) []serverProfileRow {
@@ -27,7 +28,7 @@ func serverProfileRows(srv model.Server, enabled map[string]bool) []serverProfil
 		rows = append(rows, serverProfileRow{
 			Name: profile.Name, Status: profile.Status, Port: srv.TransportProfilePort(profile.Name), Network: profile.Network(),
 			Enabled: enabled[profile.Name], Primary: primary == profile.Name,
-			Description: profile.Description,
+			Description: profile.Description, Apps: profile.Apps,
 		})
 	}
 	return rows
@@ -47,7 +48,7 @@ func renderServerProfileTable(srv model.Server, enabled map[string]bool) string 
 			fmt.Sprintf("%d/%s", p.Port, p.Network),
 			yesDash(p.Enabled),
 			yesDash(p.Primary),
-			p.Description,
+			p.Description + "\nApps: " + p.Apps,
 		})
 	}
 	return tw.Render()

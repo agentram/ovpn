@@ -3,6 +3,7 @@ package probe
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net"
 
@@ -15,23 +16,25 @@ import (
 	xnet "github.com/xtls/xray-core/common/net"
 	"github.com/xtls/xray-core/core"
 	"github.com/xtls/xray-core/infra/conf"
+	_ "github.com/xtls/xray-core/proxy/hysteria"
 	_ "github.com/xtls/xray-core/proxy/vless/outbound"
 	_ "github.com/xtls/xray-core/transport/internet/headers/noop"
+	_ "github.com/xtls/xray-core/transport/internet/hysteria"
 	_ "github.com/xtls/xray-core/transport/internet/raw"
 	_ "github.com/xtls/xray-core/transport/internet/reality"
+	_ "github.com/xtls/xray-core/transport/internet/splithttp"
 	_ "github.com/xtls/xray-core/transport/internet/tls"
 )
+
+// ErrRefused means that Xray does not connect without encryption to a public address.
+var ErrRefused = errors.New("the Xray inside this program refuses a profile without encryption, as new apps do; try it in XrayKeeper Tunnel")
 
 type Tunnel struct{ instance *core.Instance }
 
 // Open starts a private client instance without opening a listening port.
 func Open(ctx context.Context, clientConfig clientcfg.Config) (*Tunnel, error) {
-	if len(clientConfig.Outbounds) != 1 || clientConfig.Outbounds[0]["protocol"] != "vless" {
-		return nil, fmt.Errorf("traffic probes require one VLESS outbound")
-	}
-	stream, ok := clientConfig.Outbounds[0]["streamSettings"].(map[string]any)
-	if !ok || stream["network"] != "tcp" || stream["security"] != "reality" && stream["security"] != "tls" {
-		return nil, fmt.Errorf("built-in probes support TCP/REALITY and TCP/TLS; export XHTTP profiles to Xray Checker")
+	if len(clientConfig.Outbounds) != 1 || clientConfig.Outbounds[0]["protocol"] != "vless" && clientConfig.Outbounds[0]["protocol"] != "hysteria" {
+		return nil, fmt.Errorf("traffic probes require one VLESS or Hysteria2 outbound")
 	}
 	raw, err := clientConfig.JSON()
 	if err != nil {
@@ -43,6 +46,9 @@ func Open(ctx context.Context, clientConfig clientcfg.Config) (*Tunnel, error) {
 	}
 	built, err := config.Build()
 	if err != nil {
+		if stream, _ := clientConfig.Outbounds[0]["streamSettings"].(map[string]any); stream["security"] == "none" {
+			return nil, ErrRefused
+		}
 		return nil, fmt.Errorf("client configuration rejected by the pinned Xray core")
 	}
 	instance, err := core.NewWithContext(ctx, built)

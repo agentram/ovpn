@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"xraykeeper/internal/app/dto"
-	"xraykeeper/internal/model"
+	"xraykeeper/internal/clientprofile"
 	"xraykeeper/internal/probe"
 	"xraykeeper/internal/store/local"
 )
@@ -151,7 +151,7 @@ func (s ReadService) Check(ctx context.Context, request dto.CheckRequest) (dto.C
 	if profile == "" {
 		profile = srv.NormalizedPrimaryProfile()
 	}
-	if profile != model.TransportProfileRealityTCPVision && profile != model.TransportProfileTLSSelfSNIWeb {
+	if !clientprofile.BuiltInCheck(profile) {
 		return dto.Check{}, &Error{Code: "UNSUPPORTED_PROFILE"}
 	}
 	opts := probe.Options{URL: "https://example.com/", ExpectedStatus: 200, Timeout: 20 * time.Second, MaxBodyBytes: 1 << 20}

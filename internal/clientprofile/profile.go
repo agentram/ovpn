@@ -20,6 +20,10 @@ type Options struct {
 	LegacyReality bool
 }
 
+// BuiltInCheck reports whether the client inside XrayKeeper can check a profile. Its Xray refuses
+// plain XHTTP to a public address, as new apps do.
+func BuiltInCheck(profile string) bool { return profile != model.TransportProfilePlainXHTTP }
+
 func ValidateCheckUser(srv model.Server, user model.User) error {
 	if !srv.Enabled || !user.Enabled || model.IsExpiredAt(user.ExpiryDate, time.Now().UTC()) || user.QuotaBlocked {
 		return fmt.Errorf("client checks require an enabled server and an active user")

@@ -62,7 +62,8 @@ var transportProfiles = []TransportProfile{
 		Status:      TransportProfileStatusDefault,
 		Port:        443,
 		InboundTag:  "vless-reality",
-		Description: "Default VLESS over TCP with REALITY and xtls-rprx-vision flow; kept for compatibility and as the baseline REALITY profile.",
+		Description: "Start here. Looks like a visit to a large site and needs no domain.",
+		Apps:        "almost all apps",
 	},
 	{
 		Name:        TransportProfilePlainXHTTP,
@@ -71,7 +72,8 @@ var transportProfiles = []TransportProfile{
 		Status:      TransportProfileStatusFallback,
 		Port:        13179,
 		InboundTag:  "vless-xhttp-plain",
-		Description: "VLESS over XHTTP without transport encryption on a high port; last operator-controlled fallback.",
+		Description: "The last way out. Not encrypted by itself: HTTPS sites stay protected, the user ID does not.",
+		Apps:        "XrayKeeper Tunnel; apps on Xray since July 2026 refuse it",
 	},
 	{
 		Name:        TransportProfileTLSSelfSNIWeb,
@@ -80,7 +82,8 @@ var transportProfiles = []TransportProfile{
 		Status:      TransportProfileStatusCamouflage,
 		Port:        443,
 		InboundTag:  "vless-tcp-tls-selfsni-web",
-		Description: "VLESS over TCP/TLS with xtls-rprx-vision and HTTPS fallback to a normal internal web service.",
+		Description: "When REALITY is blocked. Your own domain with a real certificate, and an ordinary page for other visitors. Takes the place of REALITY.",
+		Apps:        "almost all apps",
 	},
 	{
 		Name:        TransportProfileVLESSEncXHTTP,
@@ -89,7 +92,8 @@ var transportProfiles = []TransportProfile{
 		Status:      TransportProfileStatusFallback,
 		Port:        13180,
 		InboundTag:  "vless-xhttp-vlessenc",
-		Description: "VLESS Encryption over XHTTP with ML-KEM-768/X25519 and ticket-based 0-RTT; encrypted fallback for degraded REALITY and TLS paths.",
+		Description: "When port 443 is blocked or slow. Encrypted XHTTP on a port of its own; needs no domain.",
+		Apps:        "XrayKeeper Tunnel, apps on Xray or Mihomo; not sing-box",
 	},
 	{
 		Name:        TransportProfileXHTTPReality,
@@ -98,7 +102,8 @@ var transportProfiles = []TransportProfile{
 		Status:      TransportProfileStatusFallback,
 		Port:        443,
 		InboundTag:  "vless-xhttp-reality",
-		Description: "VLESS over XHTTP with REALITY; shares 443/tcp with the REALITY profile and uses 8443/tcp next to the TLS profile.",
+		Description: "When REALITY connects but is slow or breaks. Many short requests in place of one long connection; same keys, no domain.",
+		Apps:        "XrayKeeper Tunnel, apps on Xray or Mihomo; not sing-box",
 	},
 	{
 		Name:        TransportProfileHysteria2,
@@ -107,7 +112,8 @@ var transportProfiles = []TransportProfile{
 		Status:      TransportProfileStatusFallback,
 		Port:        443,
 		InboundTag:  "hysteria2",
-		Description: "Hysteria2 over QUIC on 443/udp with the domain and certificate of the server.",
+		Description: "When connections over TCP are slow or lose packets. Uses UDP and needs your domain with a certificate.",
+		Apps:        "apps on Xray, sing-box or Mihomo; not yet XrayKeeper Tunnel",
 	},
 }
 

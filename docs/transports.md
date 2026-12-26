@@ -112,7 +112,13 @@ cd ..
 ./xraykeeper doctor <server>
 ```
 
-This profile is confirmed with XrayKeeper Tunnel and Mihomo. Treat Streisand, Happ, and Hiddify as unconfirmed until they import the link and pass real traffic tests with the installed client version.
+Then [compare the profiles](probes.md#compare-the-profiles) from your computer: which ones work, their delay and speed.
+
+```bash
+./xraykeeper user probe --server <server> --username <user> --all-profiles
+```
+
+`vless-xhttp-vlessenc` is confirmed with XrayKeeper Tunnel and Mihomo. Treat Streisand, Happ, and Hiddify as unconfirmed until they import the link and pass real traffic tests with the installed client version.
 
 ### TLS profile
 

@@ -49,6 +49,7 @@ The SSH calls of one command share one connection per server through OpenSSH con
 | Update servers, with a backup and automatic rollback | `./xraykeeper update apply <server>` or `--all` |
 | Full health check | `./xraykeeper doctor <server>` |
 | Check client HTTPS traffic | `./xraykeeper user probe --server <server> --username <user> --json` |
+| Compare the profiles of a server: works or not, delay, speed | `./xraykeeper user probe --server <server> --username <user> --all-profiles` |
 | Export a multi-server subscription | `./xraykeeper user subscription export --username <user> --out ./subscription.txt` |
 | Include recent logs in doctor | `./xraykeeper doctor <server> --include-logs --tail 100` |
 | Compose status | `./xraykeeper server status <server>` |
@@ -354,6 +355,8 @@ A profile is a connection method. Every server starts with `vless-reality-tcp-vi
 ```
 
 - These commands change only the saved configuration. Run `./xraykeeper deploy <server>` and `./xraykeeper doctor <server>` after them.
+- `list` says what each profile is for, its port and the apps that can use it.
+- `enable` says whether the port is open on the server and how people get the profile.
 - `switch` selects the primary profile, which `user link` uses without `--profile`. Links that you already sent do not change.
 - `disable` refuses the primary profile. Old links of a disabled profile stop working after the next deploy.
 - `user link`, `user qr` and `user export` refuse a profile that is not enabled and print the commands that enable it.

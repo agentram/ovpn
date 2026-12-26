@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -173,5 +174,85 @@ func TestDoctorLooksAtTheUDPPortOfHysteria2(t *testing.T) {
 	srv.EnabledProfiles = "vless-tcp-tls-selfsni-web,vless-xhttp-reality"
 	if ports = checkedProfilePorts(srv); len(ports) != 1 || ports[0].number != 8443 || ports[0].network != "tcp" {
 		t.Errorf("%+v", ports)
+	}
+}
+
+func TestEnableSaysWhetherThePortIsOpen(t *testing.T) {
+	for state, want := range map[string]string{
+		"PORT_UFW=blocked\n":  "ufw allow 443/udp",
+		"PORT_UFW=inactive\n": "port 443/udp is open on the server",
+		"":                    "open 443/udp in the firewall",
+	} {
+		app := newTestAppWithServer(t, false)
+		srv, err := app.store.GetServerByName(app.ctx, "main")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := app.store.RecordDeploy(app.ctx, srv.ID, ""); err != nil {
+			t.Fatal(err)
+		}
+		app.remoteExecHook = func(ssh.Config, time.Duration, string) (ssh.Result, error) {
+			if state == "" {
+				return ssh.Result{}, errors.New("no connection")
+			}
+			return ssh.Result{Stdout: "PORT_LISTEN=0\n" + state}, nil
+		}
+		out := profileCommand(t, app, "enable", "main", "hysteria2")
+		if !strings.Contains(out, want) || !strings.Contains(out, "user link --server main --username <user> --profile hysteria2") {
+			t.Errorf("%q:\n%s", state, out)
+		}
+		if err := app.store.SetSubscriptionNode(app.ctx, srv.ID, true); err != nil {
+			t.Fatal(err)
+		}
+		if out = profileCommand(t, app, "enable", "main", "xhttp-reality"); !strings.Contains(out, "managed subscription") {
+			t.Error(out)
+		}
+	}
+}
+
+func TestUserProbeComparesProfiles(t *testing.T) {
+	app := newTestAppWithLinkedUser(t)
+	srv, err := app.store.GetServerByName(app.ctx, "main")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Nothing answers at this address, and Xray refuses plain XHTTP to it.
+	srv.Domain, srv.EnabledProfiles = "192.0.2.1", "vless-reality-tcp-vision,vless-xhttp-plain"
+	srv.RealityPublicKey = "HE_LRXZuZUL8SjWSVWNvK2vNGmPcVOoVY2WmGOnUhxg"
+	if err := app.store.UpdateServer(app.ctx, srv); err != nil {
+		t.Fatal(err)
+	}
+	run := func(args ...string) (string, error) {
+		out := &bytes.Buffer{}
+		app.writer = out
+		cmd := app.newUserProbeCmd()
+		cmd.SilenceErrors, cmd.SilenceUsage = true, true
+		cmd.SetArgs(append([]string{"--server", "main", "--username", "alice", "--timeout", "200ms"}, args...))
+		err := cmd.Execute()
+		return out.String(), err
+	}
+	out, err := run("--all-profiles")
+	if err == nil || !strings.Contains(err.Error(), "1 of 2 profiles") || !strings.Contains(out, "does not work: timeout") || !strings.Contains(out, "not checked") {
+		t.Errorf("%v\n%s", err, out)
+	}
+	out, err = run("--all-profiles", "--json")
+	var report struct {
+		Profiles []struct {
+			Profile   string `json:"profile"`
+			Success   *bool  `json:"success"`
+			Checked   bool   `json:"checked"`
+			ErrorCode string `json:"error_code"`
+		} `json:"profiles"`
+	}
+	if jsonErr := json.Unmarshal([]byte(out), &report); err == nil || jsonErr != nil || len(report.Profiles) != 2 || report.Profiles[0].Success == nil || report.Profiles[0].ErrorCode != "timeout" || report.Profiles[1].Checked {
+		t.Errorf("%v, %v\n%s", err, jsonErr, out)
+	}
+	if strings.Contains(out, "1111") || strings.Contains(out, "192.0.2.1") {
+		t.Error("the report holds the address or the key")
+	}
+	for _, args := range [][]string{{"--speed-url", "https://example.net/file"}, {"--all-profiles", "--speed-url", "http://example.net/file"}, {"--all-profiles", "--profile", "vless-xhttp-plain"}} {
+		if _, err := run(args...); err == nil {
+			t.Errorf("accepted %q", args)
+		}
 	}
 }

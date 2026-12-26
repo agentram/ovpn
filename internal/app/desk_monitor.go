@@ -56,7 +56,7 @@ func (d deskSource) Targets(ctx context.Context) ([]deskmonitor.Target, error) {
 			}
 			for _, profile := range server.NormalizedEnabledProfiles() {
 				engine := "checker"
-				if profile == model.TransportProfileRealityTCPVision || profile == model.TransportProfileTLSSelfSNIWeb {
+				if clientprofile.BuiltInCheck(profile) {
 					engine = "native"
 				}
 				raw, _ := json.Marshal(struct {

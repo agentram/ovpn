@@ -230,6 +230,8 @@ type TransportProfile struct {
 	Port        int    `json:"port"`
 	InboundTag  string `json:"inbound_tag"`
 	Description string `json:"description"`
+	// Apps names the apps that can use the profile.
+	Apps string `json:"apps"`
 }
 
 type QuotaUserPolicy struct {

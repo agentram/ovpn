@@ -86,6 +86,7 @@ func (a *App) newServerProfileEnableCmd() *cobra.Command {
 			a.printCertificateNote(*srv, profile)
 			a.printPortNotes(before, *srv)
 			fmt.Fprintln(a.output(), "redeploy the server before using generated links for newly enabled profiles")
+			a.printProfileDeliveryNote(before, *srv, profile)
 			return nil
 		},
 	}
@@ -183,6 +184,7 @@ func (a *App) newServerProfileSwitchCmd() *cobra.Command {
 			a.printCertificateNote(*srv, profile)
 			a.printPortNotes(before, *srv)
 			fmt.Fprintln(a.output(), "redeploy the server before using generated links if the profile was not already live")
+			a.printProfileDeliveryNote(before, *srv, profile)
 			if warning != "" {
 				fmt.Fprintf(a.output(), "warning: %s\n", warning)
 			}
@@ -214,8 +216,44 @@ func (a *App) printPortNotes(before, after model.Server) {
 			fmt.Fprintf(a.output(), "note: %s moves from %d/%s to %d/%s with the next deploy: links that people have for it stop working, subscriptions update themselves\n", name, old, profile.Network(), port, profile.Network())
 		}
 		if port != 443 || profile.Network() != "tcp" {
-			fmt.Fprintf(a.output(), "open %d/%s in the firewall of the server and of its provider; with the Ansible role add it to xraykeeper_firewall_extra_%s_ports\n", port, profile.Network(), profile.Network())
+			a.printFirewallNote(after, profilePort{number: port, network: profile.Network()})
 		}
+	}
+}
+
+// printFirewallNote says whether a port is open, as far as the server knows it. The firewall in the
+// panel of a provider cannot be seen from there.
+func (a *App) printFirewallNote(srv model.Server, port profilePort) {
+	public, ufw := fmt.Sprintf("%d/%s", port.number, port.network), ""
+	if srv.LastDeployAt != nil && !a.dryRun && !a.offlineSSH {
+		if state, err := a.portState(a.newReader(), sshFromServer(srv), port); err == nil {
+			ufw = state["PORT_UFW"]
+		}
+	}
+	switch ufw {
+	case "allowed", "inactive", "unmanaged":
+		fmt.Fprintf(a.output(), "port %s is open on the server; open it also in the panel of the provider if there is a firewall\n", public)
+	case "blocked":
+		fmt.Fprintf(a.output(), "port %s is closed on the server: run `ufw allow %s` there, or add it to xraykeeper_firewall_extra_%s_ports with Ansible. Open it also in the panel of the provider\n", public, public, port.network)
+	default:
+		fmt.Fprintf(a.output(), "open %s in the firewall of the server and of its provider; with the Ansible role add it to xraykeeper_firewall_extra_%s_ports\n", public, port.network)
+	}
+}
+
+// printProfileDeliveryNote says how people get a profile that was turned on. Lists leave plain XHTTP
+// out, and links with it work in few apps.
+func (a *App) printProfileDeliveryNote(before, srv model.Server, profile string) {
+	if before.IsTransportProfileEnabled(profile) || profile == model.TransportProfilePlainXHTTP {
+		return
+	}
+	state, err := a.store.ServerDeployState(a.ctx, srv.ID)
+	if err != nil {
+		return
+	}
+	if state.Subscription != model.SubscriptionOff {
+		fmt.Fprintln(a.output(), "people with a managed subscription get the profile with the next update after the deploy")
+	} else {
+		fmt.Fprintf(a.output(), "after the deploy send people a link: `xraykeeper user link --server %s --username <user> --profile %s`\n", srv.Name, profile)
 	}
 }
 
