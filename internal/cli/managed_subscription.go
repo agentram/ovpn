@@ -18,6 +18,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"xraykeeper/internal/backup"
+	"xraykeeper/internal/defaults"
 	"xraykeeper/internal/model"
 	"xraykeeper/internal/operations"
 	"xraykeeper/internal/subscription"
@@ -92,6 +93,27 @@ type subscriptionNode struct {
 	// access holds each reported user's runtime expiry and quota state.
 	access map[string]model.UserAccessStatus
 	known  bool
+	// noHysteria2 is set while a delivery server would refuse a list with that link.
+	noHysteria2 bool
+}
+
+// oldDeliveryServer names a server that delivers subscriptions with a program that does not know
+// Hysteria2 links yet. Such a program answers "not found" for a whole subscription with one.
+func (a *App) oldDeliveryServer() (string, error) {
+	hosts, err := a.store.SubscriptionDeliveryServers(a.ctx)
+	if err != nil {
+		return "", err
+	}
+	for _, host := range hosts {
+		core, err := a.deployedCore(host.ID)
+		if err != nil {
+			return "", err
+		}
+		if order, ok := defaults.CompareVersions(core, model.NewProfilesRelease); core == "" || ok && order < 0 {
+			return host.Name, nil
+		}
+	}
+	return "", nil
 }
 
 func (a *App) loadSubscriptionNodes() ([]subscriptionNode, error) {
@@ -99,9 +121,16 @@ func (a *App) loadSubscriptionNodes() ([]subscriptionNode, error) {
 	if err != nil {
 		return nil, err
 	}
+	oldDelivery, err := a.oldDeliveryServer()
+	if err != nil {
+		return nil, err
+	}
 	var nodes []subscriptionNode
 	for _, applied := range servers {
-		node := subscriptionNode{server: applied}
+		node := subscriptionNode{server: applied, noHysteria2: oldDelivery != ""}
+		if node.noHysteria2 && applied.IsTransportProfileEnabled(model.TransportProfileHysteria2) {
+			a.log().Warn("subscriptions leave Hysteria2 out until the delivery server is deployed again", "server", applied.Name, "delivery", oldDelivery)
+		}
 		live, err := a.store.GetServerByID(a.ctx, applied.ID)
 		if err != nil {
 			return nil, err
@@ -159,6 +188,9 @@ func (a *App) managedEntries(bundle subscription.Bundle, nodes []subscriptionNod
 			continue
 		}
 		for _, profile := range deployableEnabledProfiles(srv) {
+			if node.noHysteria2 && profile == model.TransportProfileHysteria2 {
+				continue
+			}
 			link, err := buildUserProfileLink(srv, *user, profile)
 			if err != nil {
 				return nil, err

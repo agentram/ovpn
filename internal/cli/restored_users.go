@@ -197,7 +197,10 @@ func (c serverConfig) dropUsers(keep func(uuid, email string) bool) []model.User
 	c.userInbounds(func(_ string, settings map[string]any, clients []any) {
 		settings["clients"] = slices.DeleteFunc(clients, func(item any) bool {
 			client, _ := item.(map[string]any)
-			uuid, _ := client["id"].(string)
+			uuid, ok := client["id"].(string)
+			if !ok {
+				uuid, _ = client["auth"].(string) // Hysteria2
+			}
 			email, _ := client["email"].(string)
 			if keep(uuid, email) {
 				return false

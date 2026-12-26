@@ -1,0 +1,149 @@
+package cli
+
+import (
+	"bytes"
+	"encoding/json"
+	"strings"
+	"testing"
+
+	"xraykeeper/internal/model"
+	"xraykeeper/internal/subscription"
+)
+
+func profileCommand(t *testing.T, app *App, args ...string) string {
+	t.Helper()
+	out := &bytes.Buffer{}
+	app.writer = out
+	runServerCommand(t, app, append([]string{"profile"}, args...)...)
+	return out.String()
+}
+
+func TestTurningOnANewProfileNamesItsPort(t *testing.T) {
+	app := newTestAppWithServer(t, false)
+	if out := profileCommand(t, app, "enable", "main", "xhttp-reality"); strings.Contains(out, "firewall") || strings.Contains(out, "moves") {
+		t.Errorf("443/tcp is open already:\n%s", out)
+	}
+	if out := profileCommand(t, app, "enable", "main", "hy2"); !strings.Contains(out, "open 443/udp in the firewall") || !strings.Contains(out, "server certificate main") {
+		t.Errorf("no word about the port or the certificate:\n%s", out)
+	}
+	out := profileCommand(t, app, "switch", "main", model.TransportProfileTLSSelfSNIWeb)
+	if !strings.Contains(out, "vless-xhttp-reality moves from 443/tcp to 8443/tcp") || !strings.Contains(out, "open 8443/tcp in the firewall") {
+		t.Errorf("no word about the moved port:\n%s", out)
+	}
+	if out = profileCommand(t, app, "list", "main"); !strings.Contains(out, "8443/tcp") || !strings.Contains(out, "443/udp") {
+		t.Errorf("the list has other ports:\n%s", out)
+	}
+	app.internal = true
+	profileCommand(t, app, "list", "main")
+	var result struct {
+		Profiles []serverProfileRow `json:"profiles"`
+	}
+	if err := json.Unmarshal(app.sharedData, &result); err != nil {
+		t.Fatal(err)
+	}
+	for _, row := range result.Profiles {
+		if row.Name == model.TransportProfileHysteria2 && (row.Port != 443 || row.Network != "udp" || !row.Enabled) {
+			t.Errorf("%+v", row)
+		}
+	}
+}
+
+func TestHysteria2IsRefusedOnAnEntryServer(t *testing.T) {
+	app := newGlobalUsersTestApp(t)
+	addServerBackendTestServer(t, app, "proxy-a", model.ServerRoleProxy, "proxy-pub", "")
+	cmd := app.serverCmd()
+	cmd.SetArgs([]string{"profile", "enable", "proxy-a", "hysteria2"})
+	if err := cmd.Execute(); err == nil || !strings.Contains(err.Error(), "only supported for vpn role") {
+		t.Fatalf("err = %v", err)
+	}
+	profileCommand(t, app, "enable", "proxy-a", "xhttp-reality")
+}
+
+func TestSetDomainIsRefusedWithHysteria2(t *testing.T) {
+	app := newTestAppWithServer(t, false)
+	profileCommand(t, app, "enable", "main", "hysteria2")
+	cmd := app.serverCmd()
+	cmd.SetArgs([]string{"set-domain", "main", "other.example.org"})
+	if err := cmd.Execute(); err == nil || !strings.Contains(err.Error(), "certificate") {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+// People get a new profile with the next update of their subscription, unless a delivery server runs a
+// program that refuses a whole list with a Hysteria2 link.
+func TestSubscriptionsGetNewProfiles(t *testing.T) {
+	app := newTestAppWithLinkedUser(t)
+	srv, err := app.store.GetServerByName(app.ctx, "main")
+	if err != nil {
+		t.Fatal(err)
+	}
+	alice, err := app.store.GetUser(app.ctx, srv.ID, "alice")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := app.store.SetSubscriptionNode(app.ctx, srv.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	links := func() []string {
+		t.Helper()
+		current, err := app.store.GetServerByName(app.ctx, "main")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := app.store.SaveAppliedSubscriptionNode(app.ctx, *current); err != nil {
+			t.Fatal(err)
+		}
+		old, err := app.oldDeliveryServer()
+		if err != nil {
+			t.Fatal(err)
+		}
+		applied, err := app.store.SubscriptionNodes(app.ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		key := subscriptionIdentity(alice.UUID)
+		node := subscriptionNode{server: applied[0], known: true, users: map[string]bool{"alice\x00" + key: true}, noHysteria2: old != ""}
+		entries, err := app.managedEntries(subscription.Bundle{Owner: "alice", ManagedKey: key}, []subscriptionNode{node}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out []string
+		for _, entry := range entries {
+			out = append(out, entry.Link)
+		}
+		return out
+	}
+	before := links()
+	profileCommand(t, app, "enable", "main", "xhttp-reality")
+	profileCommand(t, app, "enable", "main", "hysteria2")
+	after := links()
+	if len(before) != 1 || len(after) != 3 || after[0] != before[0] || !strings.Contains(after[1], "type=xhttp") || !strings.HasPrefix(after[2], "hysteria2://") {
+		t.Fatalf("before %d, after %d links", len(before), len(after))
+	}
+
+	if err := app.store.SetSubscriptionDelivery(app.ctx, srv.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	if got := links(); len(got) != 2 {
+		t.Errorf("delivery without a known version: %d links", len(got))
+	}
+	for core, want := range map[string]int{"2.2.0": 2, model.NewProfilesRelease: 3, "dev": 3} {
+		if err := app.store.AddDeployRevision(app.ctx, &model.DeployRevision{ServerID: srv.ID, Revision: "r-" + core, Status: "ok", Description: "core=" + core + " commit=unknown"}); err != nil {
+			t.Fatal(err)
+		}
+		if got := links(); len(got) != want {
+			t.Errorf("delivery with %q: %d links, want %d", core, len(got), want)
+		}
+	}
+}
+
+func TestDropUsersKnowsHysteria2(t *testing.T) {
+	var config serverConfig
+	if err := json.Unmarshal([]byte(`{"inbounds":[{"tag":"hysteria2","settings":{"clients":[{"auth":"one","email":"a@global"},{"auth":"two","email":"b@global"}]}}]}`), &config.root); err != nil {
+		t.Fatal(err)
+	}
+	dropped := config.dropUsers(func(uuid, _ string) bool { return uuid == "one" })
+	if len(dropped) != 1 || dropped[0].UUID != "two" || config.withItsProfiles(model.Server{}).EnabledProfiles != model.TransportProfileHysteria2 {
+		t.Fatalf("%+v", dropped)
+	}
+}

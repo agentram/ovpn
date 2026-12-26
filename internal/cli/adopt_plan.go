@@ -127,7 +127,8 @@ func (c adoptedConfig) clients() (map[string]map[string]adoptedClient, error) {
 			all[inbound.Tag] = map[string]adoptedClient{}
 		}
 		for _, raw := range inbound.Settings.Clients {
-			var client struct{ ID, Email string }
+			// Hysteria2 calls the key of a user "auth".
+			var client struct{ ID, Auth, Email string }
 			var settings any
 			if json.Unmarshal(raw, &client) != nil || json.Unmarshal(raw, &settings) != nil {
 				return nil, errors.New("the configuration on the server is not readable")
@@ -135,7 +136,7 @@ func (c adoptedConfig) clients() (map[string]map[string]adoptedClient, error) {
 			if _, twice := all[inbound.Tag][client.Email]; twice {
 				return nil, fmt.Errorf("the configuration on the server has the user %q twice; repair it before", client.Email)
 			}
-			all[inbound.Tag][client.Email] = adoptedClient{client.ID, settings}
+			all[inbound.Tag][client.Email] = adoptedClient{cmp.Or(client.ID, client.Auth), settings}
 		}
 	}
 	return all, nil

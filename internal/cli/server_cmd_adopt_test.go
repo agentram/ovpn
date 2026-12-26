@@ -521,6 +521,7 @@ func TestAdoptThenDeployKeepsAccessOfEveryUser(t *testing.T) {
 	for _, profiles := range []string{
 		"",
 		strings.Join([]string{model.TransportProfileRealityTCPVision, model.TransportProfileVLESSEncXHTTP}, ","),
+		strings.Join([]string{model.TransportProfileRealityTCPVision, model.TransportProfileXHTTPReality, model.TransportProfileHysteria2}, ","),
 	} {
 		t.Run(profiles, func(t *testing.T) {
 			f := newAdoptFixture(t)
@@ -531,13 +532,15 @@ func TestAdoptThenDeployKeepsAccessOfEveryUser(t *testing.T) {
 					t.Fatal(err)
 				}
 				srv.EnabledProfiles = profiles
-				seed := make([]byte, 64)
-				if _, err := rand.Read(seed); err != nil {
-					t.Fatal(err)
-				}
-				srv.VLESSServerDecryption = model.VLESSEncryptionServerPrefix + base64.RawURLEncoding.EncodeToString(seed)
-				if srv.VLESSClientEncryption, err = vlessClientEncryption(srv.VLESSServerDecryption); err != nil {
-					t.Fatal(err)
+				if srv.IsTransportProfileEnabled(model.TransportProfileVLESSEncXHTTP) {
+					seed := make([]byte, 64)
+					if _, err := rand.Read(seed); err != nil {
+						t.Fatal(err)
+					}
+					srv.VLESSServerDecryption = model.VLESSEncryptionServerPrefix + base64.RawURLEncoding.EncodeToString(seed)
+					if srv.VLESSClientEncryption, err = vlessClientEncryption(srv.VLESSServerDecryption); err != nil {
+						t.Fatal(err)
+					}
 				}
 				if err := st.UpdateServer(t.Context(), srv); err != nil {
 					t.Fatal(err)
@@ -608,6 +611,9 @@ func (f *adoptFixture) sameKeys() {
 	}
 	if raw, err := os.ReadFile(filepath.Join(f.dir, "xraykeeper.db")); err != nil || bytes.Contains(raw, []byte(was.RealityPrivateKey)) != (os.Getenv(testEncrypted) == "") {
 		f.t.Errorf("the key is not saved as the secret key asks: %v", err)
+	}
+	if !slices.Equal(is.NormalizedEnabledProfiles(), was.NormalizedEnabledProfiles()) {
+		f.t.Errorf("profiles %q, want %q", is.EnabledProfiles, was.EnabledProfiles)
 	}
 	if is.Domain != was.Domain || is.XrayVersion != was.XrayVersion || is.LastDeployAt == nil || !is.Enabled || !is.SSHStrictHostKey {
 		f.t.Errorf("saved %+v", is)
