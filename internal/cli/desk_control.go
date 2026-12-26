@@ -524,7 +524,7 @@ func (d *deskControl) instance(ctx context.Context, target operations.Target, ac
 		a.deliveryCheckHook = d.template.deliveryCheckHook
 		a.offlineSSH = d.template.offlineSSH
 		// The worker of Desk speaks its protocol on the output, so it gets no progress text.
-		if returnsToBackup(action) && !d.interactive {
+		if (returnsToBackup(action) || strings.HasPrefix(action, "server.profile.")) && !d.interactive {
 			a.live = d.template.output()
 		}
 	}
@@ -770,6 +770,20 @@ func (d *deskControl) Apply(ctx context.Context, p operations.Plan, target opera
 	switch request.Action {
 	case "server.ha-apply", "server.init", "deploy", "restart", "server.restore":
 		if err := a.verifyServerOperation(); err != nil {
+			if request.Action != "restart" {
+				// The deploy recorded itself, but nobody knows whether the server runs it.
+				err = errors.Join(err, a.store.ClearDeploySettings(a.ctx, a.operationTarget))
+			}
+			if request.Action == "server.restore" {
+				if srv, readErr := a.store.GetServerByID(a.ctx, a.operationTarget); readErr == nil {
+					warning := accessWarning(*srv, errors.New("its users were not compared with the saved ones"))
+					err = errors.Join(err, errors.New(warning))
+					if a.live == nil {
+						// Desk shows the warnings of a failed operation, but not its error.
+						result.Warnings = strings.TrimSpace(result.Warnings + "\n" + logx.Sanitize(warning))
+					}
+				}
+			}
 			return result, err
 		}
 	}
@@ -1029,8 +1043,11 @@ func remoteMutation(action string) bool {
 	return false
 }
 
+// serverReadyTimeout is how long Xray and the agent have to answer after a change. Tests shorten it.
+var serverReadyTimeout = 45 * time.Second
+
 func (a *App) verifyServerOperation() error {
-	ctx, cancel := context.WithTimeout(a.ctx, 45*time.Second)
+	ctx, cancel := context.WithTimeout(a.ctx, serverReadyTimeout)
 	defer cancel()
 	previous := a.ctx
 	a.ctx = ctx

@@ -125,6 +125,6 @@ The [documentation index](docs/README.md) lists all pages. The project site show
 
 ## Release files
 
-`make release-files` builds the archives of a release into `dist/`: one per system with the CLI, the license and the notices of every library inside, and `checksums.txt`. The release workflow builds the same files, tries each one on its own system and publishes them together with a short version of the changelog entry. A published release cannot be changed, so a mistake needs a new version.
+`make release-files` builds the archives of a release into `dist/`: one per system with the CLI, the license and the notices of every library inside, `.deb` and `.rpm` files for Linux, and `checksums.txt`. The release workflow builds the same files, tries each one on its own system and publishes them together with a short version of the changelog entry. A published release cannot be changed, so a mistake needs a new version. The [Homebrew and Scoop packages](https://github.com/agentram/homebrew-tap) follow a new release by themselves within a day.
 
 The packaging stops when a library under the GPL or the AGPL gets into the program. Its terms would then cover the whole archive.

@@ -144,11 +144,11 @@ func (a *App) doctorProblems(name string) (map[string]string, error) {
 // it restarts Xray: while Xray still has a good certificate in memory and the files are bad, the
 // failed check stands and stops the update, or it would cut off everyone.
 func (a *App) certificateProblem(srv model.Server) map[string]string {
-	if !usesSelfSNIProfile(srv) {
+	if !srv.UsesCertificate() {
 		return nil
 	}
 	domain, now := strings.ToLower(strings.TrimSpace(srv.Domain)), time.Now()
-	facts, err := a.certificateFacts(a.newRunner("doctor"), sshFromServer(srv), domain, true)
+	facts, err := a.certificateFacts(a.newRunner("doctor"), sshFromServer(srv), domain, usesSelfSNIProfile(srv))
 	if err != nil {
 		return nil // doctor reports it
 	}

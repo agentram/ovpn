@@ -1,8 +1,12 @@
 package model
 
 import (
+	"fmt"
+	"slices"
 	"sort"
 	"strings"
+
+	"xraykeeper/internal/defaults"
 )
 
 const (
@@ -61,7 +65,8 @@ var transportProfiles = []TransportProfile{
 		Status:      TransportProfileStatusDefault,
 		Port:        443,
 		InboundTag:  "vless-reality",
-		Description: "Default VLESS over TCP with REALITY and xtls-rprx-vision flow; kept for compatibility and as the baseline REALITY profile.",
+		Description: "Start here. Looks like a visit to a large site and needs no domain.",
+		Apps:        "almost all apps",
 	},
 	{
 		Name:        TransportProfilePlainXHTTP,
@@ -70,7 +75,8 @@ var transportProfiles = []TransportProfile{
 		Status:      TransportProfileStatusFallback,
 		Port:        13179,
 		InboundTag:  "vless-xhttp-plain",
-		Description: "VLESS over XHTTP without transport encryption on a high port; last operator-controlled fallback.",
+		Description: "The last way out. Not encrypted by itself: HTTPS sites stay protected, the user ID does not.",
+		Apps:        "XrayKeeper Tunnel; apps on Xray since July 2026 refuse it",
 	},
 	{
 		Name:        TransportProfileTLSSelfSNIWeb,
@@ -79,7 +85,8 @@ var transportProfiles = []TransportProfile{
 		Status:      TransportProfileStatusCamouflage,
 		Port:        443,
 		InboundTag:  "vless-tcp-tls-selfsni-web",
-		Description: "VLESS over TCP/TLS with xtls-rprx-vision and HTTPS fallback to a normal internal web service.",
+		Description: "When REALITY is blocked. Your own domain with a real certificate, and an ordinary page for other visitors. Takes the place of REALITY.",
+		Apps:        "almost all apps",
 	},
 	{
 		Name:        TransportProfileVLESSEncXHTTP,
@@ -88,17 +95,127 @@ var transportProfiles = []TransportProfile{
 		Status:      TransportProfileStatusFallback,
 		Port:        13180,
 		InboundTag:  "vless-xhttp-vlessenc",
-		Description: "VLESS Encryption over XHTTP with ML-KEM-768/X25519 and ticket-based 0-RTT; encrypted fallback for degraded REALITY and TLS paths.",
+		Description: "When port 443 is blocked or slow. Encrypted XHTTP on a port of its own; needs no domain.",
+		Apps:        "XrayKeeper Tunnel, apps on Xray or Mihomo; not sing-box",
+	},
+	{
+		Name:         TransportProfileXHTTPReality,
+		Label:        "XHTTP + REALITY",
+		Kind:         "reality",
+		Status:       TransportProfileStatusFallback,
+		Port:         443,
+		InboundTag:   "vless-xhttp-reality",
+		Description:  "When REALITY connects but is slow or breaks. Many short requests in place of one long connection; same keys, no domain.",
+		Apps:         "XrayKeeper Tunnel for Android from 0.7.0, apps on Xray or Mihomo; not sing-box",
+		NeedsRelease: NewProfilesRelease,
+	},
+	{
+		Name:         TransportProfileXHTTPTLS,
+		Label:        "XHTTP + TLS",
+		Kind:         "xhttp-tls",
+		Status:       TransportProfileStatusFallback,
+		Port:         443,
+		InboundTag:   "vless-xhttp-tls",
+		Description:  "Next to the TLS profile, on the same port and domain. Many short requests to a secret path; can go through a CDN when the server cannot be reached.",
+		Apps:         "XrayKeeper Tunnel for Android from 0.7.0, apps on Xray or Mihomo; not sing-box",
+		NeedsRelease: NewProfilesRelease,
+	},
+	{
+		Name:         TransportProfileHysteria2,
+		Label:        "Hysteria2",
+		Kind:         "hysteria2",
+		Status:       TransportProfileStatusFallback,
+		Port:         443,
+		InboundTag:   "hysteria2",
+		Description:  "When connections over TCP are slow or lose packets. Uses UDP and needs your domain with a certificate.",
+		Apps:         "XrayKeeper Tunnel for Android from 0.7.0, apps on Xray, sing-box or Mihomo",
+		NeedsRelease: NewProfilesRelease,
 	},
 }
 
+// NewProfilesRelease is the first release that knows XHTTP + REALITY, XHTTP + TLS and Hysteria2.
+const NewProfilesRelease = "2.3.0"
+
+// hysteria2Xray is the first Xray that closes the open connections of a removed Hysteria2 user.
+const hysteria2Xray = "26.12.22"
+
+// CheckHysteria2Xray refuses Hysteria2 with an older Xray. A version of another form, such as latest,
+// was chosen by the operator.
+func CheckHysteria2Xray(version, server string) error {
+	if reason := hysteria2XrayReason(version, server); reason != nil {
+		return reason.err()
+	}
+	return nil
+}
+
+func hysteria2XrayReason(version, server string) *ProfileReason {
+	if order, ok := defaults.CompareVersions(version, hysteria2Xray); !ok || order >= 0 {
+		return nil
+	}
+	return &ProfileReason{Code: ReasonXrayTooOld, Blocks: true, Params: map[string]string{"needs": hysteria2Xray, "has": version},
+		Text: fmt.Sprintf("%s needs Xray %s or later, not %s: an older one keeps the open connections of people whom you remove", TransportProfileHysteria2, hysteria2Xray, version),
+		Next: fmt.Sprintf("`xraykeeper update apply %s` updates it", server)}
+}
+
+// UsesNewProfiles reports whether a program before NewProfilesRelease would drop a profile of the server.
+func (s Server) UsesNewProfiles() bool {
+	return slices.ContainsFunc(s.NormalizedEnabledProfiles(), func(name string) bool {
+		meta, _ := LookupTransportProfile(name)
+		return meta.NeedsRelease != ""
+	})
+}
+
+// xhttpRealityAltPort is used while the TLS profile holds 443/tcp.
+const xhttpRealityAltPort = 8443
+
+// TransportProfilePort returns the public port of a profile on a server with the enabled profiles.
+func TransportProfilePort(enabled []string, profile string) int {
+	meta, _ := LookupTransportProfile(profile)
+	if meta.Name == TransportProfileXHTTPReality && slices.ContainsFunc(enabled, func(name string) bool {
+		return strings.TrimSpace(name) != "" && NormalizeTransportProfile(name) == TransportProfileTLSSelfSNIWeb
+	}) {
+		return xhttpRealityAltPort
+	}
+	return meta.Port
+}
+
+// Network returns the transport protocol of the profile's port: tcp or udp.
+func (p TransportProfile) Network() string {
+	if p.Name == TransportProfileHysteria2 {
+		return "udp"
+	}
+	return "tcp"
+}
+
+// TransportProfilePort returns the public port of a profile on this server.
+func (s Server) TransportProfilePort(profile string) int {
+	return TransportProfilePort(s.NormalizedEnabledProfiles(), profile)
+}
+
+// UsesReality reports whether any enabled profile uses the REALITY keys and target.
+func (s Server) UsesReality() bool {
+	return slices.ContainsFunc(s.NormalizedEnabledProfiles(), func(name string) bool {
+		meta, _ := LookupTransportProfile(name)
+		return meta.Kind == "reality"
+	})
+}
+
+// UsesCertificate reports whether any enabled profile needs a certificate for the domain.
+func (s Server) UsesCertificate() bool {
+	return slices.ContainsFunc(s.NormalizedEnabledProfiles(), needsCertificate)
+}
+
 // clientProfileOrder is the order in which clients receive profiles: the main
-// profile first, encrypted XHTTP next and plain XHTTP as the last fallback.
+// profile first, encrypted XHTTP next, plain XHTTP after it and the profiles
+// that fewer apps know at the end.
 var clientProfileOrder = []string{
 	TransportProfileRealityTCPVision,
 	TransportProfileTLSSelfSNIWeb,
 	TransportProfileVLESSEncXHTTP,
 	TransportProfilePlainXHTTP,
+	TransportProfileXHTTPReality,
+	TransportProfileXHTTPTLS,
+	TransportProfileHysteria2,
 }
 
 // ClientOrderedProfiles returns profiles in the order clients should see them.
@@ -159,6 +276,12 @@ func NormalizeTransportProfile(name string) string {
 		return TransportProfileTLSSelfSNIWeb
 	case "vlessenc", "vless-enc", "xhttp-vlessenc", "vlessenc-xhttp", TransportProfileVLESSEncXHTTP:
 		return TransportProfileVLESSEncXHTTP
+	case "xhttp-reality", "reality-xhttp", TransportProfileXHTTPReality:
+		return TransportProfileXHTTPReality
+	case "xhttp-tls", "tls-xhttp", TransportProfileXHTTPTLS:
+		return TransportProfileXHTTPTLS
+	case "hy2", TransportProfileHysteria2:
+		return TransportProfileHysteria2
 	default:
 		return ""
 	}

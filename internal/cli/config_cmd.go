@@ -18,7 +18,6 @@ import (
 	"github.com/spf13/cobra"
 
 	"xraykeeper/internal/deploy"
-	"xraykeeper/internal/model"
 	"xraykeeper/internal/xraycfg"
 )
 
@@ -117,7 +116,7 @@ func (a *App) configCmd() *cobra.Command {
 						"-v", fmt.Sprintf("%s:/usr/local/share/xray/geoip.dat:ro", geoipPath),
 					)
 				}
-				if srv.IsTransportProfileEnabled(model.TransportProfileTLSSelfSNIWeb) {
+				if srv.UsesCertificate() {
 					certDir, err := writeValidationTLSSelfSNICertificate()
 					if err != nil {
 						return err

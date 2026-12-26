@@ -425,6 +425,16 @@ func (a *App) applyPendingUsers(srv model.Server) error {
 			quotas = append(quotas, wanted)
 		}
 	}
+	// Between a change of the profiles and the deploy the server still runs the old ones.
+	live, unknown := a.deployedServer(srv)
+	covered := withProfiles(srv, slices.Concat(live.NormalizedEnabledProfiles(), srv.NormalizedEnabledProfiles()))
+	if unknown != nil {
+		unknown = fmt.Errorf("the connection profiles that %s runs could not be read, so its Xray configuration was not changed: %w; `xraykeeper deploy %s` applies the change together with the saved settings", srv.Name, unknown, srv.Name)
+		if len(remove) == 0 {
+			return unknown
+		}
+		covered = withProfiles(srv, allProfiles())
+	}
 	redeploy := func(u model.User, cause error) error {
 		a.log().Warn("runtime user change failed, running deploy fallback", "server", srv.Name, "username", u.Username, "error", cause)
 		a.deployForUser = true
@@ -439,31 +449,42 @@ func (a *App) applyPendingUsers(srv model.Server) error {
 	}
 	// Removals go first: a new identity can reuse the email of a removed one.
 	for _, u := range remove {
-		if err := a.applyRuntimeUser(srv, u, false); err != nil {
+		if err := a.applyRuntimeUser(live, u, false, runtimeInboundTagsForServer(covered)...); err != nil {
 			return redeploy(u, err)
 		}
 	}
+	if unknown != nil {
+		// Nobody waits for a deploy to lose access. The configuration still has these people, so the
+		// agent has to take them out again after a restart of Xray.
+		if err := a.syncPolicies(covered, remove...); err != nil {
+			return errors.Join(unknown, err)
+		}
+		return fmt.Errorf("the people whom you removed or disabled have no access to %s now, but a restart of Xray can bring it back for a short time, or until the deploy when a new user has the same name: %w", srv.Name, unknown)
+	}
 	if len(quotas) > 0 {
 		// The limits go before the configuration, which leaves out users that are over them.
-		if err := a.syncQuotaPolicy(srv); err != nil {
+		if err := a.syncQuotaPolicy(live); err != nil {
 			return err
 		}
 		if err := a.releaseChangedQuotas(srv, quotas); err != nil {
 			return err
 		}
 	}
-	if err := a.persistAndSyncPolicies(srv); err != nil {
+	if err := a.persistConfigOnly(live); err != nil {
+		return err
+	}
+	if err := a.syncPolicies(covered); err != nil {
 		return err
 	}
 	// The agent refuses to add a user whom its policy still calls disabled, so additions
 	// follow the policies.
 	for _, u := range add {
-		err := a.applyRuntimeUser(srv, u, true)
+		err := a.applyRuntimeUser(live, u, true)
 		if err != nil && !errors.Is(err, errRuntimeQuotaBlocked) {
 			// Xray refuses an email it already has. Replace that user before the last resort,
 			// which restarts Xray for everybody.
-			if err = a.applyRuntimeUser(srv, u, false); err == nil {
-				err = a.applyRuntimeUser(srv, u, true)
+			if err = a.applyRuntimeUser(live, u, false); err == nil {
+				err = a.applyRuntimeUser(live, u, true)
 			}
 		}
 		if errors.Is(err, errRuntimeQuotaBlocked) {

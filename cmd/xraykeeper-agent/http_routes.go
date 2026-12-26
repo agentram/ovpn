@@ -577,6 +577,9 @@ func registerHTTPRoutes(ctx context.Context, mux *http.ServeMux, d routeDeps) {
 						resp["runtime_readd"] = true
 						continue
 					}
+					if isRuntimeUserAbsentError(err) {
+						continue // the profile is turned on, but its inbound comes with the next deploy
+					}
 					d.logger.Warn("quota reset runtime add failed", "email", req.Email, "inbound_tag", policy.InboundTag, "error", err)
 					d.metrics.observeQuotaEvent("manual_reset", "error")
 					writeJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})

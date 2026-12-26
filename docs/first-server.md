@@ -20,7 +20,9 @@ The [quick start](../README.md#quick-start) needs one command. This page helps y
 | --- | --- | --- |
 | `22/tcp`, or your SSH port | always | only you |
 | `443/tcp` | always | everyone who uses the VPN |
-| `80/tcp` | only for the TLS profile, to get and renew its certificate | the certificate authority |
+| `80/tcp` | only for the TLS profile and Hysteria2, to get and renew its certificate | the certificate authority |
+| `443/udp` | only with the profile `hysteria2` | everyone who uses this profile |
+| `8443/tcp` | only with `vless-xhttp-reality` next to the TLS profile | everyone who uses this profile |
 | `13180/tcp` | only with the profile `vless-xhttp-vlessenc` | everyone who uses this profile |
 | `13179/tcp` | only with the profile `vless-xhttp-plain` | everyone who uses this profile |
 
@@ -37,7 +39,10 @@ A profile is the way in which an app connects. Start with the default and add an
 | Situation | Profile |
 | --- | --- |
 | Start here. Works with the most apps, needs no domain | `vless-reality-tcp-vision` |
+| REALITY connects, but is slow or breaks | `vless-xhttp-reality`, on the same port |
 | REALITY is blocked, and you have a domain | `vless-tcp-tls-selfsni-web`, on port 443 in place of REALITY |
+| The address of the server is blocked, and you have a domain | `vless-xhttp-tls` next to the TLS profile, [through a CDN](transports.md#through-a-cdn) |
+| Connections over TCP are slow, and you have a domain | `hysteria2`, on `443/udp` next to the others |
 | Port 443 is blocked or slow | `vless-xhttp-vlessenc`, next to the first one |
 
 To add the last one, open port `13180/tcp` as shown above, then:

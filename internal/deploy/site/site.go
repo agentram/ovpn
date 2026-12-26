@@ -1,4 +1,4 @@
-// Package site holds the page that visitors see at the domain of a server with the TLS profile.
+// Package site holds the page that visitors see at the domain of a server.
 package site
 
 import (
@@ -12,6 +12,9 @@ import (
 //
 //go:embed index.html
 var page []byte
+
+// Default returns the page as text.
+func Default() string { return string(page) }
 
 // WriteDefault writes the page unless the directory has one.
 func WriteDefault(dir string) error {

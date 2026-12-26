@@ -26,15 +26,30 @@ func (s *Store) DeploySettingsHash(ctx context.Context, srv model.Server) (strin
 // Saved deploy settings are no longer pending, except for the ones named here: the deploy used
 // another value for them.
 func (s *Store) RecordDeploy(ctx context.Context, serverID int64, hash string, stillPending ...string) error {
+	return recordDeploy(ctx, s.db, serverID, hash, stillPending)
+}
+
+// RecordDeployRevision is RecordDeploy together with the revision that describes this deploy, so that
+// the profiles and the version of an earlier revision never count for it.
+func (s *Store) RecordDeployRevision(ctx context.Context, rev *model.DeployRevision, hash string, stillPending ...string) error {
+	return s.inTx(ctx, func(tx *sql.Tx) error {
+		if err := recordDeploy(ctx, tx, rev.ServerID, hash, stillPending); err != nil {
+			return err
+		}
+		return addDeployRevision(ctx, tx, rev)
+	})
+}
+
+func recordDeploy(ctx context.Context, db execer, serverID int64, hash string, stillPending []string) error {
 	now := util.NowUTC().Format(time.RFC3339)
 	settings := ""
 	if hash != "" {
 		settings = deploySettingsValue(now, hash)
 	}
-	if _, err := s.db.ExecContext(ctx, `UPDATE servers SET last_deploy_at=?, updated_at=?, deployed_settings=? WHERE id=?`, now, now, settings, serverID); err != nil {
+	if _, err := db.ExecContext(ctx, `UPDATE servers SET last_deploy_at=?, updated_at=?, deployed_settings=? WHERE id=?`, now, now, settings, serverID); err != nil {
 		return err
 	}
-	_, err := s.db.ExecContext(ctx, `UPDATE deploy_settings SET pending=? WHERE server_id=?`, strings.Join(stillPending, ","), serverID)
+	_, err := db.ExecContext(ctx, `UPDATE deploy_settings SET pending=? WHERE server_id=?`, strings.Join(stillPending, ","), serverID)
 	return err
 }
 
@@ -140,8 +155,53 @@ func (s *Store) ServerDeployState(ctx context.Context, serverID int64) (model.Se
 		if pending || current != strings.TrimPrefix(deployed, prefix) {
 			state.Deploy = model.DeployPending
 		}
+		if state.Deployed, err = s.deployedProfiles(ctx, srv, state.Deploy); err != nil {
+			return state, err
+		}
 	}
 	return state, nil
+}
+
+// deployedProfiles reads the profiles from the record of the last deploy. The record of an older
+// release does not name them; while nothing changed since that deploy, they are the saved ones.
+func (s *Store) deployedProfiles(ctx context.Context, srv model.Server, deploy string) (model.DeployedProfiles, error) {
+	rev, err := s.LatestDeployRevision(ctx, srv.ID)
+	if err != nil || rev == nil {
+		return model.DeployedProfiles{}, err
+	}
+	if primary, enabled := rev.Field("default"), rev.Field("profiles"); primary != "" && enabled != "" {
+		return model.DeployedProfiles{Known: true, Primary: primary, Enabled: strings.Split(enabled, ",")}, nil
+	}
+	if deploy != model.DeployCurrent {
+		return model.DeployedProfiles{}, nil
+	}
+	return model.DeployedProfiles{Known: true, Primary: srv.NormalizedPrimaryProfile(), Enabled: srv.NormalizedEnabledProfiles()}, nil
+}
+
+// ProfileFacts reads what the rules for profiles need besides the server record.
+func (s *Store) ProfileFacts(ctx context.Context, serverID int64) (model.ProfileFacts, error) {
+	var facts model.ProfileFacts
+	var srv model.Server
+	if err := s.db.QueryRowContext(ctx, `SELECT domain FROM servers WHERE id=?`, serverID).Scan(&srv.Domain); err != nil {
+		return facts, err
+	}
+	facts.HasDomain = srv.HasDomainName()
+	var err error
+	if facts.Delivery, err = s.optionalFlag(ctx, "delivery_hosts", `SELECT COUNT(*) FROM delivery_hosts WHERE server_id=?`, serverID); err != nil {
+		return facts, err
+	}
+	if exists, err := s.tableExists(ctx, "proxy_backends"); err != nil || !exists {
+		return facts, err
+	}
+	if facts.Attached, err = s.BackendHasAttachedProxy(ctx, serverID); err != nil {
+		return facts, err
+	}
+	// A detached backend still serves the entry until the entry is applied without it.
+	entries, err := s.BackendEntryServers(ctx, serverID)
+	if err != nil || len(entries) == 0 {
+		return facts, err
+	}
+	return facts, s.db.QueryRowContext(ctx, `SELECT name FROM servers WHERE id=?`, entries[0]).Scan(&facts.Entry)
 }
 
 // deployRelations reads the HA pool and delivery settings that the server's deploy uses.

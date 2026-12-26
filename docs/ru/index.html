@@ -175,7 +175,7 @@
               </dl>
             </article>
           </div>
-          <p class="fine">Службы работают в Docker Compose в папке <code>/opt/xraykeeper</code>. Открыты порты 22 и 443; профиль XHTTP добавляет свой порт, а профилю TLS для сертификата нужен порт 80. Задайте секретный ключ, чтобы шифровать важные поля базы, и храните <a href="doc.html?doc=workspace-copy.md">копию рабочей папки</a>. <a href="doc.html?doc=security.md">Модель безопасности</a></p>
+          <p class="fine">Службы работают в Docker Compose в папке <code>/opt/xraykeeper</code>. Открыты порты 22 и 443; некоторые профили добавляют свой порт, а TLS и Hysteria2 для сертификата нужен порт 80. Задайте секретный ключ, чтобы шифровать важные поля базы, и храните <a href="doc.html?doc=workspace-copy.md">копию рабочей папки</a>. <a href="doc.html?doc=security.md">Модель безопасности</a></p>
         </div>
       </section>
 
@@ -212,6 +212,7 @@
               <p><a href="demo/#phones">Попробовать на телефонах</a></p>
               <p class="actions downloads" data-download="android" hidden></p>
               <p><a data-app="android" hidden>XrayKeeper&nbsp;Tunnel для Android на GitHub</a></p>
+              <p><a data-app="ios" hidden>Исходный код XrayKeeper&nbsp;Tunnel для iPhone</a></p>
             </article>
           </div>
         </div>
@@ -470,7 +471,7 @@
         <div class="wrap">
           <div class="section-head">
             <h2>Профили подключения</h2>
-            <p>По умолчанию работает REALITY на порту 443. Если провайдер его блокирует, включите другой профиль: XHTTP использует свой порт и работает рядом, TLS занимает место REALITY.</p>
+            <p>По умолчанию работает REALITY на порту 443. Если провайдер его блокирует или замедляет, включите другой профиль: XHTTP и Hysteria2 работают рядом, TLS занимает место REALITY.</p>
           </div>
           <div class="profile-how">
             <pre class="term" tabindex="0" aria-label="Терминал: включить другой профиль"><code><span class="cmd">xraykeeper server profile enable \
@@ -482,7 +483,10 @@
           </div>
           <ul class="profile-list">
             <li><h3>REALITY</h3><p class="profile-id"><code>vless-reality-tcp-vision</code> <span>443/tcp</span></p><p>VLESS поверх TCP с Vision. Использует TLS-рукопожатие обычного сайта. Подходит к наибольшему числу клиентов.</p><p class="tested">Проверено с Xray, sing-box и Mihomo</p></li>
+            <li><h3>XHTTP + REALITY</h3><p class="profile-id"><code>vless-xhttp-reality</code> <span>443/tcp</span></p><p>Много коротких запросов HTTP/2 вместо одного долгого соединения. Порт и ключи общие с REALITY, другой порт не нужен.</p><p class="tested">Проверено с Xray и Mihomo</p></li>
             <li><h3>TLS на вашем домене</h3><p class="profile-id"><code>vless-tcp-tls-selfsni-web</code> <span>443/tcp</span></p><p>Настоящий сертификат для вашего домена; остальные посетители видят обычную страницу. Занимает место REALITY на порту 443.</p><p class="tested">Проверено с Xray, sing-box и Mihomo</p></li>
+            <li><h3>XHTTP + TLS</h3><p class="profile-id"><code>vless-xhttp-tls</code> <span>443/tcp</span></p><p>XHTTP на секретном пути вашего домена, рядом с профилем TLS. Может идти через CDN, когда адрес сервера заблокирован.</p><p class="tested">Проверено с Xray и Mihomo</p></li>
+            <li><h3>Hysteria2</h3><p class="profile-id"><code>hysteria2</code> <span>443/udp</span></p><p>QUIC с сертификатом вашего домена, для сетей, которые теряют пакеты или замедляют TCP. Работает рядом с любым другим профилем.</p><p class="tested">Проверено с Xray, sing-box и Mihomo</p></li>
             <li><h3>XHTTP с шифрованием</h3><p class="profile-id"><code>vless-xhttp-vlessenc</code> <span>13180/tcp</span></p><p>VLESS Encryption с ML-KEM-768 и X25519: обмен ключами, устойчивый и к квантовым компьютерам.</p><p class="tested">Проверено с Xray; работает в XrayKeeper&nbsp;Tunnel и Mihomo</p></li>
             <li><h3>XHTTP без шифрования</h3><p class="profile-id"><code>vless-xhttp-plain</code> <span>13179/tcp</span></p><p>Транспорт не шифруется; содержимое защищает только HTTPS внутри. Последнее средство для сложной сети.</p><p class="tested">Проверено с Xray; с другими клиентами по-разному</p></li>
           </ul>
@@ -534,7 +538,7 @@
           <dl class="duties">
             <div><dt><b class="lamp" aria-hidden="true"></b>Подготовка сервера</dt><dd>Плейбуки Ansible готовят Debian или Ubuntu: Docker, SSH только по ключам, ufw, fail2ban, автоматические обновления безопасности системы, ограничение журналов. Автоматическая перезагрузка по умолчанию выключена. <a href="https://github.com/agentram/xraykeeper/blob/main/README.ansible.md">Руководство по Ansible</a></dd></div>
             <div><dt><b class="lamp" aria-hidden="true"></b>Квоты</dt><dd>300 ГБ на пользователя и сервер за любые 30 дней, если не задать другое число. Агент блокирует того, кто превысил лимит. В дату окончания доступ закрывается сам.</dd></div>
-            <div><dt><b class="lamp" aria-hidden="true"></b>Проверки</dt><dd><code>user probe</code> отправляет HTTPS-запрос через доступ пользователя по REALITY или TLS, так же, как клиент. Автоматические проверки повторяют его с вашего компьютера. <a href="doc.html?doc=probes.md">Проверка трафика</a></dd></div>
+            <div><dt><b class="lamp" aria-hidden="true"></b>Проверки</dt><dd><code>user probe</code> отправляет HTTPS-запрос через доступ пользователя, так же, как клиент, и сравнивает профили сервера: работает или нет, задержка, скорость. Автоматические проверки повторяют его с вашего компьютера. <a href="doc.html?doc=probes.md">Проверка трафика</a></dd></div>
             <div><dt><b class="lamp" aria-hidden="true"></b>Мониторинг</dt><dd>Prometheus, Grafana и Alertmanager с уведомлениями в Telegram. Включаются по желанию, не открыты в интернет и рассчитаны на серверы с 1 ГБ памяти. <a href="doc.html?doc=monitoring.md">Руководство по мониторингу</a></dd></div>
             <div><dt><b class="lamp" aria-hidden="true"></b>Резервные копии</dt><dd><code>server backup</code> копирует сервер на сам сервер и на ваш компьютер. Хранятся последние копии, по одной за каждый день недели и одна перед последним обновлением. <code>server restore</code> возвращает одну из них. Desk делает копию перед каждым изменением сервера.</dd></div>
             <div><dt><b class="lamp" aria-hidden="true"></b>Обновления</dt><dd>Примерно раз в месяц выходит выпуск со свежими версиями Xray, образов контейнеров и библиотек. Исправления уязвимостей на открытом порту выходят раньше. <code>xraykeeper update</code> показывает, какие серверы отстают. Сервер меняется только тогда, когда вы запускаете <code>update apply</code> или <code>deploy</code>: серверы обновляются по одному, а при сбое сервер возвращается к резервной копии. Каждое изменение кода проверяют govulncheck, Trivy и gitleaks. <a href="https://github.com/agentram/xraykeeper/releases">Выпуски</a></dd></div>
@@ -578,6 +582,9 @@
 curl -fL https://github.com/agentram/xraykeeper/releases/latest/download/xraykeeper-macos-arm64.tar.gz | tar -xz
 ./xraykeeper version</code></pre></div>
               <p>Это команды для Mac с процессором Apple. Для другого компьютера возьмите файл по кнопкам и распакуйте его. Программу можно и <a href="doc.html?doc=upgrades.md#build-from-source">собрать из исходного кода</a>.</p>
+              <p>С Homebrew это одна команда:</p>
+              <div class="copy"><pre tabindex="0"><code>brew install agentram/tap/xraykeeper</code></pre></div>
+              <p>Есть и <a href="https://github.com/agentram/homebrew-tap#windows">пакет Scoop для Windows</a>, и <a href="https://github.com/agentram/xraykeeper/releases/latest">файлы .deb и .rpm для Linux</a>.</p>
             </li>
             <li>
               <h3>Настройте сервер</h3>

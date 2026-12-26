@@ -159,7 +159,7 @@ func entryTooOld(entry model.Server, target string) bool {
 // clients by default, so only an older pin or a lowered minimum version lets them in.
 func dropsOldClients(srv model.Server, target string) bool {
 	older := xrayOlder
-	if !srv.IsTransportProfileEnabled(model.TransportProfileRealityTCPVision) || !older(srv.XrayVersion, needsPostQuantumKey) || older(target, needsPostQuantumKey) {
+	if !srv.UsesReality() || !older(srv.XrayVersion, needsPostQuantumKey) || older(target, needsPostQuantumKey) {
 		return false
 	}
 	if minimum := strings.TrimSpace(srv.RealityMinClientVersion); minimum != "" {
@@ -176,12 +176,7 @@ func (a *App) deployedCore(serverID int64) (string, error) {
 	if err != nil || rev == nil {
 		return "", err
 	}
-	for _, field := range strings.Fields(rev.Description) {
-		if core, ok := strings.CutPrefix(field, "core="); ok {
-			return core, nil
-		}
-	}
-	return "", nil
+	return rev.Field("core"), nil
 }
 
 // localUpdateState checks what the workspace alone can tell. State is empty when the server

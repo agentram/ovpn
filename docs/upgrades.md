@@ -57,6 +57,9 @@ make build
 
 For a later release run `git fetch --tags`, then the last three commands again.
 
+`go install` does not work: the program carries the programs that run on the server, and only the release
+build or `make` puts them inside.
+
 ### A deploy returns to the backup too
 
 `deploy`, `server init` on an installed server, `server ha-apply` and `server monitor telegram-setup`
@@ -300,6 +303,9 @@ after the next deploy. The restore names the users that changed since; those rem
 lose access at once, but run the deploy soon, because a restart of Xray loads the archive's users. Users disabled, expired or blocked locally stay out of subscriptions.
 A server removed with `server cleanup` returns to subscriptions only after a deploy.
 
+A server that delivers subscriptions gets the present ones again after the restore. The version in the archive is
+not known, so the lists leave Hysteria2 out until the next deploy.
+
 The TLS certificate is not turned back: when the one on the server works and is valid longer than the one of
 the archive, it stays, together with its key and renewal. The command says so. If the restored version does not
 renew it, the command asks you to run `deploy`.
@@ -324,6 +330,10 @@ In addition, each deploy copies the previous server files to `/opt/xraykeeper-ba
 
 These backups are on the same computer and the same server. For a lost computer keep a [copy of the
 workspace](workspace-copy.md) in another place.
+
+### Back to 2.2 or earlier
+
+A workspace in which `vless-xhttp-reality`, `vless-xhttp-tls` or `hysteria2` was turned on opens only in 2.3.0 or later, also after you turn the profile off. Go back only with a backup of the workspace from before that. Without these profiles nothing stands in the way.
 
 ### Back to 2.1 or earlier
 

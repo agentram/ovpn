@@ -218,13 +218,32 @@ func (c *Collector) consumeCounter(ctx context.Context, counterKey, email string
 	return delta, nil
 }
 
+// outerInbounds names the inbound on 443 that passes the traffic of another one on. Xray counts such
+// traffic on both.
+var outerInbounds = map[string]string{
+	"vless-xhttp-reality": "vless-reality",
+	"vless-xhttp-tls":     "vless-tcp-tls-selfsni-web",
+}
+
 // collectInbounds stores per-inbound traffic deltas, the source of per-profile usage.
 func (c *Collector) collectInbounds(ctx context.Context, api xrayStatsClient, now time.Time) error {
 	statsMap, err := api.QueryStats(ctx, "inbound>>>", false)
 	if err != nil {
 		return err
 	}
-	for _, in := range xrayapi.ParseInboundCounters(statsMap) {
+	counters := xrayapi.ParseInboundCounters(statsMap)
+	// The inner inbounds are read first, and their traffic is taken off the outer ones.
+	tags := make([]string, 0, len(counters))
+	for tag := range counters {
+		if outerInbounds[tag] != "" {
+			tags = append([]string{tag}, tags...)
+		} else {
+			tags = append(tags, tag)
+		}
+	}
+	inner := map[string]int64{}
+	for _, tag := range tags {
+		in := counters[tag]
 		for _, direction := range []struct {
 			name    string
 			current int64
@@ -235,6 +254,11 @@ func (c *Collector) collectInbounds(ctx context.Context, api xrayStatsClient, no
 				return err
 			}
 			delta, _ := computeDelta(prev.Value, ok, direction.current)
+			if outer := outerInbounds[tag]; outer != "" {
+				inner[outer+direction.name] = delta
+			} else {
+				delta = max(0, delta-inner[tag+direction.name])
+			}
 			up, down := delta, int64(0)
 			if direction.name == "downlink" {
 				up, down = 0, delta

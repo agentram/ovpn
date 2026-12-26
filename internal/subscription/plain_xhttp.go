@@ -1,7 +1,10 @@
 package subscription
 
 import (
+	"mime"
+	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 )
 
@@ -37,6 +40,28 @@ func (b Bundle) LinkEntries() []Entry {
 		}
 	}
 	return entries
+}
+
+// vlessOnly is what XrayKeeper Tunnel gets. Its present versions refuse the whole list when one
+// link has a scheme that they do not know.
+func vlessOnly(entries []Entry) []Entry {
+	return slices.DeleteFunc(slices.Clone(entries), func(entry Entry) bool { return !strings.HasPrefix(entry.Link, "vless://") })
+}
+
+// listFor returns the entries of the plain list. XrayKeeper Tunnel comes with a code, or with a
+// link and "Accept: text/plain". Versions before 0.7.0 refuse a whole list with a link type that they
+// do not know, so a newer one says what it can read: "Accept: text/plain; links=hysteria2".
+func (b Bundle) listFor(r *http.Request) []Entry {
+	entries, accept := b.LinkEntries(), r.Header.Get("Accept")
+	if strings.HasPrefix(r.URL.Path, "/device/") {
+		entries = b.Entries
+	} else if accept != "text/plain" {
+		return entries
+	}
+	if _, params, err := mime.ParseMediaType(accept); err == nil && params["links"] == "hysteria2" {
+		return entries
+	}
+	return vlessOnly(entries)
 }
 
 // OmitsPlainXHTTP reports whether the link delivers less than XrayKeeper Tunnel gets.

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the files of a release: one archive per system and checksums.txt.
+"""Build the files of a release: one archive per system, .deb and .rpm for Linux, and checksums.txt.
 
 Usage: package_release.py --out DIR [--only macos-arm64 ...]
 
@@ -10,6 +10,7 @@ import argparse
 import gzip
 import hashlib
 import io
+import json
 import os
 from pathlib import Path
 import shutil
@@ -27,6 +28,14 @@ TARGETS = {
     "linux-arm64": ("linux", "arm64"),
     "windows-amd64": ("windows", "amd64"),
 }
+
+
+# Built from source by its pinned version; the Go checksum database verifies it.
+NFPM = "github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.49.2"
+
+
+def linux_packages(target):
+    return [f"xraykeeper-{target}.{kind}" for kind in ("deb", "rpm")] if TARGETS[target][0] == "linux" else []
 
 
 def archive_name(target):
@@ -58,6 +67,24 @@ def pack(path, files):
             info = tarfile.TarInfo(name)
             info.size, info.mode = len(content), mode
             archive.addfile(info, io.BytesIO(content))
+
+
+def package_config(work, version, arch):
+    """The settings of nfpm: fixed times, owners and build host, so the same tree gives the same bytes."""
+    def file(name, place, mode):
+        return {"src": str(work / name), "dst": f"{place}/{name}",
+                "file_info": {"mode": mode, "owner": "root", "group": "root", "mtime": "1980-01-01T00:00:00Z"}}
+    documents = "/usr/share/doc/xraykeeper"
+    return {
+        "name": "xraykeeper", "version": version, "arch": arch, "platform": "linux", "mtime": "1980-01-01T00:00:00Z",
+        "maintainer": "agentram <37303331+agentram@users.noreply.github.com>", "license": "Apache-2.0",
+        "homepage": "https://github.com/agentram/xraykeeper", "section": "net", "priority": "optional",
+        "description": "Manage your own Xray servers over SSH, without a web panel",
+        "contents": [file("xraykeeper", "/usr/bin", 0o755),
+                     *(file(name, documents, 0o644) for name in ("LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.txt"))],
+        "overrides": {"deb": {"depends": ["openssh-client"]}, "rpm": {"depends": ["openssh-clients"]}},
+        "rpm": {"buildhost": "localhost"},
+    }
 
 
 def main():
@@ -92,8 +119,19 @@ def main():
             ("NOTICE", (ROOT / "NOTICE").read_bytes(), 0o644),
             ("THIRD_PARTY_NOTICES.txt", (work / "THIRD_PARTY_NOTICES.txt").read_bytes(), 0o644),
         ])
-        sums.append(f"{hashlib.sha256(path.read_bytes()).hexdigest()}  {path.name}\n")
-        print(f"{path.name}: {path.stat().st_size / 1e6:.0f} MB")
+        made = [path]
+        if linux_packages(target):
+            for name in ("LICENSE", "NOTICE"):
+                shutil.copy(ROOT / name, work / name)
+            config = work / "nfpm.yaml"  # JSON is YAML too
+            config.write_text(json.dumps(package_config(work, version, arch)))
+            for name in linux_packages(target):
+                subprocess.run(["go", "run", NFPM, "package", "--config", str(config), "--packager",
+                                name.rsplit(".", 1)[1], "--target", str(out / name)], cwd=work, check=True)
+                made.append(out / name)
+        for path in made:
+            sums.append(f"{hashlib.sha256(path.read_bytes()).hexdigest()}  {path.name}\n")
+            print(f"{path.name}: {path.stat().st_size / 1e6:.0f} MB")
     (out / "checksums.txt").write_text("".join(sums))
     shutil.rmtree(work)
 

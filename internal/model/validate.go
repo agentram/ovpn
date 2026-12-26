@@ -110,6 +110,17 @@ func (s Server) Validate() error {
 			errs = append(errs, TransportProfileVLESSEncXHTTP+" requires generated VLESS encryption values")
 		}
 	}
+	if s.IsTransportProfileEnabled(TransportProfileXHTTPTLS) && !s.IsTransportProfileEnabled(TransportProfileTLSSelfSNIWeb) {
+		errs = append(errs, TransportProfileXHTTPTLS+" works only next to "+TransportProfileTLSSelfSNIWeb)
+	}
+	if s.IsTransportProfileEnabled(TransportProfileHysteria2) {
+		if role != ServerRoleVPN {
+			errs = append(errs, TransportProfileHysteria2+" is only supported for vpn role")
+		}
+		if err := CheckHysteria2Xray(s.XrayVersion, s.Name); err != nil {
+			errs = append(errs, err.Error())
+		}
+	}
 	if role == ServerRoleProxy {
 		if NormalizeProxyPreset(s.ProxyPreset) == "" {
 			errs = append(errs, "proxy_preset must be one of: "+SupportedProxyPresetsText())

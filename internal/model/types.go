@@ -1,6 +1,9 @@
 package model
 
-import "time"
+import (
+	"strings"
+	"time"
+)
 
 const (
 	ServerRoleVPN   = "vpn"
@@ -12,6 +15,9 @@ const (
 	TransportProfilePlainXHTTP       = "vless-xhttp-plain"
 	TransportProfileTLSSelfSNIWeb    = "vless-tcp-tls-selfsni-web"
 	TransportProfileVLESSEncXHTTP    = "vless-xhttp-vlessenc"
+	TransportProfileXHTTPReality     = "vless-xhttp-reality"
+	TransportProfileXHTTPTLS         = "vless-xhttp-tls"
+	TransportProfileHysteria2        = "hysteria2"
 )
 
 type SSHConfig struct {
@@ -108,6 +114,16 @@ type DeployRevision struct {
 	AppliedAt   time.Time `json:"applied_at"`
 	Status      string    `json:"status"`
 	Description string    `json:"description"`
+}
+
+// Field returns a value of the description, which is a list of name=value.
+func (r DeployRevision) Field(name string) string {
+	for _, field := range strings.Fields(r.Description) {
+		if value, ok := strings.CutPrefix(field, name+"="); ok {
+			return value
+		}
+	}
+	return ""
 }
 
 type BackupRecord struct {
@@ -228,6 +244,10 @@ type TransportProfile struct {
 	Port        int    `json:"port"`
 	InboundTag  string `json:"inbound_tag"`
 	Description string `json:"description"`
+	// Apps names the apps that can use the profile.
+	Apps string `json:"apps"`
+	// NeedsRelease is the first release that can open a workspace with this profile, if not all can.
+	NeedsRelease string `json:"needs_release,omitempty"`
 }
 
 type QuotaUserPolicy struct {

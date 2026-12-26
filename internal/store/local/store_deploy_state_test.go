@@ -243,3 +243,36 @@ func TestServerDeployStateHidesIPAndReadsOlderWorkspaces(t *testing.T) {
 		t.Fatalf("older workspace: %+v", state)
 	}
 }
+
+// A deploy without its revision would count with the profiles and the version of the one before.
+func TestDeployAndItsRevisionAreRecordedTogether(t *testing.T) {
+	ctx := context.Background()
+	s, err := Open(ctx, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	srv := addTestServer(t, s, "main", "192.0.2.10")
+	if _, err := s.db.ExecContext(ctx, `CREATE TRIGGER refuse BEFORE INSERT ON deploy_revisions BEGIN SELECT RAISE(ABORT, 'disk full'); END`); err != nil {
+		t.Fatal(err)
+	}
+	rev := &model.DeployRevision{ServerID: srv.ID, Revision: "r", Status: "ok"}
+	if err := s.RecordDeployRevision(ctx, rev, "hash"); err == nil {
+		t.Fatal("the revision was saved")
+	}
+	if record, err := s.DeployRecord(ctx, srv.ID); err != nil || record.At != "" || record.Settings != "" {
+		t.Errorf("%+v, %v", record, err)
+	}
+	if _, err := s.db.ExecContext(ctx, `DROP TRIGGER refuse`); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.RecordDeployRevision(ctx, rev, "hash"); err != nil {
+		t.Fatal(err)
+	}
+	if record, err := s.DeployRecord(ctx, srv.ID); err != nil || record.Settings == "" {
+		t.Errorf("%+v, %v", record, err)
+	}
+	if last, err := s.LatestDeployRevision(ctx, srv.ID); err != nil || last == nil || last.Revision != "r" {
+		t.Errorf("%+v, %v", last, err)
+	}
+}

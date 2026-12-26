@@ -189,10 +189,14 @@ func pageApps(link, mihomoLink, title, agent string) (here, other []pageApp) {
 	query := func(base, address string) string {
 		return base + "?url=" + url.QueryEscape(address) + "&name=" + url.QueryEscape(title)
 	}
-	device, second := "", ""
+	const tunnelInstall = "https://github.com/agentram/xraykeeper-android/releases/latest"
+	device, second, tunnel := "", "", ""
 	switch {
 	case strings.Contains(agent, "Android"):
 		device = android
+		// Only this app gets the link: a scheme alone can be claimed by any app.
+		tunnel = "intent://add?url=" + url.QueryEscape(link) + "#Intent;scheme=xraykeeper;" +
+			"package=io.github.agentram.xraykeeper.tunnel;S.browser_fallback_url=" + url.QueryEscape(tunnelInstall) + ";end"
 	case strings.Contains(agent, "iPhone") || strings.Contains(agent, "iPad"):
 		device = ios
 	case strings.Contains(agent, "Macintosh"):
@@ -205,7 +209,7 @@ func pageApps(link, mihomoLink, title, agent string) (here, other []pageApp) {
 		name, open, install string
 		devices             []string
 	}{
-		{"XrayKeeper Tunnel", "", "https://github.com/agentram/xraykeeper-android/releases/latest", []string{android}},
+		{"XrayKeeper Tunnel", tunnel, tunnelInstall, []string{android}},
 		{"v2rayNG", query("v2rayng://install-config", link), "https://github.com/2dust/v2rayNG/releases", []string{android}},
 		{"Streisand", "streisand://import/" + link, "https://apps.apple.com/us/app/streisand/id6450534064", []string{ios}},
 		{"Hiddify", query("hiddify://install-config", link), "https://github.com/hiddify/hiddify-app/releases", []string{android, ios, desktop}},

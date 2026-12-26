@@ -5,6 +5,7 @@ import (
 	"crypto/x509"
 	"encoding/json"
 	"encoding/pem"
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
@@ -92,12 +93,12 @@ func TestTLSTunnelCarriesHTTPSAndRejectsWrongIdentity(t *testing.T) {
 	}
 }
 
-func TestTunnelRejectsXHTTPBeforeStartingCore(t *testing.T) {
-	cfg, err := clientcfg.FromLink("vless://11111111-1111-1111-1111-111111111111@127.0.0.1:1?type=xhttp&security=none&encryption=none&path=%2F&mode=auto")
+func TestTunnelRefusesPlainXHTTPToAPublicAddress(t *testing.T) {
+	cfg, err := clientcfg.FromLink("vless://11111111-1111-1111-1111-111111111111@192.0.2.1:1?type=xhttp&security=none&encryption=none&path=%2F&mode=auto")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Open(context.Background(), cfg); err == nil || !strings.Contains(err.Error(), "Xray Checker") {
+	if _, err := Open(context.Background(), cfg); !errors.Is(err, ErrRefused) {
 		t.Fatalf("unsupported probe transport accepted: %v", err)
 	}
 }

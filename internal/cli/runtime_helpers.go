@@ -16,6 +16,7 @@ import (
 	"xraykeeper/internal/deploy"
 	"xraykeeper/internal/model"
 	"xraykeeper/internal/progress"
+	"xraykeeper/internal/store/local"
 	"xraykeeper/internal/subscription"
 	"xraykeeper/internal/telegrambot"
 	"xraykeeper/internal/util"
@@ -157,10 +158,23 @@ func (a *App) deployServer(srv model.Server, bootstrap bool) (err error) {
 		return fmt.Errorf("upload bundle to %s for server %s: %w", srv.Host, srv.Name, err)
 	}
 	a.log().Info("applying staged bundle on remote host", "server", srv.Name, "host", srv.Host)
+	// From here until the deploy is recorded nobody knows what the server runs.
+	var record local.DeployRecord
+	if !a.dryRun {
+		if record, err = a.store.DeployRecord(a.ctx, srv.ID); err != nil {
+			return err
+		}
+		if err := a.store.ClearDeploySettings(a.ctx, srv.ID); err != nil {
+			return err
+		}
+	}
 	err = progress.Step(a.ctx, srv.Name, "start", func() error { return deploy.DeployRemote(a.ctx, runner, sshCfg) })
 	var applied *deploy.AppliedError
 	a.runtimeChanged = a.runtimeChanged || err == nil || errors.As(err, &applied)
 	if err != nil {
+		if !a.dryRun && applied == nil {
+			err = errors.Join(err, a.keepingContext(func() error { return a.store.RestoreDeployRecord(a.ctx, srv.ID, record) }))
+		}
 		return fmt.Errorf("deploy remote stack on %s for server %s: %w", srv.Host, srv.Name, err)
 	}
 	if err := a.syncPolicies(srv); err != nil {
@@ -174,9 +188,6 @@ func (a *App) deployServer(srv model.Server, bootstrap bool) (err error) {
 	if err := a.recordFirstSettings(srv); err != nil {
 		return err
 	}
-	if err := a.store.RecordDeploy(a.ctx, srv.ID, settingsHash, settings.stillPending()...); err != nil {
-		return err
-	}
 	rev := &model.DeployRevision{
 		ServerID:    srv.ID,
 		Revision:    time.Now().UTC().Format("20060102T150405"),
@@ -184,9 +195,9 @@ func (a *App) deployServer(srv model.Server, bootstrap bool) (err error) {
 		AppliedBy:   os.Getenv("USER"),
 		AppliedAt:   time.Now().UTC(),
 		Status:      "ok",
-		Description: deployRevisionDescription(version.Current(), version.Build(), diagnostics),
+		Description: deployRevisionDescription(version.Current(), version.Build(), diagnostics) + deployedProfilesText(srv),
 	}
-	if err := a.store.AddDeployRevision(a.ctx, rev); err != nil {
+	if err := a.store.RecordDeployRevision(a.ctx, rev, settingsHash, settings.stillPending()...); err != nil {
 		return err
 	}
 	if bootstrap && !srv.Enabled {
@@ -281,6 +292,11 @@ func deployRevisionDescription(coreVersion string, build version.BuildInfo, diag
 		commit = "unknown"
 	}
 	return fmt.Sprintf("core=%s commit=%s modified=%t diagnostics=%s", strings.TrimSpace(coreVersion), commit, build.Modified, deployDiagnosticsMode(diagnostics))
+}
+
+// deployedProfilesText names the profiles of a deploy in its record.
+func deployedProfilesText(srv model.Server) string {
+	return fmt.Sprintf(" default=%s profiles=%s", srv.NormalizedPrimaryProfile(), srv.EnabledProfilesCSV())
 }
 
 // buildDeployInput assembles the deploy.Input for a server from local state and its settings.
@@ -487,20 +503,12 @@ func parseTelegramIDsOrdered(raw string) ([]int64, error) {
 	return out, nil
 }
 
-// persistAndSyncPolicies persists config and syncs mirrored user+quota state to xraykeeper-agent.
-func (a *App) persistAndSyncPolicies(srv model.Server) error {
-	if err := a.persistConfigOnly(srv); err != nil {
-		return err
-	}
-	return a.syncPolicies(srv)
-}
-
 // policyRetryDelay is the pause between attempts to reach an agent that may still be starting.
 const policyRetryDelay = 3 * time.Second
 
 // syncPolicies mirrors the user state and then the quota policies to the agent. Both travel
 // in one session; a call that failed or was not reached goes through its own retry loop.
-func (a *App) syncPolicies(srv model.Server) error {
+func (a *App) syncPolicies(srv model.Server, gone ...model.User) error {
 	if a.dryRun {
 		a.log().Info("dry-run: skipping remote policy sync", "server", srv.Name)
 		return nil
@@ -508,7 +516,7 @@ func (a *App) syncPolicies(srv model.Server) error {
 	synced := 0
 	var batchErr error
 	if err := progress.Step(a.ctx, srv.Name, "policy.users", func() error {
-		users, err := a.userPolicies(srv)
+		users, err := a.userPolicies(srv, gone...)
 		if err != nil {
 			return err
 		}
@@ -520,7 +528,7 @@ func (a *App) syncPolicies(srv model.Server) error {
 		if synced == 0 {
 			progress.Retry(a.ctx, srv.Name, "policy.users", 1, batchErr)
 			a.sleep(policyRetryDelay)
-			return a.pushUserPolicies(srv)
+			return a.pushUserPolicies(srv, gone...)
 		}
 		return nil
 	}); err != nil {
@@ -650,11 +658,19 @@ func (a *App) pushQuotaPolicy(srv model.Server) error {
 }
 
 // userPolicies is the /users/sync payload for srv: the full user state, which the agent
-// uses for expiry enforcement and bot views.
-func (a *App) userPolicies(srv model.Server) (map[string]any, error) {
+// uses for expiry enforcement and bot views. The people in gone are
+// not wanted any more, but the server can still have them. The agent takes people out by email, so
+// nobody is named whose email a saved user has.
+func (a *App) userPolicies(srv model.Server, gone ...model.User) (map[string]any, error) {
 	users, err := a.store.ListUsers(a.ctx, srv.ID)
 	if err != nil {
 		return nil, err
+	}
+	for _, u := range gone {
+		if !slices.ContainsFunc(users, func(s model.User) bool { return model.SameToXray(s.Email, u.Email) }) {
+			u.Enabled = false
+			users = append(users, u)
+		}
 	}
 	inboundTags := runtimeInboundTagsForServer(srv)
 	policies := make([]model.UserPolicy, 0, len(users)*len(inboundTags))
@@ -673,8 +689,8 @@ func (a *App) userPolicies(srv model.Server) (map[string]any, error) {
 	return map[string]any{"users": policies}, nil
 }
 
-func (a *App) pushUserPolicies(srv model.Server) error {
-	payload, err := a.userPolicies(srv)
+func (a *App) pushUserPolicies(srv model.Server, gone ...model.User) error {
+	payload, err := a.userPolicies(srv, gone...)
 	if err != nil {
 		return err
 	}
@@ -790,15 +806,16 @@ func runtimeInboundTagsForServer(srv model.Server) []string {
 	return tags
 }
 
-// applyRuntimeUser adds or removes a user from every enabled live Xray inbound via the agent.
-func (a *App) applyRuntimeUser(srv model.Server, user model.User, enable bool) error {
+// applyRuntimeUser adds or removes a user from every enabled live Xray inbound via the agent. A
+// removal also covers the other inbounds, which the server may not have.
+func (a *App) applyRuntimeUser(srv model.Server, user model.User, enable bool, others ...string) error {
 	step := "runtime.user.remove"
 	if enable {
 		step = "runtime.user.add"
 	}
 	var blocked error
 	err := progress.Step(a.ctx, srv.Name, step, func() error {
-		err := a.applyRuntimeUserNow(srv, user, enable)
+		err := a.applyRuntimeUserNow(srv, user, enable, others)
 		if errors.Is(err, errRuntimeQuotaBlocked) {
 			// Not a failure: the quota policy keeps the user out of the runtime.
 			blocked = err
@@ -812,7 +829,7 @@ func (a *App) applyRuntimeUser(srv model.Server, user model.User, enable bool) e
 	return err
 }
 
-func (a *App) applyRuntimeUserNow(srv model.Server, user model.User, enable bool) error {
+func (a *App) applyRuntimeUserNow(srv model.Server, user model.User, enable bool, others []string) error {
 	inboundTags := runtimeInboundTagsForServer(srv)
 	path := "/runtime/user/remove"
 	var pair *model.User
@@ -836,6 +853,13 @@ func (a *App) applyRuntimeUserNow(srv model.Server, user model.User, enable bool
 		calls = append(calls, agentPost{path, map[string]string{"email": user.Email, "uuid": user.UUID, "inbound_tag": inboundTag}})
 		if pair != nil {
 			calls = append(calls, agentPost{"/runtime/user/add", map[string]string{"email": pair.Email, "uuid": pair.UUID, "inbound_tag": inboundTag}})
+		}
+	}
+	if !enable {
+		for _, inboundTag := range others {
+			if !slices.Contains(inboundTags, inboundTag) {
+				calls = append(calls, agentPost{path, map[string]string{"email": user.Email, "uuid": user.UUID, "inbound_tag": inboundTag}})
+			}
 		}
 	}
 	a.log().Debug("applying runtime user operation", "server", srv.Name, "host", srv.Host, "username", user.Username, "email", user.Email, "inbounds", strings.Join(inboundTags, ","), "operation", path)

@@ -2,6 +2,7 @@ package deploy
 
 import (
 	"archive/tar"
+	"bytes"
 	"compress/gzip"
 	"fmt"
 	"io"
@@ -133,10 +134,11 @@ func injectXrayProfilePorts(composeTpl []byte, profiles []string) []byte {
 	var extra []string
 	for _, profile := range profiles {
 		meta, ok := model.LookupTransportProfile(profile)
-		if !ok || meta.Port == 443 || meta.Port <= 0 {
+		port := model.TransportProfilePort(profiles, profile)
+		if !ok || (port == 443 && meta.Network() == "tcp") {
 			continue
 		}
-		extra = append(extra, fmt.Sprintf("      - \"%d:%d/tcp\"", meta.Port, meta.Port))
+		extra = append(extra, fmt.Sprintf("      - \"%d:%d/%s\"", port, port, meta.Network()))
 	}
 	if len(extra) == 0 {
 		return composeTpl
@@ -159,19 +161,17 @@ func usesTLSSelfSNIProfile(profiles []string) bool {
 	return false
 }
 
+// injectXrayCertificates mounts the certificate of the domain into the Xray container.
+func injectXrayCertificates(composeTpl []byte) []byte {
+	marker := "      # XRAYKEEPER_XRAY_TLS_SELFSNI_VOLUMES\n"
+	return []byte(strings.Replace(string(composeTpl), marker, "      - ${XRAYKEEPER_TLS_SELFSNI_CERT_DIR:-/opt/xraykeeper/certs}:/etc/xray/certs:ro\n"+marker, 1))
+}
+
 func injectTLSSelfSNIWeb(composeTpl []byte, profiles []string) []byte {
 	if !usesTLSSelfSNIProfile(profiles) {
 		return composeTpl
 	}
 	text := string(composeTpl)
-	volumeMarker := "      # XRAYKEEPER_XRAY_TLS_SELFSNI_VOLUMES\n"
-	if strings.Contains(text, volumeMarker) {
-		volumes := strings.Join([]string{
-			"      - ${XRAYKEEPER_TLS_SELFSNI_CERT_DIR:-/opt/xraykeeper/certs}:/etc/xray/certs:ro",
-			volumeMarker[:len(volumeMarker)-1],
-		}, "\n") + "\n"
-		text = strings.Replace(text, volumeMarker, volumes, 1)
-	}
 	dependsMarker := "    # XRAYKEEPER_XRAY_TLS_SELFSNI_DEPENDS_ON\n"
 	if strings.Contains(text, dependsMarker) {
 		depends := strings.Join([]string{
@@ -206,6 +206,33 @@ func injectTLSSelfSNIWeb(composeTpl []byte, profiles []string) []byte {
 		text = strings.Replace(text, serviceMarker, webService+serviceMarker, 1)
 	}
 	return []byte(text)
+}
+
+// xhttpLocation passes XHTTP on to Xray. The name of Xray is resolved for each request, so that the web
+// service starts without it. The time limits are long because a quiet connection must stay open, and
+// the path is a secret, so errors are not logged.
+const xhttpLocation = `  location ^~ %s/ {
+    resolver 127.0.0.11 valid=10s;
+    set $xray xray:%d;
+    grpc_pass grpc://$xray;
+    grpc_set_header Host $host;
+    grpc_set_header X-Forwarded-For $proxy_protocol_addr;
+    grpc_read_timeout 1h;
+    grpc_send_timeout 1h;
+    send_timeout 1h;
+    client_body_timeout 1h;
+    client_body_buffer_size 256k;
+    client_max_body_size 0;
+    error_log /dev/null emerg;
+  }
+
+`
+
+// withXHTTP lets the web service sort the visitors of the TLS profile: XHTTP on the secret path, the
+// ordinary page on all others.
+func withXHTTP(nginx []byte, path string) []byte {
+	text := strings.Replace(string(nginx), "  listen 8080;\n", "  listen 8080;\n  listen 8081 proxy_protocol;\n  http2 on;\n", 1)
+	return []byte(strings.Replace(text, "  location / {", fmt.Sprintf(xhttpLocation, path, xraycfg.XHTTPTLSPort)+"  location / {", 1))
 }
 
 type Bundle struct {
@@ -268,6 +295,7 @@ func RenderBundle(in Input) (*Bundle, error) {
 	spec := xraycfg.Spec{
 		Role:                    in.Server.NormalizedRole(),
 		ProxyPreset:             in.Server.NormalizedProxyPreset(),
+		XrayVersion:             in.Server.XrayVersion,
 		Domain:                  in.Server.Domain,
 		RealityPrivateKey:       in.Server.RealityPrivateKey,
 		RealityPublicKey:        in.Server.RealityPublicKey,
@@ -354,7 +382,8 @@ func RenderBundle(in Input) (*Bundle, error) {
 		}
 		composeTpl = injectSubscriptionDelivery(composeTpl, origin)
 	}
-	if usesTLSSelfSNIProfile(in.Server.NormalizedEnabledProfiles()) {
+	if in.Server.UsesCertificate() {
+		composeTpl = injectXrayCertificates(composeTpl)
 		if in.CertificateRenewal {
 			composeTpl = injectCertificateRenewal(composeTpl)
 		}
@@ -371,6 +400,9 @@ func RenderBundle(in Input) (*Bundle, error) {
 		if err != nil {
 			return nil, err
 		}
+		if in.Server.IsTransportProfileEnabled(model.TransportProfileXHTTPTLS) {
+			nginxCfg = withXHTTP(nginxCfg, xraycfg.XHTTPPath(model.TransportProfileXHTTPTLS, in.Server.RealityPublicKey))
+		}
 		if delivery {
 			nginxCfg = withDeliveryLocations(nginxCfg)
 			for _, dir := range []string{"bundles", "invites"} {
@@ -379,7 +411,7 @@ func RenderBundle(in Input) (*Bundle, error) {
 				}
 			}
 		}
-		if err := os.WriteFile(filepath.Join(tmpDir, "web", "nginx.conf"), nginxCfg, 0o644); err != nil {
+		if err := os.WriteFile(filepath.Join(tmpDir, "web", "nginx.conf"), nginxCfg, webConfigMode(nginxCfg)); err != nil {
 			return nil, err
 		}
 	}
@@ -569,6 +601,13 @@ func createTarGz(tarPath, srcDir, goos string) error {
 		hdr.Name = filepath.ToSlash(rel)
 		if goos == "windows" {
 			hdr.Mode = int64(bundleMode(hdr.Name, info.IsDir()))
+			if hdr.Name == "web/nginx.conf" {
+				conf, err := os.ReadFile(path)
+				if err != nil {
+					return err
+				}
+				hdr.Mode = int64(webConfigMode(conf))
+			}
 		}
 		if err := tw.WriteHeader(hdr); err != nil {
 			return err
@@ -584,6 +623,15 @@ func createTarGz(tarPath, srcDir, goos string) error {
 		_, err = io.Copy(tw, file)
 		return err
 	})
+}
+
+// webConfigMode hides the secret path of XHTTP + TLS from other accounts of the server. nginx reads its
+// configuration as root.
+func webConfigMode(conf []byte) os.FileMode {
+	if bytes.Contains(conf, []byte("grpc_pass")) {
+		return 0o600
+	}
+	return 0o644
 }
 
 // bundleMode is the mode of a bundle entry on the server. Windows keeps no Unix modes, so an

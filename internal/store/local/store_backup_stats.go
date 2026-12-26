@@ -12,18 +12,22 @@ import (
 
 // AddDeployRevision records a completed deploy revision.
 func (s *Store) AddDeployRevision(ctx context.Context, rev *model.DeployRevision) error {
+	return addDeployRevision(ctx, s.db, rev)
+}
+
+func addDeployRevision(ctx context.Context, db execer, rev *model.DeployRevision) error {
 	now := util.NowUTC().Format(time.RFC3339)
 	if rev.AppliedAt.IsZero() {
 		rev.AppliedAt = util.NowUTC()
 	}
-	_, err := s.db.ExecContext(ctx, `
+	_, err := db.ExecContext(ctx, `
 		INSERT INTO deploy_revisions (server_id, revision, config_hash, applied_by, applied_at, status, description)
 		VALUES (?, ?, ?, ?, ?, ?, ?)
 	`, rev.ServerID, rev.Revision, rev.ConfigHash, rev.AppliedBy, rev.AppliedAt.Format(time.RFC3339), rev.Status, rev.Description)
 	if err != nil {
 		return err
 	}
-	_, err = s.db.ExecContext(ctx, `UPDATE servers SET updated_at=? WHERE id=?`, now, rev.ServerID)
+	_, err = db.ExecContext(ctx, `UPDATE servers SET updated_at=? WHERE id=?`, now, rev.ServerID)
 	return err
 }
 

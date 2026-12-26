@@ -16,10 +16,115 @@ Transport profiles make that explicit: keep the default compatibility profile li
 | --- | --- | ---: | --- |
 | `vless-reality-tcp-vision` | default | `443/tcp` | VLESS + REALITY. Works with the most clients. |
 | `vless-tcp-tls-selfsni-web` | camouflage | `443/tcp` | TLS with a real certificate and an ordinary web page for other visitors. Cannot run next to REALITY: both need `443/tcp`. |
+| `vless-xhttp-reality` | fallback | `443/tcp` | XHTTP behind REALITY, on the same port and with the same keys. Needs no domain. [Next to the TLS profile](#xhttp--reality) it uses `8443/tcp`. |
+| `vless-xhttp-tls` | fallback | `443/tcp` | XHTTP on a secret path [next to the TLS profile](#xhttp--tls), on the same port and domain. Can go through a CDN. |
+| `hysteria2` | fallback | `443/udp` | QUIC with a certificate for your domain. For networks that lose packets or slow down TCP. |
 | `vless-xhttp-vlessenc` | fallback | `13180/tcp` | XHTTP with VLESS Encryption: forward secrecy and replay protection. Not a defence against traffic analysis by itself. |
 | `vless-xhttp-plain` | fallback | `13179/tcp` | XHTTP without transport security. Works in XrayKeeper Tunnel; [newer apps refuse it](#plain-xhttp). The last fallback. |
 
 The former `vless-reality-xhttp` and `vless-ws-tls-web` profiles are removed from the supported profile set. When an old local database contains one of those names, `xraykeeper` drops it while normalizing the server record; it is not listed, rendered, or available for new links. No manual cleanup command is required.
+
+Before you turn on `vless-xhttp-reality`, `vless-xhttp-tls` or `hysteria2` for the first time:
+
+- **No way back for the workspace.** After that it opens only in XrayKeeper 2.3.0 or later, also when the profile
+  is off again. Older command lines and XrayKeeper Desk refuse it, so update them on every computer that uses it.
+- **Deploy first.** Run `deploy` for the server with XrayKeeper 2.3.0 before you turn the profile on. The agent of
+  an earlier version does not know the profile, and changes of users and limits can fail until the next deploy.
+- **Apps.** XrayKeeper Tunnel for Android knows these profiles from version 0.7.0. The iPhone app does not know them.
+
+After you change the profiles, users can be added and removed as before: until the deploy the server goes on with
+the profiles that it runs. When XrayKeeper cannot find out which ones, it only takes access away and asks for a deploy.
+
+### XHTTP + REALITY
+
+Some networks look for long TCP connections to one site and slow them down. XHTTP splits the traffic into
+ordinary HTTP/2 requests, and REALITY hides them as before.
+
+```bash
+./xraykeeper server profile enable <server> vless-xhttp-reality
+./xraykeeper deploy <server>
+```
+
+- Next to `vless-reality-tcp-vision` both share `443/tcp`, the keys and the target site. Links that people have
+  stay the same, and no other port is needed.
+- Next to the TLS profile it uses `8443/tcp`: open this port first. When you switch between REALITY and TLS, the
+  port changes. Links for this profile then stop working; managed subscriptions update themselves.
+- It works on an HA entry too.
+
+### XHTTP + TLS
+
+This profile works only next to the [TLS profile](#tls-profile). It shares the port, the domain and the certificate:
+
+```bash
+./xraykeeper server profile enable <server> vless-xhttp-tls
+./xraykeeper deploy <server>
+```
+
+- XHTTP runs on a secret path. On every other path visitors see the ordinary page, over HTTP/1.1 and HTTP/2.
+- Links for the TLS profile stay the same and keep working.
+- The path comes from the REALITY key of the server, so it changes with that key. When you switch the server
+  back to REALITY, this profile goes off with the TLS profile.
+- It works on an HA entry too.
+
+#### Through a CDN
+
+When a network blocks the address of your server, a CDN can stand in front: people connect to the CDN, and the CDN
+connects to the server. Only this profile can go through a CDN. The others need a direct connection.
+
+1. Create a second name at the CDN, for example `cdn.example.net`, that goes to your server over HTTPS on port 443.
+   Keep `vpn.example.net` pointed straight at the server: the other profiles and the certificate need it.
+2. The server has a certificate for `vpn.example.net`. If the CDN has a setting for the name that it asks the server
+   for, put `vpn.example.net` there. Without it the CDN must accept a certificate with another name.
+3. Turn caching off for this name, and any check that shows visitors a page before it lets them in.
+4. Make a link and replace the domain in two places, after `@` and after `sni=`:
+
+```bash
+./xraykeeper user link --server <server> --username <user> --profile vless-xhttp-tls
+```
+
+```text
+vless://<id>@cdn.example.net:443?security=tls&...&sni=cdn.example.net&alpn=h2#name
+```
+
+Subscriptions list the direct link only, so send this one by itself.
+
+The CDN opens the encryption between the app and your server. It can see:
+
+- the address of each person, the time and the amount of traffic;
+- the user ID and the names of the sites that a person opens. Whoever has the user ID can use the access;
+- plain HTTP pages. Pages over HTTPS stay closed to it.
+
+So use a CDN that you trust, and only for people who cannot connect directly. Read its terms too: some CDNs do not
+allow such traffic or limit it. The server sees the addresses of the CDN in place of the people, so
+[source networks](cli.md#connection-diagnostics) in the diagnostics say nothing about them. Limits, end dates and counters work as before.
+
+### Hysteria2
+
+Hysteria2 runs over UDP, so it works next to any profile on `443/tcp`. It needs a domain and a certificate for it,
+the same as the TLS profile, but the TLS profile itself can stay off.
+
+The server needs Xray 26.12.22 or later. An older one keeps the open connections of a person whom you remove, so
+XrayKeeper refuses the profile there. `xraykeeper update apply <server>` updates it.
+
+1. Open `443/udp` in the panel of the provider and in the firewall of the server
+   (`ufw allow 443/udp`, or `xraykeeper_firewall_extra_udp_ports` with Ansible). Keep `80/tcp` open for the certificate.
+2. Get the certificate, unless the server has one, and turn the profile on:
+
+```bash
+./xraykeeper server certificate <server>
+./xraykeeper server profile enable <server> hysteria2
+./xraykeeper deploy <server>
+```
+
+- Visitors without a key see the page of the TLS profile, or a plain page when that profile is off.
+- Xray reads a renewed certificate within an hour, and connections stay open.
+- Limits, end dates and counters work as for the other profiles. A person who loses access is disconnected at
+  once. When access comes back, an app that stayed connected has to connect again.
+- Some networks block UDP completely. Keep a profile on TCP next to it.
+- An HA entry does not support it.
+
+Earlier versions of XrayKeeper Tunnel for Android than 0.7.0 and the iPhone app get a list without Hysteria2. With managed subscriptions, deploy the
+server that delivers them with this version first; until then the lists leave Hysteria2 out.
 
 ### Plain XHTTP
 
@@ -69,7 +174,13 @@ cd ..
 ./xraykeeper doctor <server>
 ```
 
-This profile is confirmed with XrayKeeper Tunnel and Mihomo. Treat Streisand, Happ, and Hiddify as unconfirmed until they import the link and pass real traffic tests with the installed client version.
+Then [compare the profiles](probes.md#compare-the-profiles) from your computer: which ones work, their delay and speed.
+
+```bash
+./xraykeeper user probe --server <server> --username <user> --all-profiles
+```
+
+`vless-xhttp-vlessenc` is confirmed with XrayKeeper Tunnel and Mihomo. Treat Streisand, Happ, and Hiddify as unconfirmed until they import the link and pass real traffic tests with the installed client version.
 
 ### TLS profile
 
@@ -174,6 +285,9 @@ Profile-specific client fields:
 | --- | --- | --- | --- |
 | `vless-reality-tcp-vision` | yes | yes | `reality_server_name` |
 | `vless-tcp-tls-selfsni-web` | yes | no | server domain |
+| `vless-xhttp-reality` | yes | yes | `reality_server_name` |
+| `vless-xhttp-tls` | yes | no | server domain |
+| `hysteria2` | no | no | server domain |
 | `vless-xhttp-plain` | no | no | none |
 | `vless-xhttp-vlessenc` | no | no | none |
 
@@ -343,7 +457,10 @@ builds need separate checks.
 Client support differs by transport and version:
 
 - TCP + REALITY + vision is the compatibility baseline.
-- XHTTP is newer. Test the exact client and version before sending it broadly.
+- XHTTP is newer. Test the exact client and version before sending it broadly. sing-box and apps based on it do not
+  support XHTTP.
+- XHTTP + REALITY and XHTTP + TLS are tested with Xray and Mihomo 1.19.35.
+- Hysteria2 is tested with Xray, sing-box 1.14.11 and Mihomo 1.19.35. The oldest tested Xray is 26.3.27.
 - Plain XHTTP works in XrayKeeper Tunnel. Apps on Xray released since July 2026 import it but refuse to connect.
 - VLESS Encryption + XHTTP requires a client implementation that supports the generated `encryption` parameter. XrayKeeper Tunnel and Mihomo are confirmed; other clients are not yet confirmed.
 - TCP/TLS self-SNI needs a real certificate and a client that supports VLESS TCP TLS with vision flow. It is useful when you want the domain to answer like an ordinary HTTPS endpoint.

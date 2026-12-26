@@ -43,7 +43,10 @@ class ReleaseNotesTest(unittest.TestCase):
         text = release_notes.notes(CHANGELOG, "2.0.0")
         names = [name for _, name in release_notes.FILES]
         self.assertEqual(names, [package_release.archive_name(target) for target in package_release.TARGETS])
-        for name in names:
+        packages = [name for _, name in release_notes.PACKAGES]
+        self.assertCountEqual(packages, [name for target in package_release.TARGETS
+                                         for name in package_release.linux_packages(target)])
+        for name in names + packages:
             self.assertIn(f"/releases/download/2.0.0/{name})", text)
         self.assertNotIn("## Download", release_notes.notes(CHANGELOG, "2.0.0", files=False))
 
@@ -58,6 +61,16 @@ class ReleaseNotesTest(unittest.TestCase):
     def test_the_real_changelog(self):
         version = (ROOT / "VERSION").read_text().strip()
         self.assertIn("\n- ", release_notes.notes((ROOT / "CHANGELOG.md").read_text(), version))
+
+
+class LinuxPackageTest(unittest.TestCase):
+    def test_no_build_environment_and_root_owns_the_files(self):
+        config = package_release.package_config(Path("/work"), "2.1.0", "arm64")
+        self.assertEqual(config["rpm"]["buildhost"], "localhost")
+        self.assertEqual({(f["file_info"]["owner"], f["file_info"]["mtime"]) for f in config["contents"]},
+                         {("root", "1980-01-01T00:00:00Z")})
+        self.assertEqual([f["dst"] for f in config["contents"] if f["file_info"]["mode"] == 0o755],
+                         ["/usr/bin/xraykeeper"])
 
 
 class PackTest(unittest.TestCase):

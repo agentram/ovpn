@@ -8,7 +8,8 @@ import (
 	"strings"
 )
 
-var vlessURLPattern = regexp.MustCompile(`vless://\S+`)
+// ClientLinkPattern finds client links; the first group is their scheme.
+var ClientLinkPattern = regexp.MustCompile(`(vless|hysteria2|hy2)://\S+`)
 var kvSecretPattern = regexp.MustCompile(`(?i)\b([a-z0-9_]*(?:password|token|secret|private_?key|uuid|authorization|decryption|encryption))\s*=\s*([^\s,;]+)`)
 var jsonSecretPattern = regexp.MustCompile(`(?i)"([a-z0-9_]*(?:password|token|secret|private_?key|uuid|authorization|decryption|encryption))"\s*:\s*"[^"]*"`)
 
@@ -78,7 +79,7 @@ func sanitizeSensitiveString(v string) string {
 	if strings.TrimSpace(v) == "" {
 		return v
 	}
-	v = vlessURLPattern.ReplaceAllString(v, "vless://[REDACTED]")
+	v = ClientLinkPattern.ReplaceAllString(v, "$1://[REDACTED]")
 	v = kvSecretPattern.ReplaceAllString(v, "${1}=[REDACTED]")
 	v = jsonSecretPattern.ReplaceAllString(v, "\"$1\":\"[REDACTED]\"")
 	return v

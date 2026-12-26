@@ -276,25 +276,25 @@ func TestDoctorVLESSEncryptionProfilePortBranches(t *testing.T) {
 	}{
 		{
 			name:       "allowed",
-			stdout:     "VLESSENC_LISTEN=1\nVLESSENC_UFW=allowed\n",
+			stdout:     "PORT_LISTEN=1\nPORT_UFW=allowed\n",
 			wantStatus: doctor.StatusPass,
 			wantText:   "not blocked",
 		},
 		{
 			name:       "ufw inactive",
-			stdout:     "VLESSENC_LISTEN=1\nVLESSENC_UFW=inactive\n",
+			stdout:     "PORT_LISTEN=1\nPORT_UFW=inactive\n",
 			wantStatus: doctor.StatusPass,
 			wantText:   "not blocked",
 		},
 		{
 			name:       "listener missing",
-			stdout:     "VLESSENC_LISTEN=0\nVLESSENC_UFW=allowed\n",
+			stdout:     "PORT_LISTEN=0\nPORT_UFW=allowed\n",
 			wantStatus: doctor.StatusWarn,
 			wantText:   "not listening",
 		},
 		{
 			name:       "ufw blocked",
-			stdout:     "VLESSENC_LISTEN=1\nVLESSENC_UFW=blocked\n",
+			stdout:     "PORT_LISTEN=1\nPORT_UFW=blocked\n",
 			wantStatus: doctor.StatusWarn,
 			wantText:   "does not allow",
 		},
@@ -311,7 +311,7 @@ func TestDoctorVLESSEncryptionProfilePortBranches(t *testing.T) {
 			app.remoteExecHook = func(ssh.Config, time.Duration, string) (ssh.Result, error) {
 				return ssh.Result{Stdout: tt.stdout}, tt.err
 			}
-			got := app.checkVLESSEncryptionProfilePort(runner, cfg)
+			got := app.checkProfilePort(runner, cfg, profilePort{label: "VLESS Encryption", number: 13180, network: "tcp"})
 			if got.Status != tt.wantStatus || !strings.Contains(got.Message, tt.wantText) {
 				t.Fatalf("check = %+v, want status=%s text=%q", got, tt.wantStatus, tt.wantText)
 			}
@@ -347,8 +347,8 @@ func successfulDoctorExecHook(_ ssh.Config, _ time.Duration, cmd string) (ssh.Re
 		return ssh.Result{}, nil
 	case strings.Contains(cmd, "ps --all --format json"):
 		return ssh.Result{Stdout: `[{"Service":"xray","State":"running","Status":"Up 1m"},{"Service":"xraykeeper-agent","State":"running","Status":"Up 1m"},{"Service":"xraykeeper-web","State":"running","Status":"Up 1m"}]`}, nil
-	case strings.Contains(cmd, "VLESSENC_LISTEN"):
-		return ssh.Result{Stdout: "VLESSENC_LISTEN=1\nVLESSENC_UFW=allowed\n"}, nil
+	case strings.Contains(cmd, "PORT_LISTEN"):
+		return ssh.Result{Stdout: "PORT_LISTEN=1\nPORT_UFW=allowed\n"}, nil
 	case strings.Contains(cmd, "run -test"):
 		return ssh.Result{Stdout: "Configuration OK\n"}, nil
 	case strings.Contains(cmd, "runtime/user/add"):

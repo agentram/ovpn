@@ -95,6 +95,13 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	bundle.info().setHeaders(w.Header())
 	now := h.now()
 	data, err := Encode(bundle.Entries, now, "base64")
+	revision := ""
+	if err == nil {
+		revision = ProfileRevision(string(data))
+		if format == formatList {
+			data, err = Encode(bundle.listFor(r), now, "base64")
+		}
+	}
 	if err != nil {
 		if bundle.ManagedKey != "" {
 			// Released clients accept an empty list only with this exact state, so
@@ -110,13 +117,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if bundle.ManagedKey != "" {
-		w.Header().Set("OVPN-Subscription-Revision", ProfileRevision(string(data)))
-	}
-	if strings.HasPrefix(r.URL.Path, "/sub/") && bundle.OmitsPlainXHTTP() {
-		if data, err = Encode(bundle.LinkEntries(), now, "base64"); err != nil {
-			w.WriteHeader(http.StatusNotFound)
-			return
-		}
+		w.Header().Set("OVPN-Subscription-Revision", revision)
 	}
 	contentType := "text/plain; charset=utf-8"
 	switch format {

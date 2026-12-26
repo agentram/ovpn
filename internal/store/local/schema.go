@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"xraykeeper/internal/model"
 	"xraykeeper/internal/version"
 )
 
@@ -26,8 +27,13 @@ const (
 	movedSchemaVersion = 2
 	movedSchemaRelease = "2.2.0"
 
+	// An older release drops the names of the profiles that it does not know, and its next deploy
+	// would turn them off on the server. Only a workspace where such a profile is on gets this number.
+	profilesSchemaVersion = 3
+	profilesSchemaRelease = model.NewProfilesRelease
+
 	// schemaSupported is the highest number that this program can use.
-	schemaSupported = movedSchemaVersion
+	schemaSupported = profilesSchemaVersion
 )
 
 // CodeWorkspaceNewer is the stable code of NewerWorkspaceError for XrayKeeper Desk.
@@ -53,6 +59,25 @@ func (e *NewerWorkspaceError) Code() string { return CodeWorkspaceNewer }
 // MarkMoved keeps releases before 2.2.0 away from a workspace that was restored or rebuilt.
 func (s *Store) MarkMoved(ctx context.Context) error {
 	return s.stampSchema(ctx, movedSchemaVersion, movedSchemaRelease)
+}
+
+// markProfiles comes before the server is saved: a mark without the profile does no harm.
+func (s *Store) markProfiles(ctx context.Context, srv *model.Server) error {
+	if !srv.UsesNewProfiles() {
+		return nil
+	}
+	return s.stampSchema(ctx, profilesSchemaVersion, profilesSchemaRelease)
+}
+
+// ClosesToOlder reports whether saving this server keeps programs before model.NewProfilesRelease away
+// from a workspace that they can open now.
+func (s *Store) ClosesToOlder(ctx context.Context, srv model.Server) (bool, error) {
+	if !srv.UsesNewProfiles() {
+		return false, nil
+	}
+	var found int
+	err := s.db.QueryRowContext(ctx, `PRAGMA user_version`).Scan(&found)
+	return found < profilesSchemaVersion, err
 }
 
 // checkSchema refuses a database that only a newer program may use.

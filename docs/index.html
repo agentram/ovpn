@@ -172,7 +172,7 @@
               </dl>
             </article>
           </div>
-          <p class="fine">The services run in Docker Compose under <code>/opt/xraykeeper</code>. The open ports are 22 and 443; an XHTTP profile adds its own, and the TLS profile needs port 80 for its certificate. Set a secret key to encrypt the sensitive fields of the database, and keep <a href="doc.html?doc=workspace-copy.md">a copy of the workspace</a>. <a href="doc.html?doc=security.md">Security model</a></p>
+          <p class="fine">The services run in Docker Compose under <code>/opt/xraykeeper</code>. The open ports are 22 and 443; some profiles add their own, and TLS and Hysteria2 need port 80 for the certificate. Set a secret key to encrypt the sensitive fields of the database, and keep <a href="doc.html?doc=workspace-copy.md">a copy of the workspace</a>. <a href="doc.html?doc=security.md">Security model</a></p>
         </div>
       </section>
 
@@ -209,6 +209,7 @@
               <p><a href="demo/#phones">Try the phones</a></p>
               <p class="actions downloads" data-download="android" hidden></p>
               <p><a data-app="android" hidden>XrayKeeper Tunnel for Android on GitHub</a></p>
+              <p><a data-app="ios" hidden>Source code of XrayKeeper Tunnel for iPhone</a></p>
             </article>
           </div>
         </div>
@@ -467,7 +468,7 @@
         <div class="wrap">
           <div class="section-head">
             <h2>Connection profiles</h2>
-            <p>REALITY on port 443 is the default. If a provider blocks it, switch on another profile: XHTTP uses a port of its own and runs next to it, TLS takes its place.</p>
+            <p>REALITY on port 443 is the default. If a provider blocks it or slows it down, switch on another profile: XHTTP and Hysteria2 run next to it, TLS takes its place.</p>
           </div>
           <div class="profile-how">
             <pre class="term" tabindex="0" aria-label="Terminal: switch on another profile"><code><span class="cmd">xraykeeper server profile enable \
@@ -479,7 +480,10 @@
           </div>
           <ul class="profile-list">
             <li><h3>REALITY</h3><p class="profile-id"><code>vless-reality-tcp-vision</code> <span>443/tcp</span></p><p>VLESS over TCP with Vision. Borrows the TLS handshake of an ordinary website. The widest client support.</p><p class="tested">Tested with Xray, sing-box and Mihomo</p></li>
+            <li><h3>XHTTP + REALITY</h3><p class="profile-id"><code>vless-xhttp-reality</code> <span>443/tcp</span></p><p>Many short HTTP/2 requests in place of one long connection. Shares the port and the keys with REALITY, so no other port is needed.</p><p class="tested">Tested with Xray and Mihomo</p></li>
             <li><h3>TLS on your domain</h3><p class="profile-id"><code>vless-tcp-tls-selfsni-web</code> <span>443/tcp</span></p><p>A real certificate for your domain; other visitors get an ordinary web page. Takes the place of REALITY on port 443.</p><p class="tested">Tested with Xray, sing-box and Mihomo</p></li>
+            <li><h3>XHTTP + TLS</h3><p class="profile-id"><code>vless-xhttp-tls</code> <span>443/tcp</span></p><p>XHTTP on a secret path of your domain, next to the TLS profile. Can go through a CDN when the address of the server is blocked.</p><p class="tested">Tested with Xray and Mihomo</p></li>
+            <li><h3>Hysteria2</h3><p class="profile-id"><code>hysteria2</code> <span>443/udp</span></p><p>QUIC with the certificate of your domain, for networks that lose packets or slow down TCP. Runs next to any other profile.</p><p class="tested">Tested with Xray, sing-box and Mihomo</p></li>
             <li><h3>XHTTP, encrypted</h3><p class="profile-id"><code>vless-xhttp-vlessenc</code> <span>13180/tcp</span></p><p>VLESS Encryption with ML-KEM-768 and X25519, a key exchange that also holds against quantum computers.</p><p class="tested">Tested with Xray; works in XrayKeeper Tunnel and Mihomo</p></li>
             <li><h3>XHTTP, plain</h3><p class="profile-id"><code>vless-xhttp-plain</code> <span>13179/tcp</span></p><p>No transport encryption; only HTTPS inside protects the content. The last resort for a difficult network.</p><p class="tested">Tested with Xray; other clients vary</p></li>
           </ul>
@@ -531,7 +535,7 @@
           <dl class="duties">
             <div><dt><b class="lamp" aria-hidden="true"></b>Host setup</dt><dd>Ansible playbooks prepare Debian or Ubuntu: Docker, SSH with keys only, ufw, fail2ban, automatic security updates of the system, limits for logs. Automatic reboots are off by default. <a href="https://github.com/agentram/xraykeeper/blob/main/README.ansible.md">Ansible guide</a></dd></div>
             <div><dt><b class="lamp" aria-hidden="true"></b>Quotas</dt><dd>300 GB per user and server in any 30 days unless you set another number. The agent blocks a user who is over the limit. An end date closes the access by itself.</dd></div>
-            <div><dt><b class="lamp" aria-hidden="true"></b>Checks</dt><dd><code>user probe</code> sends an HTTPS request through a user’s REALITY or TLS access, the way a client does. Automatic checks repeat it from your computer. <a href="doc.html?doc=probes.md">Traffic probes</a></dd></div>
+            <div><dt><b class="lamp" aria-hidden="true"></b>Checks</dt><dd><code>user probe</code> sends an HTTPS request through a user’s access, the way a client does, and compares the profiles of a server: works or not, delay, speed. Automatic checks repeat it from your computer. <a href="doc.html?doc=probes.md">Traffic probes</a></dd></div>
             <div><dt><b class="lamp" aria-hidden="true"></b>Monitoring</dt><dd>Prometheus, Grafana and Alertmanager with alerts in Telegram. Optional, not open to the internet, and tuned for hosts with 1 GB of memory. <a href="doc.html?doc=monitoring.md">Monitoring guide</a></dd></div>
             <div><dt><b class="lamp" aria-hidden="true"></b>Backups</dt><dd><code>server backup</code> copies a server to the server itself and to your computer. The latest copies stay, one for each day of a week and one from before the last update. <code>server restore</code> puts one back. Desk makes a backup before it changes a server.</dd></div>
             <div><dt><b class="lamp" aria-hidden="true"></b>Updates</dt><dd>A release about once a month brings current versions of Xray, the container images and the libraries. Fixes for security problems on an open port come sooner. <code>xraykeeper update</code> shows which servers are behind. A server changes only when you run <code>update apply</code> or <code>deploy</code>: servers go one at a time, and a failed update returns to the backup. Every change to the code is scanned with govulncheck, Trivy and gitleaks. <a href="https://github.com/agentram/xraykeeper/releases">Releases</a></dd></div>
@@ -575,6 +579,9 @@
 curl -fL https://github.com/agentram/xraykeeper/releases/latest/download/xraykeeper-macos-arm64.tar.gz | tar -xz
 ./xraykeeper version</code></pre></div>
               <p>This is for a Mac with Apple silicon. For another computer take the file from the buttons and unpack it. You can also <a href="doc.html?doc=upgrades.md#build-from-source">build it from source</a>.</p>
+              <p>With Homebrew it is one command:</p>
+              <div class="copy"><pre tabindex="0"><code>brew install agentram/tap/xraykeeper</code></pre></div>
+              <p>There are also a <a href="https://github.com/agentram/homebrew-tap#windows">Scoop package for Windows</a> and <a href="https://github.com/agentram/xraykeeper/releases/latest">.deb and .rpm files for Linux</a>.</p>
             </li>
             <li>
               <h3>Set up the server</h3>

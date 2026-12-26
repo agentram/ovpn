@@ -90,6 +90,20 @@ jobs:
         with:
           name: release-files
 
+      - name: Install the Linux packages
+        if: runner.os == 'Linux'
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          set -euo pipefail
+          debian=debian:13@sha256:db311a288aef4e4e0a3c2c1de9a948150774c7a16ac449fc117c899faff8902c
+          fedora=fedora:43@sha256:f01112b9a1f1d0504ad962d9adfa401425033f8ab067e0a821904ebdde5b8ca5
+          for try in "$debian deb apt-get update -q && apt-get install -qy" "$fedora rpm dnf install -qy"; do
+            read -r image kind install <<< "$try"
+            docker run --rm -v "$PWD:/files:ro" "$image" sh -euc \
+              "$install /files/xraykeeper-$TARGET.$kind; xraykeeper version; ssh -V; test -s /usr/share/doc/xraykeeper/NOTICE"
+          done
+
       - name: Unpack as the quick start says and use the program
         id: try
         shell: bash
@@ -99,7 +113,7 @@ jobs:
           set -euo pipefail
           tar=tar
           if [ "$RUNNER_OS" = "Windows" ]; then tar=/c/Windows/System32/tar.exe; fi
-          mkdir "xraykeeper folder" && "$tar" -xf xraykeeper-"$TARGET".* -C "xraykeeper folder" && cd "xraykeeper folder"
+          mkdir "xraykeeper folder" && "$tar" -xf "$(ls xraykeeper-"$TARGET".tar.gz xraykeeper-"$TARGET".zip 2>/dev/null)" -C "xraykeeper folder" && cd "xraykeeper folder"
           test -s LICENSE && test -s NOTICE && test -s THIRD_PARTY_NOTICES.txt
           ./xraykeeper version
           # No Go and no source here: the programs for the server must come from the archive.

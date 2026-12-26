@@ -1,6 +1,7 @@
 package preflight
 
 import (
+	"cmp"
 	"encoding/hex"
 	"fmt"
 	"net/netip"
@@ -28,8 +29,15 @@ const (
 	checkResults = "results"
 )
 
-// PortID is the ID of the check of one port.
+// PortID is the ID of the check of one TCP port.
 func PortID(port int) string { return fmt.Sprintf("port_%d", port) }
+
+func (p Port) network() string {
+	if p.UDP {
+		return "udp"
+	}
+	return "tcp"
+}
 
 // Limits, in KiB. A failure is a point where the installation cannot finish; a warning is where the
 // server works, but has little room left.
@@ -82,6 +90,7 @@ type container struct {
 type listener struct {
 	address netip.AddrPort
 	inode   string
+	network string
 }
 
 type facts struct {
@@ -90,7 +99,7 @@ type facts struct {
 	containers []container
 	disks      map[string]int64
 	listeners  []listener
-	tables     int
+	tables     map[string]bool
 	owners     map[string]string
 }
 
@@ -112,7 +121,7 @@ func Checks(in Facts, target Target) []doctor.Check {
 }
 
 func parse(output string) (facts, bool) {
-	f := facts{one: map[string]string{}, disks: map[string]int64{}, owners: map[string]string{}}
+	f := facts{one: map[string]string{}, disks: map[string]int64{}, owners: map[string]string{}, tables: map[string]bool{}}
 	for _, line := range strings.Split(output, "\n") {
 		key, value, found := strings.Cut(strings.TrimSpace(line), "=")
 		if !found {
@@ -132,11 +141,12 @@ func parse(output string) (facts, bool) {
 				f.disks[dir] = n
 			}
 		case "LISTENERS":
-			f.tables++
+			f.tables[strings.TrimSuffix(value, "6")] = true
 		case "LISTEN":
-			address, inode, _ := strings.Cut(value, " ")
+			address, rest, _ := strings.Cut(value, " ")
+			inode, network, _ := strings.Cut(rest, " ")
 			if a, err := procAddress(address); err == nil {
-				f.listeners = append(f.listeners, listener{a, inode})
+				f.listeners = append(f.listeners, listener{a, inode, cmp.Or(network, "tcp")})
 			}
 		case "OWNER":
 			if p := strings.SplitN(value, " ", 3); len(p) == 3 && p[2] != "" {
@@ -377,16 +387,16 @@ func (f facts) tools() doctor.Check {
 }
 
 // publishedPort finds the server's side of a mapping in the Ports column of docker ps.
-var publishedPort = regexp.MustCompile(`:(\d+)(?:-(\d+))?->`)
+var publishedPort = regexp.MustCompile(`:(\d+)(?:-(\d+))?->[\d-]+/(tcp|udp)`)
 
-func (c container) publishes(port int) bool {
+func (c container) publishes(port Port) bool {
 	for _, m := range publishedPort.FindAllStringSubmatch(c.ports, -1) {
 		first, _ := strconv.Atoi(m[1])
 		last := first
 		if m[2] != "" {
 			last, _ = strconv.Atoi(m[2])
 		}
-		if port >= first && port <= last {
+		if m[3] == port.network() && port.Number >= first && port.Number <= last {
 			return true
 		}
 	}
@@ -395,19 +405,22 @@ func (c container) publishes(port int) bool {
 
 func (f facts) port(port Port) doctor.Check {
 	check := doctor.Check{ID: PortID(port.Number), Name: fmt.Sprintf("Port %d", port.Number), Status: doctor.StatusPass, Message: "free"}
-	if f.tables == 0 {
+	if port.UDP {
+		check.ID, check.Name = check.ID+"_udp", check.Name+"/udp"
+	}
+	if !f.tables[port.network()] {
 		check.Status, check.Message = doctor.StatusSkip, "the open ports could not be read"
 		return check
 	}
 	busy := slices.DeleteFunc(slices.Clone(f.listeners), func(l listener) bool {
 		address := l.address.Addr()
-		return int(l.address.Port()) != port.Number || port.Loopback && !address.IsUnspecified() && address != netip.AddrFrom4([4]byte{127, 0, 0, 1})
+		return l.network != port.network() || int(l.address.Port()) != port.Number || port.Loopback && !address.IsUnspecified() && address != netip.AddrFrom4([4]byte{127, 0, 0, 1})
 	})
 	if len(busy) == 0 {
 		return check
 	}
 	for _, c := range f.containers {
-		if !c.publishes(port.Number) {
+		if !c.publishes(port) {
 			continue
 		}
 		if c.ours {

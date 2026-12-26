@@ -386,3 +386,18 @@ func TestQuotaResetTreatsAlreadyExistsAsSuccess(t *testing.T) {
 		t.Fatalf("expected quota state to be unblocked, got found=%v state=%+v", found, state)
 	}
 }
+
+// A profile can be turned on before the deploy that brings its inbound.
+func TestQuotaResetSkipsAnInboundThatDoesNotRun(t *testing.T) {
+	t.Parallel()
+
+	runtime := &testRuntime{addErr: errors.New("rpc error: code = Unknown desc = app/proxyman/command: failed to get handler: hysteria2 > handler not found: hysteria2")}
+	store, mux := newTestAgentMuxWithRuntime(t, runtime)
+	if err := store.ReplaceQuotaPolicies(t.Context(), []model.QuotaUserPolicy{{Email: "alice@global", UUID: "uuid-1", InboundTag: "hysteria2"}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.ReplaceUserPolicies(t.Context(), []model.UserPolicy{{Username: "alice", Email: "alice@global", UUID: "uuid-1", Enabled: true, InboundTag: "hysteria2"}}); err != nil {
+		t.Fatal(err)
+	}
+	assertAgentStatus(t, mux, http.MethodPost, "/quota/reset", `{"email":"alice@global"}`, http.StatusOK, `"ok":true`)
+}

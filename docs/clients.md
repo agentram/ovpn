@@ -1,6 +1,6 @@
 # VPN client guide (iOS, Android, Windows, macOS)
 
-This guide shows how to connect with the personal `vless://` link or QR code that your administrator gave you.
+This guide shows how to connect with the personal `vless://` or `hysteria2://` link or QR code that your administrator gave you.
 
 The project also has its own phone app. [Download XrayKeeper Tunnel for Android](https://github.com/agentram/xraykeeper-android/releases/latest/download/xraykeeper-tunnel-android.apk); the version for iOS is in development. It accepts the same links and QR codes, and setup codes that start with `OT1:`. The steps below are for apps from other projects.
 
@@ -62,7 +62,7 @@ Old versions import the link but do not connect. Update the app first if yours i
 
 Ask the administrator for:
 
-- your personal VPN link in `vless://...` format
+- your personal VPN link in `vless://...` or `hysteria2://...` format
 - a QR code for the same link for quick mobile import
 
 The administrator can instead provide a personal HTTPS subscription URL containing several nodes. Add it as a subscription and refresh it after the administrator updates the nodes. Open the URL in a browser to see whether access is on, the last day and the traffic left, and to add it to an app with one button. Treat this URL as a secret credential too. See [client subscriptions](subscriptions.md) for the operator workflow and tested scope.

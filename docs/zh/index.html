@@ -174,7 +174,7 @@
               </dl>
             </article>
           </div>
-          <p class="fine">各项服务通过 Docker Compose 运行在 <code>/opt/xraykeeper</code> 下。开放端口为 22 和 443；XHTTP 配置会增加自己的端口，TLS 配置申请证书时需要 80 端口。请设置密钥以加密数据库中的敏感字段，并保存<a href="doc.html?doc=workspace-copy.md">工作区副本</a>。<a href="doc.html?doc=security.md">安全模型</a></p>
+          <p class="fine">各项服务通过 Docker Compose 运行在 <code>/opt/xraykeeper</code> 下。开放端口为 22 和 443；部分配置会增加自己的端口，TLS 和 Hysteria2 申请证书时需要 80 端口。请设置密钥以加密数据库中的敏感字段，并保存<a href="doc.html?doc=workspace-copy.md">工作区副本</a>。<a href="doc.html?doc=security.md">安全模型</a></p>
         </div>
       </section>
 
@@ -211,6 +211,7 @@
               <p><a href="demo/#phones">试用手机应用</a></p>
               <p class="actions downloads" data-download="android" hidden></p>
               <p><a data-app="android" hidden>在 GitHub 上查看 XrayKeeper&nbsp;Tunnel Android 版</a></p>
+              <p><a data-app="ios" hidden>XrayKeeper&nbsp;Tunnel iPhone 版源代码</a></p>
             </article>
           </div>
         </div>
@@ -469,7 +470,7 @@
         <div class="wrap">
           <div class="section-head">
             <h2>连接配置</h2>
-            <p>默认使用 443 端口上的 REALITY。如果运营商封锁了它，就启用另一种配置：XHTTP 使用自己的端口，与 REALITY 并行运行；TLS 则取代 REALITY。</p>
+            <p>默认使用 443 端口上的 REALITY。如果运营商封锁或限速，就启用另一种配置：XHTTP 和 Hysteria2 可与 REALITY 并行运行；TLS 则取代 REALITY。</p>
           </div>
           <div class="profile-how">
             <pre class="term" tabindex="0" aria-label="终端：&#8203;启用另一种配置"><code><span class="cmd">xraykeeper server profile enable \
@@ -481,7 +482,10 @@
           </div>
           <ul class="profile-list">
             <li><h3>REALITY</h3><p class="profile-id"><code>vless-reality-tcp-vision</code> <span>443/tcp</span></p><p>VLESS over TCP，搭配 Vision。借用普通网站的 TLS 握手，支持的客户端最多。</p><p class="tested">已用 Xray、sing-box 和 Mihomo 测试</p></li>
+            <li><h3>XHTTP + REALITY</h3><p class="profile-id"><code>vless-xhttp-reality</code> <span>443/tcp</span></p><p>用许多短 HTTP/2 请求代替一条长连接。与 REALITY 共用端口和密钥，无需其他端口。</p><p class="tested">已用 Xray 和 Mihomo 测试</p></li>
             <li><h3>使用你自己域名的 TLS</h3><p class="profile-id"><code>vless-tcp-tls-selfsni-web</code> <span>443/tcp</span></p><p>为你的域名使用真实证书，其他访客看到的是普通网页。它会取代 443 端口上的 REALITY。</p><p class="tested">已用 Xray、sing-box 和 Mihomo 测试</p></li>
+            <li><h3>XHTTP + TLS</h3><p class="profile-id"><code>vless-xhttp-tls</code> <span>443/tcp</span></p><p>在你的域名的秘密路径上运行 XHTTP，与 TLS 配置并行。服务器地址被封锁时，可以经过 CDN。</p><p class="tested">已用 Xray 和 Mihomo 测试</p></li>
+            <li><h3>Hysteria2</h3><p class="profile-id"><code>hysteria2</code> <span>443/udp</span></p><p>使用你的域名证书的 QUIC，适合丢包或限制 TCP 速度的网络。可与任何其他配置并行运行。</p><p class="tested">已用 Xray、sing-box 和 Mihomo 测试</p></li>
             <li><h3>XHTTP，&#8203;加密</h3><p class="profile-id"><code>vless-xhttp-vlessenc</code> <span>13180/tcp</span></p><p>VLESS Encryption，采用 ML-KEM-768 和 X25519，这种密钥交换也能抵御量子计算机。</p><p class="tested">已用 Xray 测试；可用于 XrayKeeper&nbsp;Tunnel 和 Mihomo</p></li>
             <li><h3>XHTTP，&#8203;明文</h3><p class="profile-id"><code>vless-xhttp-plain</code> <span>13179/tcp</span></p><p>传输层不加密，&#8203;内容仅靠内部的 HTTPS 保护。困难网络中的最后手段。</p><p class="tested">已用 Xray 测试；其他客户端情况不一</p></li>
           </ul>
@@ -533,7 +537,7 @@
           <dl class="duties">
             <div><dt><b class="lamp" aria-hidden="true"></b>主机准备</dt><dd>Ansible playbook 用于准备 Debian 或 Ubuntu：Docker、仅限密钥的 SSH、ufw、fail2ban、系统自动安全更新、日志限制。默认不自动重启。<a href="https://github.com/agentram/xraykeeper/blob/main/README.ansible.md">Ansible 指南</a></dd></div>
             <div><dt><b class="lamp" aria-hidden="true"></b>配额</dt><dd>默认每个用户在每台服务器上任意 30 天内 300 GB，可改为其他数值。超限用户会被代理程序阻止。到了到期日，访问会自动关闭。</dd></div>
-            <div><dt><b class="lamp" aria-hidden="true"></b>检查</dt><dd><code>user probe</code> 通过用户的 REALITY 或 TLS 访问发送 HTTPS 请求，方式与客户端相同。自动检查会从你的电脑定期重复。<a href="doc.html?doc=probes.md">流量探测</a></dd></div>
+            <div><dt><b class="lamp" aria-hidden="true"></b>检查</dt><dd><code>user probe</code> 通过用户的访问发送 HTTPS 请求，方式与客户端相同，并比较服务器的各种配置：是否可用、延迟、速度。自动检查会从你的电脑定期重复。<a href="doc.html?doc=probes.md">流量探测</a></dd></div>
             <div><dt><b class="lamp" aria-hidden="true"></b>监控</dt><dd>Prometheus、Grafana 和 Alertmanager，告警发送到 Telegram。可选安装，不对公网开放，并针对 1 GB 内存的主机做了调整。<a href="doc.html?doc=monitoring.md">监控指南</a></dd></div>
             <div><dt><b class="lamp" aria-hidden="true"></b>备份</dt><dd><code>server backup</code> 把服务器备份到服务器本身和你的电脑。保留最近的备份、一周内每天一份，以及上次更新前的一份。<code>server restore</code> 可恢复其中一份。Desk 在更改服务器之前会先备份。</dd></div>
             <div><dt><b class="lamp" aria-hidden="true"></b>更新</dt><dd>大约每月发布一次新版本，包含最新的 Xray、容器镜像和库。开放端口上的安全问题会更早修复。<code>xraykeeper update</code> 显示哪些服务器版本落后。只有在你执行 <code>update apply</code> 或 <code>deploy</code> 时服务器才会改变：服务器逐台更新，更新失败时会恢复到备份。每次代码变更都经过 govulncheck、Trivy 和 gitleaks 扫描。<a href="https://github.com/agentram/xraykeeper/releases">版本发布</a></dd></div>
@@ -577,6 +581,9 @@
 curl -fL https://github.com/agentram/xraykeeper/releases/latest/download/xraykeeper-macos-arm64.tar.gz | tar -xz
 ./xraykeeper version</code></pre></div>
               <p>以上命令适用于 Apple 芯片的 Mac。其他电脑请通过按钮下载对应文件并解压。也可以<a href="doc.html?doc=upgrades.md#build-from-source">从源代码编译</a>。</p>
+              <p>使用 Homebrew 只需一条命令：</p>
+              <div class="copy"><pre tabindex="0"><code>brew install agentram/tap/xraykeeper</code></pre></div>
+              <p>另有<a href="https://github.com/agentram/homebrew-tap#windows">适用于 Windows 的 Scoop 软件包</a>以及<a href="https://github.com/agentram/xraykeeper/releases/latest">适用于 Linux 的 .deb 和 .rpm 文件</a>。</p>
             </li>
             <li>
               <h3>设置服务器</h3>

@@ -13,48 +13,78 @@ import (
 	"xraykeeper/internal/ssh"
 )
 
-func (a *App) checkVLESSEncryptionProfilePort(runner *ssh.Runner, cfg ssh.Config) doctor.Check {
-	cmd := strings.Join([]string{
+// profilePort is a port that the managed firewall does not open by itself.
+type profilePort struct {
+	label   string
+	number  int
+	network string // tcp or udp
+}
+
+// checkedProfilePorts lists the ports of the enabled profiles that doctor looks at.
+func checkedProfilePorts(srv model.Server) []profilePort {
+	var ports []profilePort
+	for _, name := range srv.NormalizedEnabledProfiles() {
+		profile, _ := model.LookupTransportProfile(name)
+		port := profilePort{label: profile.Label, number: srv.TransportProfilePort(name), network: profile.Network()}
+		switch {
+		case port.number == 443 && port.network == "tcp", name == model.TransportProfilePlainXHTTP:
+			continue
+		case name == model.TransportProfileVLESSEncXHTTP:
+			port.label = "VLESS Encryption"
+		}
+		ports = append(ports, port)
+	}
+	return ports
+}
+
+// portState asks the server whether something listens on a port and what the managed ufw does with it.
+func (a *App) portState(runner *ssh.Runner, cfg ssh.Config, port profilePort) (map[string]string, error) {
+	res, err := a.execRemote(runner, cfg, 15*time.Second, strings.Join([]string{
 		"set -u",
-		"if sudo -n ss -ltnH 2>/dev/null | grep -Eq '[:.]13180[[:space:]]'; then echo VLESSENC_LISTEN=1; else echo VLESSENC_LISTEN=0; fi",
-		"if ! command -v ufw >/dev/null 2>&1; then echo VLESSENC_UFW=unmanaged",
-		"elif sudo -n ufw status 2>/dev/null | head -n1 | grep -qi inactive; then echo VLESSENC_UFW=inactive",
-		"elif sudo -n ufw status 2>/dev/null | grep -Eq '^13180/tcp[[:space:]]+ALLOW'; then echo VLESSENC_UFW=allowed",
-		"else echo VLESSENC_UFW=blocked; fi",
-	}, "; ")
-	res, err := a.execRemote(runner, cfg, 15*time.Second, cmd)
+		fmt.Sprintf("if sudo -n ss -ln%sH 2>/dev/null | grep -Eq '[:.]%d[[:space:]]'; then echo PORT_LISTEN=1; else echo PORT_LISTEN=0; fi", port.network[:1], port.number),
+		"if ! command -v ufw >/dev/null 2>&1; then echo PORT_UFW=unmanaged",
+		"elif sudo -n ufw status 2>/dev/null | head -n1 | grep -qi inactive; then echo PORT_UFW=inactive",
+		fmt.Sprintf("elif sudo -n ufw status 2>/dev/null | grep -Eq '^%d(/%s)?[[:space:]]+ALLOW'; then echo PORT_UFW=allowed", port.number, port.network),
+		"else echo PORT_UFW=blocked; fi",
+	}, "; "))
+	return doctor.ParseKV(res.Stdout), err
+}
+
+func (a *App) checkProfilePort(runner *ssh.Runner, cfg ssh.Config, port profilePort) doctor.Check {
+	name, public := port.label+" profile port", fmt.Sprintf("%s/%d", strings.ToUpper(port.network), port.number)
+	variable := "xraykeeper_firewall_extra_" + port.network + "_ports"
+	kv, err := a.portState(runner, cfg, port)
 	if err != nil {
 		return doctor.Check{
-			Name:    "VLESS Encryption profile port",
+			Name:    name,
 			Status:  doctor.StatusWarn,
-			Message: "could not verify the experimental profile listener and firewall",
+			Message: "could not verify the listener and firewall of the profile",
 			Details: []string{err.Error()},
-			Hint:    "Verify TCP/13180 manually, add it to `xraykeeper_firewall_extra_tcp_ports`, then run Ansible and `xraykeeper deploy <server>`.",
+			Hint:    fmt.Sprintf("Verify %s manually, add it to `%s`, then run Ansible and `xraykeeper deploy <server>`.", public, variable),
 		}
 	}
 
-	kv := doctor.ParseKV(res.Stdout)
-	listening := kv["VLESSENC_LISTEN"] == "1"
-	ufwState := kvOr(kv, "VLESSENC_UFW", "unknown")
+	listening := kv["PORT_LISTEN"] == "1"
+	ufwState := kvOr(kv, "PORT_UFW", "unknown")
 	check := doctor.Check{
-		Name:    "VLESS Encryption profile port",
+		Name:    name,
 		Status:  doctor.StatusPass,
-		Message: "TCP/13180 is listening and is not blocked by managed UFW",
+		Message: public + " is listening and is not blocked by managed UFW",
 		Details: []string{
-			"listen=" + kvOr(kv, "VLESSENC_LISTEN", "0"),
+			"listen=" + kvOr(kv, "PORT_LISTEN", "0"),
 			"ufw=" + ufwState,
 		},
 	}
 	if !listening {
 		check.Status = doctor.StatusWarn
-		check.Message = "the enabled VLESS Encryption profile is not listening on TCP/13180"
+		check.Message = fmt.Sprintf("the enabled %s profile is not listening on %s", port.label, public)
 		check.Hint = "Run `xraykeeper deploy <server>` and inspect Xray config/logs before issuing client links."
 		return check
 	}
 	if ufwState == "blocked" || ufwState == "unknown" {
 		check.Status = doctor.StatusWarn
-		check.Message = "TCP/13180 is listening but managed UFW does not allow it"
-		check.Hint = "Add 13180 to `xraykeeper_firewall_extra_tcp_ports`, apply the Ansible security role, then rerun `xraykeeper doctor <server>`."
+		check.Message = public + " is listening but managed UFW does not allow it"
+		check.Hint = fmt.Sprintf("Add %d to `%s`, apply the Ansible security role, then rerun `xraykeeper doctor <server>`.", port.number, variable)
 	}
 	return check
 }

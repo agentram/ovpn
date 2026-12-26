@@ -6,7 +6,7 @@
 // downloads: files on GitHub Releases. A list that is empty shows nothing at all. Add an
 // entry only when the file exists. File names without a version keep working after a release.
 window.XRAYKEEPER_SITE = {
-  public: { desk: true, android: true, ios: false },
+  public: { desk: true, android: true, ios: true },
   links: {
     desk: "https://github.com/agentram/xraykeeper-desk",
     android: "https://github.com/agentram/xraykeeper-android",

@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -361,6 +360,35 @@ func TestReturnToABackupTakesRemovedPeopleOut(t *testing.T) {
 	}
 }
 
+// Without the configuration nobody knows the profiles of the backup, so people leave all of them.
+func TestReturnWithAnUnreadableConfigurationTakesPeopleOutOfEveryProfile(t *testing.T) {
+	f := newUpdateFixture(t).installed()
+	calls := f.restoredUsers(t, "")
+	next := f.exec
+	f.exec = func(host, cmd string) (string, bool) {
+		if host == f.main.Host && cmd == serverConfigCommand() {
+			return "{", true
+		}
+		return next(host, cmd)
+	}
+	f.broken[f.main.Host] = true
+	if out, err := f.run(t, "deploy", "main"); err == nil || !strings.Contains(err.Error(), "WARNING: people whom you removed or disabled") {
+		t.Fatalf("err = %v\n%s", err, out)
+	}
+	for _, u := range []model.User{goneUser, offUser} {
+		for _, profile := range model.SupportedTransportProfiles() {
+			if !slices.ContainsFunc(calls(), func(call string) bool {
+				return strings.Contains(call, "/runtime/user/remove") && strings.Contains(call, u.Email) && strings.Contains(call, `"`+profile.InboundTag+`"`)
+			}) {
+				t.Errorf("%s stays in %s", u.Username, profile.InboundTag)
+			}
+		}
+	}
+	if !called(calls(), "/users/sync", goneUser.Email) {
+		t.Error("the agent does not keep a removed user out after a restart of Xray")
+	}
+}
+
 func TestAccessThatCannotBeTakenAwayIsReported(t *testing.T) {
 	f := newUpdateFixture(t).installed()
 	calls := f.restoredUsers(t, goneUser.Email)
@@ -593,19 +621,23 @@ func TestDeskShowsTheReturnToTheBackup(t *testing.T) {
 	}
 }
 
-// A problem that comes only from the new profile must not hide that its service never works.
+// A problem that comes only from the new profile must not hide that its service never works. A certificate
+// that failed before the deploy must not take the deploy back.
 func TestCertificateOfANewProfileIsNotAKnownProblem(t *testing.T) {
-	for services, stays := range map[string]bool{
-		`[{"Service":"xray","State":"running"}]`:                                                false,
-		`[{"Service":"xray","State":"running"},{"Service":"xraykeeper-web","State":"running"}]`: true,
-	} {
-		a := &App{ctx: context.Background(), remoteExecHook: func(ssh.Config, time.Duration, string) (ssh.Result, error) {
-			return ssh.Result{Stdout: services}, nil
-		}}
+	clearSettingVariables(t)
+	for tag, stays := range map[string]bool{"vless-reality": false, "hysteria2": true, "vless-tcp-tls-selfsni-web": true} {
+		a := newTestAppWithNewXray(t)
+		srv := profilesSavedAfterDeploy(t, a, model.TransportProfileRealityTCPVision+","+model.TransportProfileHysteria2)
+		a.remoteExecHook = func(_ ssh.Config, _ time.Duration, cmd string) (ssh.Result, error) {
+			if cmd == serverConfigCommand() {
+				return ssh.Result{Stdout: `{"inbounds":[{"tag":"` + tag + `","settings":{"clients":[]}}]}` + "\n" + serverConfigEnd}, nil
+			}
+			return ssh.Result{Stdout: `[{"Service":"xray","State":"running"}]`}, nil
+		}
 		problems := map[string]string{certificateCheckName + ": no certificate": "text"}
-		a.dropNewDemands(model.Server{Name: "main", Host: "192.0.2.10"}, problems)
+		a.dropNewDemands(srv, problems)
 		if (len(problems) == 1) != stays {
-			t.Errorf("%s: %v", services, problems)
+			t.Errorf("%s: %v", tag, problems)
 		}
 	}
 }

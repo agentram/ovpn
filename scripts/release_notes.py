@@ -17,6 +17,12 @@ FILES = [
     ("Linux, ARM64", "xraykeeper-linux-arm64.tar.gz"),
     ("Windows, x86-64", "xraykeeper-windows-amd64.zip"),
 ]
+PACKAGES = [
+    ("Debian, Ubuntu, x86-64", "xraykeeper-linux-amd64.deb"),
+    ("Debian, Ubuntu, ARM64", "xraykeeper-linux-arm64.deb"),
+    ("Fedora, RHEL, x86-64", "xraykeeper-linux-amd64.rpm"),
+    ("Fedora, RHEL, ARM64", "xraykeeper-linux-arm64.rpm"),
+]
 
 
 def entry(changelog, version):
@@ -52,8 +58,8 @@ def notes(changelog, version, files=True):
     text += f"\n\n[Full changelog]({REPO}/blob/{version}/CHANGELOG.md)"
     if files:
         text += "\n\n## Download\n\n| Your computer | File |\n| --- | --- |\n"
-        text += "\n".join(f"| {system} | [{name}]({REPO}/releases/download/{version}/{name}) |" for system, name in FILES)
-        text += (f"\n\nUnpack the archive and run `xraykeeper version`. [Quick start]({REPO}#quick-start) · "
+        text += "\n".join(f"| {system} | [{name}]({REPO}/releases/download/{version}/{name}) |" for system, name in FILES + PACKAGES)
+        text += (f"\n\nUnpack the archive or install the package and run `xraykeeper version`. [Quick start]({REPO}#quick-start) · "
                  f"[Update your servers]({REPO}/blob/{version}/docs/upgrades.md). `checksums.txt` has the SHA-256 "
                  "of every file. The programs are not signed by Apple or Microsoft.")
     return absolute(text, version) + "\n"

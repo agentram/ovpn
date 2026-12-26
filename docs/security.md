@@ -9,6 +9,9 @@ Recommended host model:
 - Xray (`VLESS + REALITY`) on `443/tcp`
 - Optional XHTTP fallback profile on `13179/tcp`
 - Optional VLESS Encryption + XHTTP profile on `13180/tcp`
+- Optional XHTTP + REALITY profile on `443/tcp`, or on `8443/tcp` next to the TLS profile
+- Optional XHTTP + TLS profile on a secret path of the TLS profile; [a CDN in front](transports.md#through-a-cdn) can see user IDs and destinations
+- Optional Hysteria2 profile on `443/udp`, with the certificate of the domain
 - Optional self-SNI HTTPS camouflage profile on `443/tcp`, with a real certificate and an internal static fallback site
 - SSH control plane on `22/tcp`
 - Ansible for host baseline and hardening
@@ -20,7 +23,9 @@ Recommended host model:
 Public surface should stay minimal:
 
 - Xray transport port (`443/tcp`)
-- Optional HTTP challenge port (`80/tcp`) for the certificate of the TLS profile; something answers there only during a check
+- Optional HTTP challenge port (`80/tcp`) for the certificate of the TLS profile and Hysteria2; something answers there only during a check
+- Optional Hysteria2 port (`443/udp`) when that profile is enabled
+- Optional XHTTP + REALITY port (`8443/tcp`) when that profile is enabled next to the TLS profile
 - Optional XHTTP fallback port (`13179/tcp`) when that profile is enabled
 - Optional VLESS Encryption + XHTTP port (`13180/tcp`) when that profile is enabled
 - SSH (`22/tcp`)
@@ -271,7 +276,7 @@ Optional [subscription delivery](subscriptions.md) exposes prepared client bundl
 - Backups may contain secrets and must be treated as sensitive.
 - Deploy keeps `/opt/xraykeeper/.env` at `0600` for the deploying account, keeps Xray config at `root:<xray-gid> 0640`, and treats remote backups/snapshots as sensitive because they may contain runtime secrets.
 - Keep inventory secrets in `ansible-vault`.
-- Logs redact `vless://` links and common secret-like inline values (`password`, `token`, `private_key`), but avoid logging secrets intentionally.
+- Logs redact `vless://` and `hysteria2://` links and common secret-like inline values (`password`, `token`, `private_key`), but avoid logging secrets intentionally.
 
 ## Local workspace
 

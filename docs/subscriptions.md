@@ -4,7 +4,7 @@ A subscription groups a user's active server profiles behind one URL. Publish a 
 
 ## Managed subscriptions
 
-In Desk, open **Users** and select **Create and share** to create a VPN user and issue either a one-time setup code or a personal HTTPS link. The user scans it or enters it in XrayKeeper Tunnel. The same link works in clients that accept a Base64 list of VLESS links, and [opens a page](#page-for-people) in a browser. Subscriptions use the existing per-server traffic quotas.
+In Desk, open **Users** and select **Create and share** to create a VPN user and issue either a one-time setup code or a personal HTTPS link. The user scans it or enters it in XrayKeeper Tunnel. The same link works in clients that accept a Base64 list of links, and [opens a page](#page-for-people) in a browser. Subscriptions use the existing per-server traffic quotas.
 
 1. Choose where subscriptions are served. On a server with the [TLS profile](transports.md#tls-profile) and a domain, run `xraykeeper server delivery <server> --enable` and deploy it: the server then answers `/sub/`, `/activate` and `/device/` on its own HTTPS origin. Otherwise run the delivery service with access to the workspace's `delivery/bundles` and `delivery/invites` directories behind HTTPS.
 2. Opt in each public entrypoint with `xraykeeper server subscription <server>`, then deploy it. Pass `--publish=false` to remove a server from managed subscriptions. For HA, opt in to the proxy and any backends you intend to offer as separate direct connections.
@@ -46,7 +46,7 @@ address, the page asks to copy the address from the browser.
 
 | Add to the link | Answer |
 |---|---|
-| nothing, or `?format=base64` | the Base64 list of VLESS links |
+| nothing, or `?format=base64` | the Base64 list of links |
 | `?format=mihomo` | a complete Mihomo profile |
 | `?format=xray` | a list of complete Xray JSON configurations |
 | `?format=page` | the page for people |
@@ -60,6 +60,9 @@ address, the page asks to copy the address from the browser.
   directly and everything else through the VPN.
 - The Xray format leaves out `vless-xhttp-plain`, because Xray refuses the whole configuration with it. A link with
   no other profile answers `406`. The local ports are `10808` (SOCKS) and `10809` (HTTP).
+- XrayKeeper Tunnel for Android gets [Hysteria2](transports.md#hysteria2) from version 0.7.0. Earlier versions, the
+  iPhone app and every app that asks for `text/plain` get a list without it. While a delivery server runs a version before 2.3.0, all lists leave it out.
+- The Xray format contains Hysteria2 when the server offers it. It is tested with Xray 26.3.27 and later; an app with an Xray that does not know Hysteria2 cannot use this format.
 - An older delivery server ignores the parameter and sends the list.
 
 `make client-compatibility` sends traffic through both formats with the pinned Xray and with Mihomo 1.19.35.
@@ -111,9 +114,9 @@ for profile names:
 ```
 
 Issuing access or running `xraykeeper --data-dir <data-dir> subscription sync` applies
-the names to the VLESS labels after checking the node. Missing overrides use
-the default names `REALITY`, `TLS`, `Encrypted XHTTP` and `Plain XHTTP`.
-Subscriptions list profiles in that order, so plain XHTTP is the last fallback;
+the names to the labels after checking the node. Missing overrides use
+the default names `REALITY`, `TLS`, `Encrypted XHTTP`, `Plain XHTTP`, `XHTTP + REALITY`,
+`XHTTP + TLS` and `Hysteria2`. Subscriptions list profiles in that order, so an app that takes the first one keeps it when you turn on another;
 the server primary profile does not change the client order. To keep the names
 used before 1.16.0, set each profile name to its profile ID. If the file is invalid, the last published list is kept.
 Changing a label does not change the endpoint or profile identity. Clients
@@ -134,7 +137,7 @@ as it is.
 ./xraykeeper user subscription export --username alice --out ./alice-subscription.txt
 ```
 
-The default format is a Base64-encoded list of VLESS links, one primary profile per enabled server. Use `--server <server>` to select one node, `--all-profiles` to include all enabled profiles on the selected nodes, also `vless-xhttp-plain`, or `--format links` for plain text. A bundle supports up to 256 profiles. Missing, disabled, expired and locally quota-blocked users are excluded. Profiles retain their existing transport compatibility limits; including a profile does not add support to a client.
+The default format is a Base64-encoded list of links, one primary profile per enabled server. Use `--server <server>` to select one node, `--all-profiles` to include all enabled profiles on the selected nodes, also `vless-xhttp-plain`, or `--format links` for plain text. A bundle supports up to 256 profiles. Missing, disabled, expired and locally quota-blocked users are excluded. Profiles retain their existing transport compatibility limits; including a profile does not add support to a client.
 
 Files contain client credentials and are written atomically with mode `0600`. Static exports must be regenerated when access changes. No SSH connection or VPN user mutation is involved.
 
@@ -214,6 +217,21 @@ Revoking or rotating a subscription token stops future downloads. Already import
 ## Compatibility
 
 The Base64 link-list format is consumed by [v2rayN](https://github.com/2dust/v2rayN/blob/master/v2rayN/ServiceLib/Handler/SubscriptionHandler.cs) and documented by [Xray Checker](https://xray-checker.kutovoy.dev/configuration/subscription/). Add the URL as a subscription rather than as one VLESS node. The automated regression covers HTTPS delivery, Base64 decoding and native Xray traffic for REALITY/TCP and self-SNI TLS; import in individual GUI app versions still needs verification. Existing [transport compatibility limits](transports.md) apply, especially to experimental profiles. A link list alone does not choose a server; the [complete formats](#formats) do.
+
+## When the delivery server is lost
+
+People keep the profiles that their apps already have; only updates stop. To bring updates back under the
+same links, turn delivery off on the lost server with `xraykeeper server delivery <server> --disable --offline`,
+turn it on for another server with the TLS profile, point the domain to it and deploy. App activations
+copied by the last sync move along; a device that was activated later needs a new code.
+
+XrayKeeper does not write subscriptions for static hosting such as an object store or a pages service:
+
+- the files hold working access, and the address of each file is the secret link, so the hosting and its logs
+  would have both; the delivery service keeps only a hash of the link;
+- one file is one format, but a link here answers each app in its own format and shows a page in a browser;
+- most static hosting cannot send the headers with the traffic, the expiry date and the name;
+- the service leaves out expired access at the moment of a request, and a cache would go on sending it.
 
 ## Upgrading from account-based delivery
 

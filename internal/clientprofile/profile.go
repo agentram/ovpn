@@ -20,6 +20,10 @@ type Options struct {
 	LegacyReality bool
 }
 
+// BuiltInCheck reports whether the client inside XrayKeeper can check a profile. Its Xray refuses
+// plain XHTTP to a public address, as new apps do.
+func BuiltInCheck(profile string) bool { return profile != model.TransportProfilePlainXHTTP }
+
 func ValidateCheckUser(srv model.Server, user model.User) error {
 	if !srv.Enabled || !user.Enabled || model.IsExpiredAt(user.ExpiryDate, time.Now().UTC()) || user.QuotaBlocked {
 		return fmt.Errorf("client checks require an enabled server and an active user")
@@ -72,8 +76,8 @@ func Link(srv model.Server, u model.User, profile string, opts ...Options) (stri
 		return "", fmt.Errorf("profile %s is not enabled on server %s; enable and deploy it first with `xraykeeper server profile enable %s %s` and `xraykeeper deploy %s`, or choose an enabled profile from `xraykeeper server profile list %s`", profile, srv.Name, srv.Name, profile, srv.Name, srv.Name)
 	}
 	if options.LegacyReality {
-		if meta.Kind != "reality" {
-			return "", fmt.Errorf("--legacy-reality is only supported for REALITY profiles; profile %s does not use it", profile)
+		if profile != model.TransportProfileRealityTCPVision {
+			return "", fmt.Errorf("--legacy-reality is only supported for REALITY profiles with Vision; profile %s does not use it", profile)
 		}
 		if strings.TrimSpace(options.Fingerprint) != "" || strings.TrimSpace(options.SpiderX) != "" || options.NoSpiderX {
 			return "", fmt.Errorf("--legacy-reality already sets --fingerprint chrome and omits spiderX; do not combine it with --fingerprint, --spider-x, or --no-spider-x")
@@ -118,8 +122,14 @@ func Link(srv model.Server, u model.User, profile string, opts ...Options) (stri
 		return "", fmt.Errorf("--no-spider-x is only supported for REALITY profiles; profile %s does not use it", profile)
 	}
 	serverName := srv.RealityServerName
-	if meta.Kind == "tls-selfsni-web" {
+	switch meta.Kind {
+	case "tls-selfsni-web", "xhttp-tls":
 		serverName = address
+	case "hysteria2":
+		if srv.Domain == "" {
+			return "", fmt.Errorf("profile %s needs a domain on server %s", profile, srv.Name)
+		}
+		serverName = srv.Domain
 	}
 	encryption := ""
 	if profile == model.TransportProfileVLESSEncXHTTP {
@@ -134,7 +144,7 @@ func Link(srv model.Server, u model.User, profile string, opts ...Options) (stri
 	}
 	return xraycfg.BuildVLESSLink(xraycfg.LinkInput{
 		Address:     address,
-		Port:        meta.Port,
+		Port:        srv.TransportProfilePort(profile),
 		UUID:        u.UUID,
 		ServerName:  serverName,
 		Password:    srv.RealityPublicKey,
@@ -175,7 +185,7 @@ func UsesClientFingerprint(profile string) bool {
 	if !ok {
 		return false
 	}
-	return meta.Kind == "reality" || meta.Kind == "tls-selfsni-web"
+	return meta.Kind == "reality" || meta.Kind == "tls-selfsni-web" || meta.Kind == "xhttp-tls"
 }
 
 func NormalizeSpiderX(raw string) (string, error) {

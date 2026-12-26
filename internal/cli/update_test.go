@@ -52,7 +52,10 @@ printf '%s\n' "$*" >> '` + f.log + `'
 if [ -s '` + f.fail + `' ]; then case "$*" in *"$(cat '` + f.fail + `')"*) [ ! -e '` + f.fail + `.once' ] || rm '` + f.fail + `'; exit 1;; esac; fi
 case "$*" in
   *"flock -n"*) printf 'XRAYKEEPER_LOCKED\n'; cat >/dev/null; exit 0;;
-  */.config.json.*) cat > '` + f.log + `.config'; exit 0;;
+  */.config.json.*)
+    cat > '` + f.log + `.config'
+    for arg; do case "$arg" in root@*) cp '` + f.log + `.config' '` + f.log + `.config'."${arg#root@}";; esac; done
+    exit 0;;
 esac
 exit 0
 `
@@ -132,7 +135,7 @@ func (f *updateFixture) commands(t *testing.T, srv *model.Server, part string) i
 func (f *updateFixture) config() string {
 	raw, err := os.ReadFile(f.log + ".config")
 	if err != nil {
-		return `{"inbounds":[]}`
+		return `{"inbounds":[{"tag":"vless-reality","settings":{"clients":[]}}]}`
 	}
 	return string(raw)
 }

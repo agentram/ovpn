@@ -95,3 +95,14 @@ func TestDiagnosticOutputMasksEnvironmentTokensAndUserIdentities(t *testing.T) {
 		}
 	}
 }
+
+func TestReplaceSensitiveAttrRedactsHysteria2URLs(t *testing.T) {
+	t.Parallel()
+
+	for _, scheme := range []string{"hysteria2", "hy2"} {
+		got := replaceSensitiveAttr(nil, slog.String("message", "link "+scheme+"://uuid@example.com:443/?alpn=h3#alice")).Value.String()
+		if got != "link "+scheme+"://[REDACTED]" {
+			t.Fatalf("redacted text = %q", got)
+		}
+	}
+}
