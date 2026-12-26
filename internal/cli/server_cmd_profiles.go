@@ -3,7 +3,6 @@ package cli
 import (
 	"encoding/json"
 	"fmt"
-	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -39,9 +38,14 @@ func (a *App) newServerProfileListCmd() *cobra.Command {
 				enabled[p] = true
 			}
 			if a.internal {
+				facts, err := a.store.ProfileFacts(a.ctx, srv.ID)
+				if err != nil {
+					return err
+				}
 				payload := struct {
-					Profiles []serverProfileRow `json:"profiles"`
-				}{Profiles: serverProfileRows(*srv, enabled)}
+					Profiles []serverProfileRow    `json:"profiles"`
+					Options  []model.ProfileOption `json:"options"`
+				}{serverProfileRows(*srv, enabled), srv.ProfileOptions(facts)}
 				a.sharedData, err = json.Marshal(payload)
 				if err != nil {
 					return err
@@ -67,20 +71,16 @@ func (a *App) newServerProfileEnableCmd() *cobra.Command {
 			if profile == "" {
 				return unsupportedTransportProfileError(args[1])
 			}
+			if err := a.checkProfileChange(*srv, model.ProfileEnable, profile); err != nil {
+				return err
+			}
 			if profile == model.TransportProfileVLESSEncXHTTP {
 				if err := a.ensureVLESSEncryptionForServer(srv); err != nil {
 					return err
 				}
 			}
-			if profileConflictsOn443(srv.NormalizedEnabledProfiles(), profile) {
-				return fmt.Errorf("profile %s conflicts with an enabled 443/tcp profile on %s; use `xraykeeper server profile switch %s %s` to make it primary and replace the conflicting profile, then redeploy", profile, srv.Name, srv.Name, profile)
-			}
-			if err := needsTLSProfile(*srv, profile); err != nil {
-				return err
-			}
 			before := *srv
-			profiles := append(srv.NormalizedEnabledProfiles(), profile)
-			srv.EnabledProfiles = model.EnabledProfilesCSV(srv.NormalizedPrimaryProfile(), strings.Join(profiles, ","))
+			*srv = srv.WithProfileChange(model.ProfileEnable, profile)
 			if err := a.store.UpdateServer(a.ctx, srv); err != nil {
 				return err
 			}
@@ -109,32 +109,15 @@ func (a *App) newServerProfileDisableCmd() *cobra.Command {
 			if profile == "" {
 				return unsupportedTransportProfileError(args[1])
 			}
-			primary := srv.NormalizedPrimaryProfile()
-			if profile == primary {
-				return fmt.Errorf("cannot disable primary profile %s on %s; switch primary first with `xraykeeper server profile switch %s <other-profile>`, then redeploy", profile, srv.Name, srv.Name)
-			}
-			current := srv.NormalizedEnabledProfiles()
-			next := make([]string, 0, len(current))
-			removed := false
-			for _, item := range current {
-				if item == profile {
-					removed = true
-					continue
-				}
-				next = append(next, item)
-			}
-			if !removed {
+			if !srv.IsTransportProfileEnabled(profile) {
 				fmt.Fprintf(a.output(), "profile %s is already disabled on %s\n", profile, srv.Name)
 				return nil
 			}
-			if err := a.validateAttachedBackendProfiles(*srv, next); err != nil {
+			if err := a.checkProfileChange(*srv, model.ProfileDisable, profile); err != nil {
 				return err
 			}
-			if profile == model.TransportProfileTLSSelfSNIWeb && srv.IsTransportProfileEnabled(model.TransportProfileXHTTPTLS) {
-				return fmt.Errorf("profile %s works only next to %s; run `xraykeeper server profile disable %s %s` first", model.TransportProfileXHTTPTLS, profile, srv.Name, model.TransportProfileXHTTPTLS)
-			}
 			before := *srv
-			srv.EnabledProfiles = model.EnabledProfilesCSV(primary, strings.Join(next, ","))
+			*srv = srv.WithProfileChange(model.ProfileDisable, profile)
 			warning, _, err := a.deliveryWarning(before, *srv)
 			if err != nil {
 				return err
@@ -166,21 +149,16 @@ func (a *App) newServerProfileSwitchCmd() *cobra.Command {
 			if profile == "" {
 				return unsupportedTransportProfileError(args[1])
 			}
+			if err := a.checkProfileChange(*srv, model.ProfileMakeDefault, profile); err != nil {
+				return err
+			}
 			if profile == model.TransportProfileVLESSEncXHTTP {
 				if err := a.ensureVLESSEncryptionForServer(srv); err != nil {
 					return err
 				}
 			}
-			if err := needsTLSProfile(*srv, profile); err != nil {
-				return err
-			}
-			enabled := model.EnabledProfilesCSV(profile, strings.Join(removeConflicting443Profiles(srv.NormalizedEnabledProfiles(), profile), ","))
-			if err := a.validateAttachedBackendProfiles(*srv, strings.Split(enabled, ",")); err != nil {
-				return err
-			}
 			before := *srv
-			srv.PrimaryProfile = profile
-			srv.EnabledProfiles = enabled
+			*srv = srv.WithProfileChange(model.ProfileMakeDefault, profile)
 			warning, _, err := a.deliveryWarning(before, *srv)
 			if err != nil {
 				return err
@@ -273,42 +251,10 @@ func unsupportedTransportProfileError(raw string) error {
 	return fmt.Errorf("unsupported transport profile %q; supported profiles: %s", raw, model.SupportedTransportProfilesText())
 }
 
-// needsTLSProfile refuses XHTTP + TLS on a server where the TLS profile does not hold 443/tcp.
-func needsTLSProfile(srv model.Server, profile string) error {
-	if profile != model.TransportProfileXHTTPTLS || usesSelfSNIProfile(srv) {
-		return nil
+func (a *App) checkProfileChange(srv model.Server, change model.ProfileChange, profile string) error {
+	facts, err := a.store.ProfileFacts(a.ctx, srv.ID)
+	if err != nil {
+		return err
 	}
-	return fmt.Errorf("profile %s works only next to the TLS profile; run `xraykeeper server profile switch %s %s` first", profile, srv.Name, model.TransportProfileTLSSelfSNIWeb)
-}
-
-func profileConflictsOn443(enabled []string, profile string) bool {
-	for _, item := range enabled {
-		if isMutuallyExclusive443Profile(item) && isMutuallyExclusive443Profile(profile) && item != profile {
-			return true
-		}
-	}
-	return false
-}
-
-func removeConflicting443Profiles(enabled []string, profile string) []string {
-	out := make([]string, 0, len(enabled))
-	for _, item := range enabled {
-		if isMutuallyExclusive443Profile(item) && isMutuallyExclusive443Profile(profile) && item != profile {
-			continue
-		}
-		if item == model.TransportProfileXHTTPTLS && profile == model.TransportProfileRealityTCPVision {
-			continue
-		}
-		out = append(out, item)
-	}
-	return out
-}
-
-func isMutuallyExclusive443Profile(profile string) bool {
-	switch model.NormalizeTransportProfile(profile) {
-	case model.TransportProfileRealityTCPVision, model.TransportProfileTLSSelfSNIWeb:
-		return true
-	default:
-		return false
-	}
+	return srv.CheckProfileChange(change, profile, facts)
 }

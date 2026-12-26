@@ -20,6 +20,7 @@ import (
 type Spec struct {
 	Role                    string
 	ProxyPreset             string
+	XrayVersion             string
 	Domain                  string
 	RealityPrivateKey       string
 	RealityServerName       string
@@ -729,6 +730,9 @@ func ValidateSpec(spec Spec) error {
 	if includesProfile(spec.EnabledProfiles, model.TransportProfileHysteria2) {
 		if spec.Role == model.ServerRoleProxy {
 			return fmt.Errorf("%s is only supported on vpn servers", model.TransportProfileHysteria2)
+		}
+		if err := model.CheckHysteria2Xray(spec.XrayVersion, "<server>"); err != nil {
+			return err
 		}
 		if strings.TrimSpace(spec.Domain) == "" {
 			return fmt.Errorf("%s requires server domain for TLS SNI", model.TransportProfileHysteria2)

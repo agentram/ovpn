@@ -152,37 +152,6 @@ func (a *App) ensureVPNBackendsCompatible(backends []model.Server) error {
 	return ha.ValidatePool(backends)
 }
 
-func (a *App) validateAttachedBackendProfiles(srv model.Server, profiles []string) error {
-	if !srv.IsVPN() {
-		return nil
-	}
-	for _, profile := range profiles {
-		if profile == model.TransportProfileRealityTCPVision {
-			return nil
-		}
-	}
-	attached, err := a.store.BackendHasAttachedProxy(a.ctx, srv.ID)
-	if err != nil {
-		return fmt.Errorf("check proxy attachments for %s: %w", srv.Name, err)
-	}
-	if attached {
-		return fmt.Errorf("vpn backend %s is attached to a proxy and requires %s on 443/tcp; detach it before disabling or replacing that profile", srv.Name, model.TransportProfileRealityTCPVision)
-	}
-	// A detached backend still serves the entry until the entry is applied without it.
-	entries, err := a.store.BackendEntryServers(a.ctx, srv.ID)
-	if err != nil {
-		return fmt.Errorf("check proxy attachments for %s: %w", srv.Name, err)
-	}
-	if len(entries) == 0 {
-		return nil
-	}
-	entry, err := a.store.GetServerByID(a.ctx, entries[0])
-	if err != nil {
-		return fmt.Errorf("check proxy attachments for %s: %w", srv.Name, err)
-	}
-	return fmt.Errorf("HA entry %s still routes to vpn backend %s, which requires %s on 443/tcp; run `xraykeeper server ha-apply %s` first", entry.Name, srv.Name, model.TransportProfileRealityTCPVision, entry.Name)
-}
-
 func (a *App) buildProxyRelay(proxy model.Server) (*xraycfg.ProxyRelay, []model.Server, error) {
 	backends, err := a.attachedBackendServers(proxy)
 	if err != nil {

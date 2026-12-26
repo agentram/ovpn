@@ -115,4 +115,5 @@ type ServerDeployState struct {
 	Subscription string
 	Deploy       string
 	LastDeployAt string
+	Deployed     DeployedProfiles
 }

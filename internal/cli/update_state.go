@@ -176,12 +176,7 @@ func (a *App) deployedCore(serverID int64) (string, error) {
 	if err != nil || rev == nil {
 		return "", err
 	}
-	for _, field := range strings.Fields(rev.Description) {
-		if core, ok := strings.CutPrefix(field, "core="); ok {
-			return core, nil
-		}
-	}
-	return "", nil
+	return rev.Field("core"), nil
 }
 
 // localUpdateState checks what the workspace alone can tell. State is empty when the server

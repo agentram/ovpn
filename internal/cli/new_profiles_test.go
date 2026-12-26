@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"xraykeeper/internal/defaults"
 	"xraykeeper/internal/doctor"
 	"xraykeeper/internal/model"
 	"xraykeeper/internal/ssh"
@@ -22,8 +23,21 @@ func profileCommand(t *testing.T, app *App, args ...string) string {
 	return out.String()
 }
 
-func TestTurningOnANewProfileNamesItsPort(t *testing.T) {
+// useNewXray moves the server to an Xray that Hysteria2 accepts.
+func useNewXray(t *testing.T, app *App) {
+	t.Helper()
+	runServerCommand(t, app, "set-xray-version", "main", defaults.DefaultXrayVersion)
+}
+
+func newTestAppWithNewXray(t *testing.T) *App {
+	t.Helper()
 	app := newTestAppWithServer(t, false)
+	useNewXray(t, app)
+	return app
+}
+
+func TestTurningOnANewProfileNamesItsPort(t *testing.T) {
+	app := newTestAppWithNewXray(t)
 	if out := profileCommand(t, app, "enable", "main", "xhttp-reality"); strings.Contains(out, "firewall") || strings.Contains(out, "moves") {
 		t.Errorf("443/tcp is open already:\n%s", out)
 	}
@@ -57,14 +71,14 @@ func TestHysteria2IsRefusedOnAnEntryServer(t *testing.T) {
 	addServerBackendTestServer(t, app, "proxy-a", model.ServerRoleProxy, "proxy-pub", "")
 	cmd := app.serverCmd()
 	cmd.SetArgs([]string{"profile", "enable", "proxy-a", "hysteria2"})
-	if err := cmd.Execute(); err == nil || !strings.Contains(err.Error(), "only supported for vpn role") {
+	if err := cmd.Execute(); err == nil || !strings.Contains(err.Error(), "only supported on vpn servers") {
 		t.Fatalf("err = %v", err)
 	}
 	profileCommand(t, app, "enable", "proxy-a", "xhttp-reality")
 }
 
 func TestSetDomainIsRefusedWithHysteria2(t *testing.T) {
-	app := newTestAppWithServer(t, false)
+	app := newTestAppWithNewXray(t)
 	profileCommand(t, app, "enable", "main", "hysteria2")
 	cmd := app.serverCmd()
 	cmd.SetArgs([]string{"set-domain", "main", "other.example.org"})
@@ -77,6 +91,7 @@ func TestSetDomainIsRefusedWithHysteria2(t *testing.T) {
 // program that refuses a whole list with a Hysteria2 link.
 func TestSubscriptionsGetNewProfiles(t *testing.T) {
 	app := newTestAppWithLinkedUser(t)
+	useNewXray(t, app)
 	srv, err := app.store.GetServerByName(app.ctx, "main")
 	if err != nil {
 		t.Fatal(err)
@@ -183,7 +198,7 @@ func TestEnableSaysWhetherThePortIsOpen(t *testing.T) {
 		"PORT_UFW=inactive\n": "port 443/udp is open on the server",
 		"":                    "open 443/udp in the firewall",
 	} {
-		app := newTestAppWithServer(t, false)
+		app := newTestAppWithNewXray(t)
 		srv, err := app.store.GetServerByName(app.ctx, "main")
 		if err != nil {
 			t.Fatal(err)

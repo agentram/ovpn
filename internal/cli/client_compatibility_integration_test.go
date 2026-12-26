@@ -97,7 +97,7 @@ func TestClientCoreCompatibility(t *testing.T) {
 		t.Fatal(err)
 	}
 	serverContainer := network + "-server"
-	srv.Domain = "xraykeeper-validation.invalid"
+	srv.Domain, srv.XrayVersion = "xraykeeper-validation.invalid", defaults.DefaultXrayVersion
 	srv.RealityPrivateKey = base64.RawURLEncoding.EncodeToString(key.Bytes())
 	srv.RealityPublicKey = base64.RawURLEncoding.EncodeToString(key.PublicKey().Bytes())
 	srv.RealityServerName = "xraykeeper-validation.invalid"

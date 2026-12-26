@@ -770,6 +770,10 @@ func (d *deskControl) Apply(ctx context.Context, p operations.Plan, target opera
 	switch request.Action {
 	case "server.ha-apply", "server.init", "deploy", "restart", "server.restore":
 		if err := a.verifyServerOperation(); err != nil {
+			if request.Action != "restart" {
+				// The deploy recorded itself, but nobody knows whether the server runs it.
+				err = errors.Join(err, a.store.ClearDeploySettings(a.ctx, a.operationTarget))
+			}
 			return result, err
 		}
 	}

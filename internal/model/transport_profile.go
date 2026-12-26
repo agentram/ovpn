@@ -1,9 +1,12 @@
 package model
 
 import (
+	"fmt"
 	"slices"
 	"sort"
 	"strings"
+
+	"xraykeeper/internal/defaults"
 )
 
 const (
@@ -96,44 +99,70 @@ var transportProfiles = []TransportProfile{
 		Apps:        "XrayKeeper Tunnel, apps on Xray or Mihomo; not sing-box",
 	},
 	{
-		Name:        TransportProfileXHTTPReality,
-		Label:       "XHTTP + REALITY",
-		Kind:        "reality",
-		Status:      TransportProfileStatusFallback,
-		Port:        443,
-		InboundTag:  "vless-xhttp-reality",
-		Description: "When REALITY connects but is slow or breaks. Many short requests in place of one long connection; same keys, no domain.",
-		Apps:        "XrayKeeper Tunnel, apps on Xray or Mihomo; not sing-box",
+		Name:         TransportProfileXHTTPReality,
+		Label:        "XHTTP + REALITY",
+		Kind:         "reality",
+		Status:       TransportProfileStatusFallback,
+		Port:         443,
+		InboundTag:   "vless-xhttp-reality",
+		Description:  "When REALITY connects but is slow or breaks. Many short requests in place of one long connection; same keys, no domain.",
+		Apps:         "XrayKeeper Tunnel for Android from 0.7.0, apps on Xray or Mihomo; not sing-box",
+		NeedsRelease: NewProfilesRelease,
 	},
 	{
-		Name:        TransportProfileXHTTPTLS,
-		Label:       "XHTTP + TLS",
-		Kind:        "xhttp-tls",
-		Status:      TransportProfileStatusFallback,
-		Port:        443,
-		InboundTag:  "vless-xhttp-tls",
-		Description: "Next to the TLS profile, on the same port and domain. Many short requests to a secret path; can go through a CDN when the server cannot be reached.",
-		Apps:        "XrayKeeper Tunnel, apps on Xray or Mihomo; not sing-box",
+		Name:         TransportProfileXHTTPTLS,
+		Label:        "XHTTP + TLS",
+		Kind:         "xhttp-tls",
+		Status:       TransportProfileStatusFallback,
+		Port:         443,
+		InboundTag:   "vless-xhttp-tls",
+		Description:  "Next to the TLS profile, on the same port and domain. Many short requests to a secret path; can go through a CDN when the server cannot be reached.",
+		Apps:         "XrayKeeper Tunnel for Android from 0.7.0, apps on Xray or Mihomo; not sing-box",
+		NeedsRelease: NewProfilesRelease,
 	},
 	{
-		Name:        TransportProfileHysteria2,
-		Label:       "Hysteria2",
-		Kind:        "hysteria2",
-		Status:      TransportProfileStatusFallback,
-		Port:        443,
-		InboundTag:  "hysteria2",
-		Description: "When connections over TCP are slow or lose packets. Uses UDP and needs your domain with a certificate.",
-		Apps:        "apps on Xray, sing-box or Mihomo; not yet XrayKeeper Tunnel",
+		Name:         TransportProfileHysteria2,
+		Label:        "Hysteria2",
+		Kind:         "hysteria2",
+		Status:       TransportProfileStatusFallback,
+		Port:         443,
+		InboundTag:   "hysteria2",
+		Description:  "When connections over TCP are slow or lose packets. Uses UDP and needs your domain with a certificate.",
+		Apps:         "XrayKeeper Tunnel for Android from 0.7.0, apps on Xray, sing-box or Mihomo",
+		NeedsRelease: NewProfilesRelease,
 	},
 }
 
 // NewProfilesRelease is the first release that knows XHTTP + REALITY, XHTTP + TLS and Hysteria2.
 const NewProfilesRelease = "2.3.0"
 
+// hysteria2Xray is the first Xray that closes the open connections of a removed Hysteria2 user.
+const hysteria2Xray = "26.12.22"
+
+// CheckHysteria2Xray refuses Hysteria2 with an older Xray. A version of another form, such as latest,
+// was chosen by the operator.
+func CheckHysteria2Xray(version, server string) error {
+	if reason := hysteria2XrayReason(version, server); reason != nil {
+		return reason.err()
+	}
+	return nil
+}
+
+func hysteria2XrayReason(version, server string) *ProfileReason {
+	if order, ok := defaults.CompareVersions(version, hysteria2Xray); !ok || order >= 0 {
+		return nil
+	}
+	return &ProfileReason{Code: ReasonXrayTooOld, Blocks: true, Params: map[string]string{"needs": hysteria2Xray, "has": version},
+		Text: fmt.Sprintf("%s needs Xray %s or later, not %s: an older one keeps the open connections of people whom you remove", TransportProfileHysteria2, hysteria2Xray, version),
+		Next: fmt.Sprintf("`xraykeeper update apply %s` updates it", server)}
+}
+
 // UsesNewProfiles reports whether a program before NewProfilesRelease would drop a profile of the server.
 func (s Server) UsesNewProfiles() bool {
-	return s.IsTransportProfileEnabled(TransportProfileXHTTPReality) || s.IsTransportProfileEnabled(TransportProfileXHTTPTLS) ||
-		s.IsTransportProfileEnabled(TransportProfileHysteria2)
+	return slices.ContainsFunc(s.NormalizedEnabledProfiles(), func(name string) bool {
+		meta, _ := LookupTransportProfile(name)
+		return meta.NeedsRelease != ""
+	})
 }
 
 // xhttpRealityAltPort is used while the TLS profile holds 443/tcp.
@@ -173,7 +202,7 @@ func (s Server) UsesReality() bool {
 
 // UsesCertificate reports whether any enabled profile needs a certificate for the domain.
 func (s Server) UsesCertificate() bool {
-	return s.IsTransportProfileEnabled(TransportProfileTLSSelfSNIWeb) || s.IsTransportProfileEnabled(TransportProfileHysteria2)
+	return slices.ContainsFunc(s.NormalizedEnabledProfiles(), needsCertificate)
 }
 
 // clientProfileOrder is the order in which clients receive profiles: the main

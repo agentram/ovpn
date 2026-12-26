@@ -113,8 +113,13 @@ func (s Server) Validate() error {
 	if s.IsTransportProfileEnabled(TransportProfileXHTTPTLS) && !s.IsTransportProfileEnabled(TransportProfileTLSSelfSNIWeb) {
 		errs = append(errs, TransportProfileXHTTPTLS+" works only next to "+TransportProfileTLSSelfSNIWeb)
 	}
-	if s.IsTransportProfileEnabled(TransportProfileHysteria2) && role != ServerRoleVPN {
-		errs = append(errs, TransportProfileHysteria2+" is only supported for vpn role")
+	if s.IsTransportProfileEnabled(TransportProfileHysteria2) {
+		if role != ServerRoleVPN {
+			errs = append(errs, TransportProfileHysteria2+" is only supported for vpn role")
+		}
+		if err := CheckHysteria2Xray(s.XrayVersion, s.Name); err != nil {
+			errs = append(errs, err.Error())
+		}
 	}
 	if role == ServerRoleProxy {
 		if NormalizeProxyPreset(s.ProxyPreset) == "" {

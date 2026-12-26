@@ -1,6 +1,9 @@
 package model
 
-import "time"
+import (
+	"strings"
+	"time"
+)
 
 const (
 	ServerRoleVPN   = "vpn"
@@ -111,6 +114,16 @@ type DeployRevision struct {
 	AppliedAt   time.Time `json:"applied_at"`
 	Status      string    `json:"status"`
 	Description string    `json:"description"`
+}
+
+// Field returns a value of the description, which is a list of name=value.
+func (r DeployRevision) Field(name string) string {
+	for _, field := range strings.Fields(r.Description) {
+		if value, ok := strings.CutPrefix(field, name+"="); ok {
+			return value
+		}
+	}
+	return ""
 }
 
 type BackupRecord struct {
@@ -233,6 +246,8 @@ type TransportProfile struct {
 	Description string `json:"description"`
 	// Apps names the apps that can use the profile.
 	Apps string `json:"apps"`
+	// NeedsRelease is the first release that can open a workspace with this profile, if not all can.
+	NeedsRelease string `json:"needs_release,omitempty"`
 }
 
 type QuotaUserPolicy struct {

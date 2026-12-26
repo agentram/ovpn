@@ -10,6 +10,7 @@ import (
 
 	"xraykeeper/internal/app/dto"
 	"xraykeeper/internal/clientprofile"
+	"xraykeeper/internal/model"
 	"xraykeeper/internal/probe"
 	"xraykeeper/internal/store/local"
 )
@@ -118,7 +119,11 @@ func (s ReadService) Servers(ctx context.Context, cursor string, limit int) (dto
 		if e != nil {
 			return dto.ServerPage{}, &Error{Code: "WORKSPACE_UNAVAILABLE"}
 		}
-		result.Items = append(result.Items, dto.Server{Backends: backends, ProxyPreset: srv.ProxyPreset, ID: "node-" + strconv.FormatInt(srv.ID, 10), Name: srv.Name,
+		facts, e := st.ProfileFacts(ctx, srv.ID)
+		if e != nil {
+			return dto.ServerPage{}, &Error{Code: "WORKSPACE_UNAVAILABLE"}
+		}
+		result.Items = append(result.Items, dto.Server{Deployed: deployedProfiles(state.Deployed), ProfileOptions: srv.ProfileOptions(facts), Backends: backends, ProxyPreset: srv.ProxyPreset, ID: "node-" + strconv.FormatInt(srv.ID, 10), Name: srv.Name,
 			Role: srv.NormalizedRole(), Country: srv.Country, Enabled: srv.Enabled, PrimaryProfile: srv.NormalizedPrimaryProfile(),
 			Profiles: srv.NormalizedEnabledProfiles(), XrayVersion: srv.XrayVersion, Runtime: "not_checked",
 			HasDomain: state.HasDomain, Delivery: state.Delivery, Subscription: state.Subscription, Deploy: state.Deploy, LastDeployAt: state.LastDeployAt})
@@ -127,6 +132,15 @@ func (s ReadService) Servers(ctx context.Context, cursor string, limit int) (dto
 		result.NextCursor = result.Items[len(result.Items)-1].ID
 	}
 	return result, nil
+}
+
+func deployedProfiles(deployed model.DeployedProfiles) dto.DeployedProfiles {
+	view := dto.DeployedProfiles{Known: deployed.Known, PrimaryProfile: deployed.Primary, Profiles: []dto.DeployedProfile{}}
+	for _, name := range deployed.Enabled {
+		meta, _ := model.LookupTransportProfile(name)
+		view.Profiles = append(view.Profiles, dto.DeployedProfile{Name: name, Port: model.TransportProfilePort(deployed.Enabled, name), Network: meta.Network()})
+	}
+	return view
 }
 
 func (s ReadService) Check(ctx context.Context, request dto.CheckRequest) (dto.Check, error) {

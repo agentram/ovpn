@@ -16,6 +16,7 @@ import (
 	"xraykeeper/internal/deploy"
 	"xraykeeper/internal/model"
 	"xraykeeper/internal/progress"
+	"xraykeeper/internal/store/local"
 	"xraykeeper/internal/subscription"
 	"xraykeeper/internal/telegrambot"
 	"xraykeeper/internal/util"
@@ -157,10 +158,23 @@ func (a *App) deployServer(srv model.Server, bootstrap bool) (err error) {
 		return fmt.Errorf("upload bundle to %s for server %s: %w", srv.Host, srv.Name, err)
 	}
 	a.log().Info("applying staged bundle on remote host", "server", srv.Name, "host", srv.Host)
+	// From here until the deploy is recorded nobody knows what the server runs.
+	var record local.DeployRecord
+	if !a.dryRun {
+		if record, err = a.store.DeployRecord(a.ctx, srv.ID); err != nil {
+			return err
+		}
+		if err := a.store.ClearDeploySettings(a.ctx, srv.ID); err != nil {
+			return err
+		}
+	}
 	err = progress.Step(a.ctx, srv.Name, "start", func() error { return deploy.DeployRemote(a.ctx, runner, sshCfg) })
 	var applied *deploy.AppliedError
 	a.runtimeChanged = a.runtimeChanged || err == nil || errors.As(err, &applied)
 	if err != nil {
+		if !a.dryRun && applied == nil {
+			err = errors.Join(err, a.store.RestoreDeployRecord(a.ctx, srv.ID, record))
+		}
 		return fmt.Errorf("deploy remote stack on %s for server %s: %w", srv.Host, srv.Name, err)
 	}
 	if err := a.syncPolicies(srv); err != nil {
@@ -184,7 +198,7 @@ func (a *App) deployServer(srv model.Server, bootstrap bool) (err error) {
 		AppliedBy:   os.Getenv("USER"),
 		AppliedAt:   time.Now().UTC(),
 		Status:      "ok",
-		Description: deployRevisionDescription(version.Current(), version.Build(), diagnostics),
+		Description: deployRevisionDescription(version.Current(), version.Build(), diagnostics) + deployedProfilesText(srv),
 	}
 	if err := a.store.AddDeployRevision(a.ctx, rev); err != nil {
 		return err
@@ -281,6 +295,11 @@ func deployRevisionDescription(coreVersion string, build version.BuildInfo, diag
 		commit = "unknown"
 	}
 	return fmt.Sprintf("core=%s commit=%s modified=%t diagnostics=%s", strings.TrimSpace(coreVersion), commit, build.Modified, deployDiagnosticsMode(diagnostics))
+}
+
+// deployedProfilesText names the profiles of a deploy in its record.
+func deployedProfilesText(srv model.Server) string {
+	return fmt.Sprintf(" default=%s profiles=%s", srv.NormalizedPrimaryProfile(), srv.EnabledProfilesCSV())
 }
 
 // buildDeployInput assembles the deploy.Input for a server from local state and its settings.
