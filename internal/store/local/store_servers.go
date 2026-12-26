@@ -28,6 +28,9 @@ func normalizeServerForStorage(srv *model.Server) {
 
 // AddServer inserts a new server record and assigns its ID.
 func (s *Store) AddServer(ctx context.Context, srv *model.Server) error {
+	if err := s.markProfiles(ctx, srv); err != nil {
+		return err
+	}
 	return addServer(ctx, s.db, srv)
 }
 
@@ -90,6 +93,9 @@ func (s *Store) UpdateServer(ctx context.Context, srv *model.Server) error {
 	}
 	vlessServerDecryption, err := encryptSensitiveField(srv.VLESSServerDecryption)
 	if err != nil {
+		return err
+	}
+	if err := s.markProfiles(ctx, srv); err != nil {
 		return err
 	}
 	now := util.NowUTC().Format(time.RFC3339)

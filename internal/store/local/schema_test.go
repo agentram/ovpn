@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"xraykeeper/internal/model"
 	"xraykeeper/internal/version"
 )
 
@@ -22,7 +23,7 @@ func userVersion(t *testing.T, s *Store) int {
 }
 
 func TestSchemaReleaseIsAVersion(t *testing.T) {
-	for _, release := range []string{schemaRelease, movedSchemaRelease} {
+	for _, release := range []string{schemaRelease, movedSchemaRelease, profilesSchemaRelease} {
 		if err := version.Validate(release); err != nil {
 			t.Fatal(err)
 		}
@@ -152,5 +153,35 @@ func TestConcurrentFirstOpen(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(dir, "xraykeeper.db")); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestOnlyNewProfilesKeepOlderProgramsAway(t *testing.T) {
+	ctx := t.Context()
+	s, err := Open(ctx, filepath.Join(t.TempDir(), "data"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	srv := &model.Server{Name: "main", Role: model.ServerRoleVPN, Host: "192.0.2.10", Domain: "vpn.example.net", SSHUser: "root", SSHPort: 22,
+		RealityServerName: "www.example.com", RealityTarget: "www.example.com:443", RealityPrivateKey: "key", RealityPublicKey: "key", RealityShortIDs: "abcd",
+		XrayVersion: "26.12.22", PrimaryProfile: "tcp", EnabledProfiles: "tcp,plain-xhttp", Enabled: true}
+	if err := s.AddServer(ctx, srv); err != nil {
+		t.Fatal(err)
+	}
+	if got := userVersion(t, s); got != schemaVersion {
+		t.Fatalf("user_version %d without a new profile", got)
+	}
+	srv.EnabledProfiles = "tcp,xhttp-reality,hy2"
+	if err := s.UpdateServer(ctx, srv); err != nil {
+		t.Fatal(err)
+	}
+	var release string
+	if err := s.db.QueryRow(`SELECT value FROM workspace_meta WHERE key='min_release'`).Scan(&release); err != nil || release != "2.3.0" || userVersion(t, s) != profilesSchemaVersion {
+		t.Fatalf("user_version %d, release %q, %v", userVersion(t, s), release, err)
+	}
+	saved, err := s.GetServerByName(ctx, "main")
+	if err != nil || saved.EnabledProfiles != "vless-reality-tcp-vision,vless-xhttp-reality,hysteria2" {
+		t.Fatalf("saved %+v, %v", saved, err)
 	}
 }

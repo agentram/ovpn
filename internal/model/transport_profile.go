@@ -111,6 +111,14 @@ var transportProfiles = []TransportProfile{
 	},
 }
 
+// NewProfilesRelease is the first release that knows XHTTP + REALITY and Hysteria2.
+const NewProfilesRelease = "2.3.0"
+
+// UsesNewProfiles reports whether a program before NewProfilesRelease would drop a profile of the server.
+func (s Server) UsesNewProfiles() bool {
+	return s.IsTransportProfileEnabled(TransportProfileXHTTPReality) || s.IsTransportProfileEnabled(TransportProfileHysteria2)
+}
+
 // xhttpRealityAltPort is used while the TLS profile holds 443/tcp.
 const xhttpRealityAltPort = 8443
 
