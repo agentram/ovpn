@@ -75,6 +75,9 @@ func (a *App) newServerProfileEnableCmd() *cobra.Command {
 			if profileConflictsOn443(srv.NormalizedEnabledProfiles(), profile) {
 				return fmt.Errorf("profile %s conflicts with an enabled 443/tcp profile on %s; use `xraykeeper server profile switch %s %s` to make it primary and replace the conflicting profile, then redeploy", profile, srv.Name, srv.Name, profile)
 			}
+			if err := needsTLSProfile(*srv, profile); err != nil {
+				return err
+			}
 			before := *srv
 			profiles := append(srv.NormalizedEnabledProfiles(), profile)
 			srv.EnabledProfiles = model.EnabledProfilesCSV(srv.NormalizedPrimaryProfile(), strings.Join(profiles, ","))
@@ -127,6 +130,9 @@ func (a *App) newServerProfileDisableCmd() *cobra.Command {
 			if err := a.validateAttachedBackendProfiles(*srv, next); err != nil {
 				return err
 			}
+			if profile == model.TransportProfileTLSSelfSNIWeb && srv.IsTransportProfileEnabled(model.TransportProfileXHTTPTLS) {
+				return fmt.Errorf("profile %s works only next to %s; run `xraykeeper server profile disable %s %s` first", model.TransportProfileXHTTPTLS, profile, srv.Name, model.TransportProfileXHTTPTLS)
+			}
 			before := *srv
 			srv.EnabledProfiles = model.EnabledProfilesCSV(primary, strings.Join(next, ","))
 			warning, _, err := a.deliveryWarning(before, *srv)
@@ -165,6 +171,9 @@ func (a *App) newServerProfileSwitchCmd() *cobra.Command {
 					return err
 				}
 			}
+			if err := needsTLSProfile(*srv, profile); err != nil {
+				return err
+			}
 			enabled := model.EnabledProfilesCSV(profile, strings.Join(removeConflicting443Profiles(srv.NormalizedEnabledProfiles(), profile), ","))
 			if err := a.validateAttachedBackendProfiles(*srv, strings.Split(enabled, ",")); err != nil {
 				return err
@@ -182,6 +191,9 @@ func (a *App) newServerProfileSwitchCmd() *cobra.Command {
 			fmt.Fprintf(a.output(), "primary profile for %s: %s\n", srv.Name, profile)
 			a.printPlainXHTTPNote(*srv, profile)
 			a.printCertificateNote(*srv, profile)
+			if before.IsTransportProfileEnabled(model.TransportProfileXHTTPTLS) && !srv.IsTransportProfileEnabled(model.TransportProfileXHTTPTLS) {
+				fmt.Fprintf(a.output(), "note: %s is off too, because it works only next to the TLS profile\n", model.TransportProfileXHTTPTLS)
+			}
 			a.printPortNotes(before, *srv)
 			fmt.Fprintln(a.output(), "redeploy the server before using generated links if the profile was not already live")
 			a.printProfileDeliveryNote(before, *srv, profile)
@@ -261,6 +273,14 @@ func unsupportedTransportProfileError(raw string) error {
 	return fmt.Errorf("unsupported transport profile %q; supported profiles: %s", raw, model.SupportedTransportProfilesText())
 }
 
+// needsTLSProfile refuses XHTTP + TLS on a server where the TLS profile does not hold 443/tcp.
+func needsTLSProfile(srv model.Server, profile string) error {
+	if profile != model.TransportProfileXHTTPTLS || usesSelfSNIProfile(srv) {
+		return nil
+	}
+	return fmt.Errorf("profile %s works only next to the TLS profile; run `xraykeeper server profile switch %s %s` first", profile, srv.Name, model.TransportProfileTLSSelfSNIWeb)
+}
+
 func profileConflictsOn443(enabled []string, profile string) bool {
 	for _, item := range enabled {
 		if isMutuallyExclusive443Profile(item) && isMutuallyExclusive443Profile(profile) && item != profile {
@@ -274,6 +294,9 @@ func removeConflicting443Profiles(enabled []string, profile string) []string {
 	out := make([]string, 0, len(enabled))
 	for _, item := range enabled {
 		if isMutuallyExclusive443Profile(item) && isMutuallyExclusive443Profile(profile) && item != profile {
+			continue
+		}
+		if item == model.TransportProfileXHTTPTLS && profile == model.TransportProfileRealityTCPVision {
 			continue
 		}
 		out = append(out, item)

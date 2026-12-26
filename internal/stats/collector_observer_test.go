@@ -411,3 +411,27 @@ func TestCollectorCountsXHTTPBehindRealityOnce(t *testing.T) {
 		t.Fatalf("REALITY uplink = %d, want 120", up)
 	}
 }
+
+func TestCollectorCountsXHTTPBehindTLSOnce(t *testing.T) {
+	ctx := t.Context()
+	store, err := remote.Open(ctx, filepath.Join(t.TempDir(), "data"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	defer replaceXrayStatsClient(func(context.Context, string) (xrayStatsClient, error) {
+		return fakeXrayStatsClient{stats: map[string]int64{
+			"inbound>>>vless-tcp-tls-selfsni-web>>>traffic>>>uplink": 100,
+			"inbound>>>vless-xhttp-tls>>>traffic>>>uplink":           60,
+			"inbound>>>hysteria2>>>traffic>>>uplink":                 5,
+		}}, nil
+	})()
+	if err := (&Collector{Store: store, APIAddr: "fake"}).CollectOnce(ctx); err != nil {
+		t.Fatal(err)
+	}
+	for tag, want := range map[string]int64{"vless-tcp-tls-selfsni-web": 40, "vless-xhttp-tls": 60, "hysteria2": 5} {
+		if up, _ := inboundTotals(t, store, tag); up != want {
+			t.Errorf("%s = %d, want %d", tag, up, want)
+		}
+	}
+}

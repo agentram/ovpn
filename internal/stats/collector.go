@@ -218,10 +218,12 @@ func (c *Collector) consumeCounter(ctx context.Context, counterKey, email string
 	return delta, nil
 }
 
-const (
-	realityTag      = "vless-reality"
-	xhttpRealityTag = "vless-xhttp-reality"
-)
+// outerInbounds names the inbound on 443 that passes the traffic of another one on. Xray counts such
+// traffic on both.
+var outerInbounds = map[string]string{
+	"vless-xhttp-reality": "vless-reality",
+	"vless-xhttp-tls":     "vless-tcp-tls-selfsni-web",
+}
 
 // collectInbounds stores per-inbound traffic deltas, the source of per-profile usage.
 func (c *Collector) collectInbounds(ctx context.Context, api xrayStatsClient, now time.Time) error {
@@ -230,16 +232,14 @@ func (c *Collector) collectInbounds(ctx context.Context, api xrayStatsClient, no
 		return err
 	}
 	counters := xrayapi.ParseInboundCounters(statsMap)
-	// XHTTP + REALITY next to REALITY runs behind its inbound on 443, so Xray counts that traffic
-	// on both. It is read first and taken off the outer one.
+	// The inner inbounds are read first, and their traffic is taken off the outer ones.
 	tags := make([]string, 0, len(counters))
 	for tag := range counters {
-		if tag != xhttpRealityTag {
+		if outerInbounds[tag] != "" {
+			tags = append([]string{tag}, tags...)
+		} else {
 			tags = append(tags, tag)
 		}
-	}
-	if _, ok := counters[xhttpRealityTag]; ok {
-		tags = append([]string{xhttpRealityTag}, tags...)
 	}
 	inner := map[string]int64{}
 	for _, tag := range tags {
@@ -254,11 +254,10 @@ func (c *Collector) collectInbounds(ctx context.Context, api xrayStatsClient, no
 				return err
 			}
 			delta, _ := computeDelta(prev.Value, ok, direction.current)
-			switch tag {
-			case xhttpRealityTag:
-				inner[direction.name] = delta
-			case realityTag:
-				delta = max(0, delta-inner[direction.name])
+			if outer := outerInbounds[tag]; outer != "" {
+				inner[outer+direction.name] = delta
+			} else {
+				delta = max(0, delta-inner[tag+direction.name])
 			}
 			up, down := delta, int64(0)
 			if direction.name == "downlink" {

@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"xraykeeper/internal/model"
+	"xraykeeper/internal/xraycfg"
 )
 
 func TestInjectXrayProfilePortsOfNewProfiles(t *testing.T) {
@@ -16,6 +17,7 @@ func TestInjectXrayProfilePortsOfNewProfiles(t *testing.T) {
 	for _, tc := range []struct{ profiles, want string }{
 		{"tcp,xhttp-reality", ""},
 		{"tls,xhttp-reality", "      - \"8443:8443/tcp\"\n"},
+		{"tls,xhttp-tls", ""},
 		{"tcp,hy2", "      - \"443:443/udp\"\n"},
 		{"tls,xhttp-reality,hy2", "      - \"8443:8443/tcp\"\n      - \"443:443/udp\"\n"},
 	} {
@@ -51,5 +53,38 @@ func TestRenderBundleHysteria2WithoutTheWebPage(t *testing.T) {
 	}
 	if strings.Contains(compose, "container_name: xraykeeper-web") {
 		t.Error("the web service belongs to the TLS profile")
+	}
+}
+
+func TestWebServiceSortsXHTTPByPath(t *testing.T) {
+	t.Parallel()
+
+	render := func(profiles string) string {
+		t.Helper()
+		bundle, err := RenderBundle(Input{
+			Server: model.Server{ID: 1, Name: "main", Host: "192.0.2.10", Domain: "vpn.example.test", XrayVersion: "26.12.22",
+				RealityPrivateKey: "key", RealityPublicKey: "key", RealityShortIDs: "abcd", RealityServerName: "www.example.com", RealityTarget: "www.example.com:443",
+				PrimaryProfile: model.TransportProfileTLSSelfSNIWeb, EnabledProfiles: profiles},
+			SubscriptionDelivery: true,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer CleanupBundle(bundle)
+		raw, err := os.ReadFile(filepath.Join(bundle.Dir, "web", "nginx.conf"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(raw)
+	}
+	conf := render("tls,xhttp-tls")
+	for _, want := range []string{"listen 8081 proxy_protocol;", "http2 on;", "location ^~ " + xraycfg.XHTTPPath(model.TransportProfileXHTTPTLS, "key") + "/ {", "set $xray xray:8444;",
+		"X-Forwarded-For $proxy_protocol_addr;", "location ^~ /sub/", "location / {"} {
+		if strings.Count(conf, want) != 1 {
+			t.Errorf("%q is there %d times, want once", want, strings.Count(conf, want))
+		}
+	}
+	if conf = render("tls"); strings.Contains(conf, "8081") || strings.Contains(conf, "http2") || strings.Contains(conf, "grpc") {
+		t.Errorf("the page changed while XHTTP is off:\n%s", conf)
 	}
 }

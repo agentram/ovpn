@@ -256,3 +256,31 @@ func TestUserProbeComparesProfiles(t *testing.T) {
 		}
 	}
 }
+
+func TestXHTTPTLSFollowsTheTLSProfile(t *testing.T) {
+	app := newTestAppWithServer(t, false)
+	refused := func(want string, args ...string) {
+		t.Helper()
+		cmd := app.serverCmd()
+		cmd.SilenceErrors, cmd.SilenceUsage = true, true
+		cmd.SetArgs(append([]string{"profile"}, args...))
+		if err := cmd.Execute(); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%q: err = %v", args, err)
+		}
+	}
+	refused("switch main vless-tcp-tls-selfsni-web", "enable", "main", "xhttp-tls")
+	refused("switch main vless-tcp-tls-selfsni-web", "switch", "main", "xhttp-tls")
+	profileCommand(t, app, "switch", "main", "tls")
+	if out := profileCommand(t, app, "enable", "main", "xhttp-tls"); strings.Contains(out, "firewall") {
+		t.Errorf("443/tcp is open already:\n%s", out)
+	}
+	profileCommand(t, app, "switch", "main", "xhttp-tls")
+	refused("disable main vless-xhttp-tls", "disable", "main", "tls")
+	if out := profileCommand(t, app, "switch", "main", "tcp"); !strings.Contains(out, "vless-xhttp-tls is off too") {
+		t.Error(out)
+	}
+	srv, err := app.store.GetServerByName(app.ctx, "main")
+	if err != nil || srv.EnabledProfiles != model.TransportProfileRealityTCPVision {
+		t.Fatalf("%q, %v", srv.EnabledProfiles, err)
+	}
+}

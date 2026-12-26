@@ -22,6 +22,7 @@ func TestNormalizeTransportProfileAliases(t *testing.T) {
 		"xhttp-vlessenc": TransportProfileVLESSEncXHTTP,
 		"xhttp-reality":  TransportProfileXHTTPReality,
 		"reality-xhttp":  TransportProfileXHTTPReality,
+		"xhttp-tls":      TransportProfileXHTTPTLS,
 		"hy2":            TransportProfileHysteria2,
 		"unknown":        "",
 	}
@@ -68,6 +69,7 @@ func TestTransportProfilePort(t *testing.T) {
 		{"tls,xhttp-reality", "xhttp-reality", "tcp", 8443},
 		{"tls,xhttp-reality,hy2", "hy2", "udp", 443},
 		{"tls,xhttp-reality", "tls", "tcp", 443},
+		{"tls,xhttp-tls", "xhttp-tls", "tcp", 443},
 		{"tcp,vlessenc", "vlessenc", "tcp", 13180},
 	} {
 		srv := Server{PrimaryProfile: strings.Split(tc.enabled, ",")[0], EnabledProfiles: tc.enabled}
@@ -100,6 +102,7 @@ func TestClientOrderedProfilesPutPlainXHTTPLast(t *testing.T) {
 		TransportProfileVLESSEncXHTTP:    "Encrypted XHTTP",
 		TransportProfilePlainXHTTP:       "Plain XHTTP",
 		TransportProfileXHTTPReality:     "XHTTP + REALITY",
+		TransportProfileXHTTPTLS:         "XHTTP + TLS",
 		TransportProfileHysteria2:        "Hysteria2",
 	}
 	if !reflect.DeepEqual(labels, wantLabels) {

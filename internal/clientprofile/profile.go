@@ -123,7 +123,7 @@ func Link(srv model.Server, u model.User, profile string, opts ...Options) (stri
 	}
 	serverName := srv.RealityServerName
 	switch meta.Kind {
-	case "tls-selfsni-web":
+	case "tls-selfsni-web", "xhttp-tls":
 		serverName = address
 	case "hysteria2":
 		if srv.Domain == "" {
@@ -185,7 +185,7 @@ func UsesClientFingerprint(profile string) bool {
 	if !ok {
 		return false
 	}
-	return meta.Kind == "reality" || meta.Kind == "tls-selfsni-web"
+	return meta.Kind == "reality" || meta.Kind == "tls-selfsni-web" || meta.Kind == "xhttp-tls"
 }
 
 func NormalizeSpiderX(raw string) (string, error) {

@@ -110,7 +110,7 @@ func TestClientCoreCompatibility(t *testing.T) {
 		t.Fatal(err)
 	}
 	serverDir := t.TempDir()
-	configPath := filepath.Join(serverDir, "config.json")
+	configPath, webPath := filepath.Join(serverDir, "config.json"), filepath.Join(serverDir, "nginx.conf")
 	renderServer := func(version string, enabled bool) {
 		t.Helper()
 		cmd := app.serverCmd()
@@ -151,9 +151,12 @@ func TestClientCoreCompatibility(t *testing.T) {
 			t.Fatal(err)
 		}
 		writeCompatibilityFile(t, configPath, raw)
+		if web, err := os.ReadFile(filepath.Join(bundle.Dir, "web", "nginx.conf")); err == nil {
+			writeCompatibilityFile(t, webPath, web)
+		}
 	}
 	renderServer("default", true)
-	startCompatibilityContainer(t, serverContainer, network, []string{"--network-alias", srv.Domain, "--user", "0:0", "-p", "127.0.0.1::443", "-p", "127.0.0.1::443/udp", "-p", "127.0.0.1::8443", "-p", "127.0.0.1::13179", "-p", "127.0.0.1::13180", "-v", configPath + ":/etc/xray/config.json:ro", "-v", certDir + ":/etc/xray/certs:ro", images["xray"], "run", "-config", "/etc/xray/config.json"})
+	startCompatibilityContainer(t, serverContainer, network, []string{"--network-alias", srv.Domain, "--network-alias", "xray", "--user", "0:0", "-p", "127.0.0.1::443", "-p", "127.0.0.1::443/udp", "-p", "127.0.0.1::8443", "-p", "127.0.0.1::13179", "-p", "127.0.0.1::13180", "-v", configPath + ":/etc/xray/config.json:ro", "-v", certDir + ":/etc/xray/certs:ro", images["xray"], "run", "-config", "/etc/xray/config.json"})
 	// linkProfile selects a non-primary transport profile for the generated link.
 	linkProfile := ""
 	check := func(t *testing.T, core, fingerprint string, wantPass bool) {
@@ -398,6 +401,63 @@ func TestClientCoreCompatibility(t *testing.T) {
 	mustCompatibilityDocker(t, "restart", serverContainer)
 	checkNewProfiles("tls-self-sni/")
 
+	// XHTTP on the port of the TLS profile. The web service sorts the visitors, and the links of the TLS
+	// profile must work as before.
+	enableProfiles(model.TransportProfileXHTTPTLS)
+	renderServer("default", true)
+	startCompatibilityContainer(t, network+"-web", network, []string{"--network-alias", "xraykeeper-web", "--user", "0:0", "-v", webPath + ":/etc/nginx/conf.d/default.conf:ro", defaults.DefaultWebImage})
+	mustCompatibilityDocker(t, "restart", serverContainer)
+	for _, core := range []string{"xray", "sing-box", "mihomo", "native"} {
+		for _, fingerprint := range []string{"chrome", "firefox"} {
+			t.Run("tls-next-to-xhttp/"+core+"/"+fingerprint, func(t *testing.T) { check(t, core, fingerprint, true) })
+		}
+	}
+	linkProfile = model.TransportProfileXHTTPTLS
+	for _, core := range []string{"xray-link", "xray-profile", "mihomo-profile", "native"} {
+		t.Run(linkProfile+"/"+core, func(t *testing.T) { check(t, core, "", true) })
+	}
+	t.Run(linkProfile+"/client-address", func(t *testing.T) {
+		gateway := strings.TrimSpace(mustCompatibilityDocker(t, "network", "inspect", "--format", "{{range .IPAM.Config}}{{.Gateway}}{{end}}", network))
+		web := strings.TrimSpace(mustCompatibilityDocker(t, "inspect", "--format", "{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}", network+"-web"))
+		var seen []string
+		for _, line := range strings.Split(mustCompatibilityDocker(t, "logs", serverContainer), "\n") {
+			if strings.Contains(line, "["+linkProfile+" ") {
+				seen = append(seen, line)
+			}
+		}
+		if logs := strings.Join(seen, "\n"); !strings.Contains(logs, " from "+gateway+":0 accepted") || strings.Contains(logs, " from "+web+":") {
+			t.Fatalf("the server does not see the client (%s, web %s):\n%s", gateway, web, logs)
+		}
+	})
+	t.Run(linkProfile+"/visitors", func(t *testing.T) {
+		current, err := app.store.GetServerByName(app.ctx, "main")
+		if err != nil {
+			t.Fatal(err)
+		}
+		path := xraycfg.XHTTPPath(linkProfile, current.RealityPublicKey)
+		address := strings.TrimSpace(mustCompatibilityDocker(t, "port", serverContainer, "443/tcp"))
+		for _, http2 := range []bool{false, true} {
+			transport := &http.Transport{TLSClientConfig: &tls.Config{RootCAs: roots, ServerName: srv.Domain, MinVersion: tls.VersionTLS13}, ForceAttemptHTTP2: http2}
+			client := &http.Client{Transport: transport, Timeout: 5 * time.Second}
+			for target, page := range map[string]bool{"/": true, path[:len(path)-1]: true, "/any/page": true, path + "/": false} {
+				response, err := client.Get("https://" + address + target)
+				if err != nil {
+					t.Fatal(err)
+				}
+				body, _ := io.ReadAll(response.Body)
+				_ = response.Body.Close()
+				if got := response.StatusCode == http.StatusOK && strings.Contains(string(body), "<html"); got != page || (response.ProtoMajor == 2) != http2 {
+					t.Errorf("%s over %s: status %d, page %v", target, response.Proto, response.StatusCode, got)
+				}
+			}
+			transport.CloseIdleConnections()
+		}
+	})
+	renderServer("default", false)
+	mustCompatibilityDocker(t, "restart", serverContainer)
+	t.Run(linkProfile+"/disabled-user-refused", func(t *testing.T) { check(t, "xray-link", "", false) })
+	linkProfile = ""
+
 	// XHTTP profiles listen on their own ports next to the primary profile.
 	enableProfiles(model.TransportProfilePlainXHTTP)
 	clientEncryption, serverDecryption, err := parseVLESSEncryptionOutput([]byte(mustCompatibilityDocker(t, "run", "--rm", images["xray"], "vlessenc")))
@@ -565,9 +625,9 @@ func compatibilityClientConfig(t *testing.T, core, link string) ([]byte, []strin
 			"inbounds":  []any{map[string]any{"listen": "0.0.0.0", "port": 1080, "protocol": "socks", "settings": map[string]any{"auth": "noauth"}}},
 			"outbounds": cfg.Outbounds,
 		}
-		if u.Scheme == "hysteria2" {
+		if settings, ok := cfg.Outbounds[0]["streamSettings"].(map[string]any)["tlsSettings"].(map[string]any); ok {
 			// Xray does not read SSL_CERT_FILE, so the fixture certificate goes into the settings.
-			cfg.Outbounds[0]["streamSettings"].(map[string]any)["tlsSettings"].(map[string]any)["certificates"] = []any{map[string]any{"usage": "verify", "certificateFile": "/fixture-ca.pem"}}
+			settings["certificates"] = []any{map[string]any{"usage": "verify", "certificateFile": "/fixture-ca.pem"}}
 		}
 		command = []string{"run", "-config", "/config.json"}
 	case "xray":

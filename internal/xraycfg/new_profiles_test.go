@@ -101,13 +101,37 @@ func TestXHTTPRealityOfAnEntryGoesToThePool(t *testing.T) {
 }
 
 func TestXHTTPRealityPathIsStable(t *testing.T) {
-	path := XHTTPRealityPath("public")
-	if len(path) != 17 || path != XHTTPRealityPath(" public ") || path == XHTTPRealityPath("other") {
+	path := XHTTPPath(model.TransportProfileXHTTPReality, "public")
+	if len(path) != 17 || path != XHTTPPath(model.TransportProfileXHTTPReality, " public ") || path == XHTTPPath(model.TransportProfileXHTTPReality, "other") {
 		t.Fatalf("path = %q", path)
 	}
 	standard, urlSafe := strings.Repeat("+/+/", 10)+"+/8=", strings.Repeat("-_-_", 10)+"-_8"
-	if XHTTPRealityPath(standard) != XHTTPRealityPath(urlSafe) {
+	if XHTTPPath(model.TransportProfileXHTTPReality, standard) != XHTTPPath(model.TransportProfileXHTTPReality, urlSafe) {
 		t.Fatal("the spelling of the key changes the path")
+	}
+}
+
+func TestXHTTPTLSBehindTheTLSProfile(t *testing.T) {
+	got := renderInbounds(t, newProfilesSpec("tls", "xhttp-tls"))
+	outer := got["vless-tcp-tls-selfsni-web"]
+	if text := jsonText(t, outer); !strings.Contains(text, `"fallbacks":[{"dest":"xraykeeper-web:8081","xver":1}]`) || !strings.Contains(text, `"alpn":["h2","http/1.1"]`) {
+		t.Fatalf("outer inbound = %s", text)
+	}
+	inbound := got["vless-xhttp-tls"]
+	text := jsonText(t, inbound)
+	path := XHTTPPath(model.TransportProfileXHTTPTLS, "public")
+	if inbound["port"] != float64(XHTTPTLSPort) || !strings.Contains(text, path) || !strings.Contains(text, `"trustedXForwardedFor":["X-Forwarded-For"]`) || strings.Contains(text, "flow") {
+		t.Fatalf("inbound = %s", text)
+	}
+	if path == XHTTPPath(model.TransportProfileXHTTPReality, "public") {
+		t.Fatal("both XHTTP profiles have the same path")
+	}
+	alone := jsonText(t, renderInbounds(t, newProfilesSpec("tls"))["vless-tcp-tls-selfsni-web"])
+	if !strings.Contains(alone, `"fallbacks":[{"dest":"xraykeeper-web:8080"}]`) || !strings.Contains(alone, `"alpn":["http/1.1"]`) {
+		t.Fatalf("the TLS profile changed while XHTTP is off: %s", alone)
+	}
+	if _, err := RenderServerJSON(newProfilesSpec("tcp", "xhttp-tls")); err == nil || !strings.Contains(err.Error(), "works only next to") {
+		t.Fatalf("without the TLS profile: %v", err)
 	}
 }
 
@@ -145,7 +169,13 @@ func TestLinksOfNewProfiles(t *testing.T) {
 	in := LinkInput{Address: "vpn.example.net", UUID: "11111111-1111-1111-1111-111111111111", ServerName: "target.example.net", Password: "public", ShortID: "abcd", Label: "alice", SpiderX: "/a"}
 	in.Profile = model.TransportProfileXHTTPReality
 	want := "vless://11111111-1111-1111-1111-111111111111@vpn.example.net:443?security=reality&encryption=none&pbk=public&fp=firefox&type=xhttp&path=%2F" +
-		XHTTPRealityPath("public")[1:] + "&mode=auto&sni=target.example.net&sid=abcd&spx=%2Fa&support-x25519mlkem768=true#alice"
+		XHTTPPath(model.TransportProfileXHTTPReality, "public")[1:] + "&mode=auto&sni=target.example.net&sid=abcd&spx=%2Fa&support-x25519mlkem768=true#alice"
+	if got := BuildVLESSLink(in); got != want {
+		t.Fatalf("link = %s, want %s", got, want)
+	}
+	in.Profile, in.ServerName = model.TransportProfileXHTTPTLS, "vpn.example.net"
+	want = "vless://11111111-1111-1111-1111-111111111111@vpn.example.net:443?security=tls&encryption=none&fp=firefox&type=xhttp&path=%2F" +
+		XHTTPPath(model.TransportProfileXHTTPTLS, "public")[1:] + "&mode=auto&sni=vpn.example.net&alpn=h2#alice"
 	if got := BuildVLESSLink(in); got != want {
 		t.Fatalf("link = %s, want %s", got, want)
 	}

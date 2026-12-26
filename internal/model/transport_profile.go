@@ -106,6 +106,16 @@ var transportProfiles = []TransportProfile{
 		Apps:        "XrayKeeper Tunnel, apps on Xray or Mihomo; not sing-box",
 	},
 	{
+		Name:        TransportProfileXHTTPTLS,
+		Label:       "XHTTP + TLS",
+		Kind:        "xhttp-tls",
+		Status:      TransportProfileStatusFallback,
+		Port:        443,
+		InboundTag:  "vless-xhttp-tls",
+		Description: "Next to the TLS profile, on the same port and domain. Many short requests to a secret path; can go through a CDN when the server cannot be reached.",
+		Apps:        "XrayKeeper Tunnel, apps on Xray or Mihomo; not sing-box",
+	},
+	{
 		Name:        TransportProfileHysteria2,
 		Label:       "Hysteria2",
 		Kind:        "hysteria2",
@@ -117,12 +127,13 @@ var transportProfiles = []TransportProfile{
 	},
 }
 
-// NewProfilesRelease is the first release that knows XHTTP + REALITY and Hysteria2.
+// NewProfilesRelease is the first release that knows XHTTP + REALITY, XHTTP + TLS and Hysteria2.
 const NewProfilesRelease = "2.3.0"
 
 // UsesNewProfiles reports whether a program before NewProfilesRelease would drop a profile of the server.
 func (s Server) UsesNewProfiles() bool {
-	return s.IsTransportProfileEnabled(TransportProfileXHTTPReality) || s.IsTransportProfileEnabled(TransportProfileHysteria2)
+	return s.IsTransportProfileEnabled(TransportProfileXHTTPReality) || s.IsTransportProfileEnabled(TransportProfileXHTTPTLS) ||
+		s.IsTransportProfileEnabled(TransportProfileHysteria2)
 }
 
 // xhttpRealityAltPort is used while the TLS profile holds 443/tcp.
@@ -174,6 +185,7 @@ var clientProfileOrder = []string{
 	TransportProfileVLESSEncXHTTP,
 	TransportProfilePlainXHTTP,
 	TransportProfileXHTTPReality,
+	TransportProfileXHTTPTLS,
 	TransportProfileHysteria2,
 }
 
@@ -237,6 +249,8 @@ func NormalizeTransportProfile(name string) string {
 		return TransportProfileVLESSEncXHTTP
 	case "xhttp-reality", "reality-xhttp", TransportProfileXHTTPReality:
 		return TransportProfileXHTTPReality
+	case "xhttp-tls", "tls-xhttp", TransportProfileXHTTPTLS:
+		return TransportProfileXHTTPTLS
 	case "hy2", TransportProfileHysteria2:
 		return TransportProfileHysteria2
 	default:

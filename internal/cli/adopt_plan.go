@@ -322,6 +322,9 @@ func (p *adoptPlan) readKeys(config adoptedConfig, link linkSettings) error {
 		srv.RealityServerName = cmp.Or(link.ServerName, defaults.DefaultRealityServerName)
 		srv.RealityTarget = defaults.DefaultRealityTarget
 		p.newReality, p.placeholder = true, true
+		if srv.IsTransportProfileEnabled(model.TransportProfileXHTTPTLS) {
+			p.lost = append(p.lost, "links for "+model.TransportProfileXHTTPTLS+": their secret path comes from the lost REALITY key. After a deploy people need new ones")
+		}
 		p.lost = append(p.lost, "the REALITY key: this server does not use REALITY. It gets the key of this workspace, or a new one until you adopt a server that has the key")
 	}
 	return nil

@@ -207,6 +207,33 @@ func injectTLSSelfSNIWeb(composeTpl []byte, profiles []string) []byte {
 	return []byte(text)
 }
 
+// xhttpLocation passes XHTTP on to Xray. The name of Xray is resolved for each request, so that the web
+// service starts without it. The time limits are long because a quiet connection must stay open, and
+// the path is a secret, so errors are not logged.
+const xhttpLocation = `  location ^~ %s/ {
+    resolver 127.0.0.11 valid=10s;
+    set $xray xray:%d;
+    grpc_pass grpc://$xray;
+    grpc_set_header Host $host;
+    grpc_set_header X-Forwarded-For $proxy_protocol_addr;
+    grpc_read_timeout 1h;
+    grpc_send_timeout 1h;
+    send_timeout 1h;
+    client_body_timeout 1h;
+    client_body_buffer_size 256k;
+    client_max_body_size 0;
+    error_log /dev/null emerg;
+  }
+
+`
+
+// withXHTTP lets the web service sort the visitors of the TLS profile: XHTTP on the secret path, the
+// ordinary page on all others.
+func withXHTTP(nginx []byte, path string) []byte {
+	text := strings.Replace(string(nginx), "  listen 8080;\n", "  listen 8080;\n  listen 8081 proxy_protocol;\n  http2 on;\n", 1)
+	return []byte(strings.Replace(text, "  location / {", fmt.Sprintf(xhttpLocation, path, xraycfg.XHTTPTLSPort)+"  location / {", 1))
+}
+
 type Bundle struct {
 	Dir       string
 	ConfigRaw []byte
@@ -370,6 +397,9 @@ func RenderBundle(in Input) (*Bundle, error) {
 		nginxCfg, err := AssetFS.ReadFile("templates/web/nginx.conf")
 		if err != nil {
 			return nil, err
+		}
+		if in.Server.IsTransportProfileEnabled(model.TransportProfileXHTTPTLS) {
+			nginxCfg = withXHTTP(nginxCfg, xraycfg.XHTTPPath(model.TransportProfileXHTTPTLS, in.Server.RealityPublicKey))
 		}
 		if delivery {
 			nginxCfg = withDeliveryLocations(nginxCfg)

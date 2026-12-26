@@ -13,6 +13,7 @@ const (
 	TransportProfileTLSSelfSNIWeb    = "vless-tcp-tls-selfsni-web"
 	TransportProfileVLESSEncXHTTP    = "vless-xhttp-vlessenc"
 	TransportProfileXHTTPReality     = "vless-xhttp-reality"
+	TransportProfileXHTTPTLS         = "vless-xhttp-tls"
 	TransportProfileHysteria2        = "hysteria2"
 )
 

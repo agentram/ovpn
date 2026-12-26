@@ -110,6 +110,9 @@ func (s Server) Validate() error {
 			errs = append(errs, TransportProfileVLESSEncXHTTP+" requires generated VLESS encryption values")
 		}
 	}
+	if s.IsTransportProfileEnabled(TransportProfileXHTTPTLS) && !s.IsTransportProfileEnabled(TransportProfileTLSSelfSNIWeb) {
+		errs = append(errs, TransportProfileXHTTPTLS+" works only next to "+TransportProfileTLSSelfSNIWeb)
+	}
 	if s.IsTransportProfileEnabled(TransportProfileHysteria2) && role != ServerRoleVPN {
 		errs = append(errs, TransportProfileHysteria2+" is only supported for vpn role")
 	}

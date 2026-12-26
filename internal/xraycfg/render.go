@@ -88,6 +88,11 @@ const (
 	DefaultTLSSelfSNICertFile     = "/etc/xray/certs/fullchain.pem"
 	DefaultTLSSelfSNIKeyFile      = "/etc/xray/certs/privkey.pem"
 	DefaultTLSSelfSNIFallbackDest = "xraykeeper-web:8080"
+
+	// XHTTPTLSFallbackDest is the port of the web service that takes the PROXY protocol.
+	XHTTPTLSFallbackDest = "xraykeeper-web:8081"
+	// XHTTPTLSPort is where the web service finds XHTTP inside the network of the containers.
+	XHTTPTLSPort = 8444
 )
 
 var defaultThreatDNSServers = []string{"9.9.9.9", "149.112.112.112"}
@@ -369,19 +374,30 @@ func buildProfileInbounds(spec Spec, realitySettings map[string]any) []any {
 				"decryption": spec.VLESSServerDecryption,
 			}))
 		case model.TransportProfileTLSSelfSNIWeb:
+			alpn, fallback := []string{"http/1.1"}, map[string]any{"dest": spec.TLSSelfSNIFallbackDest}
+			if includesProfile(spec.EnabledProfiles, model.TransportProfileXHTTPTLS) {
+				// The web service sorts the requests by path, and needs HTTP/2 and the client address for it.
+				alpn, fallback = []string{"h2", "http/1.1"}, map[string]any{"dest": XHTTPTLSFallbackDest, "xver": 1}
+			}
 			out = append(out, vlessInboundWithSettings("vless-tcp-tls-selfsni-web", 443, visionUsers, map[string]any{
 				"network":     "tcp",
 				"security":    "tls",
-				"tlsSettings": tlsSettings(spec, "http/1.1"),
+				"tlsSettings": tlsSettings(spec, alpn...),
 			}, map[string]any{
-				"fallbacks": []any{
-					map[string]any{"dest": spec.TLSSelfSNIFallbackDest},
-				},
+				"fallbacks": []any{fallback},
+			}))
+		case model.TransportProfileXHTTPTLS:
+			// Only the web service reaches this port: compose does not publish it.
+			out = append(out, vlessInbound("vless-xhttp-tls", XHTTPTLSPort, plainUsers, map[string]any{
+				"network":       "xhttp",
+				"security":      "none",
+				"xhttpSettings": map[string]any{"path": XHTTPPath(profile, spec.RealityPublicKey), "mode": "auto"},
+				"sockopt":       map[string]any{"trustedXForwardedFor": []string{"X-Forwarded-For"}},
 			}))
 		case model.TransportProfileXHTTPReality:
 			stream := map[string]any{
 				"network":       "xhttp",
-				"xhttpSettings": map[string]any{"path": XHTTPRealityPath(spec.RealityPublicKey), "mode": "auto"},
+				"xhttpSettings": map[string]any{"path": XHTTPPath(profile, spec.RealityPublicKey), "mode": "auto"},
 			}
 			inbound := vlessInbound("vless-xhttp-reality", model.TransportProfilePort(spec.EnabledProfiles, profile), plainUsers, stream)
 			if behindVision {
@@ -406,16 +422,16 @@ func buildProfileInbounds(spec Spec, realitySettings map[string]any) []any {
 // inside the Xray container.
 const xhttpRealitySocket = "@xraykeeper-xhttp"
 
-// XHTTPRealityPath returns the XHTTP path of a server. It comes from the public REALITY key, which
-// every client has, so the path needs no storage and tells nothing new.
-func XHTTPRealityPath(realityPublicKey string) string {
-	sum := sha256.Sum256([]byte("xhttp-reality\x00" + NormalizeRealityKey(realityPublicKey)))
+// XHTTPPath returns the secret XHTTP path of a profile on a server. It comes from the public REALITY
+// key, which only people with a link have and every server has, so the path needs no storage.
+func XHTTPPath(profile, realityPublicKey string) string {
+	sum := sha256.Sum256([]byte(profile + "\x00" + NormalizeRealityKey(realityPublicKey)))
 	return "/" + hex.EncodeToString(sum[:8])
 }
 
-func tlsSettings(spec Spec, alpn string) map[string]any {
+func tlsSettings(spec Spec, alpn ...string) map[string]any {
 	return map[string]any{
-		"alpn": []string{alpn},
+		"alpn": alpn,
 		"certificates": []any{
 			map[string]any{
 				"certificateFile": spec.TLSSelfSNICertFile,
@@ -702,8 +718,13 @@ func ValidateSpec(spec Spec) error {
 			return fmt.Errorf("%s requires a valid ML-KEM-768 native server decryption value; enable the profile with `xraykeeper server profile enable <server> %s`", model.TransportProfileVLESSEncXHTTP, model.TransportProfileVLESSEncXHTTP)
 		}
 	}
-	if includesProfile(spec.EnabledProfiles, model.TransportProfileXHTTPReality) && strings.TrimSpace(spec.RealityPublicKey) == "" {
-		return fmt.Errorf("%s requires the REALITY public key", model.TransportProfileXHTTPReality)
+	for _, profile := range []string{model.TransportProfileXHTTPReality, model.TransportProfileXHTTPTLS} {
+		if includesProfile(spec.EnabledProfiles, profile) && strings.TrimSpace(spec.RealityPublicKey) == "" {
+			return fmt.Errorf("%s requires the REALITY public key", profile)
+		}
+	}
+	if includesProfile(spec.EnabledProfiles, model.TransportProfileXHTTPTLS) && !includesProfile(spec.EnabledProfiles, model.TransportProfileTLSSelfSNIWeb) {
+		return fmt.Errorf("%s works only next to %s", model.TransportProfileXHTTPTLS, model.TransportProfileTLSSelfSNIWeb)
 	}
 	if includesProfile(spec.EnabledProfiles, model.TransportProfileHysteria2) {
 		if spec.Role == model.ServerRoleProxy {
@@ -861,6 +882,16 @@ func BuildVLESSLink(in LinkInput) string {
 			url.QueryEscape("http/1.1"),
 			urlEscapeLabel(label),
 		)
+	case model.TransportProfileXHTTPTLS:
+		return fmt.Sprintf(
+			"vless://%s@%s?security=tls&encryption=none&fp=%s&type=xhttp&path=%s&mode=auto&sni=%s&alpn=h2#%s",
+			in.UUID,
+			endpoint,
+			fingerprint,
+			url.QueryEscape(XHTTPPath(profile, in.Password)),
+			in.ServerName,
+			urlEscapeLabel(label),
+		)
 	case model.TransportProfileVLESSEncXHTTP:
 		return fmt.Sprintf(
 			"vless://%s@%s?security=none&encryption=%s&type=xhttp&path=%s&mode=auto&flow=%s#%s",
@@ -882,7 +913,7 @@ func BuildVLESSLink(in LinkInput) string {
 	}
 	transport := "type=tcp&flow=" + in.Flow
 	if profile == model.TransportProfileXHTTPReality {
-		transport = "type=xhttp&path=" + url.QueryEscape(XHTTPRealityPath(in.Password)) + "&mode=auto"
+		transport = "type=xhttp&path=" + url.QueryEscape(XHTTPPath(profile, in.Password)) + "&mode=auto"
 	}
 	return fmt.Sprintf(
 		"vless://%s@%s?security=reality&encryption=none&pbk=%s&fp=%s&%s&sni=%s&sid=%s%s&support-x25519mlkem768=true#%s",
