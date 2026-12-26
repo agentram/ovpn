@@ -1,9 +1,7 @@
 package cli
 
 import (
-	"errors"
 	"fmt"
-	"os"
 	"strconv"
 	"strings"
 
@@ -12,19 +10,23 @@ import (
 	"xraykeeper/internal/xraycfg"
 )
 
-// buildXraySpec assembles the xraycfg.Spec for a server from its record, users, and environment overrides.
+// buildXraySpec assembles the xraycfg.Spec for a server from its record, users and settings.
 func (a *App) buildXraySpec(srv model.Server, users []model.User) (xraycfg.Spec, error) {
-	fallbackUpload, fallbackDownload, err := a.realityFallbackRateLimits()
+	settings, err := a.settingsOf(srv)
 	if err != nil {
 		return xraycfg.Spec{}, err
 	}
-	securityProfile, err := parseSecurityProfileFromEnv()
+	fallbackUpload, fallbackDownload, err := settings.fallbackRateLimits()
+	if err != nil {
+		return xraycfg.Spec{}, err
+	}
+	securityProfile, err := settings.securityProfile()
 	if err != nil {
 		return xraycfg.Spec{}, err
 	}
 	var threatDNSServers []string
 	if securityProfile == xraycfg.SecurityProfileMinimal {
-		threatDNSServers, err = parseThreatDNSServersFromEnv()
+		threatDNSServers, err = settings.threatDNSServers()
 		if err != nil {
 			return xraycfg.Spec{}, err
 		}
@@ -48,6 +50,7 @@ func (a *App) buildXraySpec(srv model.Server, users []model.User) (xraycfg.Spec,
 		APIListen:               "0.0.0.0",
 		APIPort:                 10085,
 		LogLevel:                a.xrayLogLevel(),
+		AccessLogPath:           settings.accessLogPath(),
 		Users:                   users,
 	}
 	serviceUsers, err := a.vpnServiceUsers(srv)
@@ -67,89 +70,55 @@ func (a *App) buildXraySpec(srv model.Server, users []model.User) (xraycfg.Spec,
 	return spec, nil
 }
 
-// realityFallbackRateLimits parses optional REALITY upload/download fallback rate limits from the environment.
-func (a *App) realityFallbackRateLimits() (*xraycfg.FallbackRateLimit, *xraycfg.FallbackRateLimit, error) {
-	upload, err := parseFallbackRateLimitFromEnv("XRAYKEEPER_REALITY_LIMIT_FALLBACK_UPLOAD")
-	if err != nil {
+// fallbackRateLimits parses the optional REALITY upload and download fallback rate limits.
+func (s deploySettings) fallbackRateLimits() (upload, download *xraycfg.FallbackRateLimit, err error) {
+	if upload, err = s.fallbackRateLimit(setLimitUpload); err != nil {
 		return nil, nil, err
 	}
-	download, err := parseFallbackRateLimitFromEnv("XRAYKEEPER_REALITY_LIMIT_FALLBACK_DOWNLOAD")
-	if err != nil {
-		return nil, nil, err
-	}
-	return upload, download, nil
+	download, err = s.fallbackRateLimit(setLimitDownload)
+	return upload, download, err
 }
 
-// parseFallbackRateLimitFromEnv parses a single REALITY fallback rate limit from env vars sharing prefix.
-func parseFallbackRateLimitFromEnv(prefix string) (*xraycfg.FallbackRateLimit, error) {
-	after, afterSet, err := parseNonNegativeInt64Env(prefix + "_AFTER_BYTES")
-	if err != nil {
-		return nil, err
+// fallbackRateLimit parses one limit; it is nil when none of its three values is set.
+func (s deploySettings) fallbackRateLimit(prefix string) (*xraycfg.FallbackRateLimit, error) {
+	var values [3]int64
+	set := false
+	for i, suffix := range []string{limitAfterBytes, limitBytesPerSec, limitBurstPerSec} {
+		raw := strings.TrimSpace(s.get(prefix + suffix))
+		if raw == "" {
+			continue
+		}
+		v, err := strconv.ParseInt(raw, 10, 64)
+		if err != nil || v < 0 {
+			return nil, fmt.Errorf("%s must be an integer >= 0", prefix+suffix)
+		}
+		values[i], set = v, true
 	}
-	bps, bpsSet, err := parseNonNegativeInt64Env(prefix + "_BYTES_PER_SEC")
-	if err != nil {
-		return nil, err
-	}
-	burst, burstSet, err := parseNonNegativeInt64Env(prefix + "_BURST_BYTES_PER_SEC")
-	if err != nil {
-		return nil, err
-	}
-	if !afterSet && !bpsSet && !burstSet {
+	if !set {
 		return nil, nil
 	}
-	return &xraycfg.FallbackRateLimit{
-		AfterBytes:       after,
-		BytesPerSec:      bps,
-		BurstBytesPerSec: burst,
-	}, nil
+	return &xraycfg.FallbackRateLimit{AfterBytes: values[0], BytesPerSec: values[1], BurstBytesPerSec: values[2]}, nil
 }
 
-// parseNonNegativeInt64Env reads a non-negative int64 from key, reporting whether it was set.
-func parseNonNegativeInt64Env(key string) (int64, bool, error) {
-	raw, ok := os.LookupEnv(key)
-	if !ok {
-		return 0, false, nil
-	}
-	raw = strings.TrimSpace(raw)
-	if raw == "" {
-		return 0, true, nil
-	}
-	v, err := strconv.ParseInt(raw, 10, 64)
-	if err != nil {
-		return 0, true, fmt.Errorf("%s must be an integer >= 0", key)
-	}
-	if v < 0 {
-		return 0, true, fmt.Errorf("%s must be >= 0", key)
-	}
-	return v, true, nil
-}
-
-// parseSecurityProfileFromEnv reads and validates the XRAYKEEPER_SECURITY_PROFILE setting.
-func parseSecurityProfileFromEnv() (string, error) {
-	raw := strings.TrimSpace(envOr("XRAYKEEPER_SECURITY_PROFILE", xraycfg.SecurityProfileMinimal))
-	switch strings.ToLower(raw) {
-	case "", xraycfg.SecurityProfileMinimal:
-		return xraycfg.SecurityProfileMinimal, nil
-	case xraycfg.SecurityProfileOff:
-		return xraycfg.SecurityProfileOff, nil
+// securityProfile validates the XRAYKEEPER_SECURITY_PROFILE setting.
+func (s deploySettings) securityProfile() (string, error) {
+	switch profile := strings.ToLower(strings.TrimSpace(s.get(setSecurityProfile))); profile {
+	case xraycfg.SecurityProfileMinimal, xraycfg.SecurityProfileOff:
+		return profile, nil
 	default:
-		return "", fmt.Errorf("XRAYKEEPER_SECURITY_PROFILE must be %q or %q", xraycfg.SecurityProfileMinimal, xraycfg.SecurityProfileOff)
+		return "", fmt.Errorf("%s must be %q or %q", setSecurityProfile, xraycfg.SecurityProfileMinimal, xraycfg.SecurityProfileOff)
 	}
 }
 
-// parseThreatDNSServersFromEnv parses the threat-DNS server list used by the minimal security profile.
-func parseThreatDNSServersFromEnv() ([]string, error) {
-	servers := util.ParseCSV(envOr("XRAYKEEPER_THREAT_DNS_SERVERS", strings.Join([]string{"9.9.9.9", "149.112.112.112"}, ",")))
+// threatDNSServers parses the DNS servers of the minimal security profile.
+func (s deploySettings) threatDNSServers() ([]string, error) {
+	servers := util.ParseCSV(s.get(setThreatDNS))
 	if len(servers) == 0 {
-		return nil, errors.New("XRAYKEEPER_THREAT_DNS_SERVERS must contain at least one DNS server")
+		return nil, fmt.Errorf("%s must contain at least one DNS server", setThreatDNS)
 	}
-	for _, raw := range servers {
-		server := strings.TrimSpace(raw)
-		if server == "" {
-			return nil, errors.New("XRAYKEEPER_THREAT_DNS_SERVERS must not contain empty values")
-		}
+	for _, server := range servers {
 		if strings.Contains(server, "://") {
-			return nil, fmt.Errorf("XRAYKEEPER_THREAT_DNS_SERVERS entry %q must not contain URI scheme", server)
+			return nil, fmt.Errorf("%s entry %q must not contain URI scheme", setThreatDNS, server)
 		}
 	}
 	return servers, nil

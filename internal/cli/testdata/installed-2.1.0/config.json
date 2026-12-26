@@ -1,0 +1,206 @@
+{
+  "log": {
+    "access": "/var/log/xraykeeper/xray-access.log",
+    "loglevel": "warning"
+  },
+  "dns": {
+    "queryStrategy": "UseIPv4",
+    "servers": [
+      "9.9.9.9",
+      "149.112.112.112"
+    ]
+  },
+  "stats": {},
+  "policy": {
+    "levels": {
+      "0": {
+        "statsUserDownlink": true,
+        "statsUserOnline": true,
+        "statsUserUplink": true
+      }
+    },
+    "system": {
+      "statsInboundDownlink": true,
+      "statsInboundUplink": true,
+      "statsOutboundDownlink": true,
+      "statsOutboundUplink": true
+    }
+  },
+  "api": {
+    "services": [
+      "StatsService",
+      "HandlerService"
+    ],
+    "tag": "api"
+  },
+  "routing": {
+    "domainStrategy": "AsIs",
+    "rules": [
+      {
+        "inboundTag": [
+          "api"
+        ],
+        "outboundTag": "api",
+        "type": "field"
+      },
+      {
+        "ip": [
+          "::/0"
+        ],
+        "outboundTag": "block",
+        "type": "field"
+      },
+      {
+        "outboundTag": "block",
+        "protocol": [
+          "bittorrent"
+        ],
+        "type": "field"
+      },
+      {
+        "domain": [
+          "geosite:category-public-tracker"
+        ],
+        "outboundTag": "block",
+        "type": "field"
+      }
+    ]
+  },
+  "inbounds": [
+    {
+      "listen": "0.0.0.0",
+      "port": 10085,
+      "protocol": "dokodemo-door",
+      "settings": {
+        "address": "127.0.0.1"
+      },
+      "tag": "api"
+    },
+    {
+      "listen": "0.0.0.0",
+      "port": 443,
+      "protocol": "vless",
+      "settings": {
+        "clients": [
+          {
+            "email": "anna@global",
+            "flow": "xtls-rprx-vision",
+            "id": "00000000-0000-4000-8000-000000000001"
+          }
+        ],
+        "decryption": "none"
+      },
+      "sniffing": {
+        "destOverride": [
+          "http",
+          "tls",
+          "quic"
+        ],
+        "enabled": true,
+        "routeOnly": true
+      },
+      "streamSettings": {
+        "network": "tcp",
+        "realitySettings": {
+          "privateKey": "@REALITY@",
+          "serverNames": [
+            "www.example.test"
+          ],
+          "shortIds": [
+            "abcd1234"
+          ],
+          "show": false,
+          "target": "www.example.test:443",
+          "xver": 0
+        },
+        "security": "reality"
+      },
+      "tag": "vless-reality"
+    },
+    {
+      "listen": "0.0.0.0",
+      "port": 13179,
+      "protocol": "vless",
+      "settings": {
+        "clients": [
+          {
+            "email": "anna@global",
+            "id": "00000000-0000-4000-8000-000000000001"
+          }
+        ],
+        "decryption": "none"
+      },
+      "sniffing": {
+        "destOverride": [
+          "http",
+          "tls",
+          "quic"
+        ],
+        "enabled": true,
+        "routeOnly": true
+      },
+      "streamSettings": {
+        "network": "xhttp",
+        "security": "none",
+        "xhttpSettings": {
+          "mode": "auto",
+          "path": "/"
+        }
+      },
+      "tag": "vless-xhttp-plain"
+    },
+    {
+      "listen": "0.0.0.0",
+      "port": 13180,
+      "protocol": "vless",
+      "settings": {
+        "clients": [
+          {
+            "email": "anna@global",
+            "flow": "xtls-rprx-vision",
+            "id": "00000000-0000-4000-8000-000000000001"
+          }
+        ],
+        "decryption": "@VLESS@"
+      },
+      "sniffing": {
+        "destOverride": [
+          "http",
+          "tls",
+          "quic"
+        ],
+        "enabled": true,
+        "routeOnly": true
+      },
+      "streamSettings": {
+        "network": "xhttp",
+        "security": "none",
+        "xhttpSettings": {
+          "mode": "auto",
+          "path": "/"
+        }
+      },
+      "tag": "vless-xhttp-vlessenc"
+    }
+  ],
+  "outbounds": [
+    {
+      "protocol": "freedom",
+      "settings": {
+        "domainStrategy": "UseIPv4"
+      },
+      "tag": "direct"
+    },
+    {
+      "protocol": "blackhole",
+      "tag": "block"
+    },
+    {
+      "protocol": "freedom",
+      "settings": {
+        "domainStrategy": "UseIPv4"
+      },
+      "tag": "api"
+    }
+  ]
+}

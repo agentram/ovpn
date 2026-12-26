@@ -116,7 +116,7 @@ func (a *App) checkAgentHealth(runner *ssh.Runner, cfg ssh.Config, srv model.Ser
 	// Authenticate the probe the same way real agent calls do (token sourced from the host .env),
 	// so a token-protected runtime route answers with 405 (GET on a POST-only endpoint) rather
 	// than 401. A bare unauthenticated probe would otherwise look unhealthy.
-	runtimeProbeCmd := fmt.Sprintf("XRAYKEEPER_AGENT_TOKEN=$(sudo -n sed -n 's/^XRAYKEEPER_AGENT_TOKEN=//p' %s/.env 2>/dev/null | head -n1); curl -sS -o /dev/null -w '%%{http_code}' -H \"Authorization: Bearer ${XRAYKEEPER_AGENT_TOKEN}\" '%s/runtime/user/add'", deploy.RemoteDir, agentBaseURL)
+	runtimeProbeCmd := agentTokenPrelude() + fmt.Sprintf("curl -sS -o /dev/null -w '%%{http_code}' -H \"Authorization: Bearer ${XRAYKEEPER_AGENT_TOKEN}\" %s", agentShellURL(a.agentURL("/runtime/user/add")))
 	runtimeRes, runtimeErr := a.execRemote(runner, cfg, 10*time.Second, runtimeProbeCmd)
 	if runtimeErr != nil {
 		if check.Status == doctor.StatusPass {
@@ -278,8 +278,8 @@ func addRemoteSkips(report *doctor.Report, includeSSH bool) {
 	names := []string{
 		"Sudo and permissions",
 		"Docker and Compose availability",
-		"Deploy root and files",
-		"Compose stack state",
+		filesCheckName,
+		composeCheckName,
 		"Xray config validation",
 		"Xray API and xraykeeper-agent health",
 		"Disk and filesystem health",

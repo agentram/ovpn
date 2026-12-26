@@ -24,20 +24,21 @@ import (
 // latestReleaseURL is the public API of the project's releases; tests replace it.
 var latestReleaseURL = "https://api.github.com/repos/agentram/xraykeeper/releases/latest"
 
-// deployImages are the images a deploy from this workspace uses, by container name.
-func deployImages(xrayVersion string) map[string]string {
+// deployImages are the images a deploy with these settings uses, by container name.
+func deployImages(xrayVersion string, settings deploySettings) map[string]string {
 	return map[string]string{
 		"xraykeeper-xray":          defaults.DefaultXrayImage(normalizeXrayVersionTag(xrayVersion)),
 		"xraykeeper-agent":         defaults.DefaultAgentImage,
 		"xraykeeper-delivery":      defaults.DefaultAgentImage,
+		"xraykeeper-certificate":   defaults.DefaultAgentImage,
 		"xraykeeper-web":           defaults.DefaultWebImage,
-		"xraykeeper-haproxy":       envOr("XRAYKEEPER_HAPROXY_IMAGE", defaults.DefaultHAProxyImage),
-		"xraykeeper-telegram-bot":  envOr("XRAYKEEPER_TELEGRAM_BOT_IMAGE", defaults.DefaultTelegramBotImage),
-		"xraykeeper-prometheus":    envOr("XRAYKEEPER_PROMETHEUS_IMAGE", defaults.DefaultPrometheusImage),
-		"xraykeeper-alertmanager":  envOr("XRAYKEEPER_ALERTMANAGER_IMAGE", defaults.DefaultAlertmanagerImage),
-		"xraykeeper-grafana":       envOr("XRAYKEEPER_GRAFANA_IMAGE", defaults.DefaultGrafanaImage),
-		"xraykeeper-node-exporter": envOr("XRAYKEEPER_NODE_EXPORTER_IMAGE", defaults.DefaultNodeExporterImage),
-		"xraykeeper-cadvisor":      envOr("XRAYKEEPER_CADVISOR_IMAGE", defaults.DefaultCAdvisorImage),
+		"xraykeeper-haproxy":       settings.get(setHAProxyImage),
+		"xraykeeper-telegram-bot":  settings.get(setBotImage),
+		"xraykeeper-prometheus":    settings.get(setPrometheusImage),
+		"xraykeeper-alertmanager":  settings.get(setAlertmanagerImg),
+		"xraykeeper-grafana":       settings.get(setGrafanaImage),
+		"xraykeeper-node-exporter": settings.get(setNodeExporterImg),
+		"xraykeeper-cadvisor":      settings.get(setCAdvisorImage),
 	}
 }
 
@@ -68,7 +69,7 @@ func (a *App) readRuntimeVersions(runner *ssh.Runner, cfg ssh.Config) (runtimeVe
 	}
 	kv := doctor.ParseKV(res.Stdout)
 	out := runtimeVersions{Images: map[string]string{}, RestartNeeded: kv["RESTART_NEEDED"] == "1", MPTCP: kv["MPTCP"] == "1"}
-	known := deployImages("")
+	known := deployImages("", deploySettings{})
 	for key, image := range kv {
 		if name, ok := strings.CutPrefix(key, "IMAGE_"); ok && known[name] != "" {
 			out.Images[name] = image
@@ -121,6 +122,7 @@ const (
 	updatePending     = "pending"
 	updateNotDeployed = "not deployed"
 	updateUnreachable = "unreachable"
+	updateUnreadable  = "settings unreadable"
 	updateNewerCLI    = "newer cli"
 )
 
@@ -224,12 +226,23 @@ func (a *App) updateState(srv model.Server) (serverUpdate, error) {
 		return u, err
 	}
 	// A preview reads the servers too: reading changes nothing.
-	versions, err := a.readRuntimeVersions(&ssh.Runner{DryRun: a.offlineSSH, Logger: a.log()}, sshFromServer(srv))
+	versions, err := a.readRuntimeVersions(a.newReader(), sshFromServer(srv))
 	if err != nil {
 		u.State, u.Note = updateUnreachable, fmt.Sprintf("not reachable; see `xraykeeper doctor %s`", srv.Name)
 		return u, nil
 	}
-	want := deployImages(u.targetXray)
+	settings, err := a.settingsOf(srv)
+	if err != nil {
+		return u, err
+	}
+	if !settings.recorded && !a.offlineSSH {
+		// Compare with what the update will use: it keeps the settings of the server.
+		if settings.saved, _, err = a.readServerSettings(a.newReader(), srv); err != nil {
+			u.State, u.Note = updateUnreadable, fmt.Sprintf("its settings could not be read, so an update would stop; see `xraykeeper server settings %s`", srv.Name)
+			return u, nil
+		}
+	}
+	want := deployImages(u.targetXray, settings)
 	for _, name := range sortedKeys(versions.Images) {
 		if have := versions.Images[name]; have != want[name] {
 			_, from := defaults.SplitImage(have)
@@ -283,6 +296,11 @@ func (a *App) updateTargets(names []string, all, dropOldClients bool) ([]model.S
 		}
 	}
 	if len(targets) == 0 {
+		for _, srv := range servers {
+			if err := a.refuseUnacceptedServer(srv); err != nil {
+				return nil, err
+			}
+		}
 		return nil, errors.New("no enabled server is deployed yet")
 	}
 	var problems []string

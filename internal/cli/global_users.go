@@ -256,25 +256,33 @@ func (a *App) canonicalUsersOnServer(target model.Server) (serverUsers, error) {
 	if err != nil {
 		return out, err
 	}
+	peers, err := a.listEnabledServers()
+	if err != nil {
+		return out, err
+	}
+	return mergeCanonicalUsers(target, users, canonical, len(peers) > 0, a.extraUsers)
+}
+
+// mergeCanonicalUsers gives the users of a server what the servers in use have; peers tells whether
+// there are any.
+func mergeCanonicalUsers(target model.Server, users []model.User, canonical map[string]model.User, peers bool, extraUsers string) (serverUsers, error) {
+	var out serverUsers
+	users = slices.Clone(users)
 	pending := func(u model.User, access bool) {
 		out.changes.Pending = append(out.changes.Pending, local.PendingUserChange{ServerID: target.ID, Username: u.Username, UUID: u.UUID, Email: u.Email, Access: access})
 	}
 	if !target.Enabled {
-		peers, err := a.listEnabledServers()
-		if err != nil {
-			return out, err
-		}
 		// Removals are saved for disabled servers too, so an extra user has no known reason:
 		// only the operator can tell a user to keep from one that an older version removed.
 		var extra []string
 		for _, u := range users {
-			if _, ok := canonical[u.Username]; !ok && len(peers) > 0 {
+			if _, ok := canonical[u.Username]; !ok && peers {
 				extra = append(extra, u.Username)
 			}
 		}
 		switch {
-		case len(extra) == 0 || a.extraUsers == extraUsersKeep:
-		case a.extraUsers == extraUsersRemove:
+		case len(extra) == 0 || extraUsers == extraUsersKeep:
+		case extraUsers == extraUsersRemove:
 			users = slices.DeleteFunc(users, func(u model.User) bool {
 				if !slices.Contains(extra, u.Username) {
 					return false
@@ -341,8 +349,6 @@ func (a *App) canonicalUsersOnServer(target model.Server) (serverUsers, error) {
 			Notes:            want.Notes,
 			TagsCSV:          want.TagsCSV,
 		}
-		// Match what AddUser saves, so a preview fails and renders as the deploy would.
-		add.QuotaEnabled = true
 		if err := add.Validate(); err != nil {
 			return out, err
 		}

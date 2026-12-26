@@ -7,6 +7,7 @@ func (a *App) serverCmd() *cobra.Command {
 	cmd := &cobra.Command{Use: "server", Short: "Manage servers"}
 	cmd.AddCommand(
 		a.newServerAddCmd(),
+		a.newServerAdoptCmd(),
 		a.newServerInspectCmd(),
 		a.newServerTestCmd(),
 		a.newServerSetSSHCmd(),
@@ -19,11 +20,15 @@ func (a *App) serverCmd() *cobra.Command {
 		a.newServerDeliveryCmd(),
 		a.newServerListCmd(),
 		a.newServerSetXrayVersionCmd(),
+		a.newServerSettingsCmd(),
+		a.newServerSetSettingsCmd(),
+		a.newServerTakeOverCmd(),
 		a.newServerSetRealityTargetCmd(),
 		a.newServerRealityCmd(),
 		a.newServerSetRealityMinClientVersionCmd(),
 		a.newServerSetCountryCmd(),
 		a.newServerSetDomainCmd(),
+		a.newServerCertificateCmd(),
 		a.newServerStatusCmd(),
 		a.newServerBackupCmd(),
 		a.newServerRestoreCmd(),

@@ -68,6 +68,8 @@ type Bundle struct {
 	// apps on Xray refuse the profile since July 2026. XrayKeeper Tunnel still gets it. Subscriptions
 	// published before this field keep the profile, because someone may use it.
 	OmitPlainXHTTP bool `json:"omit_plain_xhttp,omitempty"`
+	// Info is shown to the user. Older delivery programs ignore it.
+	Info *Info `json:"info,omitempty"`
 }
 
 type Store struct{ root *os.Root }

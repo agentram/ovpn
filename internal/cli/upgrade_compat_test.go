@@ -45,6 +45,9 @@ func clearRenderEnv(t *testing.T) {
 	}
 }
 
+// freeServers stands for servers that no other command works on.
+func freeServers(ssh.Config) (func(), error) { return func() {}, nil }
+
 // openUpgradeFixture copies the 1.11.2 state into a temporary data directory and opens it
 // with the current store, which applies all pending migrations.
 func openUpgradeFixture(t *testing.T) (*App, model.Server) {
@@ -70,11 +73,14 @@ func openUpgradeFixture(t *testing.T) (*App, model.Server) {
 		t.Fatalf("open 1.11.2 state with current store: %v", err)
 	}
 	t.Cleanup(func() { _ = st.Close() })
-	app := &App{ctx: ctx, store: st, dataDir: dir, dryRun: true}
+	app := &App{ctx: ctx, store: st, dataDir: dir, dryRun: true, lockHook: freeServers}
 	app.remoteHTTPHook = func(model.Server, string, string, any) ([]byte, error) {
 		return nil, errors.New("remote access is not allowed in this test")
 	}
-	app.remoteExecHook = func(ssh.Config, time.Duration, string) (ssh.Result, error) {
+	app.remoteExecHook = func(_ ssh.Config, _ time.Duration, command string) (ssh.Result, error) {
+		if strings.Contains(command, "CERT_END") {
+			return ssh.Result{Stdout: "CERT_END=1\n"}, nil // the certificate is not from XrayKeeper
+		}
 		return ssh.Result{}, errors.New("remote access is not allowed in this test")
 	}
 	srv, err := st.GetServerByName(ctx, "edge")
@@ -204,7 +210,12 @@ func TestUpgradeFrom1112KeepsClientLinks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv = *current
+	checkFixtureLinks(t, app, *current)
+}
+
+// checkFixtureLinks compares the links of all users with those that 1.11.2 made.
+func checkFixtureLinks(t *testing.T, app *App, srv model.Server) {
+	t.Helper()
 	f, err := os.Open(filepath.Join(upgradeFixtureDir, "links.txt"))
 	if err != nil {
 		t.Fatal(err)
@@ -353,11 +364,22 @@ func cutLines(t *testing.T, text, from, to string) string {
 	return ""
 }
 
-// renderFixtureCompose returns docker-compose.yml without the one intended change since
-// 1.11.2: the public port no longer listens with MPTCP (1.22.0).
+// renderFixtureCompose returns docker-compose.yml without the intended changes since 1.11.2: the
+// public port no longer listens with MPTCP (1.22.0), and the agent of a server with the TLS profile
+// reads its certificate for the alerts (2.2.0).
 func renderFixtureCompose(t *testing.T, app *App, srv model.Server) string {
 	t.Helper()
-	return cutLines(t, renderFixtureFile(t, app, srv, "docker-compose.yml"), "    environment:", "    ports:")
+	compose := cutLines(t, renderFixtureFile(t, app, srv, "docker-compose.yml"), "    environment:", "    ports:")
+	for now, before := range map[string]string{
+		`"--cert-file", "/etc/xraykeeper-certs/fullchain.pem"`:                                 `"--cert-file", "${XRAYKEEPER_AGENT_CERT_FILE:-}"`,
+		"${XRAYKEEPER_TLS_SELFSNI_CERT_DIR:-/opt/xraykeeper/certs}:/etc/xraykeeper-certs:ro\n": "${XRAYKEEPER_CERT_FULLCHAIN_PATH:-/dev/null}:${XRAYKEEPER_AGENT_CERT_FILE:-/tmp/xraykeeper-agent-cert.pem}:ro\n",
+	} {
+		if strings.Count(compose, now) != 1 {
+			t.Errorf("docker-compose.yml has %q %d times, want once", now, strings.Count(compose, now))
+		}
+		compose = strings.Replace(compose, now, before, 1)
+	}
+	return compose
 }
 
 func TestUpgradeKeepsRuntimeFilesWithoutDelivery(t *testing.T) {

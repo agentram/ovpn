@@ -1,6 +1,11 @@
 package deploy
 
-import "strings"
+import (
+	"strconv"
+	"strings"
+
+	"xraykeeper/internal/subscription"
+)
 
 // DeliveryListen is the loopback address of the delivery service inside the web container's
 // network namespace. Only nginx in that namespace can reach it.
@@ -15,6 +20,7 @@ const deliveryService = `  xraykeeper-delivery:
     restart: unless-stopped
     command: ["/usr/local/bin/xraykeeper-agent", "delivery", "--listen", "` + DeliveryListen + `", "--bundle-dir", "/srv/delivery/bundles", "--invite-dir", "/srv/delivery/invites"]
     network_mode: "service:xraykeeper-web"
+    # XRAYKEEPER_DELIVERY_ENVIRONMENT
     read_only: true
     security_opt:
       - no-new-privileges:true
@@ -32,9 +38,16 @@ const deliveryService = `  xraykeeper-delivery:
 
 `
 
-func injectSubscriptionDelivery(compose []byte) []byte {
+// injectSubscriptionDelivery adds the delivery service. It learns its public address from here,
+// because the name in a request can be anything.
+func injectSubscriptionDelivery(compose []byte, origin string) []byte {
+	environment := ""
+	if origin != "" {
+		environment = "    environment:\n      " + subscription.PublicOriginEnv + ": " + strconv.Quote(origin) + "\n"
+	}
+	service := strings.Replace(deliveryService, "    # XRAYKEEPER_DELIVERY_ENVIRONMENT\n", environment, 1)
 	marker := "  # XRAYKEEPER_CAMOUFLAGE_WEB_SERVICE\n"
-	return []byte(strings.Replace(string(compose), marker, deliveryService+marker, 1))
+	return []byte(strings.Replace(string(compose), marker, service+marker, 1))
 }
 
 // deliveryLocations forward only the delivery routes. Access logging stays off and upstream errors

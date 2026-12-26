@@ -11,6 +11,7 @@ import (
 
 	"xraykeeper/internal/defaults"
 	"xraykeeper/internal/model"
+	"xraykeeper/internal/subscription"
 	"xraykeeper/internal/util"
 	"xraykeeper/internal/xraycfg"
 )
@@ -18,6 +19,8 @@ import (
 // Input describes everything needed to render a deployable bundle.
 // Optional image/credential fields are defaulted in RenderBundle to keep deploys reproducible.
 type Input struct {
+	// WorkDir is where the folder of the bundle is made; empty for the usual temporary folder.
+	WorkDir                      string
 	Server                       model.Server
 	BackendServers               []model.Server
 	Users                        []model.User
@@ -47,7 +50,11 @@ type Input struct {
 	TLSSelfSNICertDir            string
 	TLSSelfSNISiteDir            string
 	// SubscriptionDelivery serves prepared subscription bundles through the self-SNI web origin.
-	SubscriptionDelivery       bool
+	SubscriptionDelivery bool
+	// DeliveryOrigin is the address that users open, such as https://vpn.example.net.
+	DeliveryOrigin string
+	// CertificateRenewal adds the service that renews a certificate that XrayKeeper got.
+	CertificateRenewal         bool
 	PrometheusImage            string
 	AlertmanagerImage          string
 	GrafanaImage               string
@@ -64,6 +71,7 @@ type Input struct {
 	TelegramClientsRUPDFSource string
 	TelegramAPIFallbackIPs     string
 	TelegramAdminToken         string
+	TelegramBotToken           string // empty keeps the file on the server
 	TelegramLinkAddress        string
 	TelegramLinkServerName     string
 	TelegramLinkPublicKey      string
@@ -205,6 +213,49 @@ type Bundle struct {
 	ConfigRaw []byte
 }
 
+// renderEnv returns the .env of a server.
+func renderEnv(in Input) (string, error) {
+	var env strings.Builder
+	for _, line := range []struct{ name, value string }{
+		{"XRAY_IMAGE", in.XrayImage},
+		{"XRAYKEEPER_AGENT_IMAGE", in.AgentImage},
+		{"XRAYKEEPER_TELEGRAM_BOT_IMAGE", in.TelegramBotImage},
+		{"XRAYKEEPER_WEB_IMAGE", in.WebImage},
+		{"HAPROXY_IMAGE", in.HAProxyImage},
+		{"XRAYKEEPER_AGENT_LOG_LEVEL", in.AgentLogLevel},
+		{"XRAYKEEPER_AGENT_TOKEN", in.AgentToken},
+		{"XRAYKEEPER_AGENT_HOST_PORT", in.AgentHostPort},
+		{"XRAYKEEPER_TELEGRAM_BOT_HOST_PORT", in.TelegramBotHostPort},
+		{"XRAYKEEPER_AGENT_CERT_FILE", in.AgentCertFile},
+		{"XRAYKEEPER_CERT_FULLCHAIN_PATH", in.AgentCertHostPath},
+		{"XRAYKEEPER_CONNECTION_DIAGNOSTICS", in.ConnectionDiagnostics},
+		{"XRAYKEEPER_XRAY_ACCESS_LOG", in.XrayAccessLogPath},
+		{"XRAYKEEPER_XRAY_ACCESS_LOG_MAX_BYTES", in.XrayAccessLogMaxBytes},
+		{"XRAYKEEPER_TLS_SELFSNI_CERT_DIR", in.TLSSelfSNICertDir},
+		{"XRAYKEEPER_CAMOUFLAGE_SITE_DIR", in.TLSSelfSNISiteDir},
+		{"PROMETHEUS_IMAGE", in.PrometheusImage},
+		{"ALERTMANAGER_IMAGE", in.AlertmanagerImage},
+		{"GRAFANA_IMAGE", in.GrafanaImage},
+		{"NODE_EXPORTER_IMAGE", in.NodeExporterImage},
+		{"CADVISOR_IMAGE", in.CAdvisorImage},
+		{"GRAFANA_ADMIN_USER", in.GrafanaAdminUser},
+		{"GRAFANA_ADMIN_PASSWORD", in.GrafanaAdminPassword},
+		{"GRAFANA_PORT", in.GrafanaPort},
+		{"XRAYKEEPER_TELEGRAM_NOTIFY_CHAT_IDS", in.TelegramNotifyChatIDs},
+		{"XRAYKEEPER_TELEGRAM_OWNER_USER_ID", in.TelegramOwnerUserID},
+		{"XRAYKEEPER_TELEGRAM_CLIENTS_PDF_PATH", in.TelegramClientsPDFPath},
+		{"XRAYKEEPER_TELEGRAM_CLIENTS_RU_PDF_PATH", in.TelegramClientsRUPDFPath},
+		{"XRAYKEEPER_TELEGRAM_API_FALLBACK_IPS", in.TelegramAPIFallbackIPs},
+		{"XRAYKEEPER_TELEGRAM_HAPROXY_URL", proxyTelegramHAProxyURL(in.Server)},
+	} {
+		if err := CheckEnvValue(line.name, line.value); err != nil {
+			return "", err
+		}
+		fmt.Fprintf(&env, "%s=%s\n", line.name, line.value)
+	}
+	return env.String(), nil
+}
+
 // RenderBundle renders the full deployable bundle (config, compose files, env, monitoring assets) into a temp directory.
 func RenderBundle(in Input) (*Bundle, error) {
 	in.applyDefaults()
@@ -235,21 +286,25 @@ func RenderBundle(in Input) (*Bundle, error) {
 		APIListen:               "0.0.0.0",
 		APIPort:                 10085,
 		LogLevel:                in.XrayLogLevel,
-		AccessLogPath:           accessLogPathForDiagnostics(in.ConnectionDiagnostics, in.XrayAccessLogPath),
+		AccessLogPath:           AccessLogPath(in.ConnectionDiagnostics, in.XrayAccessLogPath),
 		TLSSelfSNICertFile:      xraycfg.DefaultTLSSelfSNICertFile,
 		TLSSelfSNIKeyFile:       xraycfg.DefaultTLSSelfSNIKeyFile,
 		TLSSelfSNIFallbackDest:  xraycfg.DefaultTLSSelfSNIFallbackDest,
 		Users:                   in.Users,
 	}
+	// Before any file exists, so a refusal leaves nothing behind.
+	env, err := renderEnv(in)
+	if err != nil {
+		return nil, err
+	}
 	configRaw := in.RenderedOverride
 	if len(configRaw) == 0 {
-		var err error
 		configRaw, err = xraycfg.RenderServerJSON(spec)
 		if err != nil {
 			return nil, err
 		}
 	}
-	tmpDir, err := os.MkdirTemp("", "xraykeeper-bundle-")
+	tmpDir, err := os.MkdirTemp(in.WorkDir, "xraykeeper-bundle-")
 	if err != nil {
 		return nil, err
 	}
@@ -291,7 +346,22 @@ func RenderBundle(in Input) (*Bundle, error) {
 	composeTpl = injectTLSSelfSNIWeb(composeTpl, in.Server.NormalizedEnabledProfiles())
 	delivery := in.SubscriptionDelivery
 	if delivery {
-		composeTpl = injectSubscriptionDelivery(composeTpl)
+		origin := ""
+		if in.DeliveryOrigin != "" {
+			if origin, err = subscription.ParsePublicOrigin(in.DeliveryOrigin); err != nil {
+				return nil, fmt.Errorf("subscription delivery on %s: %w", in.Server.Name, err)
+			}
+		}
+		composeTpl = injectSubscriptionDelivery(composeTpl, origin)
+	}
+	if usesTLSSelfSNIProfile(in.Server.NormalizedEnabledProfiles()) {
+		if in.CertificateRenewal {
+			composeTpl = injectCertificateRenewal(composeTpl)
+		}
+		// A path that the operator set stays.
+		if in.AgentCertHostPath == "/dev/null" {
+			composeTpl = watchCertificate(composeTpl)
+		}
 	}
 	if err := os.WriteFile(filepath.Join(tmpDir, "docker-compose.yml"), composeTpl, 0o644); err != nil {
 		return nil, err
@@ -320,40 +390,7 @@ func RenderBundle(in Input) (*Bundle, error) {
 	if err := os.WriteFile(filepath.Join(tmpDir, "docker-compose.monitoring.yml"), monitoringComposeTpl, 0o644); err != nil {
 		return nil, err
 	}
-	envContent := fmt.Sprintf(
-		"XRAY_IMAGE=%s\nXRAYKEEPER_AGENT_IMAGE=%s\nXRAYKEEPER_TELEGRAM_BOT_IMAGE=%s\nXRAYKEEPER_WEB_IMAGE=%s\nHAPROXY_IMAGE=%s\nXRAYKEEPER_AGENT_LOG_LEVEL=%s\nXRAYKEEPER_AGENT_TOKEN=%s\nXRAYKEEPER_AGENT_HOST_PORT=%s\nXRAYKEEPER_TELEGRAM_BOT_HOST_PORT=%s\nXRAYKEEPER_AGENT_CERT_FILE=%s\nXRAYKEEPER_CERT_FULLCHAIN_PATH=%s\nXRAYKEEPER_CONNECTION_DIAGNOSTICS=%s\nXRAYKEEPER_XRAY_ACCESS_LOG=%s\nXRAYKEEPER_XRAY_ACCESS_LOG_MAX_BYTES=%s\nXRAYKEEPER_TLS_SELFSNI_CERT_DIR=%s\nXRAYKEEPER_CAMOUFLAGE_SITE_DIR=%s\nPROMETHEUS_IMAGE=%s\nALERTMANAGER_IMAGE=%s\nGRAFANA_IMAGE=%s\nNODE_EXPORTER_IMAGE=%s\nCADVISOR_IMAGE=%s\nGRAFANA_ADMIN_USER=%s\nGRAFANA_ADMIN_PASSWORD=%s\nGRAFANA_PORT=%s\nXRAYKEEPER_TELEGRAM_NOTIFY_CHAT_IDS=%s\nXRAYKEEPER_TELEGRAM_OWNER_USER_ID=%s\nXRAYKEEPER_TELEGRAM_CLIENTS_PDF_PATH=%s\nXRAYKEEPER_TELEGRAM_CLIENTS_RU_PDF_PATH=%s\nXRAYKEEPER_TELEGRAM_API_FALLBACK_IPS=%s\nXRAYKEEPER_TELEGRAM_HAPROXY_URL=%s\n",
-		in.XrayImage,
-		in.AgentImage,
-		in.TelegramBotImage,
-		in.WebImage,
-		in.HAProxyImage,
-		in.AgentLogLevel,
-		in.AgentToken,
-		in.AgentHostPort,
-		in.TelegramBotHostPort,
-		in.AgentCertFile,
-		in.AgentCertHostPath,
-		in.ConnectionDiagnostics,
-		in.XrayAccessLogPath,
-		in.XrayAccessLogMaxBytes,
-		in.TLSSelfSNICertDir,
-		in.TLSSelfSNISiteDir,
-		in.PrometheusImage,
-		in.AlertmanagerImage,
-		in.GrafanaImage,
-		in.NodeExporterImage,
-		in.CAdvisorImage,
-		in.GrafanaAdminUser,
-		in.GrafanaAdminPassword,
-		in.GrafanaPort,
-		in.TelegramNotifyChatIDs,
-		in.TelegramOwnerUserID,
-		in.TelegramClientsPDFPath,
-		in.TelegramClientsRUPDFPath,
-		in.TelegramAPIFallbackIPs,
-		proxyTelegramHAProxyURL(in.Server),
-	)
-	if err := os.WriteFile(filepath.Join(tmpDir, ".env"), []byte(envContent), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(tmpDir, ".env"), []byte(env), 0o600); err != nil {
 		return nil, err
 	}
 	linkConfig := fmt.Sprintf("{\n  \"address\": %q,\n  \"server_name\": %q,\n  \"public_key\": %q,\n  \"short_id\": %q\n}\n",
@@ -407,15 +444,14 @@ func RenderBundle(in Input) (*Bundle, error) {
 	if err := os.WriteFile(filepath.Join(tmpDir, "monitoring/alertmanager/alertmanager.yml"), alertmanagerTpl, 0o644); err != nil {
 		return nil, err
 	}
-	if err := os.WriteFile(filepath.Join(tmpDir, "monitoring/secrets/telegram_bot_token"), []byte(""), 0o600); err != nil {
-		return nil, err
-	}
-	adminToken := strings.TrimSpace(in.TelegramAdminToken)
-	if adminToken != "" {
-		adminToken += "\n"
-	}
-	if err := os.WriteFile(filepath.Join(tmpDir, "monitoring/secrets/telegram_admin_token"), []byte(adminToken), 0o600); err != nil {
-		return nil, err
+	// An empty file keeps the token that the server has.
+	for name, token := range map[string]string{"telegram_bot_token": in.TelegramBotToken, "telegram_admin_token": in.TelegramAdminToken} {
+		if token = strings.TrimSpace(token); token != "" {
+			token += "\n"
+		}
+		if err := os.WriteFile(filepath.Join(tmpDir, "monitoring/secrets", name), []byte(token), 0o600); err != nil {
+			return nil, err
+		}
 	}
 	if err := os.WriteFile(filepath.Join(tmpDir, "monitoring/secrets/README.txt"), []byte("Put Telegram bot token in telegram_bot_token before enabling monitoring alerts.\nOptional: put admin token in telegram_admin_token to enable Telegram restart/heal actions.\n"), 0o644); err != nil {
 		return nil, err
@@ -447,7 +483,8 @@ func RenderBundle(in Input) (*Bundle, error) {
 	return &Bundle{Dir: tmpDir, ConfigRaw: configRaw}, nil
 }
 
-func accessLogPathForDiagnostics(mode string, path string) string {
+// AccessLogPath is where Xray writes its access log, or empty when connection diagnostics are off.
+func AccessLogPath(mode string, path string) string {
 	if strings.EqualFold(strings.TrimSpace(mode), "off") {
 		return ""
 	}

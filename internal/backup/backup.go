@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"xraykeeper/internal/certificate"
 	"xraykeeper/internal/deploy"
 	"xraykeeper/internal/model"
 	"xraykeeper/internal/ssh"
@@ -225,37 +226,81 @@ func pruneRemote(ctx context.Context, runner *ssh.Runner, cfg ssh.Config, server
 	}
 }
 
-// RemoteRestore unpacks a previously created backup archive over the remote runtime directory.
+// RemoteRestore unpacks a previously created backup archive over the remote runtime directory. The
+// present state is saved first; without room for it nothing is restored.
 func RemoteRestore(ctx context.Context, runner *ssh.Runner, cfg ssh.Config, server model.Server, archiveRemotePath string) error {
-	if !safeArchivePath(archiveRemotePath) {
-		return fmt.Errorf("invalid remote archive path")
+	notes, err := RemoteRestoreNotes(ctx, runner, cfg, server, archiveRemotePath)
+	logNotes(notes, server)
+	return err
+}
+
+func logNotes(notes []string, server model.Server) {
+	for _, note := range notes {
+		slog.Warn(note, "server", server.Name)
 	}
-	before := newRemoteArchive(server, ReasonRestore)
+}
+
+// RemoteRestoreNotes is RemoteRestore for a caller that shows people what is different from the
+// backup, or needs another step.
+func RemoteRestoreNotes(ctx context.Context, runner *ssh.Runner, cfg ssh.Config, server model.Server, archiveRemotePath string) ([]string, error) {
+	return remoteRestore(ctx, runner, cfg, server, archiveRemotePath, newRemoteArchive(server, ReasonRestore))
+}
+
+// RemoteReturn restores the backup that a failed operation made itself. It does not save the broken
+// state, so a full disk, which may be what broke the operation, does not stop it.
+func RemoteReturn(ctx context.Context, runner *ssh.Runner, cfg ssh.Config, server model.Server, archiveRemotePath string) error {
+	notes, err := remoteRestore(ctx, runner, cfg, server, archiveRemotePath, "")
+	logNotes(notes, server)
+	return err
+}
+
+func remoteRestore(ctx context.Context, runner *ssh.Runner, cfg ssh.Config, server model.Server, archiveRemotePath, before string) ([]string, error) {
+	if !safeArchivePath(archiveRemotePath) {
+		return nil, fmt.Errorf("invalid remote archive path")
+	}
 	res, err := runner.Exec(ctx, cfg, buildRemoteRestoreScript(archiveRemotePath, before))
 	if err != nil {
-		return fmt.Errorf("remote restore on %s from %s: %w", cfg.Host, archiveRemotePath, err)
+		return nil, fmt.Errorf("remote restore on %s from %s: %w", cfg.Host, archiveRemotePath, err)
 	}
 	pruneRemote(ctx, runner, cfg, server, res.Stdout, before, archiveRemotePath)
-	return nil
+	return certificateNotes(res.Stdout, server.Name), nil
 }
 
 // buildRemoteRestoreScript renders the shell script that restores a backup archive into the runtime directory.
 // Archives do not hold logs, and Xray does not start when it cannot write its access log.
+// An empty snapshotPath leaves out the backup of the present state.
 func buildRemoteRestoreScript(archiveRemotePath, snapshotPath string) string {
-	return "set -e\n" + remoteSnapshotFunction() + fmt.Sprintf(`
+	prepare, snapshot := "set -e\n", ""
+	if snapshotPath != "" {
+		prepare += remoteSnapshotFunction()
+		// "snapshot || ..." would switch set -e off inside the function, so the trap gives the reason.
+		snapshot = fmt.Sprintf(`FAILED='the present state could not be saved, so nothing was restored; check the free disk space'
+if sudo test -d %s; then snapshot %s; fi
+FAILED=''
+`, deploy.RemoteDir, snapshotPath)
+	}
+	return prepare + fmt.Sprintf(`
 if sudo test -f %[1]s.sha256; then sudo sha256sum -c %[1]s.sha256 >/dev/null; fi
 sudo tar -tzf %[1]s >/dev/null
 TMP=$(mktemp -d)
-trap 'sudo rm -rf -- "$TMP"' EXIT
+FAILED=''
+trap 'if [ -n "$FAILED" ]; then echo "$FAILED" >&2; fi; sudo rm -rf -- "$TMP"' EXIT
 trap 'exit 1' HUP INT TERM
 sudo tar -xzf %[1]s -C "$TMP"
 sudo test -f "$TMP/stack/docker-compose.yml"
 sudo -n true
-if sudo test -d %[2]s; then snapshot %[3]s; fi
+%[3]s`+certificateEndFunction+`KEEP=""
+if [ "$(certificate_end %[2]s/certs)" -gt "$(certificate_end "$TMP/stack/certs")" ]; then KEEP=1; fi
 if sudo test -f %[2]s/docker-compose.yml; then (cd %[2]s && sudo docker compose --env-file .env -f docker-compose.yml down); fi
+if [ -n "$KEEP" ]; then
+  sudo rm -rf "$TMP/stack/certs"
+  sudo cp -a %[2]s/certs "$TMP/stack/certs"
+  echo CERTIFICATE_KEPT
+fi
 sudo rm -rf %[2]s
 sudo mkdir -p %[2]s
 sudo cp -a "$TMP/stack/." %[2]s/
+if sudo test -f %[2]s/certs/%[5]s && sudo grep -q /etc/xray/certs/ %[2]s/xray/config.json 2>/dev/null && ! sudo grep -q %[6]s %[2]s/docker-compose.yml; then echo CERTIFICATE_NOT_RENEWED; fi
 sudo install -d -m 0770 -o %[4]d -g %[4]d %[2]s/logs
 (cd %[2]s && sudo docker compose --env-file .env -f docker-compose.yml create)
 VOLUME=$(sudo docker volume ls -q --filter label=com.docker.compose.project=xraykeeper --filter label=com.docker.compose.volume=xraykeeper-agent-data)
@@ -267,7 +312,7 @@ if [ -n "$VOLUME" ] && [ -d "$TMP/stats" ]; then
 fi
 cd %[2]s
 sudo docker compose --env-file .env -f docker-compose.yml up -d --force-recreate
-`, archiveRemotePath, deploy.RemoteDir, snapshotPath, deploy.XrayRuntimeGID) + remoteListScript()
+`, archiveRemotePath, deploy.RemoteDir, snapshot, deploy.XrayRuntimeGID, certificate.SettingsFile, deploy.CertificateContainer) + remoteListScript()
 }
 
 func safeArchivePath(archive string) bool {

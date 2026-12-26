@@ -127,10 +127,10 @@ func validateComposeService(svc string) (string, error) {
 		return "", nil
 	}
 	switch svc {
-	case "xray", "haproxy", "xraykeeper-agent", "prometheus", "alertmanager", "grafana", "node-exporter", "cadvisor", "xraykeeper-telegram-bot":
+	case "xray", "haproxy", "xraykeeper-agent", "xraykeeper-certificate", "prometheus", "alertmanager", "grafana", "node-exporter", "cadvisor", "xraykeeper-telegram-bot":
 		return " " + svc, nil
 	default:
-		return "", fmt.Errorf("unsupported --service %q (allowed: xray, haproxy, xraykeeper-agent, prometheus, alertmanager, grafana, node-exporter, cadvisor, xraykeeper-telegram-bot)", svc)
+		return "", fmt.Errorf("unsupported --service %q (allowed: xray, haproxy, xraykeeper-agent, xraykeeper-certificate, prometheus, alertmanager, grafana, node-exporter, cadvisor, xraykeeper-telegram-bot)", svc)
 	}
 }
 

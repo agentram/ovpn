@@ -28,6 +28,10 @@ func normalizeServerForStorage(srv *model.Server) {
 
 // AddServer inserts a new server record and assigns its ID.
 func (s *Store) AddServer(ctx context.Context, srv *model.Server) error {
+	return addServer(ctx, s.db, srv)
+}
+
+func addServer(ctx context.Context, db execer, srv *model.Server) error {
 	normalizeServerForStorage(srv)
 	if err := srv.Validate(); err != nil {
 		return err
@@ -45,7 +49,7 @@ func (s *Store) AddServer(ctx context.Context, srv *model.Server) error {
 		return err
 	}
 	now := util.NowUTC().Format(time.RFC3339)
-	res, err := s.db.ExecContext(ctx, `
+	res, err := db.ExecContext(ctx, `
 		INSERT INTO servers (
 			name, role, host, domain, ssh_user, ssh_port, ssh_identity_file, ssh_known_hosts_file,
 			ssh_strict_host_key, xray_version, reality_private_key, reality_public_key,
@@ -102,7 +106,10 @@ func (s *Store) UpdateServer(ctx context.Context, srv *model.Server) error {
 		srv.RealityShortIDs, srv.RealityServerName, srv.RealityTarget, srv.RealityMinClientVersion, vlessClientEncryption,
 		vlessServerDecryption, srv.PrimaryProfile, srv.EnabledProfiles,
 		srv.ProxyPreset, srv.ProxyServiceUUID, boolToInt(srv.Enabled), now, srv.ID)
-	return err
+	if err != nil {
+		return err
+	}
+	return s.encryptDeploySettings(ctx, srv.ID)
 }
 
 // SetServerLastDeploy stamps a server's last successful deploy time.
@@ -245,6 +252,7 @@ func (s *Store) DeleteServerByName(ctx context.Context, name string) error {
 		`DELETE FROM users WHERE server_id=?`,
 		`DELETE FROM subscription_nodes WHERE server_id=?`,
 		`DELETE FROM deploy_revisions WHERE server_id=?`,
+		`DELETE FROM deploy_settings WHERE server_id=?`,
 		`DELETE FROM stats_cache WHERE server_id=?`,
 		`DELETE FROM proxy_backends WHERE proxy_server_id=?1 OR backend_server_id=?1`,
 		`DELETE FROM proxy_routes WHERE proxy_server_id=?1 OR backend_server_id=?1`,
@@ -255,6 +263,9 @@ func (s *Store) DeleteServerByName(ctx context.Context, name string) error {
 		if _, err := tx.ExecContext(ctx, stmt, serverID); err != nil {
 			return err
 		}
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM workspace_meta WHERE key IN (?, ?)`, adoptKey(serverID), placeholderKey(serverID)); err != nil {
+		return err
 	}
 	return tx.Commit()
 }

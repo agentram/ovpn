@@ -22,8 +22,10 @@ func userVersion(t *testing.T, s *Store) int {
 }
 
 func TestSchemaReleaseIsAVersion(t *testing.T) {
-	if err := version.Validate(schemaRelease); err != nil {
-		t.Fatal(err)
+	for _, release := range []string{schemaRelease, movedSchemaRelease} {
+		if err := version.Validate(release); err != nil {
+			t.Fatal(err)
+		}
 	}
 }
 
@@ -92,7 +94,7 @@ func TestNewerDatabaseIsRefused(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if err := s.stampSchema(ctx, schemaVersion+1, "9.8.7"); err != nil {
+			if err := s.stampSchema(ctx, schemaSupported+1, "9.8.7"); err != nil {
 				t.Fatal(err)
 			}
 			if _, err := s.db.Exec(`DROP TABLE proxy_routes;` + test.spoil); err != nil {

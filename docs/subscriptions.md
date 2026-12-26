@@ -4,9 +4,9 @@ A subscription groups a user's active server profiles behind one URL. Publish a 
 
 ## Managed subscriptions
 
-In Desk, open **Users** and select **Create and share** to create a VPN user and issue either a one-time setup code or a personal HTTPS link. The user scans it or enters it in XrayKeeper Tunnel. The same link works in clients that accept a Base64 list of VLESS links. Subscriptions use the existing per-server traffic quotas.
+In Desk, open **Users** and select **Create and share** to create a VPN user and issue either a one-time setup code or a personal HTTPS link. The user scans it or enters it in XrayKeeper Tunnel. The same link works in clients that accept a Base64 list of VLESS links, and [opens a page](#page-for-people) in a browser. Subscriptions use the existing per-server traffic quotas.
 
-1. Choose where subscriptions are served. On a server with the self-SNI TLS profile and a domain, run `xraykeeper server delivery <server> --enable` and deploy it: the server then answers `/sub/`, `/activate` and `/device/` on its own HTTPS origin. Otherwise run the delivery service with access to the workspace's `delivery/bundles` and `delivery/invites` directories behind HTTPS.
+1. Choose where subscriptions are served. On a server with the [TLS profile](transports.md#tls-profile) and a domain, run `xraykeeper server delivery <server> --enable` and deploy it: the server then answers `/sub/`, `/activate` and `/device/` on its own HTTPS origin. Otherwise run the delivery service with access to the workspace's `delivery/bundles` and `delivery/invites` directories behind HTTPS.
 2. Opt in each public entrypoint with `xraykeeper server subscription <server>`, then deploy it. Pass `--publish=false` to remove a server from managed subscriptions. For HA, opt in to the proxy and any backends you intend to offer as separate direct connections.
 3. Create a subscription with `xraykeeper user subscription create --username <user>`. With a delivery server the base URL defaults to its domain; otherwise add `--base-url https://subscriptions.example.net`. Add `--format link` for a reusable HTTPS link. The command prints a QR code to scan in XrayKeeper Tunnel; when copying text instead, copy the whole line including `OT1:`.
 
@@ -18,6 +18,66 @@ With a delivery server, XrayKeeper copies changed bundles and new setup codes to
 
 XrayKeeper publishes profiles from the most recent verified deploy. `server restore` keeps them published; `server cleanup` withdraws the server until it is deployed again. A new or changed provider endpoint is published after deployment, and XrayKeeper Tunnel refreshes when it opens and the saved list is stale. Its background schedule is subject to the operating system. Desk retries transient failures and reconciles quota state every five minutes while open. To keep reconciliation running on a headless control host, schedule `xraykeeper subscription sync` every five minutes in that workspace. The HTTP delivery service can continue serving existing files while the publisher is offline.
 
+### Page for people
+
+A subscription link opened in a browser shows a page: whether access is on, the last day, the traffic left,
+buttons for common apps, a QR code and the link. The language is English, Russian or Chinese, as the browser asks.
+The page has no scripts and loads nothing from other sites. An unknown link gets the same empty `404` as before,
+and a turned-off subscription says so.
+
+Apps still get the list of links. The page is shown only when the browser says that a person opened the address
+(the `Sec-Fetch-Mode` and `Sec-Fetch-Dest` headers over HTTPS). A browser without these headers, such as Safari
+before 16.4, shows the list; add `?format=page` to the link there.
+
+A delivery server shows the page after it is deployed with this version. The link, the QR code and the buttons have
+the domain of the server. If people open the subscriptions at another address, such as your own proxy in front of
+the server, name that address at every deploy of the server:
+
+```bash
+XRAYKEEPER_DELIVERY_PUBLIC_URL=https://sub.example.net ./xraykeeper deploy <server>
+```
+
+This changes only the page; links are made with `--base-url`. For `subscription serve` use
+`--public-url https://sub.example.net`. Without it the service takes the name from the request, so a proxy must pass
+the name and the port on (`proxy_set_header Host $http_host;` in nginx). When the service does not know its public
+address, the page asks to copy the address from the browser.
+
+### Formats
+
+| Add to the link | Answer |
+|---|---|
+| nothing, or `?format=base64` | the Base64 list of VLESS links |
+| `?format=mihomo` | a complete Mihomo profile |
+| `?format=xray` | a list of complete Xray JSON configurations |
+| `?format=page` | the page for people |
+
+- Clash Verge, FlClash and Clash Meta for Android get the Mihomo profile without a parameter, because they cannot
+  import the list. Every other app gets the list unless the link asks for something else.
+- With several profiles both formats have an entry `Auto`: the app measures all servers through the VPN with
+  `https://www.gstatic.com/generate_204` every five minutes and uses the fastest one. `Auto` never uses
+  `vless-xhttp-plain` while there is another profile; in Mihomo a person can still choose it.
+- The Mihomo profile needs Mihomo 1.19.35. It sends private networks (`192.168.0.0/16`, `fc00::/7` and the like)
+  directly and everything else through the VPN.
+- The Xray format leaves out `vless-xhttp-plain`, because Xray refuses the whole configuration with it. A link with
+  no other profile answers `406`. The local ports are `10808` (SOCKS) and `10809` (HTTP).
+- An older delivery server ignores the parameter and sends the list.
+
+`make client-compatibility` sends traffic through both formats with the pinned Xray and with Mihomo 1.19.35.
+Import in the apps themselves is not part of the tests.
+
+### Support contact and announcement
+
+```bash
+./xraykeeper subscription set-info --support-url https://t.me/example \
+  --web-page-url https://example.net/vpn --announce "Maintenance on Sunday, 02:00-03:00 UTC"
+./xraykeeper subscription info
+```
+
+The values are for all managed subscriptions. Apps get them in the headers `Support-Url`, `Profile-Web-Page-Url`
+and `Announce`, and the page shows them. Which of them an app shows depends on the app. Addresses must start with
+`https://`. The announcement is one line of at most 200 characters. A value that you do not give stays;
+`--announce ""` removes it. Without values the answers have no such headers.
+
 ### Access status
 
 Managed answers on `/sub/` and `/device/` carry the user's access status:
@@ -27,7 +87,7 @@ Managed answers on `/sub/` and `/device/` carry the user's access status:
 
 Expiry, quota and state changes, and usage reaching 80 % or 100 % of the quota, are published at the next sync. Other usage changes, and a switch to the quota of another server, are published together, at most every 30 minutes. An unreachable server keeps its last published usage. Bundles published by earlier versions have no status and keep their answers until the next sync.
 
-A delivery server sends the status after it is deployed with 1.18.0 or later. Use the same Core version in Desk and in a scheduled `xraykeeper subscription sync` on one workspace: an earlier publisher removes the status and lists quota-blocked servers again.
+A delivery server sends the status after it is deployed with 1.18.0 or later. Use the same Core version in Desk and in a scheduled `xraykeeper subscription sync` on one workspace: an earlier publisher removes the status, the support contact and the announcement, and lists quota-blocked servers again. The next sync of the newer version returns them.
 
 Use `xraykeeper subscription list --username <user>` to compare the support ID and profile revision in a problem report with the published list. Use `xraykeeper user subscription issue` to give another phone a code. With `--format link`, issuing a new link also stops updates for earlier device codes. Use `xraykeeper user subscription disable --username <user>` to stop both delivery and VPN access. Check the operation's per-node results and retry any failed step. Keep the bundles and invitation directory private and exclude them from backups that are shared publicly.
 
@@ -153,7 +213,7 @@ Revoking or rotating a subscription token stops future downloads. Already import
 
 ## Compatibility
 
-The Base64 link-list format is consumed by [v2rayN](https://github.com/2dust/v2rayN/blob/master/v2rayN/ServiceLib/Handler/SubscriptionHandler.cs) and documented by [Xray Checker](https://xray-checker.kutovoy.dev/configuration/subscription/). Add the URL as a subscription rather than as one VLESS node. The automated regression covers HTTPS delivery, Base64 decoding and native Xray traffic for REALITY/TCP and self-SNI TLS; import in individual GUI app versions still needs verification. Existing [transport compatibility limits](transports.md) apply, especially to experimental profiles. Automatic failover depends on the client configuration and is not provided by a link list alone.
+The Base64 link-list format is consumed by [v2rayN](https://github.com/2dust/v2rayN/blob/master/v2rayN/ServiceLib/Handler/SubscriptionHandler.cs) and documented by [Xray Checker](https://xray-checker.kutovoy.dev/configuration/subscription/). Add the URL as a subscription rather than as one VLESS node. The automated regression covers HTTPS delivery, Base64 decoding and native Xray traffic for REALITY/TCP and self-SNI TLS; import in individual GUI app versions still needs verification. Existing [transport compatibility limits](transports.md) apply, especially to experimental profiles. A link list alone does not choose a server; the [complete formats](#formats) do.
 
 ## Upgrading from account-based delivery
 

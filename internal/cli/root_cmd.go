@@ -37,10 +37,17 @@ type App struct {
 	haApply bool
 	// runtimeChanged is set once a deploy began to replace the live runtime of its server.
 	runtimeChanged bool
+	// deployForUser is set while a user change deploys because the agent refused it. The operator did
+	// not ask for a deploy, so it does not send the subscriptions that wait after an import.
+	deployForUser bool
 	// live receives the steps of a long operation while it runs; nil keeps them in the result.
 	live io.Writer
-	// updateArchive is the backup on the server that a failed update returns to.
-	updateArchive string
+	// warnings are the texts that the operator must see also when the operation fails.
+	warnings []string
+	// restoreArchive is the backup on the server that a failed update or deploy returns to.
+	restoreArchive string
+	// readSettings holds settings that a preview read from servers and must not save, by server ID.
+	readSettings map[int64]map[string]string
 	// allowEmptyDelivery lets server init finish when subscriptions were not copied.
 	allowEmptyDelivery bool
 	ctx                context.Context
@@ -68,9 +75,12 @@ type App struct {
 	ownsStore bool
 	// stopSignals ends the signal cleanup of a dry run.
 	stopSignals func()
-	// offlineSSH turns SSH into no-ops without the dry-run rules for local state; tests only.
+	// offlineSSH turns SSH into no-ops without the dry-run rules for local state, for tests and for
+	// the preview of adopt.
 	offlineSSH bool
-	sleepHook  func(time.Duration)
+	// lockHook replaces the lock on a server in tests.
+	lockHook  func(ssh.Config) (func(), error)
+	sleepHook func(time.Duration)
 	// deliveryCheckHook replaces the HTTPS checks of the subscription service in tests.
 	deliveryCheckHook func(origin, link string) error
 	// realityCheckOptions points the REALITY target checks of this computer to local sites in tests.
@@ -89,6 +99,11 @@ type App struct {
 	changedSincePlan bool
 	// extraUsers answers what to do with users that only a disabled server has.
 	extraUsers string
+	// acceptingServer is set while the operator accepts the differences of an adopted server.
+	acceptingServer bool
+	// bundleDir is where the preview of adopt renders; empty for the usual temporary folder. This
+	// preview shows what later deploys do, so the variables of this terminal do not count.
+	bundleDir string
 	// workspaceArchive is the archive made before a user change was saved; every server of the
 	// change refers to it.
 	workspaceArchive *workspaceArchive
@@ -204,6 +219,7 @@ func newRootCmd(app *App) *cobra.Command {
 	cmd.AddCommand(app.deployCmd())
 	cmd.AddCommand(app.restartCmd())
 	cmd.AddCommand(app.updateCmd())
+	cmd.AddCommand(app.workspaceCmd())
 	cmd.AddCommand(app.versionCmd())
 	cmd.AddCommand(app.machineCmd())
 	cmd.AddCommand(app.observeCmd())
@@ -343,18 +359,24 @@ func (a *App) stopSignalCleanup() {
 // exitOnSignal ends the process after a signal; tests replace it.
 var exitOnSignal = os.Exit
 
-// removeOnSignal removes the dry-run copies of the workspace and the scratch files when
-// the command is interrupted, as the process then ends without running its defers.
-// Signals the process was started with ignored, as under nohup, stay ignored.
-func (a *App) removeOnSignal() {
+// stopSignals returns the signals that end a command, without those that the process was started to
+// ignore, as under nohup.
+func stopSignals() []os.Signal {
 	var watched []os.Signal
 	for _, sig := range []os.Signal{os.Interrupt, syscall.SIGTERM, syscall.SIGHUP} {
 		if !signal.Ignored(sig) {
 			watched = append(watched, sig)
 		}
 	}
+	return watched
+}
+
+// removeOnSignal removes the dry-run copies of the workspace and the scratch files when
+// the command is interrupted, as the process then ends without running its defers.
+// Signals the process was started with ignored, as under nohup, stay ignored.
+func (a *App) removeOnSignal() {
 	signals := make(chan os.Signal, 1)
-	signal.Notify(signals, watched...)
+	signal.Notify(signals, stopSignals()...)
 	done := make(chan struct{})
 	go func() {
 		select {

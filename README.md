@@ -21,7 +21,7 @@ Xray is the VPN server program. VLESS is its protocol, and REALITY makes the tra
 
 There is no web panel to expose and no account to create: servers, users and keys are kept on your computer.
 
-[Quick start](#quick-start) · [Try it in the browser](https://agentram.github.io/xraykeeper/demo/) · [Documentation](docs/README.md) · [Client setup](docs/clients.md) · [Project site](https://agentram.github.io/xraykeeper/) · [Release 2.1.0](https://github.com/agentram/xraykeeper/releases/tag/2.1.0)
+[Quick start](#quick-start) · [Try it in the browser](https://agentram.github.io/xraykeeper/demo/) · [Documentation](docs/README.md) · [Client setup](docs/clients.md) · [Project site](https://agentram.github.io/xraykeeper/) · [Release 2.2.0](https://github.com/agentram/xraykeeper/releases/tag/2.2.0)
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/images/quick-start-light.svg">
@@ -51,7 +51,7 @@ The list of servers, users and keys stays on your computer in `~/.xraykeeper`.
 - [several connection profiles](docs/transports.md), so you can switch when a network blocks one: VLESS with REALITY, TLS on your own domain, or encrypted XHTTP;
 - checks that test a real person's access, and backups that bring a lost server back.
 
-**Limits:** there is no speed limit per person, and the state is on one computer: back up `~/.xraykeeper`.
+**Limits:** there is no speed limit per person, and the state is on one computer: keep a [copy](docs/workspace-copy.md) in another place.
 
 ![XrayKeeper Desk overview with demo servers and users](docs/images/desk-overview.png)
 
@@ -150,6 +150,7 @@ Something does not work? See [troubleshooting](docs/troubleshooting.md).
 | Find out why a person cannot connect | `xraykeeper user diagnose` | [Troubleshooting](docs/troubleshooting.md) |
 | Update servers | `xraykeeper update` | [Update your servers](docs/upgrades.md#update-your-servers) |
 | Back up, restore or remove a server | `xraykeeper server backup` | [Upgrades and recovery](docs/upgrades.md) |
+| Keep an encrypted copy of servers, users and keys | `xraykeeper workspace export` | [Copy of the workspace](docs/workspace-copy.md) |
 | Move a server to a new address | `xraykeeper server set-host` | [Server lifecycle](docs/cli.md#move-a-server-to-a-new-address) |
 | Harden a production host | Ansible playbooks | [Host setup](README.ansible.md) |
 
@@ -160,7 +161,7 @@ Many commands, such as `deploy` and user changes, accept `--dry-run` and show wh
 - **Limits.** Each person gets 300 GB per server in a rolling 30-day window unless you set another limit.
 - **Users are shared between servers.** `user add` creates the person on every enabled server. Links are made per server.
 - **Blocked by default.** BitTorrent and public trackers do not work through the VPN. See the [security model](docs/security.md).
-- **Back up your computer too.** `~/.xraykeeper` holds the keys and the user list. Without it you cannot manage your servers.
+- **Back up your computer too.** `~/.xraykeeper` holds the keys and the user list, and you cannot manage your servers without it. `xraykeeper workspace export` saves it to one encrypted file.
 - **No profile is unblockable.** Keep a second profile ready if your network interferes with VPN traffic.
 
 ## Documentation

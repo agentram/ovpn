@@ -31,5 +31,7 @@ func parseDeliveryFlags(args []string) (subscription.ServeOptions, error) {
 	if err := fs.Parse(args); err != nil {
 		return opts, err
 	}
+	// A wrong address must not stop the delivery: the page then asks to copy it from the browser.
+	opts.PublicURL, _ = subscription.ParsePublicOrigin(os.Getenv(subscription.PublicOriginEnv))
 	return opts, opts.Validate()
 }

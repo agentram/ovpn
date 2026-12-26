@@ -3,12 +3,14 @@ package cli
 import (
 	"encoding/json"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/jedib0t/go-pretty/v6/table"
 	"github.com/spf13/cobra"
 
 	"xraykeeper/internal/defaults"
+	"xraykeeper/internal/operations"
 	"xraykeeper/internal/version"
 )
 
@@ -39,6 +41,9 @@ XrayKeeper release; --offline skips the question to GitHub.`,
 				return err
 			}
 			report := updateReport{CLI: version.Current(), Servers: states}
+			if report.Waiting, err = a.waitingNames(); err != nil {
+				return err
+			}
 			if !offline {
 				if report.Latest, err = latestRelease(a.ctx); err != nil {
 					report.LatestError = "the newest release could not be read from GitHub"
@@ -53,6 +58,9 @@ XrayKeeper release; --offline skips the question to GitHub.`,
 				return nil
 			}
 			fmt.Fprint(a.output(), report.text())
+			if note := waitingNote(report.Waiting, "it is not in the list"); note != "" {
+				fmt.Fprintln(a.output(), note)
+			}
 			return nil
 		},
 	}
@@ -99,6 +107,9 @@ the plan.`,
 			for i, u := range states {
 				fmt.Fprintf(a.output(), "%d. %s\n", i+1, u.summary())
 			}
+			if note := a.leftOut(operations.Plan{Action: "update.apply", Request: operations.Request{Values: map[string]string{"all": strconv.FormatBool(all)}}}); note != "" {
+				fmt.Fprintln(a.output(), note)
+			}
 			fmt.Fprintln(a.output(), "Nothing was changed. Run the command without --dry-run to update.")
 			return nil
 		},
@@ -113,6 +124,7 @@ type updateReport struct {
 	Latest      string         `json:"latest_release,omitempty"`
 	LatestError string         `json:"latest_release_error,omitempty"`
 	Servers     []serverUpdate `json:"servers"`
+	Waiting     []string       `json:"waiting_servers,omitempty"` // adopted, and not accepted yet
 }
 
 func (c versionChange) String() string {

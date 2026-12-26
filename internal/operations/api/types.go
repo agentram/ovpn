@@ -102,4 +102,6 @@ type Result struct {
 	Text      string          `json:"text,omitempty"`
 	Content   string          `json:"content,omitempty"`
 	MediaType string          `json:"mediaType,omitempty"`
+	// Warnings is the part of Text that the operator must see also when the step failed.
+	Warnings string `json:"-"`
 }

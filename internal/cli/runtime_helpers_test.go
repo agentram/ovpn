@@ -187,7 +187,7 @@ func TestRemoteHTTPAndPortHelpersBranches(t *testing.T) {
 	if got := app.agentHostPort(); got != "19000" {
 		t.Fatalf("agent host port fallback=%q", got)
 	}
-	if got := app.telegramBotHostPort(); got != "19001" {
+	if got := (deploySettings{terminal: terminalSettings()}).port(setBotPort); got != "19001" {
 		t.Fatalf("telegram host port fallback=%q", got)
 	}
 	t.Setenv("XRAYKEEPER_AGENT_HOST_PORT", "19002")
@@ -195,11 +195,11 @@ func TestRemoteHTTPAndPortHelpersBranches(t *testing.T) {
 	if got := app.agentURL("health"); got != "http://127.0.0.1:19002/health" {
 		t.Fatalf("agent url=%q", got)
 	}
-	if got := app.telegramNotifyURL(); got != "http://127.0.0.1:19003/notify" {
+	if got := app.telegramNotifyURL(*srv); got != "http://127.0.0.1:19003/notify" {
 		t.Fatalf("telegram notify URL=%q", got)
 	}
 	t.Setenv("XRAYKEEPER_TELEGRAM_NOTIFY_URL", "http://notify.local/hook")
-	if got := app.telegramNotifyURL(); got != "http://notify.local/hook" {
+	if got := app.telegramNotifyURL(*srv); got != "http://notify.local/hook" {
 		t.Fatalf("telegram notify override=%q", got)
 	}
 }

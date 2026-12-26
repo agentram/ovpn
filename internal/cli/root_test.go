@@ -387,7 +387,7 @@ func TestParseFallbackRateLimitFromEnv(t *testing.T) {
 	t.Setenv("XRAYKEEPER_REALITY_LIMIT_FALLBACK_UPLOAD_BYTES_PER_SEC", "2048")
 	t.Setenv("XRAYKEEPER_REALITY_LIMIT_FALLBACK_UPLOAD_BURST_BYTES_PER_SEC", "4096")
 
-	got, err := parseFallbackRateLimitFromEnv("XRAYKEEPER_REALITY_LIMIT_FALLBACK_UPLOAD")
+	got, err := (deploySettings{terminal: terminalSettings()}).fallbackRateLimit("XRAYKEEPER_REALITY_LIMIT_FALLBACK_UPLOAD")
 	if err != nil {
 		t.Fatalf("parseFallbackRateLimitFromEnv: %v", err)
 	}
@@ -402,32 +402,32 @@ func TestParseFallbackRateLimitFromEnv(t *testing.T) {
 
 func TestParseFallbackRateLimitFromEnvRejectsNegative(t *testing.T) {
 	t.Setenv("XRAYKEEPER_REALITY_LIMIT_FALLBACK_UPLOAD_BYTES_PER_SEC", "-1")
-	if _, err := parseFallbackRateLimitFromEnv("XRAYKEEPER_REALITY_LIMIT_FALLBACK_UPLOAD"); err == nil {
+	if _, err := (deploySettings{terminal: terminalSettings()}).fallbackRateLimit("XRAYKEEPER_REALITY_LIMIT_FALLBACK_UPLOAD"); err == nil {
 		t.Fatalf("expected validation error for negative value")
 	}
 }
 
-func TestParseSecurityProfileFromEnv(t *testing.T) {
+func TestSecurityProfileFromEnv(t *testing.T) {
 	t.Setenv("XRAYKEEPER_SECURITY_PROFILE", "")
-	got, err := parseSecurityProfileFromEnv()
+	got, err := deploySettings{terminal: terminalSettings()}.securityProfile()
 	if err != nil {
-		t.Fatalf("parseSecurityProfileFromEnv: %v", err)
+		t.Fatalf("securityProfile: %v", err)
 	}
 	if got != "minimal" {
 		t.Fatalf("expected default minimal profile, got %q", got)
 	}
 
 	t.Setenv("XRAYKEEPER_SECURITY_PROFILE", "off")
-	got, err = parseSecurityProfileFromEnv()
+	got, err = deploySettings{terminal: terminalSettings()}.securityProfile()
 	if err != nil {
-		t.Fatalf("parseSecurityProfileFromEnv(off): %v", err)
+		t.Fatalf("securityProfile(off): %v", err)
 	}
 	if got != "off" {
 		t.Fatalf("expected off profile, got %q", got)
 	}
 
 	t.Setenv("XRAYKEEPER_SECURITY_PROFILE", "invalid")
-	if _, err := parseSecurityProfileFromEnv(); err == nil {
+	if _, err := (deploySettings{terminal: terminalSettings()}).securityProfile(); err == nil {
 		t.Fatalf("expected error for invalid security profile")
 	}
 }
@@ -484,27 +484,27 @@ func TestDefaultUserEmail(t *testing.T) {
 	}
 }
 
-func TestParseThreatDNSServersFromEnv(t *testing.T) {
+func TestThreatDNSServersFromEnv(t *testing.T) {
 	t.Setenv("XRAYKEEPER_THREAT_DNS_SERVERS", "")
-	servers, err := parseThreatDNSServersFromEnv()
+	servers, err := deploySettings{terminal: terminalSettings()}.threatDNSServers()
 	if err != nil {
-		t.Fatalf("parseThreatDNSServersFromEnv default: %v", err)
+		t.Fatalf("threatDNSServers default: %v", err)
 	}
 	if len(servers) == 0 {
 		t.Fatalf("expected default DNS servers")
 	}
 
 	t.Setenv("XRAYKEEPER_THREAT_DNS_SERVERS", "9.9.9.9,1.1.1.2")
-	servers, err = parseThreatDNSServersFromEnv()
+	servers, err = deploySettings{terminal: terminalSettings()}.threatDNSServers()
 	if err != nil {
-		t.Fatalf("parseThreatDNSServersFromEnv custom: %v", err)
+		t.Fatalf("threatDNSServers custom: %v", err)
 	}
 	if len(servers) != 2 || servers[0] != "9.9.9.9" || servers[1] != "1.1.1.2" {
 		t.Fatalf("unexpected parsed DNS servers: %+v", servers)
 	}
 
 	t.Setenv("XRAYKEEPER_THREAT_DNS_SERVERS", "https://9.9.9.9")
-	if _, err := parseThreatDNSServersFromEnv(); err == nil {
+	if _, err := (deploySettings{terminal: terminalSettings()}).threatDNSServers(); err == nil {
 		t.Fatalf("expected validation error for URI scheme")
 	}
 }

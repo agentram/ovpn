@@ -1,0 +1,6 @@
+{
+  "address": "vpn.example.test",
+  "server_name": "www.example.test",
+  "public_key": "@PUBLIC@",
+  "short_id": "abcd1234"
+}

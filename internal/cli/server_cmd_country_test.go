@@ -142,7 +142,7 @@ func TestDeployDetectsTheCountryOnce(t *testing.T) {
 			lookups++
 			return ssh.Result{Stdout: "source " + countrySources[0] + "\n" + answer}, nil
 		}
-		return ssh.Result{}, nil
+		return ssh.Result{Stdout: "CERT_END=1\n" + plainSettingsAnswer}, nil // the certificate is not from XrayKeeper
 	}
 	deploy := func(init bool) (model.Server, string) {
 		t.Helper()

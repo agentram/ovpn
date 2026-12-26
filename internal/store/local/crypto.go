@@ -74,6 +74,11 @@ func decryptSensitiveField(value string) (string, error) {
 	if !configured {
 		return "", errors.New("sensitive field is encrypted but no key is configured (set XRAYKEEPER_SECRET_KEY or ~/.xraykeeper/secret.key)")
 	}
+	return openField(key, value)
+}
+
+// openField decrypts a value that carries the encryption prefix.
+func openField(key []byte, value string) (string, error) {
 	raw := strings.TrimPrefix(value, encryptedFieldPrefix)
 	payload, err := base64.RawStdEncoding.DecodeString(raw)
 	if err != nil {

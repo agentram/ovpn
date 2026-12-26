@@ -31,6 +31,13 @@ func main() {
 		}
 		return
 	}
+	if len(os.Args) > 1 && os.Args[1] == "certificate" {
+		if err := runCertificate(os.Args[2:], os.Stdout); err != nil {
+			fmt.Fprintln(os.Stderr, "xraykeeper-agent certificate:", err)
+			os.Exit(1)
+		}
+		return
+	}
 	var listen string
 	var xrayAPI string
 	var dbPath string

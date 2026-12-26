@@ -3,6 +3,7 @@ package cli
 import (
 	"archive/tar"
 	"compress/gzip"
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -54,6 +55,9 @@ func (a *App) newServerDeliveryCmd() *cobra.Command {
 				return a.disableDelivery(*srv, offline)
 			}
 			if err := validateDeliveryHost(*srv); err != nil {
+				if !srv.IsProxy() {
+					return fmt.Errorf("%w; `xraykeeper server certificate %s` gets the certificate and shows the next steps", err, srv.Name)
+				}
 				return err
 			}
 			others, err := a.store.SubscriptionDeliveryServers(a.ctx)
@@ -91,6 +95,18 @@ func (a *App) disableDelivery(srv model.Server, offline bool) error {
 		}
 	}
 	if !offline && !other {
+		lease, release, err := a.lockServer(srv)
+		if err != nil {
+			return fmt.Errorf("%w (use --offline if the server is gone)", err)
+		}
+		defer release()
+		defer a.useContext(lease)()
+		if err := a.refuseOutdated(srv); err != nil {
+			return err
+		}
+		if err := a.markChange(srv); err != nil {
+			return fmt.Errorf("%w (use --offline if the server is gone)", err)
+		}
 		if err := a.pullDeliveryClaims(srv); err != nil {
 			return fmt.Errorf("save activations from %s (use --offline if the server is gone): %w", srv.Name, err)
 		}
@@ -211,11 +227,71 @@ func (a *App) deliveryPending() bool {
 	return err == nil
 }
 
+// errDeliveryHeld means that the workspace came from a copy and the operator did not confirm yet
+// that its subscriptions may replace the ones on the server.
+var errDeliveryHeld = &detailedError{code: "DELIVERY_HELD", detail: errors.New("this workspace was restored from a copy, and its subscriptions were not sent to the server yet")}
+
+// deliveryLockTries and deliveryLockDelay bound the wait for another command on a delivery host. A
+// copy that does not get its turn stays pending.
+const (
+	deliveryLockTries = 5
+	deliveryLockDelay = 2 * time.Second
+)
+
+// lockServer keeps other commands away from a server between a check of its last change and the
+// change that follows. A job holds the lock of its own server already.
+func (a *App) lockServer(srv model.Server) (context.Context, func(), error) {
+	cfg := sshFromServer(srv)
+	if ssh.Locked(a.ctx, cfg) {
+		return a.ctx, func() {}, nil
+	}
+	for attempt := 1; ; attempt++ {
+		lease := a.ctx
+		var release func()
+		var err error
+		if a.lockHook != nil {
+			release, err = a.lockHook(cfg)
+		} else {
+			lease, release, err = a.newRunner("server.lock").Lock(a.ctx, cfg)
+		}
+		if err == nil {
+			return lease, release, nil
+		}
+		if errtext.Code(err) != "" || a.ctx.Err() != nil || attempt == deliveryLockTries {
+			return nil, nil, fmt.Errorf("lock %s: %w", srv.Name, err)
+		}
+		a.sleep(deliveryLockDelay)
+	}
+}
+
+// useContext replaces the context of the commands until the result is called.
+func (a *App) useContext(ctx context.Context) func() {
+	previous := a.ctx
+	a.ctx = ctx
+	return func() { a.ctx = previous }
+}
+
 // pushSubscriptionDelivery copies the local delivery state to every delivery host.
 // It first saves device activations recorded on the hosts. Bundles mirror the workspace;
 // invitations and claims are only added. Until every host is updated, a marker makes the
 // next sync retry.
 func (a *App) pushSubscriptionDelivery() error {
+	if a.dryRun {
+		return nil
+	}
+	held, err := a.store.DeliveryHeld(a.ctx)
+	if err != nil {
+		return err
+	}
+	if held {
+		return errDeliveryHeld
+	}
+	return a.pushConfirmedDelivery()
+}
+
+// pushConfirmedDelivery is pushSubscriptionDelivery for a deploy and for `subscription sync`: with
+// them the operator decides that this workspace is the present one.
+func (a *App) pushConfirmedDelivery() error {
 	if a.dryRun {
 		return nil
 	}
@@ -234,17 +310,39 @@ func (a *App) pushSubscriptionDelivery() error {
 		return err
 	}
 	var failures error
-	var reachable []model.Server
+	type lockedHost struct {
+		model.Server
+		lease context.Context
+	}
+	var reachable []lockedHost
+	check := func(srv model.Server, lease context.Context) error {
+		defer a.useContext(lease)()
+		// An older workspace would remove subscriptions that it does not know.
+		if err := a.refuseOutdated(srv); err != nil {
+			return err
+		}
+		if err := a.pullDeliveryClaims(srv); err != nil {
+			return fmt.Errorf("read activations from %s: %w", srv.Name, err)
+		}
+		return nil
+	}
 	for _, srv := range hosts {
 		if err := a.refuseOtherInstall(srv); err != nil {
 			failures = errors.Join(failures, err)
 			continue
 		}
-		if err := a.pullDeliveryClaims(srv); err != nil {
-			failures = errors.Join(failures, fmt.Errorf("read activations from %s: %w", srv.Name, err))
+		// Another workspace must not change the server between the check and the copy.
+		lease, release, err := a.lockServer(srv)
+		if err != nil {
+			failures = errors.Join(failures, err)
 			continue
 		}
-		reachable = append(reachable, srv)
+		defer release()
+		if err := check(srv, lease); err != nil {
+			failures = errors.Join(failures, err)
+			continue
+		}
+		reachable = append(reachable, lockedHost{srv, lease})
 	}
 	tmp, err := os.MkdirTemp("", "xraykeeper-delivery-")
 	if err != nil {
@@ -255,14 +353,25 @@ func (a *App) pushSubscriptionDelivery() error {
 	if err := writeDeliveryArchive(archive, a.managedBundleDir(), a.managedInviteDir()); err != nil {
 		return errors.Join(failures, err)
 	}
-	for _, srv := range reachable {
-		if err := a.pushDeliveryArchive(srv, archive); err != nil {
-			failures = errors.Join(failures, fmt.Errorf("copy subscriptions to %s: %w", srv.Name, err))
+	push := func(host lockedHost) error {
+		defer a.useContext(host.lease)()
+		if err := a.markChange(host.Server); err != nil {
+			return err
 		}
+		if err := a.pushDeliveryArchive(host.Server, archive); err != nil {
+			return fmt.Errorf("copy subscriptions to %s: %w", host.Name, err)
+		}
+		return nil
+	}
+	for _, host := range reachable {
+		failures = errors.Join(failures, push(host))
 	}
 	if failures != nil {
 		a.log().Warn("subscription delivery update is pending", "code", "DELIVERY_PUSH_FAILED")
 		return failures
+	}
+	if err := a.store.ReleaseDelivery(a.ctx); err != nil {
+		return err
 	}
 	return os.Remove(a.deliveryPendingPath())
 }

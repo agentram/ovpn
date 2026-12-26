@@ -32,12 +32,14 @@ This checks SSH access and everything the installation needs, and changes nothin
 - **Host key is not known or changed.** Run `./xraykeeper server inspect --host <server-ip>` and compare the fingerprint with your provider's console. If a known key changed and you did not reinstall the server, stop and find out why. If you did, follow [reinstalled server](upgrades.md#reinstalled-server).
 - **Permission denied.** `server add` uses your local user name and `~/.ssh/id_rsa` unless you set `--ssh-user` and `--ssh-identity`. Fix them with `./xraykeeper server set-ssh <server> --ssh-user root --ssh-identity <path>`.
 - **The server refused the password.** Some providers let `root` log in only with a key, or want a new password at the first login. Log in once with `ssh root@<server-ip>` or in the console of the provider, then run `setup` again.
-- **Another workspace installed XrayKeeper on this server.** The server works for people already, and this computer does not have its keys. Copy `~/.xraykeeper` from the computer that installed it ([how](first-server.md#move-to-another-computer)). `server cleanup` removes that installation together with the access of its users.
+- **Another workspace installed XrayKeeper on this server.** The server works for people already, and this computer does not have its keys. Take the workspace from the computer that installed it ([how](first-server.md#move-to-another-computer)). If that computer is lost, use [`server adopt`](workspace-copy.md#without-a-copy). `server cleanup` removes that installation together with the access of its users.
+- **The server was changed from another computer.** This computer has an older copy of the workspace. See [changes from an older copy](first-server.md#changes-from-an-older-copy).
 - **Installed, but the test of the connection fails.** Allow incoming TCP 443 in the panel of the provider and on the server, then run `setup` again.
 - **Two users are taken for one.** Xray ignores letter case in user names and emails, so `Dan` and `dan` cannot share a server. Remove one with `./xraykeeper user rm --username dan`, add this person again under another name and send the new link. The other user stays connected.
 - **`Xray says: ...`** This is the reason why Xray refused the configuration. The running server was not changed.
 - **Administrator rights.** The user must be `root` or have passwordless `sudo`. `root` does not need the `sudo` program.
 - **Port `443` is busy.** The report names the program that uses it. Stop it or move it to another port: XrayKeeper needs this one.
+- **Port `80` is closed or busy.** This matters only for `server certificate`. Allow incoming TCP 80 in the panel of the provider and on the server, and stop the program that the message is about. See [certificate](transports.md#certificate).
 - **The clock is wrong.** Run `sudo timedatectl set-ntp true` on the server, and check the clock of your computer.
 - **Port `19000` or `19001` is busy.** Choose [another local port](security.md#loopback-conflict-policy).
 

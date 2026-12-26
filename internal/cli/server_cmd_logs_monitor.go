@@ -57,7 +57,7 @@ func (a *App) newServerLogsCmd() *cobra.Command {
 			return nil
 		},
 	}
-	cmd.Flags().StringVar(&service, "service", "", "Service name: xray|xraykeeper-agent|prometheus|alertmanager|grafana|node-exporter|cadvisor|xraykeeper-telegram-bot (default: all)")
+	cmd.Flags().StringVar(&service, "service", "", "Service name: xray|xraykeeper-agent|xraykeeper-certificate|prometheus|alertmanager|grafana|node-exporter|cadvisor|xraykeeper-telegram-bot (default: all)")
 	cmd.Flags().IntVar(&tail, "tail", 200, "Number of lines from the end of logs")
 	cmd.Flags().BoolVar(&follow, "follow", false, "Follow log output")
 	return cmd
@@ -164,20 +164,46 @@ func (a *App) newServerMonitorTelegramSetupCmd() *cobra.Command {
 				return errors.New("telegram token is required; pass --token or set XRAYKEEPER_TELEGRAM_BOT_TOKEN / XRAYKEEPER_TELEGRAM_BOT_TOKEN_FILE")
 			}
 
-			notifyChatIDs := strings.TrimSpace(setup.notifyChatIDs)
+			notifyChatIDs, ownerUserID := strings.TrimSpace(setup.notifyChatIDs), strings.TrimSpace(setup.ownerUserID)
 			if notifyChatIDs == "" {
-				notifyChatIDs = envOr("XRAYKEEPER_TELEGRAM_NOTIFY_CHAT_IDS", "")
+				notifyChatIDs = envOr(setNotifyChatIDs, "")
 			}
-
-			ownerUserID := strings.TrimSpace(setup.ownerUserID)
 			if ownerUserID == "" {
-				ownerUserID = envOr("XRAYKEEPER_TELEGRAM_OWNER_USER_ID", "")
+				ownerUserID = envOr(setOwnerUserID, "")
 			}
-			if strings.TrimSpace(notifyChatIDs) != "" {
+			if _, err := telegrambot.ParseIDSetCSV(notifyChatIDs); notifyChatIDs != "" && err != nil {
+				return fmt.Errorf("invalid notify chat ids: %w", err)
+			}
+			if ownerUserID != "" {
+				ids, err := telegrambot.ParseIDSliceCSV(ownerUserID)
+				if err != nil {
+					return fmt.Errorf("invalid owner user id: %w", err)
+				}
+				if len(ids) != 1 {
+					return errors.New("provide exactly one numeric telegram user id as the owner")
+				}
+			}
+			srv, err := a.store.GetServerByName(a.ctx, args[0])
+			if err != nil {
+				return err
+			}
+			// The server can have IDs that this workspace did not save yet. In a preview the deploy
+			// below says why they cannot be read.
+			if err := a.keepServerSettings(*srv); err != nil && !a.dryRun {
+				return err
+			}
+			settings, err := a.settingsOf(*srv)
+			if err != nil {
+				return err
+			}
+			// A new token does not need the IDs of an earlier setup again.
+			notifyChatIDs = firstNonEmpty(notifyChatIDs, settings.get(setNotifyChatIDs))
+			if notifyChatIDs != "" {
 				if _, err := telegrambot.ParseIDSetCSV(notifyChatIDs); err != nil {
 					return fmt.Errorf("invalid notify chat ids: %w", err)
 				}
 			}
+			ownerUserID = firstNonEmpty(ownerUserID, settings.get(setOwnerUserID))
 			ownerUserID = inferTelegramOwnerUserID(ownerUserID, notifyChatIDs)
 			ownerIDs, err := telegrambot.ParseIDSliceCSV(ownerUserID)
 			if err != nil {
@@ -186,14 +212,9 @@ func (a *App) newServerMonitorTelegramSetupCmd() *cobra.Command {
 			if len(ownerIDs) != 1 {
 				return errors.New("owner user id is required when notify chat ids are empty; provide exactly one numeric telegram user id")
 			}
-			ownerUserID = fmt.Sprintf("%d", ownerIDs[0])
+			ownerUserID, notifyChatIDs = fmt.Sprintf("%d", ownerIDs[0]), cleanSetting(setNotifyChatIDs, notifyChatIDs)
 			if notifyChatIDs == "" {
 				notifyChatIDs = ownerUserID
-			}
-
-			srv, err := a.store.GetServerByName(a.ctx, args[0])
-			if err != nil {
-				return err
 			}
 
 			fmt.Fprintf(a.output(), "telegram setup plan for %s (%s)\n", srv.Name, srv.Host)
@@ -205,12 +226,23 @@ func (a *App) newServerMonitorTelegramSetupCmd() *cobra.Command {
 			fmt.Fprintf(a.output(), "- send test telegram notify: %v\n", setup.testNotify)
 			fmt.Fprintf(a.output(), "- dry-run mode: %v\n", a.dryRun)
 
+			// A setting that a deploy refuses must stop the setup before anything is saved.
+			settings.terminal[setNotifyChatIDs], settings.terminal[setOwnerUserID] = notifyChatIDs, ownerUserID
+			if err := settings.checkEnv(srv.Name); err != nil {
+				return err
+			}
 			restoreEnv := setEnvOverrides(map[string]string{
 				"XRAYKEEPER_TELEGRAM_NOTIFY_CHAT_IDS": notifyChatIDs,
 				"XRAYKEEPER_TELEGRAM_OWNER_USER_ID":   ownerUserID,
 			})
 			defer restoreEnv()
 
+			if !a.dryRun {
+				// The setup is what the operator wants from now on, so later deploys keep it.
+				if err := a.saveSettings(*srv, map[string]string{setNotifyChatIDs: notifyChatIDs, setOwnerUserID: ownerUserID, setBotToken: token}, true); err != nil {
+					return err
+				}
+			}
 			if err := a.initOrDeployServer(*srv, false); err != nil {
 				return err
 			}
@@ -230,11 +262,11 @@ func (a *App) newServerMonitorTelegramSetupCmd() *cobra.Command {
 					return err
 				}
 			}
-			if err := a.waitForRemoteHTTPReady(*srv, "http://127.0.0.1:"+a.telegramBotHostPort()+"/health", 45*time.Second); err != nil {
+			if err := a.waitForRemoteHTTPReady(*srv, a.telegramBotURL(*srv, "/health"), 45*time.Second); err != nil {
 				return fmt.Errorf("telegram bot did not become ready on %s: %w; check `xraykeeper server logs %s --service xraykeeper-telegram-bot --tail 200`", srv.Host, err, srv.Name)
 			}
 			if setup.testNotify {
-				_, err := a.fetchRemoteHTTP(*srv, "POST", a.telegramNotifyURL(), telegrambot.NotifyEvent{
+				_, err := a.fetchRemoteHTTP(*srv, "POST", a.telegramNotifyURL(*srv), telegrambot.NotifyEvent{
 					Event:    "telegram_setup",
 					Status:   "success",
 					Severity: "info",

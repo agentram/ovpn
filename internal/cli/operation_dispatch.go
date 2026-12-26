@@ -17,13 +17,16 @@ import (
 	"github.com/spf13/pflag"
 )
 
-// waitForJob gives a cancelled job a moment to finish what it is writing.
-func waitForJob(service *operations.Service, id string) {
-	for range 40 {
+// waitForJob gives a cancelled job time to finish what it is writing. It reports whether the job
+// ended.
+func waitForJob(service *operations.Service, id string, limit time.Duration) bool {
+	for deadline := time.Now().Add(limit); ; time.Sleep(50 * time.Millisecond) {
 		if row, err := service.Job(id); err != nil || row.State != "queued" && row.State != "running" {
-			return
+			return true
 		}
-		time.Sleep(50 * time.Millisecond)
+		if time.Now().After(deadline) {
+			return false
+		}
 	}
 }
 
@@ -58,9 +61,9 @@ func attachOperationHandlers(root *cobra.Command, a *App) {
 				}
 				ctx := command.Context()
 				restoreSignals := func() {}
-				if id == "update.apply" || savedUserChange(id) {
-					// An interrupted update still returns its server to the backup, and an
-					// interrupted user change says that it is saved.
+				if returnsToBackup(id) || savedUserChange(id) {
+					// An interrupted update or deploy still returns its server to the backup, and
+					// an interrupted user change says that it is saved.
 					ctx, restoreSignals = signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 				}
 				defer restoreSignals()
@@ -84,6 +87,7 @@ func attachOperationHandlers(root *cobra.Command, a *App) {
 				if err != nil {
 					return err
 				}
+				a.sayLeftOut(command.Context(), command.ErrOrStderr(), plan)
 				done, interrupted := ctx.Done(), false
 				ticker := time.NewTicker(50 * time.Millisecond)
 				defer ticker.Stop()
@@ -91,19 +95,25 @@ func attachOperationHandlers(root *cobra.Command, a *App) {
 					select {
 					case <-done:
 						_ = service.Cancel(job.ID)
-						if id != "update.apply" {
-							if savedUserChange(id) {
-								waitForJob(service, job.ID)
-								if err := a.savedChangeStopped(plan); err != nil {
-									return err
-								}
-							}
+						if !returnsToBackup(id) && !savedUserChange(id) {
 							return ctx.Err()
 						}
 						// From here a second signal ends the process at once.
 						restoreSignals()
+						const stopping = "Stopping. A server in the middle of a change returns to the backup first; wait for it."
+						if savedUserChange(id) {
+							// A user change can end in a deploy, which returns to the backup.
+							if !waitForJob(service, job.ID, 2*time.Second) {
+								fmt.Fprintln(a.output(), stopping)
+								waitForJob(service, job.ID, updateRollbackTimeout)
+							}
+							if err := a.savedChangeStopped(plan); err != nil {
+								return err
+							}
+							return ctx.Err()
+						}
 						done, interrupted = nil, true
-						fmt.Fprintln(a.output(), "Stopping. A server in the middle of its update returns to the backup first; wait for it.")
+						fmt.Fprintln(a.output(), stopping)
 					case <-ticker.C:
 						row, err := service.Job(job.ID)
 						if err != nil {
@@ -115,6 +125,9 @@ func attachOperationHandlers(root *cobra.Command, a *App) {
 						}
 						if row.State != "succeeded" && userGlobalMutation(subscriptionUserAction(id)) {
 							if err := a.partialUserChange(plan, row, service.TargetFailure); err != nil {
+								if result, e := service.Result(job.ID); e == nil && result.Warnings != "" {
+									fmt.Fprintln(a.output(), result.Warnings)
+								}
 								return err
 							}
 						}
@@ -133,8 +146,11 @@ func attachOperationHandlers(root *cobra.Command, a *App) {
 							if original := service.Failure(job.ID); original != nil {
 								return errorDetail(original)
 							}
-							if interrupted {
+							if interrupted && id == "update.apply" {
 								return errors.New("the update was interrupted; run `xraykeeper update` to see the servers")
+							}
+							if interrupted {
+								return errors.New("the command was interrupted; run `xraykeeper doctor <server>` to see the server")
 							}
 							return &detailedError{code: row.Code, detail: fmt.Errorf("%s did not finish (%s)", command.CommandPath(), row.State)}
 						}

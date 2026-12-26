@@ -25,7 +25,7 @@ func renderDeliveryBundle(t *testing.T, profiles string, delivery bool) (compose
 			RealityServerName: "www.example.net", RealityTarget: "www.example.net:443",
 		},
 		Users:                []model.User{{Username: "alice", Email: "alice@global", UUID: "11111111-1111-1111-1111-111111111111", Enabled: true}},
-		SubscriptionDelivery: delivery,
+		SubscriptionDelivery: delivery, DeliveryOrigin: "https://VPN-a.example.net",
 	})
 	if err != nil {
 		t.Fatalf("render bundle: %v", err)
@@ -57,6 +57,9 @@ func TestRenderBundleSubscriptionDelivery(t *testing.T) {
 			t.Fatalf("nginx does not forward %s:\n%s", path, nginx)
 		}
 	}
+	if !strings.Contains(compose, "    environment:\n      XRAYKEEPER_DELIVERY_PUBLIC_URL: \"https://vpn-a.example.net\"\n    read_only: true\n") {
+		t.Fatalf("the subscription page does not learn its public address:\n%s", compose)
+	}
 	if strings.Index(nginx, "/activate") > strings.Index(nginx, "location / {") {
 		t.Fatal("delivery routes must come before the site fallback")
 	}
@@ -65,6 +68,18 @@ func TestRenderBundleSubscriptionDelivery(t *testing.T) {
 		if err != nil || info.Mode().Perm() != 0o700 {
 			t.Fatalf("delivery/%s: %v %v", sub, info, err)
 		}
+	}
+}
+
+func TestRenderBundleDeliveryOrigin(t *testing.T) {
+	if text := string(injectSubscriptionDelivery([]byte("  # XRAYKEEPER_CAMOUFLAGE_WEB_SERVICE\n"), "")); strings.Contains(text, "PUBLIC_URL") || strings.Contains(text, "DELIVERY_ENVIRONMENT") {
+		t.Fatalf("an unknown address is rendered:\n%s", text)
+	}
+	_, err := RenderBundle(Input{Server: model.Server{Name: "vpn-a", XrayVersion: "26.3.27", Domain: "vpn-a.example.net",
+		PrimaryProfile: model.TransportProfileTLSSelfSNIWeb, EnabledProfiles: model.TransportProfileTLSSelfSNIWeb},
+		SubscriptionDelivery: true, DeliveryOrigin: "https://a.example\"\n      X: ${Y}"})
+	if err == nil || !strings.Contains(err.Error(), "public address") {
+		t.Fatalf("a wrong address is rendered: %v", err)
 	}
 }
 

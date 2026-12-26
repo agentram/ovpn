@@ -71,9 +71,19 @@ func agentStatusError(srv model.Server, method, url string, status int, body str
 	return &agentError{status, fmt.Sprintf("remote http call %s %s on %s returned %d: %s", method, url, srv.Host, status, msg)}
 }
 
-// agentTokenPrelude reads the agent token on the host into a shell variable.
+// agentTokenPrelude reads the agent token and port on the host into shell variables.
 func agentTokenPrelude() string {
-	return fmt.Sprintf("XRAYKEEPER_AGENT_TOKEN=$(sudo -n sed -n 's/^XRAYKEEPER_AGENT_TOKEN=//p' %s/.env 2>/dev/null | head -n1); ", deploy.RemoteDir)
+	return fmt.Sprintf("XRAYKEEPER_AGENT_TOKEN=$(sudo -n sed -n 's/^XRAYKEEPER_AGENT_TOKEN=//p' %[1]s/.env 2>/dev/null | head -n1); XRAYKEEPER_AGENT_PORT=$(sudo -n sed -n 's/^XRAYKEEPER_AGENT_HOST_PORT=//p' %[1]s/.env 2>/dev/null | head -n1); ", deploy.RemoteDir)
+}
+
+// agentShellURL quotes a URL for the shell of the server. The port of the agent comes from there,
+// like the token: it is a setting of that server, not of this terminal.
+func agentShellURL(url string) string {
+	base := (&App{}).agentBaseURL()
+	if path, ok := strings.CutPrefix(url, base+"/"); ok && !strings.ContainsAny(path, "\"$`\\") {
+		return fmt.Sprintf(`"http://127.0.0.1:${XRAYKEEPER_AGENT_PORT:-%s}/%s"`, strings.TrimPrefix(base, "http://127.0.0.1:"), path)
+	}
+	return "'" + url + "'"
 }
 
 // buildAgentHTTPCommand builds the remote shell command that calls an xraykeeper-agent endpoint.
@@ -85,10 +95,10 @@ func agentTokenPrelude() string {
 func buildAgentHTTPCommand(method, url string, payload any) string {
 	tokenPrelude := agentTokenPrelude()
 	if payload == nil {
-		return tokenPrelude + fmt.Sprintf("curl --max-time 10 -sS -H \"Authorization: Bearer ${XRAYKEEPER_AGENT_TOKEN}\" -w '\\nXRAYKEEPER_HTTP_STATUS:%%{http_code}' -X %s '%s'", method, url)
+		return tokenPrelude + fmt.Sprintf("curl --max-time 10 -sS -H \"Authorization: Bearer ${XRAYKEEPER_AGENT_TOKEN}\" -w '\\nXRAYKEEPER_HTTP_STATUS:%%{http_code}' -X %s %s", method, agentShellURL(url))
 	}
 	b, _ := json.Marshal(payload)
-	return tokenPrelude + fmt.Sprintf("cat <<'JSON' | curl --max-time 10 -sS -H \"Authorization: Bearer ${XRAYKEEPER_AGENT_TOKEN}\" -w '\\nXRAYKEEPER_HTTP_STATUS:%%{http_code}' -X %s -H 'Content-Type: application/json' -d @- '%s'\n%s\nJSON", method, url, string(b))
+	return tokenPrelude + fmt.Sprintf("cat <<'JSON' | curl --max-time 10 -sS -H \"Authorization: Bearer ${XRAYKEEPER_AGENT_TOKEN}\" -w '\\nXRAYKEEPER_HTTP_STATUS:%%{http_code}' -X %s -H 'Content-Type: application/json' -d @- %s\n%s\nJSON", method, agentShellURL(url), string(b))
 }
 
 // maxBatchCommand keeps a batch below the 128 KiB that Linux allows for one argument.
@@ -153,7 +163,7 @@ func buildAgentPostAllCommand(urls []string, calls []agentPost) (string, error) 
 		if err != nil {
 			return "", err
 		}
-		fmt.Fprintf(&b, "\nxraykeeper_post '%s' <<'JSON'\n%s\nJSON", urls[i], raw)
+		fmt.Fprintf(&b, "\nxraykeeper_post %s <<'JSON'\n%s\nJSON", agentShellURL(urls[i]), raw)
 	}
 	return b.String(), nil
 }
@@ -196,7 +206,11 @@ func (a *App) getRemoteAgentAll(srv model.Server, maxTime int, urls ...string) [
 // buildAgentGetAllCommand requests every URL in turn with one curl process. The time limit
 // in seconds applies to each request. Failures are visible in the per-request status.
 func buildAgentGetAllCommand(maxTime int, urls []string) string {
-	return agentTokenPrelude() + fmt.Sprintf("curl --max-time %d -sS -H \"Authorization: Bearer ${XRAYKEEPER_AGENT_TOKEN}\" -w '\\nXRAYKEEPER_HTTP_STATUS:%%{http_code}\\n' '%s' || true", maxTime, strings.Join(urls, "' '"))
+	quoted := make([]string, len(urls))
+	for i, url := range urls {
+		quoted[i] = agentShellURL(url)
+	}
+	return agentTokenPrelude() + fmt.Sprintf("curl --max-time %d -sS -H \"Authorization: Bearer ${XRAYKEEPER_AGENT_TOKEN}\" -w '\\nXRAYKEEPER_HTTP_STATUS:%%{http_code}\\n' %s || true", maxTime, strings.Join(quoted, " "))
 }
 
 // splitRemoteHTTPResponses returns count responses, each ending with its status marker.
@@ -241,15 +255,10 @@ func httpStatusText(status int) string {
 	return "HTTP error"
 }
 
-// agentHostPort returns the validated host port that maps to the agent, defaulting to 19000.
+// agentHostPort returns the loopback port of the agent as this terminal knows it. Commands use the
+// port in the .env of the server; see agentShellURL.
 func (a *App) agentHostPort() string {
-	raw := strings.TrimSpace(envOr("XRAYKEEPER_AGENT_HOST_PORT", "19000"))
-	p, err := strconv.Atoi(raw)
-	if err != nil || p <= 0 || p > 65535 {
-		a.log().Warn("invalid XRAYKEEPER_AGENT_HOST_PORT, falling back to default 19000", "value", raw)
-		return "19000"
-	}
-	return strconv.Itoa(p)
+	return deploySettings{terminal: terminalSettings()}.port(setAgentPort)
 }
 
 // agentBaseURL returns the loopback base URL of the agent on the host.
@@ -262,20 +271,18 @@ func (a *App) agentURL(path string) string {
 	return strings.TrimRight(a.agentBaseURL(), "/") + "/" + strings.TrimLeft(path, "/")
 }
 
-// telegramBotHostPort returns the validated host port that maps to the Telegram bot, defaulting to 19001.
-func (a *App) telegramBotHostPort() string {
-	raw := strings.TrimSpace(envOr("XRAYKEEPER_TELEGRAM_BOT_HOST_PORT", "19001"))
-	p, err := strconv.Atoi(raw)
-	if err != nil || p <= 0 || p > 65535 {
-		a.log().Warn("invalid XRAYKEEPER_TELEGRAM_BOT_HOST_PORT, falling back to default 19001", "value", raw)
-		return "19001"
+// telegramBotURL returns the URL of the bot on the server.
+func (a *App) telegramBotURL(srv model.Server, path string) string {
+	settings, err := a.settingsOf(srv)
+	if err != nil {
+		settings = deploySettings{terminal: terminalSettings()}
 	}
-	return strconv.Itoa(p)
+	return "http://127.0.0.1:" + settings.port(setBotPort) + path
 }
 
 // telegramNotifyURL returns the bot notify endpoint URL on the host.
-func (a *App) telegramNotifyURL() string {
-	return envOr("XRAYKEEPER_TELEGRAM_NOTIFY_URL", "http://127.0.0.1:"+a.telegramBotHostPort()+"/notify")
+func (a *App) telegramNotifyURL(srv model.Server) string {
+	return envOr("XRAYKEEPER_TELEGRAM_NOTIFY_URL", a.telegramBotURL(srv, "/notify"))
 }
 
 // sendTelegramNotifyEvent makes a best-effort delivery of a notify event when Telegram targets are configured.
@@ -284,8 +291,9 @@ func (a *App) sendTelegramNotifyEvent(srv model.Server, ev telegrambot.NotifyEve
 		return
 	}
 	// Telegram notifications are optional. Try best-effort delivery when either owner
-	// or notify chat IDs are configured for this CLI process.
-	if len(util.ParseCSV(envOr("XRAYKEEPER_TELEGRAM_NOTIFY_CHAT_IDS", ""))) == 0 && strings.TrimSpace(envOr("XRAYKEEPER_TELEGRAM_OWNER_USER_ID", "")) == "" {
+	// or notify chat IDs are set for the server.
+	settings, err := a.settingsOf(srv)
+	if err != nil || len(util.ParseCSV(settings.get(setNotifyChatIDs))) == 0 && settings.get(setOwnerUserID) == "" {
 		return
 	}
 	if strings.TrimSpace(ev.Event) == "" {
@@ -300,7 +308,7 @@ func (a *App) sendTelegramNotifyEvent(srv model.Server, ev telegrambot.NotifyEve
 	if strings.TrimSpace(ev.Severity) == "" {
 		ev.Severity = "info"
 	}
-	if err := progress.Step(a.ctx, srv.Name, "notify", func() error { return a.postRemoteNotifyBestEffort(srv, a.telegramNotifyURL(), ev) }); err != nil {
+	if err := progress.Step(a.ctx, srv.Name, "notify", func() error { return a.postRemoteNotifyBestEffort(srv, a.telegramNotifyURL(srv), ev) }); err != nil {
 		a.log().Debug("telegram notify delivery skipped", "server", srv.Name, "event", ev.Event, "error", err)
 	}
 }

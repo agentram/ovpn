@@ -55,6 +55,32 @@ func WithWriter(workspace string, fn func() error) error {
 	return fn()
 }
 
+// attachWait is how long a worker waits for an import that looks at the workspace.
+const attachWait = 5 * time.Second
+
+// Attach marks the workspace as open for as long as a worker of Desk runs, also while it does nothing.
+func Attach(workspace string) (release func(), err error) {
+	for deadline := time.Now().Add(attachWait); ; time.Sleep(50 * time.Millisecond) {
+		release, err = observation.LockShared(filepath.Join(directory(workspace), "open"))
+		if !errors.Is(err, observation.ErrLocked) {
+			return release, err
+		}
+		if time.Now().After(deadline) {
+			return nil, ErrBusy
+		}
+	}
+}
+
+// CheckDetached fails with ErrBusy while a worker has the workspace open.
+func CheckDetached(workspace string) error {
+	release, err := observation.Lock(filepath.Join(directory(workspace), "open"))
+	if err != nil {
+		return ErrBusy
+	}
+	release()
+	return nil
+}
+
 func key(root *os.Root) ([]byte, error) {
 	value, err := root.ReadFile("journal.key")
 	if err == nil && len(value) == 32 {

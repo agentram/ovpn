@@ -88,6 +88,11 @@ func (a *App) runDoctor(serverName string, opts doctorOptions) (doctor.Report, e
 	if check, differ := a.checkUserLists(); differ {
 		report.Add(check)
 	}
+	report.Add(a.checkWorkspaceCopy())
+	if held, err := a.store.DeliveryHeld(a.ctx); err == nil && held {
+		report.Add(doctor.Check{Name: "Subscriptions after an import", Status: doctor.StatusWarn, Message: "not sent to the server: the workspace came from a copy, and nobody confirmed yet that it is complete",
+			Hint: "Compare `xraykeeper user list` with the people who should have access. Then run `xraykeeper subscription sync`: it replaces the subscriptions on the server."})
+	}
 	delivery, deliveryErr := a.store.SubscriptionDelivery(a.ctx, srv.ID)
 	cfg := sshFromServer(*srv)
 	runner := a.newRunner("doctor")
@@ -99,6 +104,9 @@ func (a *App) runDoctor(serverName string, opts doctorOptions) (doctor.Report, e
 		addRemoteSkips(&report, false)
 		if delivery {
 			report.Add(doctor.Check{Name: deliveryCheckName, Status: doctor.StatusSkip, Message: "skipped due previous failure"})
+		}
+		if usesSelfSNIProfile(*srv) {
+			report.Add(doctor.Check{Name: certificateCheckName, Status: doctor.StatusSkip, Message: "skipped due previous failure"})
 		}
 		if usesRealityTarget(*srv) {
 			report.Add(doctor.Check{Name: realityTargetCheckName, Status: doctor.StatusSkip, Message: "skipped due previous failure"})
@@ -117,7 +125,7 @@ func (a *App) runDoctor(serverName string, opts doctorOptions) (doctor.Report, e
 	serviceUsers, err := a.vpnServiceUsers(*srv)
 	if err != nil {
 		identity := doctor.Check{
-			Name:    "Proxy backend service identity",
+			Name:    identityCheckName,
 			Status:  doctor.StatusFail,
 			Message: "backend proxy relay identity is misconfigured in local state",
 			Details: []string{err.Error()},
@@ -144,6 +152,9 @@ func (a *App) runDoctor(serverName string, opts doctorOptions) (doctor.Report, e
 		})
 	case delivery:
 		checks = append(checks, addServer(a.checkSubscriptionDelivery))
+	}
+	if usesSelfSNIProfile(*srv) {
+		checks = append(checks, addServer(a.checkCertificate))
 	}
 	if usesRealityTarget(*srv) {
 		checks = append(checks, addServer(a.checkRealityTarget))

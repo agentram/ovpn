@@ -87,10 +87,10 @@ func TestServerMonitorTelegramSetupRequiresTokenBeforeStoreLookup(t *testing.T) 
 	}
 }
 
-func TestServerMonitorTelegramSetupRequiresOwnerBeforeStoreLookup(t *testing.T) {
+func TestServerMonitorTelegramSetupRequiresOwner(t *testing.T) {
 	clearTelegramSetupEnv(t)
 	t.Setenv("XRAYKEEPER_TELEGRAM_BOT_TOKEN", "token")
-	cmd := (&App{}).serverCmd()
+	cmd := newTestAppWithServer(t, true).serverCmd()
 	cmd.SetArgs([]string{"monitor", "telegram-setup", "main"})
 	err := cmd.Execute()
 	if err == nil || !strings.Contains(err.Error(), "owner user id is required when notify chat ids are empty") {

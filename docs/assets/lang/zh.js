@@ -102,6 +102,7 @@ window.XRAYKEEPER_TEXT = {
   "menu: Run": "日常运行",
   "Troubleshooting": "故障排查",
   "Upgrades, backup and recovery": "升级、备份与恢复",
+  "Copy of the workspace": "工作区副本",
   "Monitoring": "监控",
   "High availability": "高可用",
   "Traffic probes": "流量探测",

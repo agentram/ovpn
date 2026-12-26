@@ -27,7 +27,7 @@ The proxy host is a normal `xraykeeper` server record with:
 The proxy host does not replace existing backends.
 It is an extra entrypoint layered on top of them.
 
-The proxy's client entrypoint can use `vless-tcp-tls-selfsni-web` with its own domain, certificate and fallback site; follow the [self-SNI setup](transports.md#enable-and-test). The proxy-to-backend connection still uses REALITY on `443/tcp`, so attached VPN backends must retain `vless-reality-tcp-vision`.
+The proxy's client entrypoint can use `vless-tcp-tls-selfsni-web` with its own domain, certificate and fallback site; follow the [self-SNI setup](transports.md#tls-profile). The proxy-to-backend connection still uses REALITY on `443/tcp`, so attached VPN backends must retain `vless-reality-tcp-vision`.
 
 ## How the proxy host is bootstrapped
 
@@ -338,7 +338,9 @@ xraykeeper server ha-apply <proxy>
 
 It backs up and applies attached backends before the proxy, stops on a failed
 dependency, and verifies that HAProxy sees every expected backend as available.
-A partial or interrupted application requires a new reviewed plan.
+A partial or interrupted application requires a new reviewed plan. If one of the
+servers was [changed from another computer](first-server.md#changes-from-an-older-copy),
+nothing is applied to any of them.
 
 To remove a backend, detach it and run `ha-apply` again. The proxy is applied
 first, then the removed backend. A removed backend keeps the pool service user

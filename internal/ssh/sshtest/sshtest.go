@@ -29,6 +29,10 @@ fi
 echo "session" >> "$FAKE_SSH_LOG"
 sleep "${FAKE_SSH_RTT:-0}"
 case "$prev" in
+  *XRAYKEEPER_SETTINGS_END*) printf 'XRAYKEEPER_AGENT_HOST_PORT=19000\nCONFIG\n{"dns":{"servers":["9.9.9.9","149.112.112.112"]},"inbounds":[{}]}\nXRAYKEEPER_SETTINGS_END\n';;
+  *XRAYKEEPER_CONFIG_END*) printf '{"inbounds":[]}\nXRAYKEEPER_CONFIG_END\n';;
+  *'ps --all --format json'*) printf '[{"Service":"xray","State":"running"},{"Service":"xraykeeper-agent","State":"running"},{"Service":"haproxy","State":"running"}]';;
+  *'echo EXISTS_'*) printf '%s\n' "$prev" | grep -o 'EXISTS_[A-Za-z0-9_]*=1' | sort -u;;
   *flock*) printf 'XRAYKEEPER_LOCKED\n'; cat > /dev/null;;
   *xraykeeper_post*)
     printf '%s\n' "$prev" | grep '^xraykeeper_post ' | while read -r _; do printf '{}\nXRAYKEEPER_HTTP_STATUS:200\n'; done;;

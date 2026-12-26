@@ -71,11 +71,56 @@ cd ..
 
 This profile is confirmed with XrayKeeper Tunnel and Mihomo. Treat Streisand, Happ, and Hiddify as unconfirmed until they import the link and pass real traffic tests with the installed client version.
 
-Self-SNI owns `443/tcp`, so switch to it instead of enabling it next to TCP/REALITY. The Ansible security role prepares the certificate, firewall and fallback site; the profile change happens in local xraykeeper state and is applied by deploy.
+### TLS profile
 
-This works for both `vpn` and `proxy` servers. On a proxy, use its own domain and certificate; preset routing and HAProxy failover stay in place. Attached VPN backends must keep `vless-reality-tcp-vision` enabled on `443/tcp`: self-SNI changes only the client-to-proxy connection.
+The TLS profile owns `443/tcp`, so switch to it instead of enabling it next to TCP/REALITY. Links with REALITY to this server stop working; managed subscriptions update themselves.
 
-Point the domain's DNS records at the server and allow inbound `80/tcp` and `443/tcp`. Port 80 must be free for certbot's standalone HTTP-01 challenge. For a proxy, keep the host in the inventory's `proxy_servers` group and put these settings in its private host vars:
+This works for both `vpn` and `proxy` servers. On a proxy, use its own domain and certificate; preset routing and HAProxy failover stay in place. Attached VPN backends must keep `vless-reality-tcp-vision` enabled on `443/tcp`: the TLS profile changes only the client-to-proxy connection.
+
+1. Create an `A` record that points the domain to the server, and save it with `./xraykeeper server set-domain <server> <domain>`.
+2. Allow incoming `80/tcp` and `443/tcp`, in the panel of the provider and in the firewall of the server. Keep port 80 open: each renewal needs it.
+3. Get the certificate, then switch:
+
+```bash
+./xraykeeper server certificate <server>
+./xraykeeper server profile switch <server> vless-tcp-tls-selfsni-web
+./xraykeeper deploy <server>
+./xraykeeper doctor <server>
+
+# Ordinary visitors see a normal page.
+curl --fail --show-error https://<domain>/
+```
+
+### Certificate
+
+`server certificate` asks once whether you accept the terms of [Let's Encrypt](https://letsencrypt.org/repository/). In a script, say it with `--accept-terms`. The command also works before `server init`.
+
+- The server makes the private key itself, in `/opt/xraykeeper/certs`. The key never leaves the server.
+- The service `xraykeeper-certificate` renews the certificate when a third of its time is left, 30 days for a certificate of 90 days. It starts with the next `deploy`. Xray reads the new file within an hour, and connections stay open.
+- Port 80 is in use only for the seconds of a check. If another program holds it, the command says so and changes nothing.
+- When a renewal fails, the old certificate stays in use and the server tries again after 6 hours, or later if the authority asks for it, but at least every 2 days. `doctor` shows the cause, and warns before the certificate ends.
+- A new domain needs a new certificate. `server set-domain` tells you to go back to REALITY first; then run `server certificate` and switch again.
+- `--replace` gets a new certificate with a new key, for example when somebody else could read the old key. The old certificate is not revoked: whoever has its key can use it until it ends. Backups and `.previous` files on the server keep old keys too, so delete them after a leak.
+- If another program puts its own certificate in place, XrayKeeper leaves it alone from then on, and `doctor` says so.
+- `--directory <url>` uses another ACME authority, and `--directory-ca <file>` adds its root certificate if it is private.
+
+A certificate that came from Ansible stays as it is, and certbot renews it as before. To let XrayKeeper take over, delete the renewal of certbot and replace the certificate. The old files stay next to the new ones with the ending `.previous`:
+
+```bash
+ssh <ssh-user>@<server-ip> sudo certbot delete --cert-name <domain>
+./xraykeeper server certificate <server> --replace
+./xraykeeper deploy <server>
+```
+
+Then remove `xraykeeper_camouflage_enabled` from the inventory, or the next playbook run brings certbot back.
+
+[Restoring a backup](upgrades.md#rollback-runbook) from before that keeps the new certificate, because it is valid longer. If the certificate from Ansible is the longer one, it comes back; run the takeover again, or let certbot renew it.
+
+To go back to REALITY, run `server profile switch <server> vless-reality-tcp-vision` and `deploy`. The renewal stops, and the certificate stays on the server until you need it again.
+
+### Certificate with Ansible
+
+The Ansible security role can prepare the certificate, the firewall and the web page instead. Port 80 must be free for certbot. For a proxy, keep the host in the inventory's `proxy_servers` group and put these settings in its private host vars:
 
 ```yaml
 # ansible/inventories/production/host_vars/<server-hostname>.yml
@@ -85,23 +130,16 @@ xraykeeper_camouflage_cert_email: ops@example.net
 ```
 
 ```bash
-# First prepare certs and the fallback site through Ansible.
 cd ansible
 ANSIBLE_CONFIG=ansible.cfg ansible-playbook -i inventories/production/hosts.yml playbooks/security.yml --limit <server-hostname>
 cd ..
-
-./xraykeeper server profile switch <server> vless-tcp-tls-selfsni-web
-./xraykeeper config validate --server <server>
-./xraykeeper deploy <server>
-./xraykeeper doctor <server>
-
-# Invalid or ordinary HTTPS traffic should see a normal fallback page.
-curl --fail --show-error https://<domain>/
 ```
 
-`server init` preserves the certificate directory's `root:65532` ownership.
-If an earlier init reset it, rerun the security playbook above to restore the
+Then switch the profile and deploy as above. `server init` preserves the certificate directory's `root:65532` ownership.
+If an earlier init reset it, rerun the security playbook to restore the
 `0750` directory and `0640` private key, then retry `server init` or `deploy`.
+
+### Links for one profile
 
 Generate a profile-specific link:
 

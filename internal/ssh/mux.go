@@ -121,7 +121,7 @@ func (m *Mux) Close() {
 			continue
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		args := append(sshArgs(cfg), "-o", "ControlPath="+path, "-O", "exit", target(cfg))
+		args := append(sshArgs(cfg), "-o", "ControlPath="+path, "-O", "exit", "--", target(cfg))
 		_ = exec.CommandContext(ctx, "ssh", args...).Run()
 		cancel()
 	}

@@ -59,6 +59,9 @@ func (a *App) prepareReinstall(srv *model.Server) (bool, error) {
 	srv.LastDeployAt = nil
 	out := a.output()
 	fmt.Fprintf(out, "nothing of XrayKeeper is on %s (%s): installing it again from the state on this computer, with the same users and keys\n", srv.Name, srv.Host)
+	if settings, err := a.settingsOf(*srv); err == nil && !settings.recorded {
+		fmt.Fprintln(out, "warning: the settings of the old installation (Telegram bot, security profile, diagnostics, images) were not saved in this workspace; this one uses the variables of this terminal and the default values")
+	}
 	fmt.Fprintln(out, "warning: the traffic counters of this server are lost; every user starts from zero, and users who were over their traffic limit have access again")
 	if delivers {
 		fmt.Fprintln(out, "subscriptions are copied to the server again; device activations made since the last sync are lost")
@@ -72,6 +75,9 @@ func (a *App) prepareReinstall(srv *model.Server) (bool, error) {
 func (a *App) refuseOtherInstall(srv model.Server) error {
 	if srv.LastDeployAt != nil || a.dryRun || a.offlineSSH {
 		return nil
+	}
+	if err := a.refuseUnacceptedServer(srv); err != nil {
+		return err
 	}
 	return a.requireOwnServer(srv)
 }

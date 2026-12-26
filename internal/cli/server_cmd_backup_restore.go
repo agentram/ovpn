@@ -199,10 +199,15 @@ func (a *App) newServerRestoreCmd() *cobra.Command {
 			}()
 			runner := a.newRunner("server.restore")
 			a.log().Info("restoring backup", "server", srv.Name, "host", srv.Host, "remote_path", remotePath)
-			if err := backup.RemoteRestore(a.ctx, runner, sshFromServer(*srv), *srv, remotePath); err != nil {
+			notes, err := backup.RemoteRestoreNotes(a.ctx, runner, sshFromServer(*srv), *srv, remotePath)
+			if err != nil {
 				return fmt.Errorf("restore server %s on %s: %w", srv.Name, srv.Host, err)
 			}
 			if !a.dryRun {
+				// The archive has the record of an older change, maybe of another computer.
+				if err := a.markChange(*srv); err != nil {
+					return err
+				}
 				// The restored runtime can predate the saved settings: report the deploy state
 				// as unknown until the next deploy records it again.
 				if err := a.store.ClearDeploySettings(a.ctx, srv.ID); err != nil {
@@ -210,6 +215,9 @@ func (a *App) newServerRestoreCmd() *cobra.Command {
 				}
 			}
 			fmt.Fprintln(a.output(), "restore complete")
+			for _, note := range notes {
+				fmt.Fprintf(a.output(), "note: %s\n", note)
+			}
 			return nil
 		},
 	}

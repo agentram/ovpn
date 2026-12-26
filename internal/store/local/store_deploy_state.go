@@ -23,13 +23,18 @@ func (s *Store) DeploySettingsHash(ctx context.Context, srv model.Server) (strin
 // RecordDeploy stamps a successful deploy and the fingerprint of the settings
 // it applied. The stored value names the deploy time it belongs to, so a later
 // deploy by a version that does not record fingerprints reads as unknown.
-func (s *Store) RecordDeploy(ctx context.Context, serverID int64, hash string) error {
+// Saved deploy settings are no longer pending, except for the ones named here: the deploy used
+// another value for them.
+func (s *Store) RecordDeploy(ctx context.Context, serverID int64, hash string, stillPending ...string) error {
 	now := util.NowUTC().Format(time.RFC3339)
 	settings := ""
 	if hash != "" {
 		settings = deploySettingsValue(now, hash)
 	}
-	_, err := s.db.ExecContext(ctx, `UPDATE servers SET last_deploy_at=?, updated_at=?, deployed_settings=? WHERE id=?`, now, now, settings, serverID)
+	if _, err := s.db.ExecContext(ctx, `UPDATE servers SET last_deploy_at=?, updated_at=?, deployed_settings=? WHERE id=?`, now, now, settings, serverID); err != nil {
+		return err
+	}
+	_, err := s.db.ExecContext(ctx, `UPDATE deploy_settings SET pending=? WHERE server_id=?`, strings.Join(stillPending, ","), serverID)
 	return err
 }
 
@@ -43,6 +48,30 @@ func (s *Store) ClearDeploySettings(ctx context.Context, serverID int64) error {
 // ClearDeploy forgets that the server was deployed, because nothing of it is left there.
 func (s *Store) ClearDeploy(ctx context.Context, serverID int64) error {
 	_, err := s.db.ExecContext(ctx, `UPDATE servers SET last_deploy_at=NULL, deployed_settings='' WHERE id=?`, serverID)
+	return err
+}
+
+// DeployRecord is what the workspace remembers about the last deploy of a server.
+type DeployRecord struct {
+	At       string
+	Settings string
+	Pending  string // names of saved deploy settings that were not deployed
+}
+
+// DeployRecord reads the record of the last deploy, for a return to the state before a new one.
+func (s *Store) DeployRecord(ctx context.Context, serverID int64) (DeployRecord, error) {
+	var r DeployRecord
+	err := s.db.QueryRowContext(ctx, `SELECT COALESCE(last_deploy_at,''),COALESCE(deployed_settings,''),
+		COALESCE((SELECT pending FROM deploy_settings WHERE server_id=servers.id),'') FROM servers WHERE id=?`, serverID).Scan(&r.At, &r.Settings, &r.Pending)
+	return r, err
+}
+
+// RestoreDeployRecord writes a record that DeployRecord read.
+func (s *Store) RestoreDeployRecord(ctx context.Context, serverID int64, r DeployRecord) error {
+	if _, err := s.db.ExecContext(ctx, `UPDATE servers SET last_deploy_at=NULLIF(?,''), deployed_settings=? WHERE id=?`, r.At, r.Settings, serverID); err != nil {
+		return err
+	}
+	_, err := s.db.ExecContext(ctx, `UPDATE deploy_settings SET pending=? WHERE server_id=?`, r.Pending, serverID)
 	return err
 }
 
@@ -103,8 +132,12 @@ func (s *Store) ServerDeployState(ctx context.Context, serverID int64) (model.Se
 		if err != nil {
 			return state, err
 		}
+		pending, err := s.optionalFlag(ctx, "deploy_settings", `SELECT COUNT(*) FROM deploy_settings WHERE server_id=? AND pending<>''`, serverID)
+		if err != nil {
+			return state, err
+		}
 		state.Deploy = model.DeployCurrent
-		if current != strings.TrimPrefix(deployed, prefix) {
+		if pending || current != strings.TrimPrefix(deployed, prefix) {
 			state.Deploy = model.DeployPending
 		}
 	}

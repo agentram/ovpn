@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="{{.Text.Lang}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="format-detection" content="telephone=no">
+<meta name="color-scheme" content="dark light">
+<title>{{.StateText}} · {{.Title}}</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232f5ee8'/%3E%3Cpath fill='%23fff' transform='translate(11.75 11.75) scale(.422)' d='M0 34V14A14 14 0 0 1 14 0H34V16H16V34ZM96 34V14A14 14 0 0 0 82 0H62V16H80V34ZM96 62V82A14 14 0 0 1 82 96H62V80H80V62ZM0 62V82A14 14 0 0 0 14 96H34V80H16V62ZM48 23A17 17 0 0 0 39.5 54.7L35 74H61L56.5 54.7A17 17 0 0 0 48 23Z'/%3E%3C/svg%3E">
+{{.CSS}}
+</head>
+<body>
+<header>
+<svg viewBox="0 0 96 96" aria-hidden="true"><path fill="currentColor" d="M0 34V14A14 14 0 0 1 14 0H34V16H16V34ZM96 34V14A14 14 0 0 0 82 0H62V16H80V34ZM96 62V82A14 14 0 0 1 82 96H62V80H80V62ZM0 62V82A14 14 0 0 0 14 96H34V80H16V62ZM48 23A17 17 0 0 0 39.5 54.7L35 74H61L56.5 54.7A17 17 0 0 0 48 23Z"/></svg>
+<span>{{.Title}}</span>
+</header>
+<main>
+<section class="status {{.State}}">
+<h1>{{.StateText}}</h1>
+<p class="lede">{{.StateHint}}</p>
+{{- if or .Until .ShowUsage}}
+<dl>
+{{- if .Until}}
+<div><dt>{{.Text.Until}}</dt><dd>{{.Until}}</dd></div>
+{{- end}}
+{{- if .ShowUsage}}
+<div><dt>{{.Text.Left}}</dt><dd>{{.Left}}</dd>
+<dd class="meter"><svg viewBox="0 0 100 1" preserveAspectRatio="none" aria-hidden="true"><rect width="{{.LeftShare}}" height="1"/></svg></dd>
+<dd class="fine">{{.LeftNote}}</dd></div>
+{{- end}}
+</dl>
+{{- end}}
+{{- if .Info.Announce}}
+<p class="announce">{{.Info.Announce}}</p>
+{{- end}}
+{{- if or .Info.SupportURL .Info.PageURL}}
+<p class="contact">
+{{- if .Info.SupportURL}}<a class="button" href="{{.Info.SupportURL}}">{{.Text.Support}}</a>{{end}}
+{{- if .Info.PageURL}}<a class="button" href="{{.Info.PageURL}}">{{.Text.Website}}</a>{{end -}}
+</p>
+{{- end}}
+</section>
+{{- if eq .State "on"}}
+{{- if .Link}}
+<section class="apps">
+<h2>{{.Text.Connect}}</h2>
+{{template "list" .Here}}
+{{- if .Other.Apps}}
+<details><summary>{{.Text.Others}}</summary>
+{{template "list" .Other}}
+</details>
+{{- end}}
+</section>
+<section class="code">
+<div class="frame"><svg class="qr" viewBox="-3 -3 {{.QRSize}} {{.QRSize}}" role="img" aria-label="QR"><path d="{{.QRPath}}"/></svg></div>
+<p>{{.Text.ScanHint}}</p>
+</section>
+<section class="link">
+<h2>{{.Text.LinkTitle}}</h2>
+<p>{{.Text.LinkHint}}</p>
+<p class="address" translate="no">{{.Link}}</p>
+<details><summary>{{.Text.OtherLinks}}</summary>
+<p>Mihomo, Clash</p>
+<p class="address" translate="no">{{.MihomoLink}}</p>
+{{- if .XrayLink}}
+<p>Xray JSON</p>
+<p class="address" translate="no">{{.XrayLink}}</p>
+{{- end}}
+</details>
+<details><summary>{{.Text.Connections}}: {{len .Names}}</summary>
+<ul>{{range .Names}}<li>{{.}}</li>{{end}}</ul>
+</details>
+</section>
+{{- else}}
+<section class="link">
+<h2>{{.Text.Connect}}</h2>
+<p>{{.Text.CopyFromBrowser}}</p>
+</section>
+{{- end}}
+{{- end}}
+</main>
+<footer>{{.Text.Private}}</footer>
+</body>
+</html>
+{{define "list"}}<ul class="list">
+{{- range .Apps}}
+<li><span><b>{{.Name}}</b>{{if not .Open}} <small>{{$.Text.PasteHint}}</small>{{end}}</span>
+<span class="do"><a href="{{.Install}}">{{$.Text.Get}}</a>{{if .Open}}<a class="button primary" href="{{.Open}}" aria-label="{{$.Text.Add}}: {{.Name}}">{{$.Text.Add}}</a>{{end}}</span></li>
+{{- end}}
+</ul>{{end}}

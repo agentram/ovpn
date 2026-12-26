@@ -43,9 +43,9 @@ type deskControl struct {
 	dataDir     string
 	interactive bool
 	template    *App
-	// updateBackups holds the archive that this job made for a server, by target ID. A failed
-	// update returns to it and never to an older one.
-	updateBackups map[string]string
+	// restoreArchives holds the archive that this job made for a server, by target ID. A failed
+	// update or deploy returns to it and never to an older one.
+	restoreArchives map[string]string
 	// resumedPlan is the plan that the running job continues; empty for a new job.
 	resumedPlan string
 	// userArchive is the workspace archive of the running user change.
@@ -215,6 +215,13 @@ func (d *deskControl) Prepare(ctx context.Context, request operations.Request) (
 	if err != nil {
 		return operations.Plan{}, workspaceError(err)
 	}
+	waiting, err := d.waitingServers(ctx, snap.Servers)
+	if err != nil {
+		return operations.Plan{}, err
+	}
+	if err := refuseWaiting(waiting, definition, request); err != nil {
+		return operations.Plan{}, err
+	}
 	targets := []operations.Target{}
 	global := userGlobalMutation(action)
 	name := request.Values["server"]
@@ -250,7 +257,7 @@ func (d *deskControl) Prepare(ctx context.Context, request operations.Request) (
 		}
 	}
 	for _, server := range snap.Servers {
-		if request.Action != "user.reconcile" && ((global && (server.Enabled || request.Action == disableSubscription && hasSubscriptionUser(snap.Users, server.ID, request.Values["username"]))) || (!global && name == server.Name)) {
+		if request.Action != "user.reconcile" && ((global && (server.Enabled || request.Action == disableSubscription && waiting[server.Name] == nil && hasSubscriptionUser(snap.Users, server.ID, request.Values["username"]))) || (!global && name == server.Name)) {
 			target := operations.Target{ID: fmt.Sprintf("node-%d", server.ID), Name: server.Name}
 			if request.Action == "deploy" && !server.IsProxy() {
 				target.XrayImage = logx.Sanitize(defaults.DefaultXrayImage(normalizeXrayVersionTag(server.XrayVersion)))
@@ -321,11 +328,14 @@ func (d *deskControl) Prepare(ctx context.Context, request operations.Request) (
 		}
 		targets = nil
 		for _, server := range servers {
-			targets = append(targets, operations.Target{ID: fmt.Sprintf("node-%d", server.ID), Name: server.Name, XrayImage: logx.Sanitize(deployImages(targetXrayVersion(server.XrayVersion))["xraykeeper-xray"])})
+			targets = append(targets, operations.Target{ID: fmt.Sprintf("node-%d", server.ID), Name: server.Name, XrayImage: logx.Sanitize(deployImages(targetXrayVersion(server.XrayVersion), deploySettings{})["xraykeeper-xray"])})
 		}
 		stopOnFailure = true
 	}
 	if global && len(targets) == 0 {
+		if len(waiting) > 0 {
+			return operations.Plan{}, waiting[firstName(waiting)]
+		}
 		return operations.Plan{}, errors.New("NO_ENABLED_SERVERS")
 	}
 	if global {
@@ -510,10 +520,11 @@ func (d *deskControl) instance(ctx context.Context, target operations.Target, ac
 		a.remoteExecHook = d.template.remoteExecHook
 		a.remoteFileHook = d.template.remoteFileHook
 		a.sleepHook = d.template.sleepHook
+		a.lockHook = d.template.lockHook
 		a.deliveryCheckHook = d.template.deliveryCheckHook
 		a.offlineSSH = d.template.offlineSSH
 		// The worker of Desk speaks its protocol on the output, so it gets no progress text.
-		if action == "update.apply" && !d.interactive {
+		if returnsToBackup(action) && !d.interactive {
 			a.live = d.template.output()
 		}
 	}
@@ -524,6 +535,7 @@ func (d *deskControl) instance(ctx context.Context, target operations.Target, ac
 }
 
 func (d *deskControl) Backup(ctx context.Context, p operations.Plan, target operations.Target) error {
+	d.restoreArchives = nil
 	if target.ID == "workspace" && (p.Action == createSubscription || p.Action == disableSubscription) {
 		return nil
 	}
@@ -563,7 +575,8 @@ func (d *deskControl) Backup(ctx context.Context, p operations.Plan, target oper
 	}
 	// A registered, uninitialised node has no remote runtime to back up. After `server set-host`
 	// or a reinstall the record looks deployed while the host is empty, so init always checks.
-	installs := p.Action == "server.init" || server.LastDeployAt == nil && p.Action == "server.ha-apply"
+	// The certificate may come before the installation too.
+	installs := p.Action == "server.init" || p.Action == "server.certificate" || server.LastDeployAt == nil && p.Action == "server.ha-apply"
 	if installs || p.Action == "deploy" || p.Action == "server.ha-apply" {
 		presence, e := a.serverPresence(*server)
 		if e != nil {
@@ -581,7 +594,6 @@ func (d *deskControl) Backup(ctx context.Context, p operations.Plan, target oper
 		}
 	}
 	if p.Action == "update.apply" {
-		d.updateBackups = nil
 		// Nothing changes on a server that is up to date; Apply reports it.
 		if state, err := a.updateState(*server); err == nil && state.State == updateCurrent {
 			return nil
@@ -600,9 +612,7 @@ func (d *deskControl) Backup(ctx context.Context, p operations.Plan, target oper
 	if err != nil || sum != record.SHA256 {
 		return errors.New("BACKUP_FAILED")
 	}
-	if p.Action == "update.apply" {
-		d.updateBackups = map[string]string{target.ID: record.RemotePath}
-	}
+	d.restoreArchives = map[string]string{target.ID: record.RemotePath}
 	return nil
 }
 
@@ -676,10 +686,8 @@ func (d *deskControl) Apply(ctx context.Context, p operations.Plan, target opera
 	}()
 	output := &boundedOutput{}
 	a.writer = output
-	if p.Action == "update.apply" {
-		a.updateArchive = d.updateBackups[target.ID]
-		d.updateBackups = nil
-	}
+	a.restoreArchive = d.restoreArchives[target.ID]
+	d.restoreArchives = nil
 	request := p.Request
 	managedAction := request.Action
 	if target.ID != "workspace" && subscriptionUserAction(request.Action) != request.Action {
@@ -747,6 +755,15 @@ func (d *deskControl) Apply(ctx context.Context, p operations.Plan, target opera
 			}
 		}
 	}
+	if d.interactive {
+		// A job shows the result of the last step that ran, so each step has the note.
+		if note := a.leftOut(p); note != "" {
+			a.warnings = append(a.warnings, note)
+			result.Text = strings.TrimSpace(result.Text + "\n" + logx.Sanitize(note))
+		}
+	}
+	// The steps of a failed operation are dropped, except for these.
+	result.Warnings = logx.Sanitize(strings.Join(a.warnings, "\n"))
 	if err != nil {
 		return result, err
 	}
@@ -860,9 +877,16 @@ func (d *deskControl) Lock(ctx context.Context, p operations.Plan, target operat
 		return err
 	})
 	if err != nil {
-		err = explainHostKey(*server, err)
+		return lease, release, explainHostKey(*server, err)
 	}
-	return lease, release, err
+	if sendsState(p.Action) {
+		a.ctx = lease
+		if err := a.refuseOutdated(*server); err != nil {
+			release()
+			return nil, nil, err
+		}
+	}
+	return lease, release, nil
 }
 
 // SavedState identifies what a user change wrote to the local state, so a job that continues
@@ -999,7 +1023,7 @@ func remoteMutation(action string) bool {
 		return true
 	}
 	switch action {
-	case "server.ha-apply", "deploy", "update.apply", "restart", "server.init", "server.restore", "server.cleanup", "server.backup", "server.monitor.up", "server.monitor.down", "server.monitor.telegram-setup", "user.debug.start", "user.debug.stop":
+	case "server.ha-apply", "deploy", "update.apply", "restart", "server.init", "server.restore", "server.cleanup", "server.backup", "server.monitor.up", "server.monitor.down", "server.monitor.telegram-setup", "server.certificate", "user.debug.start", "user.debug.stop":
 		return true
 	}
 	return false
