@@ -21,7 +21,7 @@ Xray is the VPN server program. VLESS is its protocol, and REALITY makes the tra
 
 There is no web panel to expose and no account to create: servers, users and keys are kept on your computer.
 
-[Quick start](#quick-start) · [Try it in the browser](https://agentram.github.io/xraykeeper/demo/) · [Documentation](docs/README.md) · [Client setup](docs/clients.md) · [Project site](https://agentram.github.io/xraykeeper/) · [Release 2.2.0](https://github.com/agentram/xraykeeper/releases/tag/2.2.0)
+[Quick start](#quick-start) · [Try it in the browser](https://agentram.github.io/xraykeeper/demo/) · [Documentation](docs/README.md) · [Client setup](docs/clients.md) · [Project site](https://agentram.github.io/xraykeeper/) · [Release 2.3.0](https://github.com/agentram/xraykeeper/releases/tag/2.3.0)
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/images/quick-start-light.svg">

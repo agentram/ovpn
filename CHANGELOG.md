@@ -4,6 +4,36 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog and this repository uses plain semantic versions without a `v` prefix.
 
+## 2.3.0
+
+Nothing changes for a server until you turn a new profile on. Links, keys and settings stay. Update the
+command line and XrayKeeper Desk on every computer together.
+
+More ways to connect:
+
+- `vless-xhttp-reality`: XHTTP with REALITY. It shares port `443/tcp` with the present REALITY profile, or takes
+  `8443/tcp` next to the TLS profile (#180).
+- `hysteria2`: Hysteria2 on `443/udp` with the certificate of the server, for networks that lose packets. Keep a
+  TCP profile next to it, because some networks block UDP (#181).
+- `vless-xhttp-tls`: XHTTP on a secret path of the TLS profile, on the same port and domain. Every other path
+  shows the ordinary page. The guide has the settings for a CDN in front of the server (#182).
+- `server profile list` says what each profile is for, which port it needs and which apps can use it. Turning a
+  profile on names what is missing: a certificate, a domain or an open port (#183).
+- `user probe --all-profiles` opens a site and downloads a file through every profile of a server, and shows
+  which work, the delay and the speed (#183).
+- A workspace with a new profile opens only in 2.3.0 or later. While a server that delivers subscriptions has
+  an earlier version, its lists leave Hysteria2 out: deploy that server first.
+
+Subscriptions:
+
+- The page of a subscription opens XrayKeeper Tunnel for Android 0.7.0 with one tap (#151).
+- The guide says how to bring subscriptions back when the delivery server is lost (#154).
+
+Installation:
+
+- `brew install agentram/tap/xraykeeper` on macOS and Linux, a Scoop package for Windows, and `.deb` and `.rpm`
+  files in every release. `update` names the command of the package manager that installed the program (#169).
+
 ## 2.2.0
 
 Deploy each server again to get the new subscription page, formats and checks. Update the command line and
