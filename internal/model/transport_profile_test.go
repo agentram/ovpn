@@ -2,6 +2,7 @@ package model
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -19,6 +20,9 @@ func TestNormalizeTransportProfileAliases(t *testing.T) {
 		"vless-tls":      TransportProfileTLSSelfSNIWeb,
 		"vlessenc":       TransportProfileVLESSEncXHTTP,
 		"xhttp-vlessenc": TransportProfileVLESSEncXHTTP,
+		"xhttp-reality":  TransportProfileXHTTPReality,
+		"reality-xhttp":  TransportProfileXHTTPReality,
+		"hy2":            TransportProfileHysteria2,
 		"unknown":        "",
 	}
 	for raw, want := range cases {
@@ -39,6 +43,38 @@ func TestNormalizeEnabledProfilesDropsRemovedNamesAndKeepsKnownOrder(t *testing.
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("NormalizeEnabledProfiles = %#v, want %#v", got, want)
+	}
+}
+
+func TestNewProfilesComeAfterThePresentOnes(t *testing.T) {
+	t.Parallel()
+
+	got := ClientOrderedProfiles(NormalizeEnabledProfiles("tcp", "hy2,xhttp-reality,plain-xhttp"))
+	want := []string{TransportProfileRealityTCPVision, TransportProfilePlainXHTTP, TransportProfileXHTTPReality, TransportProfileHysteria2}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("ClientOrderedProfiles = %q, want %q", got, want)
+	}
+}
+
+func TestTransportProfilePort(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		enabled, profile, network string
+		want                      int
+	}{
+		{"tcp,xhttp-reality", "xhttp-reality", "tcp", 443},
+		{"xhttp-reality", "xhttp-reality", "tcp", 443},
+		{"tls,xhttp-reality", "xhttp-reality", "tcp", 8443},
+		{"tls,xhttp-reality,hy2", "hy2", "udp", 443},
+		{"tls,xhttp-reality", "tls", "tcp", 443},
+		{"tcp,vlessenc", "vlessenc", "tcp", 13180},
+	} {
+		srv := Server{PrimaryProfile: strings.Split(tc.enabled, ",")[0], EnabledProfiles: tc.enabled}
+		meta, _ := LookupTransportProfile(tc.profile)
+		if got := srv.TransportProfilePort(tc.profile); got != tc.want || meta.Network() != tc.network {
+			t.Errorf("%s of %q = %d/%s, want %d/%s", tc.profile, tc.enabled, got, meta.Network(), tc.want, tc.network)
+		}
 	}
 }
 
@@ -63,6 +99,8 @@ func TestClientOrderedProfilesPutPlainXHTTPLast(t *testing.T) {
 		TransportProfileTLSSelfSNIWeb:    "TLS",
 		TransportProfileVLESSEncXHTTP:    "Encrypted XHTTP",
 		TransportProfilePlainXHTTP:       "Plain XHTTP",
+		TransportProfileXHTTPReality:     "XHTTP + REALITY",
+		TransportProfileHysteria2:        "Hysteria2",
 	}
 	if !reflect.DeepEqual(labels, wantLabels) {
 		t.Fatalf("labels = %q, want %q", labels, wantLabels)

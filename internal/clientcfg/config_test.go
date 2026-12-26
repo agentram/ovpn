@@ -81,3 +81,30 @@ func TestFromLinkRejectsMalformedInputWithoutEchoingCredentials(t *testing.T) {
 		}
 	}
 }
+
+func TestFromLinkHysteria2(t *testing.T) {
+	base := "hysteria2://11111111-1111-1111-1111-111111111111@vpn.example.net:443/?sni=vpn.example.net&alpn=h3"
+	cfg, err := FromLink(base + "#alice")
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := json.Marshal(cfg.Outbounds[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `{"protocol":"hysteria","settings":{"address":"vpn.example.net","port":443,"version":2},` +
+		`"streamSettings":{"hysteriaSettings":{"auth":"11111111-1111-1111-1111-111111111111","version":2},"network":"hysteria","security":"tls",` +
+		`"tlsSettings":{"alpn":["h3"],"serverName":"vpn.example.net"}},"tag":"vpn"}`
+	if string(raw) != want || cfg.Remarks != "alice" {
+		t.Fatalf("outbound = %s", raw)
+	}
+	for _, link := range []string{
+		"hysteria2://password@vpn.example.net:443/?sni=vpn.example.net&alpn=h3",
+		"hysteria2://11111111-1111-1111-1111-111111111111@vpn.example.net:443/?alpn=h3",
+		base + "&insecure=1", base + "&obfs=salamander",
+	} {
+		if _, err := FromLink(link); err == nil {
+			t.Errorf("accepted %s", link)
+		}
+	}
+}

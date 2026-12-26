@@ -17,11 +17,12 @@ type Config struct {
 	Outbounds []map[string]any `json:"outbounds"`
 }
 
-// FromLink translates an xraykeeper VLESS link into the Xray JSON accepted by checker.
+// FromLink translates an xraykeeper link into the Xray JSON accepted by checker.
 func FromLink(link string) (Config, error) {
 	u, err := url.Parse(link)
-	if err != nil || u.Scheme != "vless" || u.Hostname() == "" || u.User == nil {
-		return Config{}, fmt.Errorf("invalid VLESS client link")
+	hysteria := err == nil && (u.Scheme == "hysteria2" || u.Scheme == "hy2")
+	if err != nil || (u.Scheme != "vless" && !hysteria) || u.Hostname() == "" || u.User == nil {
+		return Config{}, fmt.Errorf("invalid client link")
 	}
 	if _, err := uuid.Parse(u.User.Username()); err != nil {
 		return Config{}, fmt.Errorf("invalid client UUID")
@@ -31,6 +32,9 @@ func FromLink(link string) (Config, error) {
 		return Config{}, fmt.Errorf("invalid client port")
 	}
 	q := u.Query()
+	if hysteria {
+		return fromHysteria2(u, port, q)
+	}
 	network, security := q.Get("type"), q.Get("security")
 	if network != "tcp" && network != "xhttp" {
 		return Config{}, fmt.Errorf("unsupported client transport")
@@ -73,15 +77,34 @@ func FromLink(link string) (Config, error) {
 	if flow := q.Get("flow"); flow != "" {
 		settings["flow"] = flow
 	}
+	return newConfig(u.Fragment, "vless", settings, stream), nil
+}
+
+// fromHysteria2 accepts only the links that xraykeeper makes: a checked certificate and no obfuscation.
+func fromHysteria2(u *url.URL, port int, q url.Values) (Config, error) {
+	if q.Get("sni") == "" || q.Get("alpn") != "h3" {
+		return Config{}, fmt.Errorf("incomplete Hysteria2 client parameters")
+	}
+	if q.Get("obfs") != "" || q.Get("insecure") != "" || q.Get("pinSHA256") != "" {
+		return Config{}, fmt.Errorf("unsupported Hysteria2 client parameters")
+	}
+	return newConfig(u.Fragment, "hysteria", map[string]any{"version": 2, "address": u.Hostname(), "port": port}, map[string]any{
+		"network": "hysteria", "security": "tls",
+		"tlsSettings":      map[string]any{"serverName": q.Get("sni"), "alpn": []string{"h3"}},
+		"hysteriaSettings": map[string]any{"version": 2, "auth": u.User.Username()},
+	}), nil
+}
+
+func newConfig(remarks, protocol string, settings, stream map[string]any) Config {
 	return Config{
-		Remarks: u.Fragment,
+		Remarks: remarks,
 		Log:     map[string]any{"loglevel": "none", "access": "none", "error": "none"},
 		Outbounds: []map[string]any{{
-			"tag": "vpn", "protocol": "vless",
+			"tag": "vpn", "protocol": protocol,
 			"settings":       settings,
 			"streamSettings": stream,
 		}},
-	}, nil
+	}
 }
 
 func (c Config) JSON() ([]byte, error) { return json.MarshalIndent(c, "", "  ") }

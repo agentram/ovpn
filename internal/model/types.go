@@ -12,6 +12,8 @@ const (
 	TransportProfilePlainXHTTP       = "vless-xhttp-plain"
 	TransportProfileTLSSelfSNIWeb    = "vless-tcp-tls-selfsni-web"
 	TransportProfileVLESSEncXHTTP    = "vless-xhttp-vlessenc"
+	TransportProfileXHTTPReality     = "vless-xhttp-reality"
+	TransportProfileHysteria2        = "hysteria2"
 )
 
 type SSHConfig struct {

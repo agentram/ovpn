@@ -110,6 +110,9 @@ func (s Server) Validate() error {
 			errs = append(errs, TransportProfileVLESSEncXHTTP+" requires generated VLESS encryption values")
 		}
 	}
+	if s.IsTransportProfileEnabled(TransportProfileHysteria2) && role != ServerRoleVPN {
+		errs = append(errs, TransportProfileHysteria2+" is only supported for vpn role")
+	}
 	if role == ServerRoleProxy {
 		if NormalizeProxyPreset(s.ProxyPreset) == "" {
 			errs = append(errs, "proxy_preset must be one of: "+SupportedProxyPresetsText())

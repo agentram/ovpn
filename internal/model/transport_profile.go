@@ -1,6 +1,7 @@
 package model
 
 import (
+	"slices"
 	"sort"
 	"strings"
 )
@@ -90,15 +91,76 @@ var transportProfiles = []TransportProfile{
 		InboundTag:  "vless-xhttp-vlessenc",
 		Description: "VLESS Encryption over XHTTP with ML-KEM-768/X25519 and ticket-based 0-RTT; encrypted fallback for degraded REALITY and TLS paths.",
 	},
+	{
+		Name:        TransportProfileXHTTPReality,
+		Label:       "XHTTP + REALITY",
+		Kind:        "reality",
+		Status:      TransportProfileStatusFallback,
+		Port:        443,
+		InboundTag:  "vless-xhttp-reality",
+		Description: "VLESS over XHTTP with REALITY; shares 443/tcp with the REALITY profile and uses 8443/tcp next to the TLS profile.",
+	},
+	{
+		Name:        TransportProfileHysteria2,
+		Label:       "Hysteria2",
+		Kind:        "hysteria2",
+		Status:      TransportProfileStatusFallback,
+		Port:        443,
+		InboundTag:  "hysteria2",
+		Description: "Hysteria2 over QUIC on 443/udp with the domain and certificate of the server.",
+	},
+}
+
+// xhttpRealityAltPort is used while the TLS profile holds 443/tcp.
+const xhttpRealityAltPort = 8443
+
+// TransportProfilePort returns the public port of a profile on a server with the enabled profiles.
+func TransportProfilePort(enabled []string, profile string) int {
+	meta, _ := LookupTransportProfile(profile)
+	if meta.Name == TransportProfileXHTTPReality && slices.ContainsFunc(enabled, func(name string) bool {
+		return strings.TrimSpace(name) != "" && NormalizeTransportProfile(name) == TransportProfileTLSSelfSNIWeb
+	}) {
+		return xhttpRealityAltPort
+	}
+	return meta.Port
+}
+
+// Network returns the transport protocol of the profile's port: tcp or udp.
+func (p TransportProfile) Network() string {
+	if p.Name == TransportProfileHysteria2 {
+		return "udp"
+	}
+	return "tcp"
+}
+
+// TransportProfilePort returns the public port of a profile on this server.
+func (s Server) TransportProfilePort(profile string) int {
+	return TransportProfilePort(s.NormalizedEnabledProfiles(), profile)
+}
+
+// UsesReality reports whether any enabled profile uses the REALITY keys and target.
+func (s Server) UsesReality() bool {
+	return slices.ContainsFunc(s.NormalizedEnabledProfiles(), func(name string) bool {
+		meta, _ := LookupTransportProfile(name)
+		return meta.Kind == "reality"
+	})
+}
+
+// UsesCertificate reports whether any enabled profile needs a certificate for the domain.
+func (s Server) UsesCertificate() bool {
+	return s.IsTransportProfileEnabled(TransportProfileTLSSelfSNIWeb) || s.IsTransportProfileEnabled(TransportProfileHysteria2)
 }
 
 // clientProfileOrder is the order in which clients receive profiles: the main
-// profile first, encrypted XHTTP next and plain XHTTP as the last fallback.
+// profile first, encrypted XHTTP next, plain XHTTP after it and the profiles
+// that fewer apps know at the end.
 var clientProfileOrder = []string{
 	TransportProfileRealityTCPVision,
 	TransportProfileTLSSelfSNIWeb,
 	TransportProfileVLESSEncXHTTP,
 	TransportProfilePlainXHTTP,
+	TransportProfileXHTTPReality,
+	TransportProfileHysteria2,
 }
 
 // ClientOrderedProfiles returns profiles in the order clients should see them.
@@ -159,6 +221,10 @@ func NormalizeTransportProfile(name string) string {
 		return TransportProfileTLSSelfSNIWeb
 	case "vlessenc", "vless-enc", "xhttp-vlessenc", "vlessenc-xhttp", TransportProfileVLESSEncXHTTP:
 		return TransportProfileVLESSEncXHTTP
+	case "xhttp-reality", "reality-xhttp", TransportProfileXHTTPReality:
+		return TransportProfileXHTTPReality
+	case "hy2", TransportProfileHysteria2:
+		return TransportProfileHysteria2
 	default:
 		return ""
 	}
