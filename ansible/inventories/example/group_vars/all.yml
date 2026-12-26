@@ -29,7 +29,9 @@ xraykeeper_firewall_allow_https: true
 xraykeeper_firewall_extra_tcp_ports:
   - 13179 # VLESS XHTTP fallback profile
   # - 13180 # Experimental VLESS Encryption + XHTTP profile
+  # - 8443 # XHTTP + REALITY next to the TLS profile
 xraykeeper_firewall_extra_udp_ports: []
+  # - 443 # Hysteria2 profile; remove the [] above
 xraykeeper_firewall_remove_tcp_ports: []
 
 # Optional self-SNI HTTPS camouflage prerequisites. This is off by default and

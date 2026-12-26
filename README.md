@@ -48,7 +48,7 @@ The list of servers, users and keys stays on your computer in `~/.xraykeeper`.
 
 - your own Xray servers without a web panel that the internet can reach;
 - one place for all servers and users: the command line, or [XrayKeeper Desk](https://github.com/agentram/xraykeeper-desk) if you prefer a window;
-- [several connection profiles](docs/transports.md), so you can switch when a network blocks one: VLESS with REALITY, TLS on your own domain, or encrypted XHTTP;
+- [several connection profiles](docs/transports.md), so you can switch when a network blocks one: VLESS with REALITY, TLS on your own domain, XHTTP, or Hysteria2;
 - checks that test a real person's access, and backups that bring a lost server back.
 
 **Limits:** there is no speed limit per person, and the state is on one computer: keep a [copy](docs/workspace-copy.md) in another place.

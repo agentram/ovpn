@@ -5,8 +5,11 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+	"time"
 
+	"xraykeeper/internal/doctor"
 	"xraykeeper/internal/model"
+	"xraykeeper/internal/ssh"
 	"xraykeeper/internal/subscription"
 )
 
@@ -145,5 +148,30 @@ func TestDropUsersKnowsHysteria2(t *testing.T) {
 	dropped := config.dropUsers(func(uuid, _ string) bool { return uuid == "one" })
 	if len(dropped) != 1 || dropped[0].UUID != "two" || config.withItsProfiles(model.Server{}).EnabledProfiles != model.TransportProfileHysteria2 {
 		t.Fatalf("%+v", dropped)
+	}
+}
+
+func TestDoctorLooksAtTheUDPPortOfHysteria2(t *testing.T) {
+	app := newTestAppWithServer(t, false)
+	srv := model.Server{EnabledProfiles: "vless-reality-tcp-vision,vless-xhttp-reality,hysteria2"}
+	ports := checkedProfilePorts(srv)
+	if len(ports) != 1 || ports[0] != (profilePort{label: "Hysteria2", number: 443, network: "udp"}) {
+		t.Fatalf("%+v", ports)
+	}
+	var command string
+	app.remoteExecHook = func(_ ssh.Config, _ time.Duration, cmd string) (ssh.Result, error) {
+		command = cmd
+		return ssh.Result{Stdout: "PORT_LISTEN=1\nPORT_UFW=blocked\n"}, nil
+	}
+	check := app.checkProfilePort(&ssh.Runner{DryRun: true}, ssh.Config{}, ports[0])
+	if check.Status != doctor.StatusWarn || !strings.Contains(check.Message, "UDP/443") || !strings.Contains(check.Hint, "extra_udp_ports") {
+		t.Errorf("%+v", check)
+	}
+	if !strings.Contains(command, "ss -lnuH") || !strings.Contains(command, "^443(/udp)?") {
+		t.Error(command)
+	}
+	srv.EnabledProfiles = "vless-tcp-tls-selfsni-web,vless-xhttp-reality"
+	if ports = checkedProfilePorts(srv); len(ports) != 1 || ports[0].number != 8443 || ports[0].network != "tcp" {
+		t.Errorf("%+v", ports)
 	}
 }

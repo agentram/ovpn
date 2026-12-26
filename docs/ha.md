@@ -27,7 +27,7 @@ The proxy host is a normal `xraykeeper` server record with:
 The proxy host does not replace existing backends.
 It is an extra entrypoint layered on top of them.
 
-The proxy's client entrypoint can use `vless-tcp-tls-selfsni-web` with its own domain, certificate and fallback site; follow the [self-SNI setup](transports.md#tls-profile). The proxy-to-backend connection still uses REALITY on `443/tcp`, so attached VPN backends must retain `vless-reality-tcp-vision`.
+The proxy's client entrypoint can use `vless-xhttp-reality` next to REALITY without further setup. `hysteria2` and `vless-xhttp-vlessenc` are not supported there. It can also use `vless-tcp-tls-selfsni-web` with its own domain, certificate and fallback site; follow the [self-SNI setup](transports.md#tls-profile). The proxy-to-backend connection still uses REALITY on `443/tcp`, so attached VPN backends must retain `vless-reality-tcp-vision`.
 
 ## How the proxy host is bootstrapped
 

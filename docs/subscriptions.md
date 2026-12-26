@@ -4,7 +4,7 @@ A subscription groups a user's active server profiles behind one URL. Publish a 
 
 ## Managed subscriptions
 
-In Desk, open **Users** and select **Create and share** to create a VPN user and issue either a one-time setup code or a personal HTTPS link. The user scans it or enters it in XrayKeeper Tunnel. The same link works in clients that accept a Base64 list of VLESS links, and [opens a page](#page-for-people) in a browser. Subscriptions use the existing per-server traffic quotas.
+In Desk, open **Users** and select **Create and share** to create a VPN user and issue either a one-time setup code or a personal HTTPS link. The user scans it or enters it in XrayKeeper Tunnel. The same link works in clients that accept a Base64 list of links, and [opens a page](#page-for-people) in a browser. Subscriptions use the existing per-server traffic quotas.
 
 1. Choose where subscriptions are served. On a server with the [TLS profile](transports.md#tls-profile) and a domain, run `xraykeeper server delivery <server> --enable` and deploy it: the server then answers `/sub/`, `/activate` and `/device/` on its own HTTPS origin. Otherwise run the delivery service with access to the workspace's `delivery/bundles` and `delivery/invites` directories behind HTTPS.
 2. Opt in each public entrypoint with `xraykeeper server subscription <server>`, then deploy it. Pass `--publish=false` to remove a server from managed subscriptions. For HA, opt in to the proxy and any backends you intend to offer as separate direct connections.
@@ -46,7 +46,7 @@ address, the page asks to copy the address from the browser.
 
 | Add to the link | Answer |
 |---|---|
-| nothing, or `?format=base64` | the Base64 list of VLESS links |
+| nothing, or `?format=base64` | the Base64 list of links |
 | `?format=mihomo` | a complete Mihomo profile |
 | `?format=xray` | a list of complete Xray JSON configurations |
 | `?format=page` | the page for people |
@@ -60,6 +60,9 @@ address, the page asks to copy the address from the browser.
   directly and everything else through the VPN.
 - The Xray format leaves out `vless-xhttp-plain`, because Xray refuses the whole configuration with it. A link with
   no other profile answers `406`. The local ports are `10808` (SOCKS) and `10809` (HTTP).
+- XrayKeeper Tunnel gets a list without [Hysteria2](transports.md#hysteria2), which it does not know yet. So does
+  an app that asks for `text/plain`. While a delivery server runs a version before 2.3.0, all lists leave it out.
+- The Xray format contains Hysteria2 when the server offers it. It is tested with Xray 26.3.27 and later; an app with an Xray that does not know Hysteria2 cannot use this format.
 - An older delivery server ignores the parameter and sends the list.
 
 `make client-compatibility` sends traffic through both formats with the pinned Xray and with Mihomo 1.19.35.
@@ -111,9 +114,9 @@ for profile names:
 ```
 
 Issuing access or running `xraykeeper --data-dir <data-dir> subscription sync` applies
-the names to the VLESS labels after checking the node. Missing overrides use
-the default names `REALITY`, `TLS`, `Encrypted XHTTP` and `Plain XHTTP`.
-Subscriptions list profiles in that order, so plain XHTTP is the last fallback;
+the names to the labels after checking the node. Missing overrides use
+the default names `REALITY`, `TLS`, `Encrypted XHTTP`, `Plain XHTTP`, `XHTTP + REALITY` and
+`Hysteria2`. Subscriptions list profiles in that order, so an app that takes the first one keeps it when you turn on another;
 the server primary profile does not change the client order. To keep the names
 used before 1.16.0, set each profile name to its profile ID. If the file is invalid, the last published list is kept.
 Changing a label does not change the endpoint or profile identity. Clients
@@ -134,7 +137,7 @@ as it is.
 ./xraykeeper user subscription export --username alice --out ./alice-subscription.txt
 ```
 
-The default format is a Base64-encoded list of VLESS links, one primary profile per enabled server. Use `--server <server>` to select one node, `--all-profiles` to include all enabled profiles on the selected nodes, also `vless-xhttp-plain`, or `--format links` for plain text. A bundle supports up to 256 profiles. Missing, disabled, expired and locally quota-blocked users are excluded. Profiles retain their existing transport compatibility limits; including a profile does not add support to a client.
+The default format is a Base64-encoded list of links, one primary profile per enabled server. Use `--server <server>` to select one node, `--all-profiles` to include all enabled profiles on the selected nodes, also `vless-xhttp-plain`, or `--format links` for plain text. A bundle supports up to 256 profiles. Missing, disabled, expired and locally quota-blocked users are excluded. Profiles retain their existing transport compatibility limits; including a profile does not add support to a client.
 
 Files contain client credentials and are written atomically with mode `0600`. Static exports must be regenerated when access changes. No SSH connection or VPN user mutation is involved.
 

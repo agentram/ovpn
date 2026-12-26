@@ -204,7 +204,7 @@ If the domain is the old address itself, `--move-domain` is required and every u
 ./xraykeeper server certificate <server>
 ```
 
-The TLS profile and subscriptions from a server need a certificate for the domain of the server. The command gets it from Let's Encrypt, and the server renews it. Port `80/tcp` must be open. Run it again at any time: it changes nothing while the certificate is good. A certificate from Ansible stays as it is. See [certificate](transports.md#certificate).
+The TLS profile, Hysteria2 and subscriptions from a server need a certificate for the domain of the server. The command gets it from Let's Encrypt, and the server renews it. Port `80/tcp` must be open. Run it again at any time: it changes nothing while the certificate is good. A certificate from Ansible stays as it is. See [certificate](transports.md#certificate).
 
 ### Serve subscriptions from a server
 

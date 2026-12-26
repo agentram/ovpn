@@ -306,6 +306,53 @@ func TestClientCoreCompatibility(t *testing.T) {
 	for _, core := range []string{"xray-profile", "mihomo-profile"} {
 		t.Run(core, func(t *testing.T) { check(t, core, "firefox", true) })
 	}
+	// XHTTP behind the same port and Hysteria2 next to it. The links with Vision must work as before.
+	enableProfiles := func(profiles ...string) {
+		t.Helper()
+		for _, profile := range profiles {
+			cmd := app.serverCmd()
+			cmd.SetArgs([]string{"profile", "enable", "main", profile})
+			if _, _, err := captureStdoutStderr(t, cmd.Execute); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	checkNewProfiles := func(name string) {
+		t.Helper()
+		for _, profile := range []string{model.TransportProfileXHTTPReality, model.TransportProfileHysteria2} {
+			cores := []string{"xray-link", "xray-profile", "mihomo-profile"}
+			if profile == model.TransportProfileHysteria2 {
+				cores = append(cores, "sing-box")
+			}
+			linkProfile = profile
+			for _, core := range cores {
+				t.Run(name+profile+"/"+core, func(t *testing.T) { check(t, core, "", true) })
+			}
+		}
+		linkProfile = ""
+	}
+	enableProfiles(model.TransportProfileXHTTPReality, model.TransportProfileHysteria2)
+	renderServer("default", true)
+	mustCompatibilityDocker(t, "restart", serverContainer)
+	checkNewProfiles("")
+	for _, core := range []string{"xray", "native", "sing-box", "mihomo-profile"} {
+		t.Run("next-to-new-profiles/"+core, func(t *testing.T) { check(t, core, "firefox", true) })
+	}
+	renderServer("default", false)
+	mustCompatibilityDocker(t, "restart", serverContainer)
+	for _, linkProfile = range []string{model.TransportProfileXHTTPReality, model.TransportProfileHysteria2} {
+		t.Run(linkProfile+"/disabled-user-refused", func(t *testing.T) { check(t, "xray-link", "", false) })
+	}
+	linkProfile = ""
+	for _, profile := range []string{model.TransportProfileXHTTPReality, model.TransportProfileHysteria2} {
+		cmd := app.serverCmd()
+		cmd.SetArgs([]string{"profile", "disable", "main", profile})
+		if _, _, err := captureStdoutStderr(t, cmd.Execute); err != nil {
+			t.Fatal(err)
+		}
+	}
+	renderServer("default", true)
+	mustCompatibilityDocker(t, "restart", serverContainer)
 	t.Run("mihomo-old-link-refused", func(t *testing.T) { check(t, "mihomo-old-link", "chrome", false) })
 	renderServer("26.3.27", true)
 	mustCompatibilityDocker(t, "restart", serverContainer)
@@ -341,12 +388,14 @@ func TestClientCoreCompatibility(t *testing.T) {
 	}
 	t.Run("tls-self-sni/subscription", func(t *testing.T) { check(t, "native-subscription", "firefox", true) })
 
+	// Next to the TLS profile, XHTTP + REALITY has a port of its own.
+	enableProfiles(model.TransportProfileXHTTPReality, model.TransportProfileHysteria2)
+	renderServer("default", true)
+	mustCompatibilityDocker(t, "restart", serverContainer)
+	checkNewProfiles("tls-self-sni/")
+
 	// XHTTP profiles listen on their own ports next to the primary profile.
-	enableCmd := app.serverCmd()
-	enableCmd.SetArgs([]string{"profile", "enable", "main", model.TransportProfilePlainXHTTP})
-	if _, _, err := captureStdoutStderr(t, enableCmd.Execute); err != nil {
-		t.Fatal(err)
-	}
+	enableProfiles(model.TransportProfilePlainXHTTP)
 	clientEncryption, serverDecryption, err := parseVLESSEncryptionOutput([]byte(mustCompatibilityDocker(t, "run", "--rm", images["xray"], "vlessenc")))
 	if err != nil {
 		t.Fatal(err)
@@ -488,7 +537,18 @@ func compatibilityClientConfig(t *testing.T, core, link string) ([]byte, []strin
 	q := u.Query()
 	var config any
 	var command []string
+	if u.Scheme == "hysteria2" && core == "sing-box" {
+		core = "sing-box-hysteria2"
+	}
 	switch core {
+	case "sing-box-hysteria2":
+		config = map[string]any{
+			"log":      map[string]any{"level": "warn"},
+			"inbounds": []any{map[string]any{"type": "socks", "listen": "0.0.0.0", "listen_port": 1080}},
+			"outbounds": []any{map[string]any{"type": "hysteria2", "server": u.Hostname(), "server_port": 443, "password": u.User.Username(),
+				"tls": map[string]any{"enabled": true, "server_name": q.Get("sni"), "alpn": []string{"h3"}}}},
+		}
+		command = []string{"run", "-c", "/config.json"}
 	case "xray-link":
 		// Use the generic link translator so XHTTP and VLESS Encryption links are tested as published.
 		cfg, err := clientcfg.FromLink(link)
@@ -499,6 +559,10 @@ func compatibilityClientConfig(t *testing.T, core, link string) ([]byte, []strin
 			"log":       map[string]any{"loglevel": "warning"},
 			"inbounds":  []any{map[string]any{"listen": "0.0.0.0", "port": 1080, "protocol": "socks", "settings": map[string]any{"auth": "noauth"}}},
 			"outbounds": cfg.Outbounds,
+		}
+		if u.Scheme == "hysteria2" {
+			// Xray does not read SSL_CERT_FILE, so the fixture certificate goes into the settings.
+			cfg.Outbounds[0]["streamSettings"].(map[string]any)["tlsSettings"].(map[string]any)["certificates"] = []any{map[string]any{"usage": "verify", "certificateFile": "/fixture-ca.pem"}}
 		}
 		command = []string{"run", "-config", "/config.json"}
 	case "xray":
