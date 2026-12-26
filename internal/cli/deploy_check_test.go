@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -593,19 +592,23 @@ func TestDeskShowsTheReturnToTheBackup(t *testing.T) {
 	}
 }
 
-// A problem that comes only from the new profile must not hide that its service never works.
+// A problem that comes only from the new profile must not hide that its service never works. A certificate
+// that failed before the deploy must not take the deploy back.
 func TestCertificateOfANewProfileIsNotAKnownProblem(t *testing.T) {
-	for services, stays := range map[string]bool{
-		`[{"Service":"xray","State":"running"}]`:                                                false,
-		`[{"Service":"xray","State":"running"},{"Service":"xraykeeper-web","State":"running"}]`: true,
-	} {
-		a := &App{ctx: context.Background(), remoteExecHook: func(ssh.Config, time.Duration, string) (ssh.Result, error) {
-			return ssh.Result{Stdout: services}, nil
-		}}
+	clearSettingVariables(t)
+	for tag, stays := range map[string]bool{"vless-reality": false, "hysteria2": true, "vless-tcp-tls-selfsni-web": true} {
+		a := newTestAppWithNewXray(t)
+		srv := profilesSavedAfterDeploy(t, a, model.TransportProfileRealityTCPVision+","+model.TransportProfileHysteria2)
+		a.remoteExecHook = func(_ ssh.Config, _ time.Duration, cmd string) (ssh.Result, error) {
+			if cmd == serverConfigCommand() {
+				return ssh.Result{Stdout: `{"inbounds":[{"tag":"` + tag + `","settings":{"clients":[]}}]}` + "\n" + serverConfigEnd}, nil
+			}
+			return ssh.Result{Stdout: `[{"Service":"xray","State":"running"}]`}, nil
+		}
 		problems := map[string]string{certificateCheckName + ": no certificate": "text"}
-		a.dropNewDemands(model.Server{Name: "main", Host: "192.0.2.10"}, problems)
+		a.dropNewDemands(srv, problems)
 		if (len(problems) == 1) != stays {
-			t.Errorf("%s: %v", services, problems)
+			t.Errorf("%s: %v", tag, problems)
 		}
 	}
 }

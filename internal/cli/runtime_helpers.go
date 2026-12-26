@@ -506,14 +506,6 @@ func parseTelegramIDsOrdered(raw string) ([]int64, error) {
 	return out, nil
 }
 
-// persistAndSyncPolicies persists config and syncs mirrored user+quota state to xraykeeper-agent.
-func (a *App) persistAndSyncPolicies(srv model.Server) error {
-	if err := a.persistConfigOnly(srv); err != nil {
-		return err
-	}
-	return a.syncPolicies(srv)
-}
-
 // policyRetryDelay is the pause between attempts to reach an agent that may still be starting.
 const policyRetryDelay = 3 * time.Second
 
@@ -809,15 +801,16 @@ func runtimeInboundTagsForServer(srv model.Server) []string {
 	return tags
 }
 
-// applyRuntimeUser adds or removes a user from every enabled live Xray inbound via the agent.
-func (a *App) applyRuntimeUser(srv model.Server, user model.User, enable bool) error {
+// applyRuntimeUser adds or removes a user from every enabled live Xray inbound via the agent. A
+// removal also covers the other inbounds, which the server may not have.
+func (a *App) applyRuntimeUser(srv model.Server, user model.User, enable bool, others ...string) error {
 	step := "runtime.user.remove"
 	if enable {
 		step = "runtime.user.add"
 	}
 	var blocked error
 	err := progress.Step(a.ctx, srv.Name, step, func() error {
-		err := a.applyRuntimeUserNow(srv, user, enable)
+		err := a.applyRuntimeUserNow(srv, user, enable, others)
 		if errors.Is(err, errRuntimeQuotaBlocked) {
 			// Not a failure: the quota policy keeps the user out of the runtime.
 			blocked = err
@@ -831,7 +824,7 @@ func (a *App) applyRuntimeUser(srv model.Server, user model.User, enable bool) e
 	return err
 }
 
-func (a *App) applyRuntimeUserNow(srv model.Server, user model.User, enable bool) error {
+func (a *App) applyRuntimeUserNow(srv model.Server, user model.User, enable bool, others []string) error {
 	inboundTags := runtimeInboundTagsForServer(srv)
 	path := "/runtime/user/remove"
 	var pair *model.User
@@ -855,6 +848,13 @@ func (a *App) applyRuntimeUserNow(srv model.Server, user model.User, enable bool
 		calls = append(calls, agentPost{path, map[string]string{"email": user.Email, "uuid": user.UUID, "inbound_tag": inboundTag}})
 		if pair != nil {
 			calls = append(calls, agentPost{"/runtime/user/add", map[string]string{"email": pair.Email, "uuid": pair.UUID, "inbound_tag": inboundTag}})
+		}
+	}
+	if !enable {
+		for _, inboundTag := range others {
+			if !slices.Contains(inboundTags, inboundTag) {
+				calls = append(calls, agentPost{path, map[string]string{"email": user.Email, "uuid": user.UUID, "inbound_tag": inboundTag}})
+			}
 		}
 	}
 	a.log().Debug("applying runtime user operation", "server", srv.Name, "host", srv.Host, "username", user.Username, "email", user.Email, "inbounds", strings.Join(inboundTags, ","), "operation", path)

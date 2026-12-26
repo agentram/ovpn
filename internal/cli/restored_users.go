@@ -216,6 +216,11 @@ func (c serverConfig) dropUsers(keep func(uuid, email string) bool) []model.User
 
 // withItsProfiles returns the server with the profiles that this configuration has.
 func (c serverConfig) withItsProfiles(srv model.Server) model.Server {
+	return withProfiles(srv, c.profiles())
+}
+
+// profiles lists the profiles that this configuration has.
+func (c serverConfig) profiles() []string {
 	var profiles []string
 	c.userInbounds(func(tag string, _ map[string]any, _ []any) {
 		for _, profile := range model.SupportedTransportProfiles() {
@@ -224,8 +229,5 @@ func (c serverConfig) withItsProfiles(srv model.Server) model.Server {
 			}
 		}
 	})
-	if len(profiles) > 0 {
-		srv.PrimaryProfile, srv.EnabledProfiles = profiles[0], strings.Join(profiles, ",")
-	}
-	return srv
+	return profiles
 }

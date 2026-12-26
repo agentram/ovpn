@@ -185,3 +185,17 @@ func TestLinksOfNewProfiles(t *testing.T) {
 		t.Fatalf("link = %s, want %s", got, want)
 	}
 }
+
+func TestHysteria2IsRefusedWithAnXrayThatKeepsRemovedPeople(t *testing.T) {
+	spec := newProfilesSpec("tcp", "hy2")
+	for version, refused := range map[string]bool{"26.12.21": true, "26.7.28": true, "26.12.22": false, "27.1.0": false, "latest": false, "": false} {
+		spec.XrayVersion = version
+		if _, err := RenderServerJSON(spec); (err != nil) != refused || refused && !strings.Contains(err.Error(), "xraykeeper update apply") {
+			t.Errorf("Xray %q: %v", version, err)
+		}
+	}
+	spec.XrayVersion, spec.EnabledProfiles = "26.7.28", []string{"tcp", "xhttp-reality"}
+	if _, err := RenderServerJSON(spec); err != nil {
+		t.Errorf("another profile: %v", err)
+	}
+}

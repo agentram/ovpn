@@ -28,6 +28,7 @@ import (
 	"xraykeeper/internal/model"
 	"xraykeeper/internal/probe"
 	"xraykeeper/internal/subscription"
+	"xraykeeper/internal/xrayapi"
 	"xraykeeper/internal/xraycfg"
 )
 
@@ -156,9 +157,38 @@ func TestClientCoreCompatibility(t *testing.T) {
 		}
 	}
 	renderServer("default", true)
-	startCompatibilityContainer(t, serverContainer, network, []string{"--network-alias", srv.Domain, "--network-alias", "xray", "--user", "0:0", "-p", "127.0.0.1::443", "-p", "127.0.0.1::443/udp", "-p", "127.0.0.1::8443", "-p", "127.0.0.1::13179", "-p", "127.0.0.1::13180", "-v", configPath + ":/etc/xray/config.json:ro", "-v", certDir + ":/etc/xray/certs:ro", images["xray"], "run", "-config", "/etc/xray/config.json"})
+	startCompatibilityContainer(t, serverContainer, network, []string{"--network-alias", srv.Domain, "--network-alias", "xray", "--user", "0:0", "-p", "127.0.0.1::443", "-p", "127.0.0.1::443/udp", "-p", "127.0.0.1::8443", "-p", "127.0.0.1::13179", "-p", "127.0.0.1::13180", "-p", "127.0.0.1::10085", "-v", configPath + ":/etc/xray/config.json:ro", "-v", certDir + ":/etc/xray/certs:ro", images["xray"], "run", "-config", "/etc/xray/config.json"})
 	// linkProfile selects a non-primary transport profile for the generated link.
 	linkProfile := ""
+	// openTunnel connects from this process, as Desk does for its check.
+	openTunnel := func(t *testing.T, link string) *probe.Tunnel {
+		t.Helper()
+		parsed, err := url.Parse(link)
+		if err != nil {
+			t.Fatal(err)
+		}
+		linkPort := parsed.Port()
+		if linkPort == "" {
+			linkPort = "443"
+		}
+		if parsed.Scheme == "hysteria2" {
+			linkPort += "/udp"
+		}
+		parsed.Host = strings.TrimSpace(mustCompatibilityDocker(t, "port", serverContainer, linkPort))
+		cfg, err := clientcfg.FromLink(parsed.String())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if parsed.Scheme == "hysteria2" || parsed.Query().Get("security") == "tls" {
+			tlsSettings := cfg.Outbounds[0]["streamSettings"].(map[string]any)["tlsSettings"].(map[string]any)
+			tlsSettings["certificates"] = []any{map[string]any{"usage": "verify", "certificateFile": filepath.Join(certDir, "fullchain.pem")}}
+		}
+		tunnel, err := probe.Open(context.Background(), cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return tunnel
+	}
 	check := func(t *testing.T, core, fingerprint string, wantPass bool) {
 		t.Helper()
 		if strings.TrimSpace(mustCompatibilityDocker(t, "inspect", "--format", "{{.State.Running}}", serverContainer)) != "true" {
@@ -185,30 +215,7 @@ func TestClientCoreCompatibility(t *testing.T) {
 			link = compatibilitySubscriptionLink(t, app, current.Name, user.Username)
 		}
 		if core == "native" || core == "native-subscription" {
-			parsed, err := url.Parse(link)
-			if err != nil {
-				t.Fatal(err)
-			}
-			linkPort := parsed.Port()
-			if linkPort == "" {
-				linkPort = "443"
-			}
-			if parsed.Scheme == "hysteria2" {
-				linkPort += "/udp"
-			}
-			parsed.Host = strings.TrimSpace(mustCompatibilityDocker(t, "port", serverContainer, linkPort))
-			cfg, err := clientcfg.FromLink(parsed.String())
-			if err != nil {
-				t.Fatal(err)
-			}
-			if parsed.Scheme == "hysteria2" || parsed.Query().Get("security") == "tls" {
-				tlsSettings := cfg.Outbounds[0]["streamSettings"].(map[string]any)["tlsSettings"].(map[string]any)
-				tlsSettings["certificates"] = []any{map[string]any{"usage": "verify", "certificateFile": filepath.Join(certDir, "fullchain.pem")}}
-			}
-			tunnel, err := probe.Open(context.Background(), cfg)
-			if err != nil {
-				t.Fatal(err)
-			}
+			tunnel := openTunnel(t, link)
 			defer tunnel.Close()
 			result, checkErr := probe.Check(context.Background(), probe.Options{
 				URL: "https://" + fixtureIP + "/", ExpectedStatus: 200, Timeout: 8 * time.Second,
@@ -345,6 +352,50 @@ func TestClientCoreCompatibility(t *testing.T) {
 	for _, core := range []string{"xray", "native", "sing-box", "mihomo-profile"} {
 		t.Run("next-to-new-profiles/"+core, func(t *testing.T) { check(t, core, "firefox", true) })
 	}
+	// A person who loses access must not go on with a connection that is open already.
+	t.Run(model.TransportProfileHysteria2+"/removal-ends-an-open-connection", func(t *testing.T) {
+		current, err := app.store.GetServerByName(app.ctx, "main")
+		if err != nil {
+			t.Fatal(err)
+		}
+		link, err := buildUserProfileLink(*current, user, model.TransportProfileHysteria2, userLinkOptions{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		tunnel := openTunnel(t, link)
+		defer tunnel.Close()
+		transport := &http.Transport{DialContext: tunnel.DialContext, TLSClientConfig: &tls.Config{RootCAs: roots, ServerName: "xraykeeper-validation.invalid", MinVersion: tls.VersionTLS13}}
+		client := &http.Client{Transport: transport, Timeout: 5 * time.Second}
+		get := func() error {
+			response, err := client.Get("https://" + fixtureIP + "/")
+			if err == nil {
+				_, err = io.Copy(io.Discard, response.Body)
+				_ = response.Body.Close()
+			}
+			return err
+		}
+		for range 2 {
+			if err := get(); err != nil {
+				t.Fatalf("before the removal: %v", err)
+			}
+		}
+		api, err := xrayapi.New(context.Background(), strings.TrimSpace(mustCompatibilityDocker(t, "port", serverContainer, "10085")))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer api.Close()
+		if err := api.RemoveUser(context.Background(), model.TransportProfileHysteria2, user.Email); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(time.Second)
+		if err := get(); err == nil {
+			t.Error("the open stream still works")
+		}
+		transport.CloseIdleConnections()
+		if err := get(); err == nil {
+			t.Error("a new stream of the open connection still works")
+		}
+	})
 	renderServer("default", false)
 	mustCompatibilityDocker(t, "restart", serverContainer)
 	for _, linkProfile = range []string{model.TransportProfileXHTTPReality, model.TransportProfileHysteria2} {

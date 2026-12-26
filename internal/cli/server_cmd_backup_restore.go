@@ -13,6 +13,7 @@ import (
 	"xraykeeper/internal/model"
 	"xraykeeper/internal/progress"
 	"xraykeeper/internal/telegrambot"
+	"xraykeeper/internal/util"
 )
 
 // newServerBackupCmd builds the `server backup` command that snapshots the remote runtime.
@@ -210,7 +211,7 @@ func (a *App) newServerRestoreCmd() *cobra.Command {
 				}
 				// The restored runtime can predate the saved settings: report the deploy state
 				// as unknown until the next deploy records it again.
-				if err := a.store.ClearDeploySettings(a.ctx, srv.ID); err != nil {
+				if err := a.recordRestore(*srv); err != nil {
 					return err
 				}
 			}
@@ -223,4 +224,21 @@ func (a *App) newServerRestoreCmd() *cobra.Command {
 	}
 	cmd.Flags().StringVar(&remotePath, "remote-path", "", "Remote backup archive path")
 	return cmd
+}
+
+// recordRestore notes that the version and the settings that the server runs are not known. The archive
+// has the subscriptions of its time too, so the present ones wait to be sent again.
+func (a *App) recordRestore(srv model.Server) error {
+	if err := a.store.ClearDeploySettings(a.ctx, srv.ID); err != nil {
+		return err
+	}
+	now := util.NowUTC()
+	if err := a.store.AddDeployRevision(a.ctx, &model.DeployRevision{ServerID: srv.ID, Revision: now.Format("20060102T150405"),
+		AppliedBy: os.Getenv("USER"), AppliedAt: now, Status: "restored", Description: "restored from a backup"}); err != nil {
+		return err
+	}
+	if on, err := a.store.SubscriptionDelivery(a.ctx, srv.ID); err != nil || !on {
+		return err
+	}
+	return markDeliveryPending(a.deliveryPendingPath())
 }

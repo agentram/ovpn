@@ -21,8 +21,14 @@ More ways to connect:
   profile on names what is missing: a certificate, a domain or an open port (#183).
 - `user probe --all-profiles` opens a site and downloads a file through every profile of a server, and shows
   which work, the delay and the speed (#183).
-- A workspace with a new profile opens only in 2.3.0 or later. While a server that delivers subscriptions has
-  an earlier version, its lists leave Hysteria2 out: deploy that server first.
+- After you turn a new profile on, the workspace opens only in 2.3.0 or later, also when the profile is off again.
+  The command says so before it saves the change.
+- Hysteria2 needs Xray 26.12.22 on the server, which disconnects a removed person at once: run `update apply` first.
+- While a server that delivers subscriptions has an earlier version, or after `server restore`, its lists leave
+  Hysteria2 out: deploy that server.
+- New profiles work in XrayKeeper Tunnel for Android from 0.7.0. The iPhone app does not know them.
+- Users can be added and removed between a change of the profiles and the deploy: the server goes on with the
+  profiles that it runs. The TLS profile and Hysteria2 are refused without a domain name.
 
 Subscriptions:
 

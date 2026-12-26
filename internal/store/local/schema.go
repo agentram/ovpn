@@ -69,6 +69,17 @@ func (s *Store) markProfiles(ctx context.Context, srv *model.Server) error {
 	return s.stampSchema(ctx, profilesSchemaVersion, profilesSchemaRelease)
 }
 
+// ClosesToOlder reports whether saving this server keeps programs before model.NewProfilesRelease away
+// from a workspace that they can open now.
+func (s *Store) ClosesToOlder(ctx context.Context, srv model.Server) (bool, error) {
+	if !srv.UsesNewProfiles() {
+		return false, nil
+	}
+	var found int
+	err := s.db.QueryRowContext(ctx, `PRAGMA user_version`).Scan(&found)
+	return found < profilesSchemaVersion, err
+}
+
 // checkSchema refuses a database that only a newer program may use.
 func (s *Store) checkSchema(ctx context.Context) error {
 	var found int

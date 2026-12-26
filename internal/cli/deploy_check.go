@@ -138,16 +138,20 @@ func (a *App) dropNewDemands(srv model.Server, problems map[string]string) {
 		case deliveryCheckName:
 			return !hadService(deliveryServiceName)
 		case certificateCheckName:
-			return !hadService(webServiceName)
+			return !a.usedCertificate(srv)
 		}
 		return false
 	})
 }
 
-const (
-	deliveryServiceName = "xraykeeper-delivery"
-	webServiceName      = "xraykeeper-web"
-)
+const deliveryServiceName = "xraykeeper-delivery"
+
+// usedCertificate reports whether the server has a profile with a certificate already. A server that
+// does not tell counts as one that has.
+func (a *App) usedCertificate(srv model.Server) bool {
+	live, err := a.deployedServer(srv)
+	return err != nil || live.UsesCertificate()
+}
 
 // runtimeAnswers tells whether Xray and the agent are up. One lost answer is no reason to leave the
 // server without a return to its backup.

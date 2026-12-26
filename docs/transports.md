@@ -24,6 +24,15 @@ Transport profiles make that explicit: keep the default compatibility profile li
 
 The former `vless-reality-xhttp` and `vless-ws-tls-web` profiles are removed from the supported profile set. When an old local database contains one of those names, `xraykeeper` drops it while normalizing the server record; it is not listed, rendered, or available for new links. No manual cleanup command is required.
 
+Before you turn on `vless-xhttp-reality`, `vless-xhttp-tls` or `hysteria2` for the first time:
+
+- **No way back for the workspace.** After that it opens only in XrayKeeper 2.3.0 or later, also when the profile
+  is off again. Older command lines and XrayKeeper Desk refuse it, so update them on every computer that uses it.
+- **Apps.** XrayKeeper Tunnel for Android knows these profiles from version 0.7.0. The iPhone app does not know them.
+
+After you change the profiles, users can be added and removed as before: until the deploy the server goes on with
+the profiles that it runs. When XrayKeeper cannot find out which ones, it only takes access away and asks for a deploy.
+
 ### XHTTP + REALITY
 
 Some networks look for long TCP connections to one site and slow them down. XHTTP splits the traffic into
@@ -92,6 +101,9 @@ allow such traffic or limit it. The server sees the addresses of the CDN in plac
 Hysteria2 runs over UDP, so it works next to any profile on `443/tcp`. It needs a domain and a certificate for it,
 the same as the TLS profile, but the TLS profile itself can stay off.
 
+The server needs Xray 26.12.22 or later. An older one keeps the open connections of a person whom you remove, so
+XrayKeeper refuses the profile there. `xraykeeper update apply <server>` updates it.
+
 1. Open `443/udp` in the panel of the provider and in the firewall of the server
    (`ufw allow 443/udp`, or `xraykeeper_firewall_extra_udp_ports` with Ansible). Keep `80/tcp` open for the certificate.
 2. Get the certificate, unless the server has one, and turn the profile on:
@@ -109,8 +121,7 @@ the same as the TLS profile, but the TLS profile itself can stay off.
 - Some networks block UDP completely. Keep a profile on TCP next to it.
 - An HA entry does not support it.
 
-XrayKeeper Tunnel for Android knows Hysteria2 from version 0.7.0; earlier versions and the iPhone app get a list
-without it. With managed subscriptions, deploy the
+Earlier versions of XrayKeeper Tunnel for Android than 0.7.0 and the iPhone app get a list without Hysteria2. With managed subscriptions, deploy the
 server that delivers them with this version first; until then the lists leave Hysteria2 out.
 
 ### Plain XHTTP

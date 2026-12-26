@@ -524,7 +524,7 @@ func (d *deskControl) instance(ctx context.Context, target operations.Target, ac
 		a.deliveryCheckHook = d.template.deliveryCheckHook
 		a.offlineSSH = d.template.offlineSSH
 		// The worker of Desk speaks its protocol on the output, so it gets no progress text.
-		if returnsToBackup(action) && !d.interactive {
+		if (returnsToBackup(action) || strings.HasPrefix(action, "server.profile.")) && !d.interactive {
 			a.live = d.template.output()
 		}
 	}

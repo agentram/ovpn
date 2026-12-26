@@ -356,7 +356,7 @@ A profile is a connection method. Every server starts with `vless-reality-tcp-vi
 
 - These commands change only the saved configuration. Run `./xraykeeper deploy <server>` and `./xraykeeper doctor <server>` after them.
 - `list` says what each profile is for, its port and the apps that can use it.
-- `enable` says whether the port is open on the server and how people get the profile.
+- `enable` says whether the port is open on the server and how people get the profile. The first profile that is new in 2.3.0 [closes the workspace to older versions](transports.md#profiles).
 - `switch` selects the primary profile, which `user link` uses without `--profile`. Links that you already sent do not change.
 - `disable` refuses the primary profile. Old links of a disabled profile stop working after the next deploy.
 - `user link`, `user qr` and `user export` refuse a profile that is not enabled and print the commands that enable it.
