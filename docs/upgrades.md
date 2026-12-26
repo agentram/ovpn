@@ -331,9 +331,9 @@ These versions do not renew the certificate of `xraykeeper server certificate`: 
 
 Also know this before you go back:
 
-- **A deploy ignores the saved [settings](#settings-of-a-server).** It uses only the `XRAYKEEPER_*` variables of your terminal, and everything else gets its default value. Set all variables that `xraykeeper server settings <server>` shows, also the ones of the Telegram bot, before the first deploy.
-- **A workspace after `workspace import` or `server adopt` does not open** in version 2.1: the command and XrayKeeper Desk say that they need 2.2.0. Go back only with the workspace that you had before.
-- **Subscriptions** keep working as a plain list of links. The support contact, the announcement, the page for people and the formats of `?format=` stop.
+- **Settings:** a deploy ignores the saved [settings](#settings-of-a-server). It uses only the `XRAYKEEPER_*` variables of your terminal, and everything else gets its default value. Set all variables that `xraykeeper server settings <server>` shows, also the ones of the Telegram bot, before the first deploy.
+- **Workspace:** after `workspace import` or `server adopt` it does not open in version 2.1. The command and XrayKeeper Desk say that they need 2.2.0. Go back only with the workspace that you had before.
+- **Subscriptions:** they keep working as a plain list of links. The support contact, the announcement, the page for people and the formats of `?format=` stop.
 
 ### Back to a version before 1.24.0
 
