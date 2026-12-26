@@ -731,10 +731,9 @@ test.describe("companion apps", () => {
     for (const link of await page.locator("[data-app]").all()) await expect(link).toBeHidden();
   });
 
-  test("XrayKeeper Desk and XrayKeeper Tunnel for Android are public and linked, the iPhone app is not", async ({ page }) => {
+  test("are linked when the repositories are public", async ({ page }) => {
     await open(page, "");
-    for (const name of repositories.slice(0, 2)) await expect(page.locator(`a[href="https://github.com/agentram/${name}"]`)).toBeVisible();
-    for (const name of repositories.slice(2)) await expect(page.locator(`a[href*="${name}"]`)).toHaveCount(0);
+    for (const name of repositories) await expect(page.locator(`a[href="https://github.com/agentram/${name}"]`)).toBeVisible();
   });
 });
 
