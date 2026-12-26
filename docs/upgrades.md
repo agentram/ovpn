@@ -57,6 +57,9 @@ make build
 
 For a later release run `git fetch --tags`, then the last three commands again.
 
+`go install` does not work: the program carries the programs that run on the server, and only the release
+build or `make` puts them inside.
+
 ### A deploy returns to the backup too
 
 `deploy`, `server init` on an installed server, `server ha-apply` and `server monitor telegram-setup`

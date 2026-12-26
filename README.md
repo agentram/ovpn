@@ -103,6 +103,16 @@ tar -xf xraykeeper-windows-amd64.zip
 ./xraykeeper version
 ```
 
+A package manager installs the same files and updates them later:
+
+| System | Command |
+| --- | --- |
+| macOS, Linux with [Homebrew](https://brew.sh) | `brew install agentram/tap/xraykeeper` |
+| Windows with [Scoop](https://scoop.sh) | `scoop bucket add xraykeeper https://github.com/agentram/homebrew-tap`, then `scoop install xraykeeper` |
+| Debian, Ubuntu, Fedora, RHEL | download the `.deb` or `.rpm` file of the [latest release](https://github.com/agentram/xraykeeper/releases/latest) and install it with `sudo apt install ./FILE` or `sudo dnf install ./FILE` |
+
+Installed this way, the program is `xraykeeper` without `./`.
+
 The result is one program that needs nothing else on your computer except `ssh`, which all three systems have. 
 
 The files are not signed by Apple or Microsoft: if the system refuses to open one, see [the program does not start](docs/troubleshooting.md#the-program-does-not-start). You can also [build it from source](docs/upgrades.md#build-from-source).

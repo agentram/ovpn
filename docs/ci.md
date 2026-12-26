@@ -39,7 +39,7 @@ Automatic release flow:
 4. merge to `main`
 5. `release.yml` validates both files
 6. if both files changed together and the release is absent,
-   `release-files.yml` builds the archives and tries each one on its own system
+   `release-files.yml` builds the archives and the Linux packages and tries each one on its own system
 7. the tag and the release are published with the archives, `checksums.txt` and
    the short changelog
 

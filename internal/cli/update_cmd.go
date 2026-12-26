@@ -3,6 +3,8 @@ package cli
 import (
 	"encoding/json"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 
@@ -40,7 +42,7 @@ XrayKeeper release; --offline skips the question to GitHub.`,
 			if err != nil {
 				return err
 			}
-			report := updateReport{CLI: version.Current(), Servers: states}
+			report := updateReport{CLI: version.Current(), Command: installedPackageCommand(), Servers: states}
 			if report.Waiting, err = a.waitingNames(); err != nil {
 				return err
 			}
@@ -123,8 +125,33 @@ type updateReport struct {
 	CLI         string         `json:"cli"`
 	Latest      string         `json:"latest_release,omitempty"`
 	LatestError string         `json:"latest_release_error,omitempty"`
+	Command     string         `json:"update_command,omitempty"` // of the package manager, when one installed this CLI
 	Servers     []serverUpdate `json:"servers"`
 	Waiting     []string       `json:"waiting_servers,omitempty"` // adopted, and not accepted yet
+}
+
+// packageCommand names the update command of the package manager that installed the program at path.
+// It is empty for an unpacked archive and for a downloaded .deb or .rpm, which no command updates.
+func packageCommand(path string) string {
+	path = strings.ToLower(strings.ReplaceAll(path, `\`, "/"))
+	switch {
+	case strings.Contains(path, "/cellar/xraykeeper/"):
+		return "brew upgrade xraykeeper"
+	case strings.Contains(path, "/scoop/apps/xraykeeper/"):
+		return "scoop update xraykeeper"
+	}
+	return ""
+}
+
+func installedPackageCommand() string {
+	path, err := os.Executable()
+	if err != nil {
+		return ""
+	}
+	if real, err := filepath.EvalSymlinks(path); err == nil {
+		path = real
+	}
+	return packageCommand(path)
 }
 
 func (c versionChange) String() string {
@@ -156,7 +183,11 @@ func (r updateReport) text() string {
 		fmt.Fprintf(&b, "; %s.\n", r.LatestError)
 	case ok && order < 0:
 		fmt.Fprintf(&b, "; %s is available: https://github.com/agentram/xraykeeper/releases/tag/%s\n", r.Latest, r.Latest)
-		b.WriteString("Install it first, then run `xraykeeper update` again.\n")
+		if r.Command != "" {
+			fmt.Fprintf(&b, "Install it with `%s`, then run `xraykeeper update` again.\n", r.Command)
+		} else {
+			b.WriteString("Install it first, then run `xraykeeper update` again.\n")
+		}
 	case ok:
 		b.WriteString(", the newest release.\n")
 	default:
