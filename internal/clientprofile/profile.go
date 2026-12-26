@@ -73,7 +73,7 @@ func Link(srv model.Server, u model.User, profile string, opts ...Options) (stri
 	}
 	if options.LegacyReality {
 		if profile != model.TransportProfileRealityTCPVision {
-			return "", fmt.Errorf("--legacy-reality is only supported for %s; profile %s does not use it", model.TransportProfileRealityTCPVision, profile)
+			return "", fmt.Errorf("--legacy-reality is only supported for REALITY profiles with Vision; profile %s does not use it", profile)
 		}
 		if strings.TrimSpace(options.Fingerprint) != "" || strings.TrimSpace(options.SpiderX) != "" || options.NoSpiderX {
 			return "", fmt.Errorf("--legacy-reality already sets --fingerprint chrome and omits spiderX; do not combine it with --fingerprint, --spider-x, or --no-spider-x")

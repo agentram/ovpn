@@ -159,7 +159,7 @@ func entryTooOld(entry model.Server, target string) bool {
 // clients by default, so only an older pin or a lowered minimum version lets them in.
 func dropsOldClients(srv model.Server, target string) bool {
 	older := xrayOlder
-	if !srv.IsTransportProfileEnabled(model.TransportProfileRealityTCPVision) || !older(srv.XrayVersion, needsPostQuantumKey) || older(target, needsPostQuantumKey) {
+	if !srv.UsesReality() || !older(srv.XrayVersion, needsPostQuantumKey) || older(target, needsPostQuantumKey) {
 		return false
 	}
 	if minimum := strings.TrimSpace(srv.RealityMinClientVersion); minimum != "" {

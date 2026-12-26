@@ -108,7 +108,7 @@ func (a *App) newServerRealitySuggestCmd() *cobra.Command {
 }
 
 func usesRealityTarget(srv model.Server) bool {
-	return srv.IsTransportProfileEnabled(model.TransportProfileRealityTCPVision)
+	return srv.UsesReality()
 }
 
 func currentRealityTarget(srv model.Server) realitytarget.Target {

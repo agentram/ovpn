@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"github.com/spf13/cobra"
+
+	"xraykeeper/internal/model"
 )
 
 var domainName = regexp.MustCompile(`^(?i:[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+(?i:[a-z][a-z0-9-]{0,61}[a-z0-9])$`)
@@ -45,6 +47,9 @@ func (a *App) newServerSetDomainCmd() *cobra.Command {
 					return fmt.Errorf("%s delivers subscriptions at its domain; turn that off first with `xraykeeper server delivery %s --disable`", srv.Name, srv.Name)
 				}
 				return fmt.Errorf("%s uses its domain for the TLS profile and its certificate; run `xraykeeper server profile switch %s vless-reality-tcp-vision` and deploy before you change the domain", srv.Name, srv.Name)
+			}
+			if srv.IsTransportProfileEnabled(model.TransportProfileHysteria2) {
+				return fmt.Errorf("%s uses its domain for Hysteria2 and its certificate; run `xraykeeper server profile disable %s hysteria2` and deploy before you change the domain", srv.Name, srv.Name)
 			}
 			before := *srv
 			srv.Domain = domain

@@ -75,6 +75,7 @@ func (a *App) newServerProfileEnableCmd() *cobra.Command {
 			if profileConflictsOn443(srv.NormalizedEnabledProfiles(), profile) {
 				return fmt.Errorf("profile %s conflicts with an enabled 443/tcp profile on %s; use `xraykeeper server profile switch %s %s` to make it primary and replace the conflicting profile, then redeploy", profile, srv.Name, srv.Name, profile)
 			}
+			before := *srv
 			profiles := append(srv.NormalizedEnabledProfiles(), profile)
 			srv.EnabledProfiles = model.EnabledProfilesCSV(srv.NormalizedPrimaryProfile(), strings.Join(profiles, ","))
 			if err := a.store.UpdateServer(a.ctx, srv); err != nil {
@@ -83,6 +84,7 @@ func (a *App) newServerProfileEnableCmd() *cobra.Command {
 			fmt.Fprintf(a.output(), "enabled profile %s on %s\n", profile, srv.Name)
 			a.printPlainXHTTPNote(*srv, profile)
 			a.printCertificateNote(*srv, profile)
+			a.printPortNotes(before, *srv)
 			fmt.Fprintln(a.output(), "redeploy the server before using generated links for newly enabled profiles")
 			return nil
 		},
@@ -179,6 +181,7 @@ func (a *App) newServerProfileSwitchCmd() *cobra.Command {
 			fmt.Fprintf(a.output(), "primary profile for %s: %s\n", srv.Name, profile)
 			a.printPlainXHTTPNote(*srv, profile)
 			a.printCertificateNote(*srv, profile)
+			a.printPortNotes(before, *srv)
 			fmt.Fprintln(a.output(), "redeploy the server before using generated links if the profile was not already live")
 			if warning != "" {
 				fmt.Fprintf(a.output(), "warning: %s\n", warning)
@@ -195,6 +198,24 @@ func (a *App) printPlainXHTTPNote(srv model.Server, profile string) {
 	fmt.Fprintln(a.output(), model.PlainXHTTPOperatorNote)
 	if !srv.IsTransportProfileEnabled(model.TransportProfileVLESSEncXHTTP) {
 		fmt.Fprintln(a.output(), "note: "+model.PlainXHTTPReplacement(srv))
+	}
+}
+
+// printPortNotes names the ports that a change of the profiles needs, and the links that it breaks.
+func (a *App) printPortNotes(before, after model.Server) {
+	for _, name := range after.NormalizedEnabledProfiles() {
+		profile, _ := model.LookupTransportProfile(name)
+		port, old := after.TransportProfilePort(name), before.TransportProfilePort(name)
+		had := before.IsTransportProfileEnabled(name)
+		if had && port == old {
+			continue
+		}
+		if had {
+			fmt.Fprintf(a.output(), "note: %s moves from %d/%s to %d/%s with the next deploy: links that people have for it stop working, subscriptions update themselves\n", name, old, profile.Network(), port, profile.Network())
+		}
+		if port != 443 || profile.Network() != "tcp" {
+			fmt.Fprintf(a.output(), "open %d/%s in the firewall of the server and of its provider; with the Ansible role add it to xraykeeper_firewall_extra_%s_ports\n", port, profile.Network(), profile.Network())
+		}
 	}
 }
 

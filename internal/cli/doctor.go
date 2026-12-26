@@ -105,7 +105,7 @@ func (a *App) runDoctor(serverName string, opts doctorOptions) (doctor.Report, e
 		if delivery {
 			report.Add(doctor.Check{Name: deliveryCheckName, Status: doctor.StatusSkip, Message: "skipped due previous failure"})
 		}
-		if usesSelfSNIProfile(*srv) {
+		if srv.UsesCertificate() {
 			report.Add(doctor.Check{Name: certificateCheckName, Status: doctor.StatusSkip, Message: "skipped due previous failure"})
 		}
 		if usesRealityTarget(*srv) {
@@ -136,8 +136,8 @@ func (a *App) runDoctor(serverName string, opts doctorOptions) (doctor.Report, e
 		checks = append(checks, addServer(a.checkProxyServiceRuntimeIdentity))
 	}
 	checks = append(checks, addServer(a.checkComposeState))
-	if srv.IsTransportProfileEnabled(model.TransportProfileVLESSEncXHTTP) {
-		checks = append(checks, add(a.checkVLESSEncryptionProfilePort))
+	for _, port := range checkedProfilePorts(*srv) {
+		checks = append(checks, func() doctor.Check { return a.checkProfilePort(runner, cfg, port) })
 	}
 	checks = append(checks, add(a.checkXrayConfig), addServer(a.checkAgentHealth))
 	switch {
@@ -153,7 +153,7 @@ func (a *App) runDoctor(serverName string, opts doctorOptions) (doctor.Report, e
 	case delivery:
 		checks = append(checks, addServer(a.checkSubscriptionDelivery))
 	}
-	if usesSelfSNIProfile(*srv) {
+	if srv.UsesCertificate() {
 		checks = append(checks, addServer(a.checkCertificate))
 	}
 	if usesRealityTarget(*srv) {
@@ -298,7 +298,7 @@ func checkLocalConfig(srv model.Server) doctor.Check {
 		return check
 	}
 	var warns []string
-	if srv.IsTransportProfileEnabled(model.TransportProfileRealityTCPVision) {
+	if srv.UsesReality() {
 		minimum := srv.RealityMinClientVersion
 		if minimum == "" {
 			minimum = "not set (Xray 26.7.28 may refuse third-party client cores)"

@@ -47,10 +47,11 @@ func (a *App) newServerCertificateCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "certificate <server>",
 		Short: "Get a TLS certificate for the domain of a server and keep it valid",
-		Long: `Get a TLS certificate for the domain of a server. The TLS profile and subscriptions need one.
+		Long: `Get a TLS certificate for the domain of a server. The TLS profile,
+Hysteria2 and subscriptions need one.
 
 The certificate comes from Let's Encrypt, which connects to port 80 of the server to check the domain.
-The server renews it by itself while the TLS profile is on. The private key never leaves the server.
+The server renews it by itself while one of these profiles is on. The private key never leaves the server.
 A certificate that XrayKeeper did not get, for example from Ansible, stays as it is.`,
 		Example: "  xraykeeper server certificate main\n  xraykeeper server certificate main --accept-terms",
 		Args:    cobra.ExactArgs(1),
@@ -114,7 +115,7 @@ type certificateFacts struct {
 	settings *certificate.Settings // nil: XrayKeeper never got a certificate for this server
 	status   certificate.Status
 	renewer  string            // state of the renewal container, empty without one
-	served   *x509.Certificate // what port 443 shows; nil when it was not read
+	served   *x509.Certificate // what 443/tcp shows with the TLS profile; nil when it was not read
 	// servesNone: port 443 answers without any certificate.
 	servesNone bool
 }
@@ -377,8 +378,11 @@ func (a *App) printCertificateNext(srv model.Server, plan certificatePlan, issue
 		install = "server init"
 	}
 	switch {
-	case !usesSelfSNIProfile(srv):
+	case !srv.UsesCertificate():
 		fmt.Fprintf(out, "next: xraykeeper server profile switch %s %s\n      xraykeeper %s %s\n", srv.Name, model.TransportProfileTLSSelfSNIWeb, install, srv.Name)
+		if !srv.IsProxy() {
+			fmt.Fprintf(out, "To add Hysteria2 instead and keep the other profiles: xraykeeper server profile enable %s %s\n", srv.Name, model.TransportProfileHysteria2)
+		}
 		if usesRealityTarget(srv) && srv.LastDeployAt != nil {
 			fmt.Fprintln(out, "The TLS profile takes the place of REALITY on port 443: links with REALITY stop working, subscriptions update themselves.")
 		}
@@ -395,7 +399,7 @@ func (a *App) printCertificateNext(srv model.Server, plan certificatePlan, issue
 }
 
 func (a *App) printCertificateNote(srv model.Server, profile string) {
-	if profile == model.TransportProfileTLSSelfSNIWeb {
+	if profile == model.TransportProfileTLSSelfSNIWeb || profile == model.TransportProfileHysteria2 {
 		fmt.Fprintf(a.output(), "this profile needs a certificate on the server; `xraykeeper server certificate %s` gets one if it is missing\n", srv.Name)
 	}
 }
@@ -403,7 +407,7 @@ func (a *App) printCertificateNote(srv model.Server, profile string) {
 // renewsCertificate asks the server whether XrayKeeper got its certificate. The answer stays on the
 // server, next to the key that it is about: a server that was reinstalled or restored tells the truth.
 func (a *App) renewsCertificate(srv model.Server) (bool, error) {
-	if !usesSelfSNIProfile(srv) || a.dryRun || a.offlineSSH {
+	if !srv.UsesCertificate() || a.dryRun || a.offlineSSH {
 		return false, nil
 	}
 	facts, err := a.certificateFacts(a.newRunner("server.certificate"), sshFromServer(srv), srv.Domain, false)
@@ -419,7 +423,7 @@ const certificateCheckName = "TLS certificate"
 // this check complains.
 func (a *App) checkCertificate(runner *ssh.Runner, cfg ssh.Config, srv model.Server) doctor.Check {
 	domain := strings.ToLower(strings.TrimSpace(srv.Domain))
-	facts, err := a.certificateFacts(runner, cfg, domain, true)
+	facts, err := a.certificateFacts(runner, cfg, domain, usesSelfSNIProfile(srv))
 	if err != nil {
 		return doctor.Check{
 			Name: certificateCheckName, Status: doctor.StatusWarn, Message: "the certificate could not be read",
@@ -441,7 +445,7 @@ func judgeCertificate(srv model.Server, domain string, facts certificateFacts, n
 		return check
 	}
 	if len(facts.chain) == 0 {
-		return bad(doctor.StatusFail, "the server has no certificate for the TLS profile", fmt.Sprintf("Run `xraykeeper server certificate %s`, then `xraykeeper deploy %s`.", srv.Name, srv.Name))
+		return bad(doctor.StatusFail, "the server has no certificate for its domain", fmt.Sprintf("Run `xraykeeper server certificate %s`, then `xraykeeper deploy %s`.", srv.Name, srv.Name))
 	}
 	leaf, err := certificate.ParseLeaf(facts.chain)
 	if err != nil {

@@ -1,6 +1,8 @@
 package cli
 
 import (
+	"fmt"
+
 	"github.com/jedib0t/go-pretty/v6/table"
 	"github.com/jedib0t/go-pretty/v6/text"
 
@@ -11,6 +13,7 @@ type serverProfileRow struct {
 	Name        string `json:"name"`
 	Status      string `json:"status"`
 	Port        int    `json:"port"`
+	Network     string `json:"network"`
 	Enabled     bool   `json:"enabled"`
 	Primary     bool   `json:"primary"`
 	Description string `json:"description"`
@@ -22,7 +25,7 @@ func serverProfileRows(srv model.Server, enabled map[string]bool) []serverProfil
 	primary := srv.NormalizedPrimaryProfile()
 	for _, profile := range profiles {
 		rows = append(rows, serverProfileRow{
-			Name: profile.Name, Status: profile.Status, Port: profile.Port,
+			Name: profile.Name, Status: profile.Status, Port: srv.TransportProfilePort(profile.Name), Network: profile.Network(),
 			Enabled: enabled[profile.Name], Primary: primary == profile.Name,
 			Description: profile.Description,
 		})
@@ -41,7 +44,7 @@ func renderServerProfileTable(srv model.Server, enabled map[string]bool) string 
 		tw.AppendRow(table.Row{
 			p.Name,
 			p.Status,
-			p.Port,
+			fmt.Sprintf("%d/%s", p.Port, p.Network),
 			yesDash(p.Enabled),
 			yesDash(p.Primary),
 			p.Description,

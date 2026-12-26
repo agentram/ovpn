@@ -62,11 +62,13 @@ func (a *App) preflightTarget(srv model.Server) preflight.Target {
 	target := preflight.Target{Ports: []preflight.Port{{Number: 443, Hint: "XrayKeeper needs this port."}}}
 	for _, name := range srv.NormalizedEnabledProfiles() {
 		profile, ok := model.LookupTransportProfile(name)
-		if !ok || slices.ContainsFunc(target.Ports, func(p preflight.Port) bool { return p.Number == profile.Port }) {
+		number, udp := srv.TransportProfilePort(name), profile.Network() == "udp"
+		if !ok || slices.ContainsFunc(target.Ports, func(p preflight.Port) bool { return p.Number == number && p.UDP == udp }) {
 			continue
 		}
 		target.Ports = append(target.Ports, preflight.Port{
-			Number: profile.Port,
+			Number: number,
+			UDP:    udp,
 			Hint:   fmt.Sprintf("Without this connection method the port is not needed: `xraykeeper server profile disable %s %s`.", srv.Name, profile.Name),
 		})
 	}

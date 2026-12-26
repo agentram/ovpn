@@ -136,6 +136,35 @@ func TestChecksJudgeOneProblem(t *testing.T) {
 	}
 }
 
+func TestUDPPortIsSeparateFromTCP(t *testing.T) {
+	both := []Port{{Number: 443}, {Number: 443, UDP: true}}
+	for name, tc := range map[string]struct {
+		output     string
+		tcp, udp   doctor.Status
+		udpMessage string
+	}{
+		"free":            {"LISTENERS=udp", doctor.StatusPass, doctor.StatusPass, "free"},
+		"web server":      {"LISTENERS=udp\nLISTEN=00000000:01BB 5 udp\nOWNER=5 8 caddy", doctor.StatusPass, doctor.StatusFail, "caddy"},
+		"only TCP busy":   {"LISTENERS=udp\nLISTEN=00000000:01BB 5\nOWNER=5 8 nginx", doctor.StatusFail, doctor.StatusPass, "free"},
+		"our TCP only":    {"LISTENERS=udp\nLISTEN=00000000:01BB 5 udp\nCONTAINER=xraykeeper-xray|xraykeeper|0.0.0.0:443->443/tcp", doctor.StatusPass, doctor.StatusFail, "another program"},
+		"our UDP":         {"LISTENERS=udp\nLISTEN=00000000:01BB 5 udp\nCONTAINER=xraykeeper-xray|xraykeeper|0.0.0.0:443->443/tcp, 0.0.0.0:443->443/udp", doctor.StatusPass, doctor.StatusPass, "itself"},
+		"no table of UDP": {"", doctor.StatusPass, doctor.StatusSkip, "could not be read"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			got := map[string]doctor.Check{}
+			for _, c := range Checks(Facts{Output: server(nil, tc.output), Before: now, After: now.Add(time.Second)}, Target{Ports: both}) {
+				got[c.ID] = c
+			}
+			if c := got["port_443"]; c.Status != tc.tcp {
+				t.Errorf("TCP: %s %s", c.Status, c.Message)
+			}
+			if c := got["port_443_udp"]; c.Status != tc.udp || !strings.Contains(c.Message, tc.udpMessage) || c.Name != "Port 443/udp" {
+				t.Errorf("UDP: %s %s %s", c.Name, c.Status, c.Message)
+			}
+		})
+	}
+}
+
 func TestChecksRefuseAnUnfinishedScript(t *testing.T) {
 	checks := Checks(Facts{Output: server(map[string]string{"END": ""})}, Target{Ports: ports})
 	if len(checks) != 1 || checks[0].Status != doctor.StatusFail || checks[0].Hint == "" {
@@ -155,7 +184,13 @@ func TestScriptRunsInAPlainShell(t *testing.T) {
 	}
 	defer listener.Close()
 	port := listener.Addr().(*net.TCPAddr).Port
-	cmd := exec.Command("sh", "-c", Script([]Port{{Number: port}, {Number: 1}}))
+	socket, err := net.ListenPacket("udp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer socket.Close()
+	udp := socket.LocalAddr().(*net.UDPAddr).Port
+	cmd := exec.Command("sh", "-c", Script([]Port{{Number: port}, {Number: 1}, {Number: udp, UDP: true}}))
 	cmd.Env = []string{"PATH=" + bin + string(os.PathListSeparator) + os.Getenv("PATH")}
 	facts := Facts{Before: time.Now()}
 	out, err := cmd.Output()
@@ -173,7 +208,8 @@ func TestScriptRunsInAPlainShell(t *testing.T) {
 	if runtime.GOOS != "linux" {
 		return
 	}
-	if len(f.listeners) != 1 || int(f.listeners[0].address.Port()) != port || f.listeners[0].address.Addr().String() != "127.0.0.1" {
+	if len(f.listeners) != 2 || int(f.listeners[0].address.Port()) != port || f.listeners[0].address.Addr().String() != "127.0.0.1" ||
+		int(f.listeners[1].address.Port()) != udp || f.listeners[1].network != "udp" {
 		t.Fatalf("listeners: %+v", f.listeners)
 	}
 }

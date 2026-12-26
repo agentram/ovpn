@@ -7,9 +7,11 @@ import (
 	"strings"
 )
 
-// Port is a TCP port that the stack publishes on the server.
+// Port is a port that the stack publishes on the server.
 type Port struct {
 	Number int
+	// UDP is set for a UDP port; the others are TCP.
+	UDP bool
 	// Loopback is set for a port that is published on 127.0.0.1 only.
 	Loopback bool
 	// Hint tells how to avoid the port when it is busy.
@@ -20,11 +22,23 @@ type Port struct {
 // changes nothing and needs only the base system: no ss, no python. Listeners come from /proc,
 // where every user can read them; their owners need root.
 func Script(ports []Port) string {
-	hex := make([]string, 0, len(ports))
+	var tcp, udp []string
 	for _, port := range ports {
-		hex = append(hex, fmt.Sprintf("%04X", port.Number))
+		if port.UDP {
+			udp = append(udp, fmt.Sprintf("%04X", port.Number))
+		} else {
+			tcp = append(tcp, fmt.Sprintf("%04X", port.Number))
+		}
 	}
-	return strings.Replace(script, "@PORTS@", strings.Join(hex, "|"), 1)
+	// 0A is a listening TCP socket, 07 an unconnected UDP one.
+	var tables []string
+	if len(tcp) > 0 {
+		tables = append(tables, "/proc/net/tcp "+strings.Join(tcp, "|")+" 0A", "/proc/net/tcp6 "+strings.Join(tcp, "|")+" 0A")
+	}
+	if len(udp) > 0 {
+		tables = append(tables, "/proc/net/udp "+strings.Join(udp, "|")+" 07", "/proc/net/udp6 "+strings.Join(udp, "|")+" 07")
+	}
+	return strings.Replace(script, "@TABLES@", strings.Join(tables, "\n"), 1)
 }
 
 const script = `LC_ALL=C; export LC_ALL
@@ -72,17 +86,20 @@ for dir in "$data" /opt; do
   df -Pk "$dir" 2>/dev/null | { read -r _; read -r _ _ _ free _; echo "DISK=$dir|${free-}"; }
 done
 inodes=""
-for f in /proc/net/tcp /proc/net/tcp6; do
-  [ -r "$f" ] || continue
-  echo "LISTENERS=${f##*/}"
-  found=$(grep -E '^ *[0-9]+: [0-9A-F]+:(@PORTS@) [0-9A-F]+:0000 0A ' "$f") || continue
+while read -r file ports state; do
+  [ -r "$file" ] || continue
+  table=${file##*/}
+  echo "LISTENERS=$table"
+  found=$(grep -E "^ *[0-9]+: [0-9A-F]+:($ports) [0-9A-F]+:0000 $state " "$file") || continue
   while read -r _ address _ _ _ _ _ _ _ inode _; do
-    echo "LISTEN=$address $inode"
+    echo "LISTEN=$address $inode ${table%6}"
     inodes="$inodes $inode"
   done <<LINES
 $found
 LINES
-done
+done <<TABLES
+@TABLES@
+TABLES
 if [ -n "$inodes" ]; then
   as_root sh -c 'ls -l /proc/[0-9]*/fd 2>/dev/null' </dev/null 2>/dev/null | awk -v want="$inodes " '
     /^\/proc\// { split($1, part, "/"); pid = part[3] }
