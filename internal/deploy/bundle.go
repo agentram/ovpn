@@ -133,10 +133,11 @@ func injectXrayProfilePorts(composeTpl []byte, profiles []string) []byte {
 	var extra []string
 	for _, profile := range profiles {
 		meta, ok := model.LookupTransportProfile(profile)
-		if !ok || meta.Port == 443 || meta.Port <= 0 {
+		port := model.TransportProfilePort(profiles, profile)
+		if !ok || (port == 443 && meta.Network() == "tcp") {
 			continue
 		}
-		extra = append(extra, fmt.Sprintf("      - \"%d:%d/tcp\"", meta.Port, meta.Port))
+		extra = append(extra, fmt.Sprintf("      - \"%d:%d/%s\"", port, port, meta.Network()))
 	}
 	if len(extra) == 0 {
 		return composeTpl
@@ -159,19 +160,17 @@ func usesTLSSelfSNIProfile(profiles []string) bool {
 	return false
 }
 
+// injectXrayCertificates mounts the certificate of the domain into the Xray container.
+func injectXrayCertificates(composeTpl []byte) []byte {
+	marker := "      # XRAYKEEPER_XRAY_TLS_SELFSNI_VOLUMES\n"
+	return []byte(strings.Replace(string(composeTpl), marker, "      - ${XRAYKEEPER_TLS_SELFSNI_CERT_DIR:-/opt/xraykeeper/certs}:/etc/xray/certs:ro\n"+marker, 1))
+}
+
 func injectTLSSelfSNIWeb(composeTpl []byte, profiles []string) []byte {
 	if !usesTLSSelfSNIProfile(profiles) {
 		return composeTpl
 	}
 	text := string(composeTpl)
-	volumeMarker := "      # XRAYKEEPER_XRAY_TLS_SELFSNI_VOLUMES\n"
-	if strings.Contains(text, volumeMarker) {
-		volumes := strings.Join([]string{
-			"      - ${XRAYKEEPER_TLS_SELFSNI_CERT_DIR:-/opt/xraykeeper/certs}:/etc/xray/certs:ro",
-			volumeMarker[:len(volumeMarker)-1],
-		}, "\n") + "\n"
-		text = strings.Replace(text, volumeMarker, volumes, 1)
-	}
 	dependsMarker := "    # XRAYKEEPER_XRAY_TLS_SELFSNI_DEPENDS_ON\n"
 	if strings.Contains(text, dependsMarker) {
 		depends := strings.Join([]string{
@@ -354,7 +353,8 @@ func RenderBundle(in Input) (*Bundle, error) {
 		}
 		composeTpl = injectSubscriptionDelivery(composeTpl, origin)
 	}
-	if usesTLSSelfSNIProfile(in.Server.NormalizedEnabledProfiles()) {
+	if in.Server.UsesCertificate() {
+		composeTpl = injectXrayCertificates(composeTpl)
 		if in.CertificateRenewal {
 			composeTpl = injectCertificateRenewal(composeTpl)
 		}
