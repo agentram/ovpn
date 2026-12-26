@@ -341,6 +341,7 @@ func TestTunnelAppGetsOnlyKnownLinks(t *testing.T) {
 		return w.Code, string(raw), w.Header()
 	}
 	tunnel := map[string]string{"Accept": "text/plain"}
+	newTunnel := map[string]string{"Accept": "text/plain; links=hysteria2"}
 	_, path := managedFixture(t, store, []Entry{{Link: visionLink}, {Link: hysteria2Link}}, nil)
 	_, all, header := decode(path, nil)
 	if all != visionLink+"\n"+hysteria2Link+"\n" {
@@ -349,6 +350,9 @@ func TestTunnelAppGetsOnlyKnownLinks(t *testing.T) {
 	_, known, tunnelHeader := decode(path, tunnel)
 	if known != visionLink+"\n" || tunnelHeader.Get("Ovpn-Subscription-Revision") != header.Get("Ovpn-Subscription-Revision") {
 		t.Fatalf("XrayKeeper Tunnel gets %q", known)
+	}
+	if _, known, _ := decode(path, newTunnel); known != all {
+		t.Fatalf("a version that knows Hysteria2 gets %q", known)
 	}
 	_, only := managedFixture(t, store, []Entry{{Link: hysteria2Link}}, nil)
 	if code, _, header := decode(only, tunnel); code != http.StatusNoContent || header.Get("Ovpn-Subscription-State") != "empty" {
@@ -380,6 +384,9 @@ func TestTunnelAppGetsOnlyKnownLinks(t *testing.T) {
 	}
 	if _, known, _ := decode("/device/"+tokenHash(code)+"/"+session, nil); known != visionLink+"\n" {
 		t.Fatalf("a device with a code gets %q", known)
+	}
+	if _, known, _ := decode("/device/"+tokenHash(code)+"/"+session, newTunnel); known != all {
+		t.Fatalf("a new version with a code gets %q", known)
 	}
 	bundle.Entries = []Entry{{Link: hysteria2Link}}
 	if _, err := invites.Issue(bundle, "https://vpn.example.test", time.Now(), time.Hour); err == nil {

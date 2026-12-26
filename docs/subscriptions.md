@@ -60,8 +60,8 @@ address, the page asks to copy the address from the browser.
   directly and everything else through the VPN.
 - The Xray format leaves out `vless-xhttp-plain`, because Xray refuses the whole configuration with it. A link with
   no other profile answers `406`. The local ports are `10808` (SOCKS) and `10809` (HTTP).
-- XrayKeeper Tunnel gets a list without [Hysteria2](transports.md#hysteria2), which it does not know yet. So does
-  an app that asks for `text/plain`. While a delivery server runs a version before 2.3.0, all lists leave it out.
+- XrayKeeper Tunnel for Android gets [Hysteria2](transports.md#hysteria2) from version 0.7.0. Earlier versions, the
+  iPhone app and every app that asks for `text/plain` get a list without it. While a delivery server runs a version before 2.3.0, all lists leave it out.
 - The Xray format contains Hysteria2 when the server offers it. It is tested with Xray 26.3.27 and later; an app with an Xray that does not know Hysteria2 cannot use this format.
 - An older delivery server ignores the parameter and sends the list.
 
@@ -222,8 +222,8 @@ The Base64 link-list format is consumed by [v2rayN](https://github.com/2dust/v2r
 
 People keep the profiles that their apps already have; only updates stop. To bring updates back under the
 same links, turn delivery off on the lost server with `xraykeeper server delivery <server> --disable --offline`,
-turn it on for another server with the TLS profile, point the domain to it and deploy. App activations are in
-your workspace and move along.
+turn it on for another server with the TLS profile, point the domain to it and deploy. App activations
+copied by the last sync move along; a device that was activated later needs a new code.
 
 XrayKeeper does not write subscriptions for static hosting such as an object store or a pages service:
 

@@ -263,6 +263,17 @@ func TestPageAppsForDevice(t *testing.T) {
 		for _, app := range here {
 			names = append(names, app.Name)
 		}
+		for _, app := range append(here, other...) {
+			want := ""
+			if agent == browserAgent {
+				want = "intent://add?url=https%3A%2F%2Fsub.example.test%2Fsub%2F1%2F2#Intent;scheme=xraykeeper;" +
+					"package=io.github.agentram.xraykeeper.tunnel;S.browser_fallback_url=" +
+					"https%3A%2F%2Fgithub.com%2Fagentram%2Fxraykeeper-android%2Freleases%2Flatest;end"
+			}
+			if app.Name == "XrayKeeper Tunnel" && string(app.Open) != want {
+				t.Errorf("%s: opens the app with %q", agent, app.Open)
+			}
+		}
 		if !slices.Equal(names, want) || len(here)+len(other) != 8 {
 			t.Errorf("%s: %q", agent, names)
 		}

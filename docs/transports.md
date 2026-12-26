@@ -109,7 +109,8 @@ the same as the TLS profile, but the TLS profile itself can stay off.
 - Some networks block UDP completely. Keep a profile on TCP next to it.
 - An HA entry does not support it.
 
-XrayKeeper Tunnel does not know Hysteria2 yet and gets a list without it. With managed subscriptions, deploy the
+XrayKeeper Tunnel for Android knows Hysteria2 from version 0.7.0; earlier versions and the iPhone app get a list
+without it. With managed subscriptions, deploy the
 server that delivers them with this version first; until then the lists leave Hysteria2 out.
 
 ### Plain XHTTP
