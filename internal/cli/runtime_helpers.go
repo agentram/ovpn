@@ -173,7 +173,7 @@ func (a *App) deployServer(srv model.Server, bootstrap bool) (err error) {
 	a.runtimeChanged = a.runtimeChanged || err == nil || errors.As(err, &applied)
 	if err != nil {
 		if !a.dryRun && applied == nil {
-			err = errors.Join(err, a.store.RestoreDeployRecord(a.ctx, srv.ID, record))
+			err = errors.Join(err, a.keepingContext(func() error { return a.store.RestoreDeployRecord(a.ctx, srv.ID, record) }))
 		}
 		return fmt.Errorf("deploy remote stack on %s for server %s: %w", srv.Host, srv.Name, err)
 	}
@@ -188,9 +188,6 @@ func (a *App) deployServer(srv model.Server, bootstrap bool) (err error) {
 	if err := a.recordFirstSettings(srv); err != nil {
 		return err
 	}
-	if err := a.store.RecordDeploy(a.ctx, srv.ID, settingsHash, settings.stillPending()...); err != nil {
-		return err
-	}
 	rev := &model.DeployRevision{
 		ServerID:    srv.ID,
 		Revision:    time.Now().UTC().Format("20060102T150405"),
@@ -200,7 +197,7 @@ func (a *App) deployServer(srv model.Server, bootstrap bool) (err error) {
 		Status:      "ok",
 		Description: deployRevisionDescription(version.Current(), version.Build(), diagnostics) + deployedProfilesText(srv),
 	}
-	if err := a.store.AddDeployRevision(a.ctx, rev); err != nil {
+	if err := a.store.RecordDeployRevision(a.ctx, rev, settingsHash, settings.stillPending()...); err != nil {
 		return err
 	}
 	if bootstrap && !srv.Enabled {
@@ -511,7 +508,7 @@ const policyRetryDelay = 3 * time.Second
 
 // syncPolicies mirrors the user state and then the quota policies to the agent. Both travel
 // in one session; a call that failed or was not reached goes through its own retry loop.
-func (a *App) syncPolicies(srv model.Server) error {
+func (a *App) syncPolicies(srv model.Server, gone ...model.User) error {
 	if a.dryRun {
 		a.log().Info("dry-run: skipping remote policy sync", "server", srv.Name)
 		return nil
@@ -519,7 +516,7 @@ func (a *App) syncPolicies(srv model.Server) error {
 	synced := 0
 	var batchErr error
 	if err := progress.Step(a.ctx, srv.Name, "policy.users", func() error {
-		users, err := a.userPolicies(srv)
+		users, err := a.userPolicies(srv, gone...)
 		if err != nil {
 			return err
 		}
@@ -531,7 +528,7 @@ func (a *App) syncPolicies(srv model.Server) error {
 		if synced == 0 {
 			progress.Retry(a.ctx, srv.Name, "policy.users", 1, batchErr)
 			a.sleep(policyRetryDelay)
-			return a.pushUserPolicies(srv)
+			return a.pushUserPolicies(srv, gone...)
 		}
 		return nil
 	}); err != nil {
@@ -661,11 +658,19 @@ func (a *App) pushQuotaPolicy(srv model.Server) error {
 }
 
 // userPolicies is the /users/sync payload for srv: the full user state, which the agent
-// uses for expiry enforcement and bot views.
-func (a *App) userPolicies(srv model.Server) (map[string]any, error) {
+// uses for expiry enforcement and bot views. The people in gone are
+// not wanted any more, but the server can still have them. The agent takes people out by email, so
+// nobody is named whose email a saved user has.
+func (a *App) userPolicies(srv model.Server, gone ...model.User) (map[string]any, error) {
 	users, err := a.store.ListUsers(a.ctx, srv.ID)
 	if err != nil {
 		return nil, err
+	}
+	for _, u := range gone {
+		if !slices.ContainsFunc(users, func(s model.User) bool { return model.SameToXray(s.Email, u.Email) }) {
+			u.Enabled = false
+			users = append(users, u)
+		}
 	}
 	inboundTags := runtimeInboundTagsForServer(srv)
 	policies := make([]model.UserPolicy, 0, len(users)*len(inboundTags))
@@ -684,8 +689,8 @@ func (a *App) userPolicies(srv model.Server) (map[string]any, error) {
 	return map[string]any{"users": policies}, nil
 }
 
-func (a *App) pushUserPolicies(srv model.Server) error {
-	payload, err := a.userPolicies(srv)
+func (a *App) pushUserPolicies(srv model.Server, gone ...model.User) error {
+	payload, err := a.userPolicies(srv, gone...)
 	if err != nil {
 		return err
 	}

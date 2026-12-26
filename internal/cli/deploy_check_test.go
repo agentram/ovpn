@@ -360,6 +360,35 @@ func TestReturnToABackupTakesRemovedPeopleOut(t *testing.T) {
 	}
 }
 
+// Without the configuration nobody knows the profiles of the backup, so people leave all of them.
+func TestReturnWithAnUnreadableConfigurationTakesPeopleOutOfEveryProfile(t *testing.T) {
+	f := newUpdateFixture(t).installed()
+	calls := f.restoredUsers(t, "")
+	next := f.exec
+	f.exec = func(host, cmd string) (string, bool) {
+		if host == f.main.Host && cmd == serverConfigCommand() {
+			return "{", true
+		}
+		return next(host, cmd)
+	}
+	f.broken[f.main.Host] = true
+	if out, err := f.run(t, "deploy", "main"); err == nil || !strings.Contains(err.Error(), "WARNING: people whom you removed or disabled") {
+		t.Fatalf("err = %v\n%s", err, out)
+	}
+	for _, u := range []model.User{goneUser, offUser} {
+		for _, profile := range model.SupportedTransportProfiles() {
+			if !slices.ContainsFunc(calls(), func(call string) bool {
+				return strings.Contains(call, "/runtime/user/remove") && strings.Contains(call, u.Email) && strings.Contains(call, `"`+profile.InboundTag+`"`)
+			}) {
+				t.Errorf("%s stays in %s", u.Username, profile.InboundTag)
+			}
+		}
+	}
+	if !called(calls(), "/users/sync", goneUser.Email) {
+		t.Error("the agent does not keep a removed user out after a restart of Xray")
+	}
+}
+
 func TestAccessThatCannotBeTakenAwayIsReported(t *testing.T) {
 	f := newUpdateFixture(t).installed()
 	calls := f.restoredUsers(t, goneUser.Email)

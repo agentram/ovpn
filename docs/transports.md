@@ -28,6 +28,8 @@ Before you turn on `vless-xhttp-reality`, `vless-xhttp-tls` or `hysteria2` for t
 
 - **No way back for the workspace.** After that it opens only in XrayKeeper 2.3.0 or later, also when the profile
   is off again. Older command lines and XrayKeeper Desk refuse it, so update them on every computer that uses it.
+- **Deploy first.** Run `deploy` for the server with XrayKeeper 2.3.0 before you turn the profile on. The agent of
+  an earlier version does not know the profile, and changes of users and limits can fail until the next deploy.
 - **Apps.** XrayKeeper Tunnel for Android knows these profiles from version 0.7.0. The iPhone app does not know them.
 
 After you change the profiles, users can be added and removed as before: until the deploy the server goes on with

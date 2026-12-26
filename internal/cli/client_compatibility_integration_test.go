@@ -152,8 +152,16 @@ func TestClientCoreCompatibility(t *testing.T) {
 			t.Fatal(err)
 		}
 		writeCompatibilityFile(t, configPath, raw)
-		if web, err := os.ReadFile(filepath.Join(bundle.Dir, "web", "nginx.conf")); err == nil {
+		source := filepath.Join(bundle.Dir, "web", "nginx.conf")
+		if web, err := os.ReadFile(source); err == nil {
 			writeCompatibilityFile(t, webPath, web)
+			info, err := os.Stat(source)
+			if err == nil {
+				err = os.Chmod(webPath, info.Mode().Perm())
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
 		}
 	}
 	renderServer("default", true)
@@ -456,7 +464,11 @@ func TestClientCoreCompatibility(t *testing.T) {
 	// profile must work as before.
 	enableProfiles(model.TransportProfileXHTTPTLS)
 	renderServer("default", true)
-	startCompatibilityContainer(t, network+"-web", network, []string{"--network-alias", "xraykeeper-web", "--user", "0:0", "-v", webPath + ":/etc/nginx/conf.d/default.conf:ro", defaults.DefaultWebImage})
+	// The file with the secret path is for its owner only. nginx starts as on a server and must read it.
+	if info, err := os.Stat(webPath); err != nil || info.Mode().Perm() != 0o600 {
+		t.Fatalf("%v, %v", info, err)
+	}
+	startCompatibilityContainer(t, network+"-web", network, []string{"--network-alias", "xraykeeper-web", "-v", webPath + ":/etc/nginx/conf.d/default.conf:ro", defaults.DefaultWebImage})
 	mustCompatibilityDocker(t, "restart", serverContainer)
 	for _, core := range []string{"xray", "sing-box", "mihomo", "native"} {
 		for _, fingerprint := range []string{"chrome", "firefox"} {

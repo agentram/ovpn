@@ -23,6 +23,7 @@ More ways to connect:
   which work, the delay and the speed (#183).
 - After you turn a new profile on, the workspace opens only in 2.3.0 or later, also when the profile is off again.
   The command says so before it saves the change.
+- Deploy a server with 2.3.0 before you turn a new profile on there; the command says so when it is older.
 - Hysteria2 needs Xray 26.12.22 on the server, which disconnects a removed person at once: run `update apply` first.
 - While a server that delivers subscriptions has an earlier version, or after `server restore`, its lists leave
   Hysteria2 out: deploy that server.

@@ -91,7 +91,8 @@ func (c *Client) QueryStats(ctx context.Context, pattern string, reset bool) (ma
 // AddUser adds a client to a live inbound via the Handler service.
 func (c *Client) AddUser(ctx context.Context, inboundTag, email, uuid string) error {
 	// VLESS refuses a second user with the same email. Hysteria2 replaces the first one, and then a
-	// removal no longer closes the connections that the first one opened.
+	// removal no longer closes the connections that the first one opened. Unlike VLESS, it tells the
+	// case of emails apart.
 	if normalizeTag(inboundTag) == hysteria2Tag {
 		resp, err := c.handler.GetInboundUsers(ctx, &handlercommand.GetInboundUserRequest{Tag: inboundTag, Email: email})
 		if err != nil {

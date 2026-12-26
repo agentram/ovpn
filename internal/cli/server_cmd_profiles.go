@@ -6,6 +6,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"xraykeeper/internal/defaults"
 	"xraykeeper/internal/model"
 )
 
@@ -90,6 +91,7 @@ func (a *App) newServerProfileEnableCmd() *cobra.Command {
 			fmt.Fprintf(a.output(), "enabled profile %s on %s\n", profile, srv.Name)
 			a.printPlainXHTTPNote(*srv, profile)
 			a.printCertificateNote(*srv, profile)
+			a.printOlderCoreNote(*srv, profile)
 			a.printPortNotes(before, *srv)
 			fmt.Fprintln(a.output(), "redeploy the server before using generated links for newly enabled profiles")
 			a.printProfileDeliveryNote(before, *srv, profile)
@@ -175,6 +177,7 @@ func (a *App) newServerProfileSwitchCmd() *cobra.Command {
 			fmt.Fprintf(a.output(), "primary profile for %s: %s\n", srv.Name, profile)
 			a.printPlainXHTTPNote(*srv, profile)
 			a.printCertificateNote(*srv, profile)
+			a.printOlderCoreNote(*srv, profile)
 			if before.IsTransportProfileEnabled(model.TransportProfileXHTTPTLS) && !srv.IsTransportProfileEnabled(model.TransportProfileXHTTPTLS) {
 				fmt.Fprintf(a.output(), "note: %s is off too, because it works only next to the TLS profile\n", model.TransportProfileXHTTPTLS)
 			}
@@ -201,6 +204,21 @@ func (a *App) warnOlderPrograms(srv model.Server) error {
 	}
 	a.say(srv.Name, "from now on this workspace opens only in XrayKeeper %[1]s or later, also after the profile is turned off. The command line and XrayKeeper Desk before %[1]s refuse it, so update them on every computer that uses it", model.NewProfilesRelease)
 	return nil
+}
+
+// printOlderCoreNote asks for a deploy when the agent on the server does not know the new profile.
+func (a *App) printOlderCoreNote(srv model.Server, profile string) {
+	meta, _ := model.LookupTransportProfile(profile)
+	if meta.NeedsRelease == "" || srv.LastDeployAt == nil {
+		return
+	}
+	core, err := a.deployedCore(srv.ID)
+	if err != nil {
+		return
+	}
+	if order, ok := defaults.CompareVersions(core, meta.NeedsRelease); core == "" || ok && order < 0 {
+		fmt.Fprintf(a.output(), "note: %s runs an XrayKeeper before %s: deploy it now, because changes of users and limits can fail there until then\n", srv.Name, meta.NeedsRelease)
+	}
 }
 
 func (a *App) printPlainXHTTPNote(srv model.Server, profile string) {

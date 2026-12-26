@@ -108,9 +108,15 @@ func (a *App) alignRestoredUsers(srv model.Server) ([]string, error) {
 	}
 	// The backup can have other profiles than the ones saved here.
 	live := config.withItsProfiles(srv)
+	var gone []model.User
+	if len(config.profiles()) == 0 {
+		// Nobody knows which ones, and the configuration still has these people: the agent has to take
+		// them out again after a restart of Xray.
+		live, gone = withProfiles(srv, allProfiles()), remove
+	}
 	// The policies go first, so that the agent cannot add a removed user again.
 	if statusErr == nil {
-		if err := a.syncRestoredPolicies(live, func(uuid, email string) bool {
+		if err := a.syncRestoredPolicies(live, gone, func(uuid, email string) bool {
 			return slices.ContainsFunc(status.Users, func(s model.UserAccessStatus) bool { return s.UUID == uuid && s.Email == email })
 		}); err != nil {
 			failed = errors.Join(failed, fmt.Errorf("tell xraykeeper-agent about them: %w", err))
@@ -127,8 +133,8 @@ func (a *App) alignRestoredUsers(srv model.Server) ([]string, error) {
 // syncRestoredPolicies sends the present users and limits to the agent of a restored server. Users
 // that the backup does not have stay out: they get access with the next deploy, and until then the
 // agent must not report that they have it.
-func (a *App) syncRestoredPolicies(srv model.Server, restored func(uuid, email string) bool) error {
-	users, err := a.userPolicies(srv)
+func (a *App) syncRestoredPolicies(srv model.Server, gone []model.User, restored func(uuid, email string) bool) error {
+	users, err := a.userPolicies(srv, gone...)
 	if err != nil {
 		return err
 	}

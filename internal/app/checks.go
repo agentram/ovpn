@@ -39,6 +39,9 @@ type ProfileCheck struct {
 	SpeedMbps float64 `json:"speed_mbps,omitempty"`
 }
 
+// checkClient is replaced in tests, which must not open connections to other computers.
+var checkClient = CheckClient
+
 // CompareProfiles checks the enabled profiles of a server one after another, so that they do not take
 // the network from each other. speedURL can be empty.
 func CompareProfiles(ctx context.Context, srv model.Server, user model.User, opts probe.Options, speedURL string) ([]ProfileCheck, error) {
@@ -50,7 +53,7 @@ func CompareProfiles(ctx context.Context, srv model.Server, user model.User, opt
 		}
 		check := ProfileCheck{Profile: name, Label: profile.Label, Port: srv.TransportProfilePort(name), Network: profile.Network(), Checked: true}
 		var err error
-		check.Result, err = CheckClient(ctx, srv, user, name, opts)
+		check.Result, err = checkClient(ctx, srv, user, name, opts)
 		switch {
 		case ctx.Err() != nil:
 			return checks, ctx.Err()
@@ -61,7 +64,7 @@ func CompareProfiles(ctx context.Context, srv model.Server, user model.User, opt
 		case err == nil && speedURL != "":
 			speed := opts
 			speed.URL, speed.ExpectedStatus, speed.MaxBodyBytes = speedURL, 200, 16<<20
-			download, _ := CheckClient(ctx, srv, user, name, speed)
+			download, _ := checkClient(ctx, srv, user, name, speed)
 			check.SpeedMbps = speedOf(download)
 		}
 		checks = append(checks, check)

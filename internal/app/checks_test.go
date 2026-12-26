@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -14,12 +15,31 @@ func TestCompareProfilesNamesEveryProfile(t *testing.T) {
 		EnabledProfiles: "vless-reality-tcp-vision,vless-xhttp-plain,vless-xhttp-reality"}
 	user := model.User{Username: "alice", UUID: "11111111-1111-1111-1111-111111111111", Enabled: true}
 	opts := probe.Options{URL: "https://example.com/", ExpectedStatus: 200, Timeout: 200 * time.Millisecond, MaxBodyBytes: 1024}
+	checkClient = func(ctx context.Context, srv model.Server, user model.User, profile string, o probe.Options) (probe.Result, error) {
+		switch {
+		case profile == model.TransportProfilePlainXHTTP || !user.Enabled:
+			return CheckClient(ctx, srv, user, profile, o) // refused before a connection
+		case profile == model.TransportProfileXHTTPReality:
+			return probe.Result{ErrorCode: "timeout"}, errors.New("timeout")
+		case o.URL == SpeedURL:
+			return probe.Result{Success: true, Bytes: 10_000_000, TTFBMS: 200, DurationMS: 1200}, nil
+		}
+		return probe.Result{Success: true, StatusCode: 200, TTFBMS: 40, DurationMS: 50, Bytes: 500}, nil
+	}
+	defer func() { checkClient = CheckClient }()
 	checks, err := CompareProfiles(context.Background(), srv, user, opts, SpeedURL)
 	if err != nil || len(checks) != 3 {
 		t.Fatalf("%+v, %v", checks, err)
 	}
 	for _, check := range checks {
-		if check.Success || check.Checked == (check.Profile == model.TransportProfilePlainXHTTP) || check.Checked && check.ErrorCode != "timeout" || check.Port == 0 {
+		want := ProfileCheck{Checked: true, Result: probe.Result{ErrorCode: "timeout"}}
+		switch check.Profile {
+		case model.TransportProfilePlainXHTTP:
+			want = ProfileCheck{}
+		case model.TransportProfileRealityTCPVision:
+			want = ProfileCheck{Checked: true, SpeedMbps: 80, Result: probe.Result{Success: true, StatusCode: 200, TTFBMS: 40, DurationMS: 50, Bytes: 500}}
+		}
+		if check.Checked != want.Checked || check.Result != want.Result || check.SpeedMbps != want.SpeedMbps || check.Port == 0 {
 			t.Errorf("%+v", check)
 		}
 	}

@@ -96,7 +96,9 @@ jobs:
           TARGET: ${{ matrix.target }}
         run: |
           set -euo pipefail
-          for try in "debian:13 deb apt-get update -q && apt-get install -qy" "fedora:43 rpm dnf install -qy"; do
+          debian=debian:13@sha256:db311a288aef4e4e0a3c2c1de9a948150774c7a16ac449fc117c899faff8902c
+          fedora=fedora:43@sha256:f01112b9a1f1d0504ad962d9adfa401425033f8ab067e0a821904ebdde5b8ca5
+          for try in "$debian deb apt-get update -q && apt-get install -qy" "$fedora rpm dnf install -qy"; do
             read -r image kind install <<< "$try"
             docker run --rm -v "$PWD:/files:ro" "$image" sh -euc \
               "$install /files/xraykeeper-$TARGET.$kind; xraykeeper version; ssh -V; test -s /usr/share/doc/xraykeeper/NOTICE"

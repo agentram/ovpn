@@ -26,15 +26,30 @@ func (s *Store) DeploySettingsHash(ctx context.Context, srv model.Server) (strin
 // Saved deploy settings are no longer pending, except for the ones named here: the deploy used
 // another value for them.
 func (s *Store) RecordDeploy(ctx context.Context, serverID int64, hash string, stillPending ...string) error {
+	return recordDeploy(ctx, s.db, serverID, hash, stillPending)
+}
+
+// RecordDeployRevision is RecordDeploy together with the revision that describes this deploy, so that
+// the profiles and the version of an earlier revision never count for it.
+func (s *Store) RecordDeployRevision(ctx context.Context, rev *model.DeployRevision, hash string, stillPending ...string) error {
+	return s.inTx(ctx, func(tx *sql.Tx) error {
+		if err := recordDeploy(ctx, tx, rev.ServerID, hash, stillPending); err != nil {
+			return err
+		}
+		return addDeployRevision(ctx, tx, rev)
+	})
+}
+
+func recordDeploy(ctx context.Context, db execer, serverID int64, hash string, stillPending []string) error {
 	now := util.NowUTC().Format(time.RFC3339)
 	settings := ""
 	if hash != "" {
 		settings = deploySettingsValue(now, hash)
 	}
-	if _, err := s.db.ExecContext(ctx, `UPDATE servers SET last_deploy_at=?, updated_at=?, deployed_settings=? WHERE id=?`, now, now, settings, serverID); err != nil {
+	if _, err := db.ExecContext(ctx, `UPDATE servers SET last_deploy_at=?, updated_at=?, deployed_settings=? WHERE id=?`, now, now, settings, serverID); err != nil {
 		return err
 	}
-	_, err := s.db.ExecContext(ctx, `UPDATE deploy_settings SET pending=? WHERE server_id=?`, strings.Join(stillPending, ","), serverID)
+	_, err := db.ExecContext(ctx, `UPDATE deploy_settings SET pending=? WHERE server_id=?`, strings.Join(stillPending, ","), serverID)
 	return err
 }
 

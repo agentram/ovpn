@@ -194,6 +194,107 @@ func TestUnknownProfilesStopAdditionsButNotRemovals(t *testing.T) {
 	if !called(calls(), "/users/sync", "") || f.writtenTags(t) != nil {
 		t.Error("the agent does not know about the removal, or a guessed configuration was written")
 	}
+	// The configuration still has alice, so after a restart of Xray the agent takes her out again.
+	var sent struct {
+		Users []model.UserPolicy `json:"users"`
+	}
+	for _, call := range calls() {
+		if url, body, _ := strings.Cut(call, " "); strings.HasSuffix(url, "/users/sync") {
+			if err := json.Unmarshal([]byte(body), &sent); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	refused := 0
+	for _, p := range sent.Users {
+		if p.Username == "alice" && !p.Enabled {
+			refused++
+		} else if !p.Enabled || p.Username == "alice" {
+			t.Errorf("%+v", p)
+		}
+	}
+	if refused != len(model.SupportedTransportProfiles()) {
+		t.Errorf("the agent takes alice out of %d inbounds", refused)
+	}
+}
+
+// The agent takes people out by email, so it must not hear of one that a saved user has.
+func TestPoliciesNeverRefuseASavedUser(t *testing.T) {
+	a := newTestAppWithLinkedUser(t)
+	srv, err := a.store.GetServerByName(a.ctx, "main")
+	if err != nil {
+		t.Fatal(err)
+	}
+	users, err := a.store.ListUsers(a.ctx, srv.ID)
+	if err != nil || len(users) == 0 {
+		t.Fatalf("%v, %v", users, err)
+	}
+	old := model.User{Username: users[0].Username, UUID: "66666666-6666-4666-8666-666666666666", Email: strings.ToUpper(users[0].Email)}
+	payload, err := a.userPolicies(*srv, old, goneUser)
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := false
+	for _, p := range payload["users"].([]model.UserPolicy) {
+		if p.UUID == old.UUID || p.Email == goneUser.Email && p.Enabled {
+			t.Errorf("%+v", p)
+		}
+		seen = seen || p.Email == goneUser.Email
+	}
+	if !seen {
+		t.Error("the removed user is not named")
+	}
+}
+
+// The agent of an older release cannot lift a limit in an inbound that its Xray does not have.
+func TestLimitsGoToTheRunningProfilesFirst(t *testing.T) {
+	clearSettingVariables(t)
+	f := newUpdateFixture(t).installed()
+	calls := f.runningProfiles("vless-reality")
+	before := 0
+	for _, args := range [][]string{
+		{"user", "add", "--username", "newcomer"},
+		{"server", "profile", "enable", "main", model.TransportProfileXHTTPReality},
+		{"user", "quota-set", "--username", "newcomer", "--monthly-gb", "400", "--enabled=false"},
+	} {
+		before = len(calls())
+		// The agent of this test reports no users, so nothing confirms their changes.
+		if out, err := f.run(t, args...); err != nil && !strings.Contains(err.Error(), "is saved") {
+			t.Fatalf("%v: %v\n%s", args, err, out)
+		}
+	}
+	list := calls()[before:]
+	reset := slices.IndexFunc(list, func(call string) bool { return strings.Contains(call, "/quota/reset ") })
+	sync := slices.IndexFunc(list, func(call string) bool { return strings.Contains(call, "/quota/sync ") })
+	if sync < 0 || reset < sync {
+		t.Fatalf("the limits did not go first: %v", list)
+	}
+	if !strings.Contains(list[sync], `"vless-reality"`) || strings.Contains(list[sync], "xhttp") {
+		t.Errorf("before the reset: %s", list[sync])
+	}
+}
+
+// An older agent does not know the new profiles.
+func TestNewProfileOnAnOlderServerAsksForADeploy(t *testing.T) {
+	for core, want := range map[string]bool{"2.2.0": true, "": true, model.NewProfilesRelease: false, "dev": false} {
+		for _, command := range []string{"enable", "switch"} {
+			app := newTestAppWithNewXray(t)
+			srv := profilesSavedAfterDeploy(t, app, model.TransportProfileRealityTCPVision)
+			if err := app.store.AddDeployRevision(app.ctx, &model.DeployRevision{ServerID: srv.ID, Revision: "r", Status: "ok", Description: "core=" + core + " commit=unknown"}); err != nil {
+				t.Fatal(err)
+			}
+			if out := profileCommand(t, app, command, "main", "plain-xhttp"); strings.Contains(out, "deploy it now") {
+				t.Errorf("%q: a note for a profile that every release knows", core)
+			}
+			if out := profileCommand(t, app, command, "main", "xhttp-reality"); strings.Contains(out, "deploy it now") != want {
+				t.Errorf("%s with %q:\n%s", command, core, out)
+			}
+		}
+	}
+	app := newTestAppWithNewXray(t)
+	if out := profileCommand(t, app, "enable", "main", "xhttp-reality"); strings.Contains(out, "deploy it now") {
+		t.Errorf("a server without a deploy has no older agent:\n%s", out)
+	}
 }
 
 func errText(err error) string {

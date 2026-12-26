@@ -1,5 +1,6 @@
 """Tests for scripts/check_artifacts.py: python3 -B -m unittest discover -s tests/ci"""
 
+import gzip
 import io
 import os
 import subprocess
@@ -72,6 +73,33 @@ class ArtifactCheckTest(unittest.TestCase):
         result = run([path])
         self.assertEqual(result.returncode, 1)
         self.assertIn("release.tar.gz!xraykeeper", result.stderr)
+
+    def test_linux_packages_are_checked(self):
+        def deb(content):
+            packed = io.BytesIO()
+            with tarfile.open(fileobj=packed, mode="w:gz") as archive:
+                info = tarfile.TarInfo("./usr/bin/xraykeeper")
+                info.size = len(content)
+                archive.addfile(info, io.BytesIO(content))
+            out = b"!<arch>\n"
+            for name, part in ((b"debian-binary", b"2.0\n"), (b"control.tar.gz", packed.getvalue()), (b"data.tar.gz", packed.getvalue())):
+                out += b"%-16s%-12d%-6d%-6d%-8s%-10d`\n" % (name, 0, 0, 0, b"100644", len(part)) + part + b"\n" * (len(part) % 2)
+            return out
+
+        def rpm(content):
+            header = b"\x8e\xad\xe8\x01" + bytes(4) + (1).to_bytes(4, "big") + (5).to_bytes(4, "big") + bytes(16 + 5)
+            return bytes(96) + header + bytes(-(96 + len(header)) % 8) + header + gzip.compress(content)
+
+        for kind, make in {"deb": deb, "rpm": rpm}.items():
+            with self.subTest(kind=kind):
+                path = self.write(f"xraykeeper.{kind}", make(b"\0clean program\0"))
+                self.assertEqual(run([path]).returncode, 0, run([path]).stderr)
+                self.write(f"xraykeeper.{kind}", make(b"\0built in /home/builder-account/go\0"))
+                result = run([path])
+                self.assertEqual(result.returncode, 1, result.stdout)
+                self.assertIn(f"xraykeeper.{kind}!", result.stderr)
+                self.write(f"xraykeeper.{kind}", b"\0something else\0")
+                self.assertIn("cannot look inside", run([path]).stderr)
 
     def test_empty_directory_fails(self):
         empty = os.path.join(self.dir.name, "empty")

@@ -2,6 +2,7 @@ package deploy
 
 import (
 	"archive/tar"
+	"bytes"
 	"compress/gzip"
 	"fmt"
 	"io"
@@ -410,7 +411,7 @@ func RenderBundle(in Input) (*Bundle, error) {
 				}
 			}
 		}
-		if err := os.WriteFile(filepath.Join(tmpDir, "web", "nginx.conf"), nginxCfg, 0o644); err != nil {
+		if err := os.WriteFile(filepath.Join(tmpDir, "web", "nginx.conf"), nginxCfg, webConfigMode(nginxCfg)); err != nil {
 			return nil, err
 		}
 	}
@@ -600,6 +601,13 @@ func createTarGz(tarPath, srcDir, goos string) error {
 		hdr.Name = filepath.ToSlash(rel)
 		if goos == "windows" {
 			hdr.Mode = int64(bundleMode(hdr.Name, info.IsDir()))
+			if hdr.Name == "web/nginx.conf" {
+				conf, err := os.ReadFile(path)
+				if err != nil {
+					return err
+				}
+				hdr.Mode = int64(webConfigMode(conf))
+			}
 		}
 		if err := tw.WriteHeader(hdr); err != nil {
 			return err
@@ -615,6 +623,15 @@ func createTarGz(tarPath, srcDir, goos string) error {
 		_, err = io.Copy(tw, file)
 		return err
 	})
+}
+
+// webConfigMode hides the secret path of XHTTP + TLS from other accounts of the server. nginx reads its
+// configuration as root.
+func webConfigMode(conf []byte) os.FileMode {
+	if bytes.Contains(conf, []byte("grpc_pass")) {
+		return 0o600
+	}
+	return 0o644
 }
 
 // bundleMode is the mode of a bundle entry on the server. Windows keeps no Unix modes, so an

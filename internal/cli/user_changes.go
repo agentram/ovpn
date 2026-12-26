@@ -454,11 +454,12 @@ func (a *App) applyPendingUsers(srv model.Server) error {
 		}
 	}
 	if unknown != nil {
-		// Nobody waits for a deploy to lose access. The agent keeps these people out from now on.
-		if err := a.syncPolicies(covered); err != nil {
+		// Nobody waits for a deploy to lose access. The configuration still has these people, so the
+		// agent has to take them out again after a restart of Xray.
+		if err := a.syncPolicies(covered, remove...); err != nil {
 			return errors.Join(unknown, err)
 		}
-		return fmt.Errorf("the people whom you removed or disabled have no access to %s now, but a restart of Xray can bring it back: %w", srv.Name, unknown)
+		return fmt.Errorf("the people whom you removed or disabled have no access to %s now, but a restart of Xray can bring it back for a short time, or until the deploy when a new user has the same name: %w", srv.Name, unknown)
 	}
 	if len(quotas) > 0 {
 		// The limits go before the configuration, which leaves out users that are over them.

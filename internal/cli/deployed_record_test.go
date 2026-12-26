@@ -1,15 +1,20 @@
 package cli
 
 import (
+	"context"
 	"encoding/json"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"xraykeeper/internal/app"
 	"xraykeeper/internal/app/dto"
+	"xraykeeper/internal/errtext"
 	"xraykeeper/internal/model"
+	"xraykeeper/internal/operations"
+	"xraykeeper/internal/progress"
 )
 
 // listed is the main server as Desk gets it.
@@ -70,13 +75,7 @@ func TestServerListTellsDeployedFromWantedProfiles(t *testing.T) {
 	expect("after a rollback", reality, reality, plain)
 
 	// Without a return nobody knows.
-	next := f.app.remoteHTTPHook
-	f.app.remoteHTTPHook = func(srv model.Server, method, url string, body any) ([]byte, error) {
-		if srv.ID == f.main.ID && strings.Contains(url, "/health") {
-			return []byte(`{"ok":false,"xray_api_reachable":false}`), nil
-		}
-		return next(srv, method, url, body)
-	}
+	f.neverReady(t, 0)
 	f.failOnce(t, upCommand)
 	if _, err := f.run(t, "deploy", "main"); err == nil || strings.Contains(err.Error(), "rolled back") {
 		t.Fatalf("err = %v", err)
@@ -84,6 +83,111 @@ func TestServerListTellsDeployedFromWantedProfiles(t *testing.T) {
 	expect("after a deploy that failed for good", "")
 	if deploy, _ := f.state(t, f.main.ID); deploy != model.DeployUnknown {
 		t.Errorf("deploy state %s", deploy)
+	}
+}
+
+// neverReady makes Xray on main fail after it answered some more times.
+func (f *updateFixture) neverReady(t *testing.T, answers int) {
+	t.Helper()
+	before := serverReadyTimeout
+	serverReadyTimeout = 200 * time.Millisecond
+	t.Cleanup(func() { serverReadyTimeout = before })
+	next := f.app.remoteHTTPHook
+	f.app.remoteHTTPHook = func(srv model.Server, method, url string, body any) ([]byte, error) {
+		if srv.ID == f.main.ID && strings.Contains(url, "/health") {
+			f.mu.Lock()
+			answers--
+			broken := answers < 0
+			f.mu.Unlock()
+			if broken {
+				return []byte(`{"ok":false,"xray_api_reachable":false}`), nil
+			}
+		}
+		return next(srv, method, url, body)
+	}
+}
+
+// The deploy is recorded before the last check, which can still fail.
+func TestDeployWithAFailedLastCheckIsNotKnown(t *testing.T) {
+	clearSettingVariables(t)
+	health := func(f *updateFixture) (n int) {
+		next := f.app.remoteHTTPHook
+		f.app.remoteHTTPHook = func(srv model.Server, method, url string, body any) ([]byte, error) {
+			if srv.ID == f.main.ID && strings.Contains(url, "/health") {
+				f.mu.Lock()
+				n++
+				f.mu.Unlock()
+			}
+			return next(srv, method, url, body)
+		}
+		if out, err := f.run(t, "deploy", "main"); err != nil {
+			t.Fatalf("%v\n%s", err, out)
+		}
+		return n
+	}
+	checks := health(newUpdateFixture(t).installed())
+	f := newUpdateFixture(t).installed()
+	f.neverReady(t, checks-1)
+	out, err := f.run(t, "deploy", "main")
+	if err == nil || strings.Contains(err.Error(), "rolled back") {
+		t.Fatalf("err = %v\n%s", err, out)
+	}
+	if deploy, _ := f.state(t, f.main.ID); deploy != model.DeployUnknown || f.listed(t).Deployed.Known {
+		t.Errorf("deploy state %s", deploy)
+	}
+}
+
+// Without the comparison of the users nobody knows who came back with the backup.
+func TestRestoreThatIsNotReadyWarnsAboutAccess(t *testing.T) {
+	clearSettingVariables(t)
+	const warning = "WARNING: people whom you removed or disabled"
+	f := newUpdateFixture(t).installed()
+	f.neverReady(t, 0)
+	archive := "/opt/xraykeeper-backups/main-1.tgz"
+	if out, err := f.run(t, "server", "restore", "main", "--remote-path", archive); err == nil || errtext.Code(err) != "APPLY_UNVERIFIED" || !strings.Contains(err.Error(), warning) {
+		t.Errorf("err = %v\n%s", err, out)
+	}
+	result, err := f.desk(t, operations.Request{Action: "server.restore", Arguments: []string{"main"}, Values: map[string]string{"remote-path": archive}})
+	if err == nil || strings.Count(result.Text, warning) != 1 {
+		t.Errorf("%v: %q", err, result.Text)
+	}
+}
+
+// The connection can be lost when the archive is in place already.
+func TestInterruptedRestoreLeavesNoKnownProfiles(t *testing.T) {
+	clearSettingVariables(t)
+	f := newUpdateFixture(t).installed()
+	if !f.listed(t).Deployed.Known {
+		t.Fatal("nothing to forget")
+	}
+	f.failOnce(t, "sudo tar -xzf")
+	if out, err := f.run(t, "server", "restore", "main", "--remote-path", "/opt/xraykeeper-backups/main-1.tgz"); err == nil {
+		t.Fatalf("the restore did not fail\n%s", out)
+	}
+	if deploy, core := f.state(t, f.main.ID); deploy != model.DeployUnknown || core != "" || f.listed(t).Deployed.Known {
+		t.Errorf("deploy state %s, core %q", deploy, core)
+	}
+}
+
+// Ctrl-C before the switch leaves the server as it was, and its record too.
+func TestStoppedDeployKeepsTheRecord(t *testing.T) {
+	clearSettingVariables(t)
+	f := newUpdateFixture(t).installed()
+	before := f.app.ctx
+	ctx, cancel := context.WithCancel(before)
+	defer cancel()
+	f.app.ctx = progress.With(ctx, func(e progress.Event) {
+		if e.Step == "start" {
+			cancel()
+		}
+	})
+	_, _, err := captureStdoutStderr(t, func() error { return f.app.initOrDeployServer(*f.main, false) })
+	f.app.ctx = before
+	if err == nil || ctx.Err() == nil || f.commands(t, f.main, upCommand) != 0 {
+		t.Fatalf("err = %v", err)
+	}
+	if deploy, _ := f.state(t, f.main.ID); deploy != model.DeployCurrent {
+		t.Errorf("deploy state %s after: %v", deploy, err)
 	}
 }
 
